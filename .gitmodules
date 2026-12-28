@@ -20,4 +20,46 @@
 	ignore = dirty
 [submodule "examples/sparc64/reference"]
 	path = examples/sparc64/reference
-	url = git@github.com:freecores/sparc64soc.git
+	url = https://github.com/freecores/sparc64soc.git
+[submodule "packages/circt-conformance"]
+	path = packages/circt-conformance
+	url = https://github.com/circtio/circt-conformance.git
+[submodule "packages/circt-contracts"]
+	path = packages/circt-contracts
+	url = https://github.com/circtio/circt-contracts.git
+[submodule "packages/circt-desktop"]
+	path = packages/circt-desktop
+	url = https://github.com/circtio/circt-desktop.git
+[submodule "packages/circt-docs"]
+	path = packages/circt-docs
+	url = https://github.com/circtio/circt-docs.git
+[submodule "packages/circt-host"]
+	path = packages/circt-host
+	url = https://github.com/circtio/circt-host.git
+[submodule "packages/circt-js"]
+	path = packages/circt-js
+	url = https://github.com/circtio/circt-js.git
+[submodule "packages/circt-js-examples"]
+	path = packages/circt-js-examples
+	url = https://github.com/circtio/circt-js-examples.git
+[submodule "packages/circt-rb"]
+	path = packages/circt-rb
+	url = https://github.com/circtio/circt-rb.git
+[submodule "packages/circt-rb-examples"]
+	path = packages/circt-rb-examples
+	url = https://github.com/circtio/circt-rb-examples.git
+[submodule "packages/circt-rs"]
+	path = packages/circt-rs
+	url = https://github.com/circtio/circt-rs.git
+[submodule "packages/circt-rs-examples"]
+	path = packages/circt-rs-examples
+	url = https://github.com/circtio/circt-rs-examples.git
+[submodule "packages/circt-runtime"]
+	path = packages/circt-runtime
+	url = https://github.com/circtio/circt-runtime.git
+[submodule "packages/circt-visualizer"]
+	path = packages/circt-visualizer
+	url = https://github.com/circtio/circt-visualizer.git
+[submodule "packages/circt-web"]
+	path = packages/circt-web
+	url = https://github.com/circtio/circt-web.git

@@ -9,7 +9,6 @@ on:
   push:
     branches:
       - main
-      - master
 
 permissions:
   contents: read
@@ -24,10 +23,16 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Check out the pinned projects
+        run: git submodule update --init --depth 1 -- packages
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.3"
           bundler-cache: true
+      - name: Verify all workspace pins and links between projects
+        run: |
+          ruby packages/circt-workspace/verify.rb
+          ruby packages/circt-docs/test/links.rb .
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -80,6 +85,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Check out the pinned projects
+        run: git submodule update --init --depth 1 -- packages
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.3"
@@ -145,8 +152,12 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          submodules: recursive
+      - name: Check out the projects, reference RTL and xv6
+        run: |
+          git submodule update --init --depth 1 -- packages
+          git submodule update --init --depth 1 -- \
+            examples/apple2/reference examples/ao486/reference examples/gameboy/reference \
+            examples/sparc64/reference examples/riscv/software/xv6
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
@@ -160,7 +171,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: '1.4.5'
 
       - name: Install all simulator dependencies via rake deps
         run: |
@@ -233,7 +244,8 @@ jobs:
         run: |
           bundle exec rake hygiene:check web:check
           (cd packages/circt-web && bun run verify:bundle)
-          presets=(packages/circt-web/app/components/runner/config/generated_presets.{mjs,ts})
+          cd packages/circt-web
+          presets=(app/components/runner/config/generated_presets.{mjs,ts})
           git ls-files --error-unmatch -- "${presets[@]}" > /dev/null
           git diff --exit-code HEAD -- "${presets[@]}"
 

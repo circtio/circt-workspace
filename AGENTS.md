@@ -1,6 +1,8 @@
-# Agent Guide for `rhdl`
+# Agent guide for `circt-workspace`
 
 This file is the working guide for coding agents in this repository.
+
+Initialize the component checkouts with `git submodule update --init --recursive -- packages`. Run `ruby packages/circt-workspace/verify.rb` to compare their HEADs with the workspace pins. Commit component edits inside the owning checkout. The parent Git repository records only the selected revision. See [the project map](packages/circt-workspace/README.md).
 `CLAUDE.md` is a symlink to this file.
 
 ## Default Process
@@ -136,7 +138,7 @@ Notes:
 
 Use `bundle exec rake -T` to inspect full task list.
 
-Choose the [smallest relevant test level](docs/circt.md#test-levels).
+Choose the [smallest relevant test level](https://github.com/circtio/circt-docs/blob/main/docs/circt.md#test-levels).
 Use a file or example first. Stop when the change is covered. Each larger
 level includes the smaller ones, so avoid running all three in order.
 
@@ -150,7 +152,7 @@ level includes the smaller ones, so avoid running all three in order.
   The older `spec[scope]` and `pspec[scope]` commands run all regular files in that scope, including expensive setup.
 - In `web/` use `bun test <file>`, then `bun run test:short` for units,
   `bun run test:med` for normal browser checks or `bun run test:full` for the complete suite.
-  See [browser prerequisites](docs/web_simulator.md#run-tests).
+  See [browser prerequisites](https://github.com/circtio/circt-docs/blob/main/docs/web_simulator.md#run-tests).
 
 Spec benchmarks:
 - `bundle exec rake spec:bench[all,20]`
@@ -193,7 +195,7 @@ Do not document or introduce non-existent tasks like `rake hdl:*`, `rake diagram
   - `examples/gameboy/`
   - `examples/riscv/`
 - `spec/`: tests, generally mirroring implementation paths
-- `docs/`: user docs
+- `docs/`: link to the circt-docs user guides
 - `web/`: browser simulator app (TypeScript, bundled with Bun)
   - `web/app/`: application source (`.ts` files)
   - `web/test/`: tests (`bun test`)

@@ -13,6 +13,11 @@ namespace :packages do
     sh env, RbConfig.ruby, File.join(__dir__, 'check.rb'), *args
   end
 
+  desc 'Verify checked-out project revisions against the workspace commit'
+  task :verify do
+    ruby File.join(__dir__, 'verify.rb')
+  end
+
   desc 'Build and load each SDK and example gem outside the source tree'
   task :check do
     check_packages

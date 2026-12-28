@@ -1,19 +1,6 @@
 name: Deploy Web Simulator (GitHub Pages)
 
 on:
-  push:
-    branches:
-      - main
-      - master
-    paths:
-      - '.github/workflows/pages.yml'
-      - 'web'
-      - 'packages/**'
-      - 'lib/**'
-      - 'rhdl.gemspec'
-      - 'examples/**'
-      - 'Rakefile'
-      - 'Gemfile*'
   workflow_dispatch:
 
 permissions:
@@ -31,8 +18,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          submodules: recursive
+      - name: Check out the pinned projects
+        run: git submodule update --init --depth 1 -- packages
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
@@ -43,7 +30,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: '1.4.5'
 
       - name: Install web JS dependencies
         working-directory: packages/circt-web

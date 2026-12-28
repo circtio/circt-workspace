@@ -1,81 +1,68 @@
-# CIRCT workspace
+# Project map
 
-These 15 projects live in one Git repository while their interfaces are
-tested together. [projects.json](projects.json) names the proposed
-`circtio` repositories and records the sibling source directories needed
-for local package builds. Integration checks add toolchain and fixture
-dependencies. There is no registry publication or repository transfer in
-these tasks.
+[projects.json](projects.json) records the sibling source dependencies
+for the 15 circtio projects. The parent [workspace](../../README.md)
+contains this directory and pins the other 14 repositories with Git
+submodules. The Git tree is the authoritative record of tested revisions.
+Each repository's README covers its standalone setup.
 
 | Project | Owns |
 | --- | --- |
-| [circt-contracts](../circt-contracts) | Model and source map schemas, plan envelope |
-| [circt-conformance](../circt-conformance) | Language-neutral input and output vectors |
-| [circt-host](../circt-host) | Native typed CIRCT reader and import passes |
-| [circt-runtime](../circt-runtime) | Rust engines, FFI, traces, plans and WebAssembly |
-| [circt-rb](../circt-rb) | Seventeen SDK gems, including the Ruby frontend, interpreter and CLI |
-| [circt-rb-examples](../circt-rb-examples) | Seven optional board libraries and the examples umbrella |
-| [circt-js](../circt-js) | JavaScript `@circt/core` and `@circt/sim` packages |
-| [circt-js-examples](../circt-js-examples) | JavaScript counter and testbench |
-| [circt-rs](../circt-rs) | Rust frontend and compiler client |
-| [circt-rs-examples](../circt-rs-examples) | Rust register and counter examples |
-| [circt-visualizer](../circt-visualizer) | Shared schematic rendering library |
-| [circt-web](../circt-web) | Browser UI, simulation workers and checked-in WebAssembly |
-| [circt-desktop](../circt-desktop) | Electrobun shell and verified web bundle consumer |
-| [circt-docs](../circt-docs) | Developer guide and runnable plugin example |
-| [circt-workspace](.) | Source map of the projects, package installation and CI checks |
+| [circt-contracts](https://github.com/circtio/circt-contracts) | Model and source map schemas, plan envelope |
+| [circt-conformance](https://github.com/circtio/circt-conformance) | Language-neutral input and output vectors |
+| [circt-host](https://github.com/circtio/circt-host) | Native typed CIRCT reader and import passes |
+| [circt-runtime](https://github.com/circtio/circt-runtime) | Rust engines, FFI, traces, plans and WebAssembly |
+| [circt-rb](https://github.com/circtio/circt-rb) | Seventeen SDK gems, including the Ruby frontend, interpreter and CLI |
+| [circt-rb-examples](https://github.com/circtio/circt-rb-examples) | Seven optional board libraries and the examples umbrella |
+| [circt-js](https://github.com/circtio/circt-js) | JavaScript `@circt/core` and `@circt/sim` packages |
+| [circt-js-examples](https://github.com/circtio/circt-js-examples) | JavaScript counter and testbench |
+| [circt-rs](https://github.com/circtio/circt-rs) | Rust frontend and compiler client |
+| [circt-rs-examples](https://github.com/circtio/circt-rs-examples) | Rust register and counter examples |
+| [circt-visualizer](https://github.com/circtio/circt-visualizer) | Shared schematic rendering library |
+| [circt-web](https://github.com/circtio/circt-web) | Browser UI, simulation workers and checked-in WebAssembly |
+| [circt-desktop](https://github.com/circtio/circt-desktop) | Electrobun shell and verified web bundle consumer |
+| [circt-docs](https://github.com/circtio/circt-docs) | Developer guide and runnable plugin example |
+| [circt-workspace](https://github.com/circtio/circt-workspace) | Pinned projects, board runners, shared fixtures, integration tests and CI |
 
-## Local setup
+## Select a check
 
-Keep Git symlinks enabled. The checkout's `lib/`, hardware example paths
-and `web/` support earlier commands. Use the real directories in `packages/`
-for Git operations, especially `git add`, `git diff` and `git ls-files`.
-The legacy `rhdl.gemspec` is a local development descriptor. Public SDK
-names start with `circt`. The root Gemfile resolves exact versions from
-path sources, so installation can be tested before any package is published.
-
-When upgrading an existing checkout, use a separate Git worktree if you
-want to keep its local build products. Switching branches replaces some
-directories with compatibility links. Git can remove ignored files under
-those directories, including `web/dist`, `web/node_modules` and the Rust
-`target` directories. Reinstall dependencies and rebuild native extensions
-in the new worktree. Initialize submodules there before running board imports.
-
-From the monorepo root, run `bundle install`, then select the smallest
-check covering a change.
+Run commands from the workspace root. Start with the smallest check
+covering your change. The [CI workflow](../../.github/workflows/tests.yml)
+runs package, compiler and system checks independently.
 
 | Command | Coverage |
 | --- | --- |
-| `bundle exec rake packages:check` | Check the dependency graph, build strict gems, install them in a temporary home, exercise the SDK without boards, and then install the examples |
-| `bundle exec rake packages:contracts` | Check live compiler output against the shared schemas and binary header |
-| `bundle exec rake packages:native` | Run the installation checks plus native Rust and gate builds, CLI export, a cross-frontend counter and an HDL to Ruby to MLIR round trip |
-| `bundle exec rake packages:matrix` | Compare counter outputs from the packaged Ruby, JavaScript and Rust frontends with the Ruby interpreter across all five session backends |
+| `ruby packages/circt-workspace/verify.rb` | Compare local revisions and project URLs to the Git pins and repository map before installing gems |
+| `bundle exec rake packages:check` | Strict gem builds and isolated SDK and board installs |
+| `bundle exec rake packages:contracts` | Validate live manifests, source maps and execution plans |
+| `bundle exec rake packages:native` | Native builds, exported HDL, source-language round trips and saved models |
+| `bundle exec rake packages:matrix` | Check Ruby, JavaScript and Rust counters with five backends and the Ruby reference |
 | `bundle exec rake spec:short` | Fast project regressions |
-| `bundle exec rake hygiene:check web:check` | Check project layout, fresh plans, simulator binaries, checkpoints and the production web bundle |
+| `bundle exec rake hygiene:check web:check` | Repository layout, model inputs, simulator binaries, checkpoints and browser bundle |
 
-The first check needs Ruby and the third-party gem dependencies. Compiled
-checks require the pinned CIRCT distribution and a C++17 compiler.
-Native checks also require stable Rust and Cargo. The optional
-[cross-language matrix](../circt-conformance/README.md) additionally uses
-Node.js 20.6 or newer, npm, tar, Arcilator and Verilator. See the
-[SDK instructions](../circt-rb/README.md) and
-[browser build guide](../../docs/web_simulator.md). For the full workflow,
-see [CI](../../.github/workflows/tests.yml).
+Native builds require stable Rust, Cargo, a C++17 compiler and the pinned
+CIRCT distribution. The [cross-language matrix](https://github.com/circtio/circt-conformance)
+also needs Node.js 20.6 or newer, npm, tar, Arcilator and Verilator. The
+[web build](https://github.com/circtio/circt-web) uses Bun. Run
+`bundle exec rake -T` to list tasks.
 
-## Before extracting repositories
+## Keep revisions reproducible
 
-1. Check out the selected revision with submodules. Keep shared assets and
-   board launchers in the workspace. Exclude ROMs, operating-system images,
-   build caches and unrelated reference implementations from SDK releases.
-2. Test each project in an empty directory with only its declared source
-   dependencies. The host and runtime links used to assemble Ruby gems
-   must resolve during packaging. The resulting gems contain regular files.
-3. Pin cross-project revisions before moving any Git history. Replace
-   sibling dependencies with released versions or an explicit workspace
-   checkout and repeat the same installed-consumer tests.
-4. Keep shared vectors and schema changes coordinated across producers and
-   consumers. Verify that independent upgrades preserve saved-model handling
-   and regenerate any affected browser binaries and board checkpoints.
-5. Switch repository links and publication workflows only after the
-   corresponding destinations exist. The stable rollback point is the
-   annotated tag `circt-mlir-stable-2026-12-28`.
+Develop inside a component checkout on a branch. Publish that component
+revision first. In the parent repository, stage the updated submodule
+path and review `git diff --cached --submodule=log`. Run the affected
+integration tests, commit the pin and verify the new workspace commit.
+A detached HEAD inside an initialized submodule is expected. Save local
+edits there before updating the workspace.
+
+Use `git -C packages/circt-web status` for browser files, for example.
+Git in the parent tracks only the selected submodule commit. Legacy links
+such as `web/` are available to scripts. Keep symlinks enabled.
+
+## Origin
+
+The workspace descends directly from
+[skryl/rhdl at the source revision](https://github.com/skryl/rhdl/tree/2a450ee8b60cf9f73b798569f3a3db2f3c2dc91f).
+Historical component commits have an `Original-commit` trailer pointing
+to the corresponding source revision. The [stable monorepo](https://github.com/skryl/rhdl/tree/circt-mlir-stable-2026-12-28)
+remains available separately.

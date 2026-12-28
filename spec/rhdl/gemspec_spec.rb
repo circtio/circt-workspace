@@ -47,7 +47,7 @@ RSpec.describe 'RHDL gem' do
 
   it 'links to the packaged changelog on the default branch' do
     expect(gemspec.files).to include('CHANGELOG.md')
-    expect(gemspec.metadata.fetch('changelog_uri')).to eq("#{gemspec.homepage}/blob/master/CHANGELOG.md")
+    expect(gemspec.metadata.fetch('changelog_uri')).to eq("#{gemspec.homepage}/blob/main/CHANGELOG.md")
   end
 
   it 'requires a Ruby with Array#intersect? for netlist clock detection' do

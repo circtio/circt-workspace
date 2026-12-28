@@ -1,7 +1,0 @@
-{
-  "format": "circt.conformance.counter.v1",
-  "cases": [
-    { "bits": 2, "counts": [1, 2, 3, 0, 1, 2] },
-    { "bits": 5, "counts": [1, 2, 3, 4, 5] }
-  ]
-}

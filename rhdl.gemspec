@@ -16,13 +16,13 @@ Gem::Specification.new do |spec|
     MOS 6502 and custom 8-bit CPU implementations, HDL export to Verilog, interactive terminal
     GUI for debugging, and diagram generation (SVG, PNG, DOT formats).
   DESC
-  spec.homepage      = "https://github.com/skryl/rhdl"
+  spec.homepage      = "https://github.com/circtio/circt-workspace"
   spec.license       = "MIT"
   spec.required_ruby_version = ">= 3.1.0"
 
   spec.metadata["homepage_uri"] = spec.homepage
   spec.metadata["source_code_uri"] = spec.homepage
-  spec.metadata["changelog_uri"] = "#{spec.homepage}/blob/master/CHANGELOG.md"
+  spec.metadata["changelog_uri"] = "#{spec.homepage}/blob/main/CHANGELOG.md"
   spec.metadata["rubygems_mfa_required"] = "true"
 
   # This unregistered compatibility project is for the checkout only. RubyGems
