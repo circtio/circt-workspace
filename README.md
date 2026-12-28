@@ -98,10 +98,20 @@ and the [web simulator guide](https://github.com/circtio/circt-docs/blob/main/do
 
 ## Rake tasks
 
-Start with a single example or `bundle exec rake spec:short`. Use
-`bundle exec rake 'pspec:med[riscv]'` for broader integration coverage
-of a board. Reserve `bundle exec rake pspec:full` for the complete
-hardware matrix, including long imports, boots and gameplay tests.
+Start with the tests for the component you changed. The short suite
+includes two Apple II audio tests that use Icarus Verilog and the
+reference RTL. After installing the [test dependencies](https://github.com/circtio/circt-docs/blob/main/docs/circt.md#verify-the-transition)
+and building the native simulators, run
+
+```sh
+git submodule update --init --depth 1 -- examples/apple2/reference
+RHDL_FAIL_ON_PENDING=1 bundle exec rake spec:short
+```
+
+Use `bundle exec rake 'pspec:med[riscv]'` for broader integration
+coverage of a board. Reserve `bundle exec rake pspec:full` for the
+complete hardware matrix, including long imports, boots and gameplay
+tests.
 
 The optional `bundle exec rake packages:matrix` builds the local SDK
 archives and compares three frontends on five backends. The

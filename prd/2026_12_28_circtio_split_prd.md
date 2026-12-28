@@ -25,12 +25,15 @@ separate from the source migration.
 - [x] Independence. Reproduce broken links and checkout-relative builds.
   Add standalone setup, package metadata and local tests for each project.
   Exit when each works with just its declared siblings and prerequisites.
-- [ ] Integration. Reproduce missing packages with an empty checkout.
+- [x] Integration. Reproduce missing packages with an empty checkout.
   Pin the projects as submodules. Exit when a fresh clone can verify every
   pin and run package, simulator and documentation checks.
 - [ ] Delivery. Verify that each public destination is empty or already
   contains the exact intended history before the first push. Publish
   component commits before the workspace and verify the remote revisions.
+- [ ] Announcement. After the public move is verified, link to the
+  organization and workspace at the top of the upstream README in a
+  separate documentation commit on `master`.
 
 ## Verification
 
@@ -46,6 +49,19 @@ passed 553 tests. Host, runtime, Rust examples, schema and WebAssembly
 checks passed locally. A checkout with automatic line ending conversion
 initially changed all 83 browser inputs. Git attributes now keep all 83
 checksums stable.
+
+A fresh clone from individual Git bundles rejected missing checkouts,
+a stale revision and an incorrect repository URL. It verified all 14
+pins, built the native engines and passed the cross-language matrix
+with 30 combinations and 390 vectors. The installed-gem checks covered
+the complete import, Ruby raising, MLIR generation and simulation path.
+All five engines ran the documented inverter example.
+
+The first strict short run skipped two Apple II audio tests. Fetching
+the pinned Apple II reference fixed both. All 2,340 tests then passed.
+The browser build verified the 12 simulator binaries and passed all 18
+required Chromium integration checks. The independent repository
+workflows passed actionlint.
 
 ## Acceptance criteria
 
