@@ -2,7 +2,7 @@
 
 ## Status
 
-In progress
+Completed, 2026-12-29
 
 ## Context
 
@@ -59,10 +59,24 @@ simulator. No changes to the archived monorepo, core ABI or registry releases.
   initial embed for the former could not show the standalone address
   generator. The new model passed both indirect jump paths with all 256
   high bytes and exposed the wrapped read even when the values matched.
-- [ ] 5. Publish and verify. **Red** Check for stale component references
+- [x] 5. Publish and verify. **Red** Check for stale component references
   and missing assets. **Green** Update the workspace and Pages build,
   then test clean checkouts and the delivered user journeys. Exit when
   the pinned builds pass and the live links and embedded examples work.
+  The [workspace tests](https://github.com/circtio/circt-workspace/actions/runs/52443259717)
+  and [Pages build](https://github.com/circtio/circt-io/actions/runs/52446415358)
+  passed. On [circt.io](https://circt.io/), Chromium ran all eight widgets
+  on the site and from a second origin, advanced the Apple II clock and
+  restored Game Boy Level 1. The homepage and the five articles also passed
+  in Firefox and WebKit on Linux. All 68 sitemap routes served HTML, the
+  feed matched the build and 35 browser assets matched byte for byte.
+  The local build passed 230 automated accessibility scans.
+  A separate test of copied iframe snippets exposed 89 pixels of overflow
+  in the full adder at a width of 940 pixels. The
+  [web fix](https://github.com/circtio/circt-web/actions/runs/52447291688)
+  sizes each frame independently. Six Chromium integration tests passed.
+  The corrected snippets fit all eight circuits at 29 widths from 300 to
+  1,180 pixels in each of the three browsers.
 
 ## Acceptance criteria
 

@@ -1,11 +1,16 @@
 # CIRCT workspace
 
 [![Integration tests](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml)
-[Developer guides](https://github.com/circtio/circt-docs) · [Repository map](packages/circt-workspace/README.md) · [Stable web simulator](https://skryl.github.io/rhdl/) · [Game Boy](https://skryl.github.io/rhdl/?runner=gameboy)
+[circt.io](https://circt.io/) · [Interactive articles](https://circt.io/blog/) · [Web simulator](https://circt.io/simulator/) · [Developer guides](https://github.com/circtio/circt-docs) · [Repository map](packages/circt-workspace/README.md)
 
 Design hardware in Ruby, JavaScript or Rust and simulate it through
 a shared MLIR interface. Import existing HDL, raise it to editable Ruby
 and recompile it for simulation, Verilog export or synthesis.
+
+Try it in a browser. [Probe a logic gate](https://circt.io/#gates),
+[follow a 6502 memory read](https://circt.io/blog/mos-6502/) or
+[play Prince of Persia on the handwritten Game Boy](https://circt.io/simulator/?runner=gameboy).
+You can also [embed a working circuit](https://circt.io/#embed) in your own page.
 
 This repository pins the 14 component projects
 and provides board runners, test fixtures, build tasks and integration
