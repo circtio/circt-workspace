@@ -84,7 +84,7 @@ compiler backend also needs Rust and a linker when its code cache is cold.
 | Shared interfaces | [Contracts](https://github.com/circtio/circt-contracts) · [Conformance vectors](https://github.com/circtio/circt-conformance) |
 | Compilation and simulation | [Typed C++ host](https://github.com/circtio/circt-host) · [Rust runtime and WASM](https://github.com/circtio/circt-runtime) |
 | Ruby | [SDK and interpreter](https://github.com/circtio/circt-rb) · [Hardware examples](https://github.com/circtio/circt-rb-examples) |
-| JavaScript | [SDK](https://github.com/circtio/circt-js) · [Examples](https://github.com/circtio/circt-js-examples) |
+| JavaScript | [`@circt/circt` SDK](https://github.com/circtio/circt-js) · [Examples](https://github.com/circtio/circt-js-examples) |
 | Rust | [SDK](https://github.com/circtio/circt-rs) · [Examples](https://github.com/circtio/circt-rs-examples) |
 | Applications | [Visualizer](https://github.com/circtio/circt-visualizer) · [Web simulator](https://github.com/circtio/circt-web) · [Desktop](https://github.com/circtio/circt-desktop) |
 | Integration | [Workspace](https://github.com/circtio/circt-workspace) · [Documentation](https://github.com/circtio/circt-docs) |

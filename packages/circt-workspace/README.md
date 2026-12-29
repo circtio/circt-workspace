@@ -14,7 +14,7 @@ Each repository's README covers its standalone setup.
 | [circt-runtime](https://github.com/circtio/circt-runtime) | Rust engines, FFI, traces, plans and WebAssembly |
 | [circt-rb](https://github.com/circtio/circt-rb) | Seventeen SDK gems, including the Ruby frontend, interpreter and CLI |
 | [circt-rb-examples](https://github.com/circtio/circt-rb-examples) | Seven optional board libraries and the examples umbrella |
-| [circt-js](https://github.com/circtio/circt-js) | JavaScript `@circt/core` and `@circt/sim` packages |
+| [circt-js](https://github.com/circtio/circt-js) | JavaScript SDK with `@circt/circt` and individual `@circt/core` and `@circt/sim` packages |
 | [circt-js-examples](https://github.com/circtio/circt-js-examples) | JavaScript counter and testbench |
 | [circt-rs](https://github.com/circtio/circt-rs) | Rust frontend and compiler client |
 | [circt-rs-examples](https://github.com/circtio/circt-rs-examples) | Rust register and counter examples |
