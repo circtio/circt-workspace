@@ -1,10 +1,12 @@
 # Split the CIRCT workspace from the reorganization branch
 
-**Status** In progress, 2026-12-28
+**Status** In Progress, 2026-12-29
 
 ## Context
 
-The source is skryl/rhdl at `2a450ee8b60cf9f73b798569f3a3db2f3c2dc91f`.
+The component histories were extracted from skryl/rhdl at `2a450ee8`.
+The workspace also incorporates the packaging and CI follow-up at
+[`19e8bec5`](https://github.com/skryl/rhdl/commit/19e8bec5a94105d487d4568f20c915e0e176dbf0).
 The branch `codex/circt-reorg` stays available and PR #267 is closed
 without merging. The upstream monorepo stays at its verified MLIR
 checkpoint `circt-mlir-stable-2026-12-28`.
@@ -41,7 +43,8 @@ The initial export found only three commits at the new runtime path.
 Following the historical crate renames recovered 191 runtime commits.
 The component histories have 1,210 commits across the 14 projects. Each
 source tree at the branch tip matched its extracted files, modes and Git
-object IDs. The workspace keeps the original 1,599 commits.
+object IDs. The workspace preserves the 1,599 original commits and the subsequent
+branch changes.
 
 Standalone installation covered the 17 Ruby SDK and eight example gems.
 The JavaScript clients, browser, renderer, examples and desktop shell
@@ -62,6 +65,14 @@ the pinned Apple II reference fixed both. All 2,340 tests then passed.
 The browser build verified the 12 simulator binaries and passed all 18
 required Chromium integration checks. The independent repository
 workflows passed actionlint.
+
+The separate reorganization branch passed all 2,346 short tests and
+[all five CI jobs](https://github.com/skryl/rhdl/actions/runs/52414970912).
+The isolated package tests caught a missing Ruby 4.1 loader dependency.
+The linked guides failed under the C locale. The independent bundles now
+include tsort, and the guide checker reads UTF-8 under the C locale.
+A local export of the desktop, web and visualization repositories passed
+both type checks, 535 browser unit tests and three desktop tests.
 
 ## Acceptance criteria
 

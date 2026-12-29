@@ -1,10 +1,13 @@
 # CIRCT workspace
 
 [![Integration tests](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml)
-[Developer guides](https://github.com/circtio/circt-docs) · [Repository map](packages/circt-workspace/README.md) · [Stable web simulator](https://skryl.github.io/rhdl/)
+[Developer guides](https://github.com/circtio/circt-docs) · [Repository map](packages/circt-workspace/README.md) · [Stable web simulator](https://skryl.github.io/rhdl/) · [Game Boy](https://skryl.github.io/rhdl/?runner=gameboy)
 
 Design hardware in Ruby, JavaScript or Rust and simulate it through
-a shared MLIR interface. This repository pins the 14 component projects
+a shared MLIR interface. Import existing HDL, raise it to editable Ruby
+and recompile it for simulation, Verilog export or synthesis.
+
+This repository pins the 14 component projects
 and provides board runners, test fixtures, build tasks and integration
 tests. The Ruby interpreter also runs directly in a shell without a
 compiler or native extensions.
@@ -45,10 +48,11 @@ The output is `0 -> 1` and `1 -> 0`. For an interactive session use
 
 ## Compile and simulate
 
-CI uses Ruby 3.3. Install Bundler, a C++17 compiler, libffi development
-headers, stable Rust and Cargo. Use the workspace Gemfile to select the
-local SDK and example gems. The similarly named `rhdl` package on
-RubyGems belongs to a different project.
+CI checks the Ruby interpreter on 3.1 and 4.1 and compiles designs on 3.3.
+Install Bundler, a C++17 compiler, Make, libffi development headers, stable
+Rust and Cargo. Use the workspace Gemfile to select the
+local SDK and example gems. The `circt` gem on RubyGems is a verifier preview.
+The `rhdl` gem there belongs to a different project.
 
 ```sh
 bundle install
@@ -97,6 +101,11 @@ See [board workflows](https://github.com/circtio/circt-docs/blob/main/reference.
 and the [web simulator guide](https://github.com/circtio/circt-docs/blob/main/docs/web_simulator.md).
 
 ## Rake tasks
+
+Run `bundle exec rake packages:verify` to check the pinned project
+revisions, links between projects, standalone workflows and documentation.
+Use [isolated snapshots](packages/circt-workspace/README.md#test-an-isolated-component)
+to test one component with just its declared dependencies.
 
 Start with the tests for the component you changed. The short suite
 includes two Apple II audio tests that use Icarus Verilog and the

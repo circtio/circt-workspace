@@ -3,32 +3,17 @@
 # Run outside Bundler so package installation and require resolution exercise
 # RubyGems, including on CI hosts which use bundle config path.
 require 'fileutils'
-require 'json'
 require 'rubygems/package'
 require 'rubygems/installer'
 require 'rubygems/user_interaction'
 require 'stringio'
 require 'tmpdir'
-require 'tsort'
+require_relative 'projects'
+require_relative '../circt-rb/test/consumer'
 
 module Workspace
-  ROOT = File.expand_path('..', __dir__)
-  MAP = JSON.parse(File.read(File.join(__dir__, 'projects.json')))
-  PROJECTS = MAP.fetch('projects')
   VERSION = Gem::Version.new('0.1.0.pre.1')
   module_function
-
-  def order(graph)
-    TSort.tsort(graph.method(:each_key), ->(key, &block) { graph.fetch(key).each(&block) })
-  end
-
-  def projects
-    raise 'Unknown workspace map' unless MAP.fetch('schema') == 1
-    directories = Dir.glob('circt-*', base: ROOT).sort
-    raise "Update projects.json for #{directories}" unless directories == PROJECTS.keys.sort
-
-    order(PROJECTS.transform_values { |project| project.fetch('requires') })
-  end
 
   def specifications
     paths = projects.filter_map do |project|
@@ -92,13 +77,10 @@ module Workspace
 
   def check(native: false, matrix: false)
     sdk, examples = specifications.partition { |spec| spec.loaded_from.start_with?(File.join(ROOT, 'circt-rb/')) }
-    Dir.mktmpdir('circt-install') do |home|
-      Gem.use_paths(home, [home, *Gem.path])
-      environment = {
-        'GEM_HOME' => home, 'GEM_PATH' => Gem.path.join(File::PATH_SEPARATOR),
-        'BUNDLE_GEMFILE' => nil, 'RUBYOPT' => nil,
-        'RUBYLIB' => RbConfig::CONFIG.values_at('rubylibdir', 'archdir').join(File::PATH_SEPARATOR)
-      }
+    external = (sdk + examples).flat_map(&:runtime_dependencies).uniq.reject { |dep| dep.name.match?(/\Acirct(?:-|$)/) }
+    requests = Gem::RequestSet.new(*external)
+    requests.resolve_current # Only installed gems, including their transitive dependencies.
+    PackageConsumer.with_home(requests.specs) do |home, environment|
       Dir.mktmpdir('circt-consumer') do |dir|
         run = lambda do |test, *args|
           system(environment, RbConfig.ruby, File.join(ROOT, test), *args, chdir: dir, exception: true)

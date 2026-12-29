@@ -33,6 +33,7 @@ runs package, compiler and system checks independently.
 | Command | Coverage |
 | --- | --- |
 | `ruby packages/circt-workspace/verify.rb` | Compare local revisions and project URLs to the Git pins and repository map before installing gems |
+| `bundle exec rake packages:verify` | Also check cross-project documentation links, headings and screenshots |
 | `bundle exec rake packages:check` | Strict gem builds and isolated SDK and board installs |
 | `bundle exec rake packages:contracts` | Validate live manifests, source maps and execution plans |
 | `bundle exec rake packages:native` | Native builds, exported HDL, source-language round trips and saved models |
@@ -59,10 +60,45 @@ Use `git -C packages/circt-web status` for browser files, for example.
 Git in the parent tracks only the selected submodule commit. Legacy links
 such as `web/` are available to scripts. Keep symlinks enabled.
 
+The Ruby installation checks copy only the required third-party gems
+and compiled extensions into a temporary gem home. They ignore installed
+SDKs and boards, along with `CIRCT_WORKSPACE_ROOT`, `CIRCT_EXAMPLES_ROOT`
+and `RHDL_MINIMAL_RUNTIME` in the test programs.
+
+## Test an isolated component
+
+Run `ruby packages/circt-workspace/verify.rb` before installing gems. It
+checks the source tree, build order, platform workflows and linked sources.
+Each entry in [projects.json](projects.json) lists its direct dependencies
+under `requires`. Add a sibling here before using it in a workflow.
+The web package's `desktop` link is optional. A web-only build can run
+without the desktop shell.
+
+Use `--snapshot` to export a project's committed files and all required
+siblings to a new directory. For example, this exercises all the Ruby
+gems from their own Gemfiles with no source files from the parent workspace.
+
+```sh
+out=$(mktemp -d)
+ruby packages/circt-workspace/verify.rb --snapshot circt-rb-examples "$out/ruby"
+(cd "$out/ruby/circt-rb" && bundle install && ruby test/packages.rb)
+(cd "$out/ruby/circt-rb-examples" && bundle install && ruby ../circt-rb/test/packages.rb)
+```
+
+The export uses Git and tar. All required Git objects must already be
+available locally. It never fetches missing objects or replaces an existing
+directory. It omits Git history, local build output and uncommitted
+edits. Commit changes to dependency metadata, source links and workflow
+definitions before exporting. Dependency installation may need network
+access. To check another component, replace `circt-rb-examples` with its
+project name and follow that project's README.
+
 ## Origin
 
-The workspace descends directly from
+The component histories were initially extracted from
 [skryl/rhdl at the source revision](https://github.com/skryl/rhdl/tree/2a450ee8b60cf9f73b798569f3a3db2f3c2dc91f).
-Historical component commits have an `Original-commit` trailer pointing
+The workspace also includes the [follow-up checks](https://github.com/skryl/rhdl/tree/19e8bec5a94105d487d4568f20c915e0e176dbf0)
+for isolated exports and Ruby compatibility. Historical component
+commits have an `Original-commit` trailer pointing
 to the corresponding source revision. The [stable monorepo](https://github.com/skryl/rhdl/tree/circt-mlir-stable-2026-12-28)
 remains available separately.

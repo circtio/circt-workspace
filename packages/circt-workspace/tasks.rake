@@ -2,20 +2,18 @@
 
 namespace :packages do
   def check_packages(*args)
-    # Preserve locations of third-party dependencies installed by Bundler,
-    # without letting its monorepo path gems leak into the isolated install.
-    paths = Gem.path.dup
-    %w[fiddle syntax_tree].each do |name|
-      paths << Gem::Specification.find_by_name(name).base_dir
-    end
-    env = { 'RUBYOPT' => nil, 'BUNDLE_GEMFILE' => nil, 'GEM_PATH' => paths.uniq.join(File::PATH_SEPARATOR),
-            'RUBYLIB' => RbConfig::CONFIG.values_at('rubylibdir', 'archdir').join(File::PATH_SEPARATOR) }
+    require_relative '../circt-rb/test/consumer'
+    # Resolve dependencies in the checkout's bundle (including vendor/bundle).
+    # Only the selected dependencies reach the consumer's separate gem home.
+    paths = Gem.path | %w[fiddle syntax_tree].map { |name| Gem::Specification.find_by_name(name).base_dir }
+    env = PackageConsumer::CLEAN_ENV.merge('GEM_PATH' => paths.join(File::PATH_SEPARATOR))
     sh env, RbConfig.ruby, File.join(__dir__, 'check.rb'), *args
   end
 
-  desc 'Verify checked-out project revisions against the workspace commit'
+  desc 'Verify the project graph, Git checkouts and documentation links offline'
   task :verify do
     ruby File.join(__dir__, 'verify.rb')
+    ruby File.expand_path('../circt-docs/test/links.rb', __dir__), File.expand_path('../..', __dir__)
   end
 
   desc 'Build and load each SDK and example gem outside the source tree'

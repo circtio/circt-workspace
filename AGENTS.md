@@ -91,6 +91,10 @@ RHDL is a Ruby HDL toolkit with:
 ## Canonical Entry Points
 
 - `packages/circt-workspace/projects.json` maps the 15 project roots.
+  Keep each project's sibling dependencies and standalone workflow together.
+  Run `bundle exec rake packages:verify` after changing the graph or guides.
+  Use [isolated snapshots](packages/circt-workspace/README.md#test-an-isolated-component)
+  when checking a component outside the checkout.
 - Edit SDK and board sources in `packages/circt-rb{,-examples}/gems/`.
   Legacy directory links are for compatibility. Use canonical paths with Git.
 - `packages/circt-rb/gems/circt-cli/exe/circt` routes commands. `exe/rhdl`
@@ -205,14 +209,17 @@ Do not document or introduce non-existent tasks like `rake hdl:*`, `rake diagram
 
 ## Documentation Source of Truth
 
-- RISC-V + xv6 docs live in `docs/riscv.md` (not a separate redirect page).
-- Web architecture docs are part of `docs/web_simulator.md` under:
-  - `## Web App Architecture`
-- Keep README links aligned with those locations.
+- The guides and screenshots live in the `circt-docs` submodule.
+  Use `git -C packages/circt-docs` to inspect or stage source changes.
+  Link to its GitHub URLs from other projects. The `docs/` symlink is for local use.
+- Keep RISC-V and xv6 instructions together in `docs/riscv.md` there.
+  The web architecture section lives in `docs/web_simulator.md`.
+- Keep the quick start in the workspace README and board commands in
+  the documentation project's `reference.md`.
 
 When changing user-facing behavior:
 1. Update `README.md` (top-level usage/docs links).
-2. Update relevant document in `docs/`.
+2. Update the corresponding guide in `packages/circt-docs/docs/` and pin its published commit.
 3. Update CLI `--help` text if command semantics changed.
 
 ## Coding Guidelines for Agents
