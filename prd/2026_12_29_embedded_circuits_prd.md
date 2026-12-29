@@ -33,8 +33,8 @@ simulator. No changes to the archived monorepo, core ABI or registry releases.
   hardware vectors. **Green** Package the models and run them in workers with
   scoped controls. Exit when the reference vectors, browser interaction, focus,
   pause, failure, teardown and cross-origin checks pass.
-  The original site had no widget entry point. A clean two-repository build
-  passed 544 short checks. Five Chromium tests passed with the packaged
+  The original site had no widget entry point. A clean checkout
+  passed 547 short checks. Five Chromium tests passed with the packaged
   media, including early commands, retry, visibility and clipboard fallback.
   The worker verifies the content hashes before running the actual models.
 - [x] 3. Rebuild circt.io around the examples. **Red** Inspect the existing
@@ -43,18 +43,22 @@ simulator. No changes to the archived monorepo, core ABI or registry releases.
   deployment inputs. Exit when desktop and mobile interactions, layout and
   link checks pass against the built site.
   The old landing page only offered illustrations. The new homepage embeds
-  all seven demos. Chromium exercised probe selection, Ruby source lines,
+  all eight demos. Chromium exercised probe selection, Ruby source lines,
   waveforms, copy and paste across origins and a full simulator step.
-  The site build checked 3,305 internal link targets across 124 HTML pages.
-- [x] 4. Publish illustrated walkthroughs of CPU8, the 6502 in the Apple II,
+  The site build checked over 3,200 internal links across 125 HTML pages.
+- [x] 4. Publish illustrated walkthroughs of CPU8, the standalone MOS 6502, Apple II,
   RISC-V and Game Boy. **Red** Verify that the old static pages cannot control
   a running design from prose. **Green** Connect prose controls and readouts to
   the actual models. Exit when each article demonstrates an observable result
   with real inputs and the sources behind it are linked.
   Each article now changes a running machine from the text. Chromium passed
-  the four article interactions at a width of 320 pixels. Separate recordings
+  the five article interactions at a width of 320 pixels. Separate recordings
   matched all 44 CPU8 samples, 12 instruction boundaries and 31 paired Game
   Boy frames. The check caught deliberately altered recorded measurements.
+  The Apple II and standalone 6502 have separate CPU implementations. An
+  initial embed for the former could not show the standalone address
+  generator. The new model passed both indirect jump paths with all 256
+  high bytes and exposed the wrapped read even when the values matched.
 - [ ] 5. Publish and verify. **Red** Check for stale component references
   and missing assets. **Green** Update the workspace and Pages build,
   then test clean checkouts and the delivered user journeys. Exit when
