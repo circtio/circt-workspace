@@ -19,6 +19,7 @@ Expose measured pins, history, replay and independent test cases in the browser.
 3. Review the simulator shell and schematic with production board data. Reproduce readability, navigation and layout issues. Add a local typeface, accessible color themes and responsive control groups. Improve schematic selection, inspection and zoom behavior with targeted regression tests. Exit when both interfaces work together at phone and desktop sizes and preserve runner semantics and saved preferences.
 4. Reproduce the missing connection between circuits and traces. Resolve selected pins to actual component ports, then show the schematic and waveforms side by side. Exit when each demo can select a signal from either view, the diagram follows the time cursor and the same pairs remain readable in a narrow embed.
 5. Exercise the consuming site with the old recordings removed. Verify article controls, source links, the Ruby workflow, keyboard access, layouts and the standalone build. Exit when integration and publication checks pass.
+6. On WebKit, reproduce a cold launch that requests the simulator twice and a search box that consumes Enter. Verify a single runner initialization, keyboard-driven probe changes and the editable exercise on Chromium, Firefox and WebKit. Check that legacy HTTP links retain the selected circuit on HTTPS.
 
 ## Acceptance criteria
 
@@ -36,6 +37,7 @@ Limit histories, steps and auxiliary lifetimes to bound mobile memory. Keep dige
 - [x] Schematic navigation and signal inspection
 - [x] Linked schematic and waveform, probe search and shareable selections
 - [x] Consumer verification and release pins
+- [x] Cold starts, keyboard search and secure simulator links
 
 ## Verification notes
 
@@ -44,3 +46,5 @@ The original embeds lacked a time cursor shared with a circuit drawing. Widget t
 The layout checks cover 320-pixel frames, phone controls, keyboard selection and opening a probe dialog in a partially visible article. Standalone checks omit cartridge data and run the teaching programs. The media build also verifies paired handheld runs, clocked programs, the Ruby editor, both simulator themes and an xv6 shell.
 
 Chromium selected all 164 probe IDs and matched each drawing and timing lane to the hardware trace. The site checks exercised 20 articles, 27 guide labs and 426 accessibility scans. The component pins in this checkout reproduce the verified build.
+
+WebKit initially reloaded twice on a new installation and consumed Enter in the native signal list. Waiting for the isolation worker removed the extra reload. A key release now completes searches when no native submit occurs. Chromium, WebKit and Firefox verified the probe, clock transition, documentation expansion and editable Ruby regression. HTTP link tests retained the working URL on HTTPS.
