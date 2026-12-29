@@ -3,14 +3,18 @@
 [![Integration tests](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml)
 [circt.io](https://circt.io/) · [Interactive articles](https://circt.io/blog/) · [Web simulator](https://circt.io/simulator/) · [Developer guides](https://github.com/circtio/circt-docs) · [Repository map](packages/circt-workspace/README.md)
 
-Design hardware in Ruby, JavaScript or Rust and simulate it through
-a shared MLIR interface. Import existing HDL, raise it to editable Ruby
-and recompile it for simulation, Verilog export or synthesis.
+Design hardware in Ruby, test it with known inputs and follow a signal from
+source to simulation. Swappable front ends share the MLIR compiler pipeline.
+The [guides](https://circt.io/docs/) and labs start with Ruby. You can also
+import existing HDL, raise it to editable Ruby and recompile for simulation,
+Verilog export or synthesis.
 
-Try it in a browser. [Probe a logic gate](https://circt.io/#gates),
-[follow a 6502 memory read](https://circt.io/blog/mos-6502/) or
-[play Prince of Persia on the handwritten Game Boy](https://circt.io/simulator/?runner=gameboy).
-You can also [embed a working circuit](https://circt.io/#embed) in your own page.
+Start with [one bit](https://circt.io/blog/series/foundations/), build a
+[CPU8](https://circt.io/blog/series/cpu8/) or boot
+[xv6 on RISC-V](https://circt.io/blog/series/risc-v/).
+Each chapter pairs a downloadable Ruby lab with a running model. Use the
+[embed builder](https://circt.io/#embed) to place a circuit, preset program
+or signal inspector on your own page.
 
 This repository pins the 14 component projects
 and provides board runners, test fixtures, build tasks and integration
