@@ -40,8 +40,11 @@ before the umbrella when publishing to npm.
 
 ## Verification
 
-- Node.js 20, 22 and 24 each passed 10 SDK tests, three counter tests,
-  two shared waveform tests and a standalone TypeScript 5.9.3 check.
+- Node.js 20, 22 and 24 with npm 10, 11 and 12 respectively each passed
+  10 SDK tests, three counter tests, two shared waveform tests and a
+  standalone TypeScript 5.9.3 check. The npm 12 run initially failed
+  because its pack report uses package names as keys. Reading the
+  report values accepts both the array and the keyed format.
 - An offline npm installation from the archives resolved a single copy of
   each package. The eight-bit adder returned 42 and wrapped 254 + 2 to 0.
 - Clean public checkouts on Node.js 22 reproduced the SDK and example
