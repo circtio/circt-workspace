@@ -14,7 +14,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Verilog import uses `circt-verilog`. Export uses `firtool` by default. A failed batch export now exits with an error.
 - The checked-in web simulator binaries are paired with regenerated designs. CI verifies the pairings and runs the binaries before deployment.
 
-These changes target the next major release. The current gem version remains unchanged until release.
+The workspace retains its local `rhdl` development descriptor. The
+public SDK uses the `circt` package name.
+
+### RubyGems prerelease 0.1.0.pre.1
+
+- [`circt`](https://rubygems.org/gems/circt/versions/0.1.0.pre.1) adds the Ruby
+  frontend, compiler, simulation adapters and CLI to the earlier verifier.
+  Install the 17 matching SDK gems with `gem install circt --pre`.
+- [`circt-examples`](https://rubygems.org/gems/circt-examples/versions/0.1.0.pre.1)
+  groups seven optional hardware libraries. Install them with
+  `gem install circt-examples --pre`. The workspace supplies the complete
+  board runners and reference checkouts.
 
 ### Project layout
 

@@ -21,9 +21,25 @@ and provides board runners, test fixtures, build tasks and integration
 tests. The Ruby interpreter also runs directly in a shell without a
 compiler or native extensions.
 
+## Install from RubyGems
+
+Use Ruby 3.1 or newer. The [`circt` prerelease](https://rubygems.org/gems/circt/versions/0.1.0.pre.1)
+installs the 17 SDK gems together. The `fiddle` extension may need a C
+compiler, Make and libffi development headers.
+
+```sh
+gem install circt --pre
+ruby -rcirct -e 'puts CIRCT::VERSION'
+circt --help
+```
+
+The version should be `0.1.0.pre.1`. Add the [seven board libraries](https://rubygems.org/gems/circt-examples/versions/0.1.0.pre.1)
+with `gem install circt-examples --pre`. See the [Ruby installation guide](https://github.com/circtio/circt-docs/blob/main/docs/circt.md#install-the-ruby-sdk)
+for a Gemfile, the interpreter-only install and a circuit to try.
+
 ## Quick start
 
-Use Git with symlinks enabled. Start with the component repositories.
+For a source checkout, use Git with symlinks enabled. Start with the component repositories.
 The larger third-party hardware and operating system checkouts are optional.
 
 ```sh
@@ -60,8 +76,8 @@ The output is `0 -> 1` and `1 -> 0`. For an interactive session use
 CI checks the Ruby interpreter on 3.1 and 4.1 and compiles designs on 3.3.
 Install Bundler, a C++17 compiler, Make, libffi development headers, stable
 Rust and Cargo. Use the workspace Gemfile to select the
-local SDK and example gems. The `circt` gem on RubyGems is a verifier preview.
-The `rhdl` gem there belongs to a different project.
+local SDK and example gems for development. A workspace checkout
+uses the pinned source versions even if the gems are already installed.
 
 ```sh
 bundle install
