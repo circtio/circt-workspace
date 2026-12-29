@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented. Release verification in progress.
+Completed · 2026-12-29
 
 ## Context
 
@@ -32,7 +32,7 @@ Bound clock budgets and history, use independent simulation workers, validate in
 - [x] Program fixtures, validation, simulation and probes
 - [x] Live checkpoint controls and embed tests
 - [x] Books, navigation, diagrams, downloads and source checks
-- [ ] Regression testing, accessibility, release pins and deployed verification
+- [x] Regression testing, accessibility, release pins and deployed verification
 
 ## Verification record
 
@@ -40,4 +40,8 @@ Bound clock budgets and history, use independent simulation workers, validate in
 - The checkpoint tests first rejected the new presets. The six adapters now boot the fixed program images and reproduce each named observation after edits, reverse seeks and restores. A 6502 breakpoint and the CPU8 renderer preview stop independently of the halt pin.
 - The workspace model generator verified all six program images, 12 diagrams and the source ranges and widths of their probes. The visualizer passed 29 tests. The web package passed 653 component checks in the workspace, 649 in a standalone checkout and three media-free browser tests. The four additional cases use the workspace's optional media.
 - Embedded browser checks exercise restore, input editing, isolated verification, breakpoint navigation, clock and probe sharing, and the live versus historical readings. The documentation repository verified 663 links.
-- Publish the pinned components together. Run the consumer's book, download, navigation, accessibility and link checks against the Pages artifact, then verify the release on the public domain.
+- The [workspace release](https://github.com/circtio/circt-workspace/actions/runs/52590786330) passed all five jobs. The four parallel RSpec groups ran 6,293 examples with no failures. The complete web suite passed 722 tests with media. The one test for a build without media passed separately.
+- The [first Pages deployment of the books](https://github.com/circtio/circt-io/actions/runs/52593828094) used workspace revision `fcc5cae4d897b45e80167066f2da0fb066c3555c`. It checked 7,636 internal links, 110 GitHub paths, all chapter URLs and 534 accessibility scans. The same 56 labs passed from a checkout and from the published Ruby gems. Each deliberate fault triggered the expected failure.
+- Chromium, Firefox and WebKit opened every chapter at desktop and phone widths. Replaying each exported iframe reproduced the edited inputs, execution point, probe selection and readings. A delayed command test exposed a race when a restore and an edit shared clock 23. Waiting for a new worker sample and checking each input passed 16 delayed replays.
+- On [circt.io](https://circt.io/blog/), 214 pages and files matched the release checks. All 56 standalone experiments showed the intended probes at the named execution points. A separate origin verified the same checkpoints, trace history, reverse steps and restores. The five board links launched the expected full simulators. All 38 timing table controls worked at phone width.
+- The CPU8 renderer reached its first character at clock 1,054. The Game Boy check compared 31 pairs of frames. The RISC-V browser runner booted xv6 and returned a line containing only `rhdl_io_ok` and a new shell prompt after the echo command. The chapter keeps that full-system run separate from the short interrupt trace.
