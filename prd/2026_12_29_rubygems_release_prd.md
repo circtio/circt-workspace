@@ -61,6 +61,15 @@ SHA-256 digests and downloaded bytes matched the release checks.
   Standalone `circt-dsl` and `circt-cpu8` installs ran without external
   tools. The public inverter, CPU and assembler examples returned the
   documented values.
+- Clean installations on Ruby 3.1.2, 3.3.9 and 4.1.0 resolved all 25 CIRCT
+  gems. Debian's minimal Ruby 3.1 installed the DSL by itself. Building
+  `fiddle` for the full SDK failed until the matching Ruby development
+  headers were available. The installation guides now list `ruby-dev`.
+- The workspace check caught stale widget links after the SDK and example
+  commits changed. Regenerating the source references updated 101 URLs.
+  The model files and the displayed circuit code stayed identical.
+  Run `bundle exec ruby web/tools/compile_widgets.rb --check` after
+  `bundle exec rake web:check` when changing either pin.
 - The initial unversioned SDK install briefly resolved the older preview
   during registry propagation. A new gem home resolved the full release
   once the index updated. Upgrading the verifier from `0.0.1.pre.1` preserved

@@ -24,8 +24,9 @@ compiler or native extensions.
 ## Install from RubyGems
 
 Use Ruby 3.1 or newer. The [`circt` prerelease](https://rubygems.org/gems/circt/versions/0.1.0.pre.1)
-installs the 17 SDK gems together. The `fiddle` extension may need a C
-compiler, Make and libffi development headers.
+installs the 17 SDK gems together. Building `fiddle` requires a C compiler,
+Make and the development headers for Ruby and libffi. For the system Ruby
+on Debian or Ubuntu, install `build-essential`, `ruby-dev` and `libffi-dev`.
 
 ```sh
 gem install circt --pre
@@ -74,8 +75,8 @@ The output is `0 -> 1` and `1 -> 0`. For an interactive session use
 ## Compile and simulate
 
 CI checks the Ruby interpreter on 3.1 and 4.1 and compiles designs on 3.3.
-Install Bundler, a C++17 compiler, Make, libffi development headers, stable
-Rust and Cargo. Use the workspace Gemfile to select the
+Install Bundler, a C++17 compiler, Make, the Ruby and libffi development
+headers, stable Rust and Cargo. Use the workspace Gemfile to select the
 local SDK and example gems for development. A workspace checkout
 uses the pinned source versions even if the gems are already installed.
 
