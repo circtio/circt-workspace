@@ -2,7 +2,7 @@
 
 ## Status
 
-In Progress
+Completed on 2026-12-29.
 
 ## Context
 
@@ -19,14 +19,14 @@ Other language SDKs and the website have separate release schedules.
 
 ## Phases and exit criteria
 
-- [ ] **1. Publish.** Reproduce a missing public release. Check each archive
+- [x] **1. Publish.** Reproduce a missing public release. Check each archive
   against the pinned sources, publish dependencies first, and require all
   25 registry checksums to match the built gems.
-- [ ] **2. Install.** Start outside the checkout with an empty gem home.
+- [x] **2. Install.** Start outside the checkout with an empty gem home.
   Check that no CIRCT libraries are available. Install the umbrellas from
   RubyGems and exercise the SDK, boards, compiler and simulation from
   installed files. Verify the dependency versions and files.
-- [ ] **3. Document.** Locate the obsolete checkout-only instructions.
+- [x] **3. Document.** Locate the obsolete checkout-only instructions.
   Replace them with tested installation and setup examples while retaining
   contributor instructions. Check the links and workspace pins.
 
@@ -42,6 +42,29 @@ ran the inverter, and the educational CPU loaded 5. The full SDK ran
 the documented half adder and a clocked register with the native and
 gate interpreters. Import, Ruby raising, re-elaboration and native
 simulation passed with the installed gems.
+
+## Public release verification
+
+RubyGems published the [SDK](https://rubygems.org/gems/circt/versions/0.1.0.pre.1)
+and [examples](https://rubygems.org/gems/circt-examples/versions/0.1.0.pre.1)
+with all 23 supporting gems. The registry metadata, version pins, owner,
+SHA-256 digests and downloaded bytes matched the release checks.
+
+- In a clean gem home, `gem install circt --pre` installed the 17 SDK
+  gems. Each entry point loaded in a fresh process. The CLI, half adder,
+  register, gate simulation, saved counters and full import through Ruby
+  raising to native simulation passed on the public install.
+- Adding `circt-examples` installed eight more CIRCT gems. A separate
+  empty gem home with only `gem install circt-examples --pre` also resolved
+  all 25 CIRCT gems. All 513 installed files matched the archives.
+- The documented Gemfile resolved from RubyGems in a third project.
+  Standalone `circt-dsl` and `circt-cpu8` installs ran without external
+  tools. The public inverter, CPU and assembler examples returned the
+  documented values.
+- The initial unversioned SDK install briefly resolved the older preview
+  during registry propagation. A new gem home resolved the full release
+  once the index updated. Upgrading the verifier from `0.0.1.pre.1` preserved
+  the identity design's MLIR bytecode and fingerprint.
 
 ## Acceptance criteria
 
