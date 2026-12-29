@@ -290,7 +290,8 @@ jobs:
       - name: Verify checked-in simulators against fresh designs and the production bundle
         run: |
           bundle exec rake hygiene:check web:check
-          (cd packages/circt-web && bun run verify:bundle)
+          bundle exec ruby web/tools/compile_widgets.rb --check
+          (cd packages/circt-web && bun run verify:bundle && bun run build:widgets --roms ../../examples/gameboy/software/roms)
           cd packages/circt-web
           presets=(app/components/runner/config/generated_presets.{mjs,ts})
           git ls-files --error-unmatch -- "${presets[@]}" > /dev/null
@@ -301,6 +302,7 @@ jobs:
         env:
           RHDL_REQUIRE_CHROMIUM: "1"
           RHDL_TEST_DIST_ONLY: "1"
+          RHDL_TEST_WIDGETS: "1"
         run: |
           bunx playwright install --with-deps chromium --only-shell
           bun test \
@@ -311,7 +313,8 @@ jobs:
             test/integration/gameboy_runner.test.ts \
             test/integration/renderer_visibility.test.ts \
             test/integration/schematic_zoom_pan.test.ts \
-            test/integration/schematic_webgl_wires.test.ts
+            test/integration/schematic_webgl_wires.test.ts \
+            test/integration/widgets.test.ts
 
       - name: Fetch the Apple II diagnostic ROM for the MOS6502 netlist test
         run: |

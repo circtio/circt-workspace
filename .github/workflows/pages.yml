@@ -45,7 +45,8 @@ jobs:
       - name: Verify checked-in simulators and package the production site
         run: |
           bundle exec rake web:check
-          (cd packages/circt-web && bun run verify:bundle)
+          bundle exec ruby web/tools/compile_widgets.rb --check
+          (cd packages/circt-web && bun run verify:bundle && bun run build:widgets --roms ../../examples/gameboy/software/roms)
 
       - name: Assemble Pages artifact
         run: |
