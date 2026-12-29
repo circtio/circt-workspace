@@ -1,25 +1,16 @@
 # CIRCT workspace
 
 [![Integration tests](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml)
-[circt.io](https://circt.io/) · [Interactive articles](https://circt.io/blog/) · [Web simulator](https://circt.io/simulator/) · [Developer guides](https://github.com/circtio/circt-docs) · [Repository map](packages/circt-workspace/README.md)
+[circt.io](https://circt.io/) · [Blog](https://circt.io/blog/) · [Web simulator](https://circt.io/simulator/) · [Developer guides](https://github.com/circtio/circt-docs) · [Repository map](packages/circt-workspace/README.md)
 
-Design hardware in Ruby, test it with known inputs and follow a signal from
-source to simulation. Swappable front ends share the MLIR compiler pipeline.
-The [guides](https://circt.io/docs/) and labs start with Ruby. You can also
-import existing HDL, raise it to editable Ruby and recompile for simulation,
-Verilog export or synthesis.
+CIRCT provides a Ruby hardware DSL, simulation backends and a compiler for
+Verilog export and synthesis. Frontends feed a common MLIR pipeline.
+Ruby is the first language frontend in the [developer guides](https://circt.io/docs/).
+You can also import existing HDL and regenerate editable Ruby.
 
-Start with [one bit](https://circt.io/blog/series/foundations/), build a
-[CPU8](https://circt.io/blog/series/cpu8/) or boot
-[xv6 on RISC-V](https://circt.io/blog/series/risc-v/).
-Each chapter pairs a downloadable Ruby lab with a running model. Use the
-[embed builder](https://circt.io/#embed) to place a circuit, preset program
-or signal inspector on your own page.
-
-This repository pins the 14 component projects
-and provides board runners, test fixtures, build tasks and integration
-tests. The Ruby interpreter also runs directly in a shell without a
-compiler or native extensions.
+This workspace pins 14 component projects and includes board runners,
+test fixtures, build tasks and integration tests. The Ruby interpreter
+runs directly from the checkout without a compiler or native extensions.
 
 ## Install from RubyGems
 
@@ -40,7 +31,7 @@ for a Gemfile, the interpreter-only install and a circuit to try.
 
 ## Quick start
 
-For a source checkout, use Git with symlinks enabled. Start with the component repositories.
+For a source checkout, use Git with symlinks enabled. Initialize the component repositories.
 The larger third-party hardware and operating system checkouts are optional.
 
 ```sh
@@ -50,7 +41,7 @@ git submodule update --init --recursive -- packages
 ruby packages/circt-workspace/verify.rb
 ```
 
-Try the Ruby frontend with just Ruby 3.1 or newer.
+Run a one-bit inverter with Ruby 3.1 or later.
 
 ```sh
 RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib -rcirct/dsl <<'RUBY'
@@ -71,6 +62,44 @@ RUBY
 
 The output is `0 -> 1` and `1 -> 0`. For an interactive session use
 `RHDL_MINIMAL_RUNTIME=1 irb -Ilib -rcirct/dsl`.
+
+The [coding agent guide](https://circt.io/docs/tools/coding-agents)
+uses the same interpreter to reproduce a failing half-adder test. Restrict
+the change to the Ruby component, review the diff and rerun all four input
+pairs against the original test. For a clocked design, record reset, inputs
+and the first divergent cycle for [regression testing](https://circt.io/docs/tools/verification).
+
+## Browser simulation and verification
+
+Select a board in the [web simulator](https://circt.io/simulator/) and
+choose **Load**. **Settings** controls the backend, clock, trace capture
+and **Dark** or **Light** theme. Navigate the tab bar with the arrow keys.
+Use **Waveforms** for watches and breakpoints, or **Schematic** to find
+a signal and inspect its live value. The [simulator guide](https://circt.io/docs/simulation/browser-simulation)
+covers keyboard controls, hierarchy navigation and VCD export.
+To try the verification tools, open the [half-adder exercise](https://circt.io/simulator/?example=half-adder)
+and run the four input pairs before and after editing the Ruby implementation.
+
+The [blog](https://circt.io/blog/) pairs local Ruby tests with compiled
+models for [logic gates](https://circt.io/blog/series/foundations/),
+[CPU8](https://circt.io/blog/series/cpu8/) and
+[RISC-V](https://circt.io/blog/series/risc-v/), among other designs.
+In the [CPU8 program](https://circt.io/blog/cpu8/), select the
+`mem_write_en` wire in **Schematic**. The corresponding **Waveforms** lane
+shows when the processor drives the write enable. Select a sample to read
+the schematic at that clock. **Probes** filters the available signals by
+name or module. **Trace** shows the write to `0x0F` at clock 18.
+Opening **Tests** automatically
+checks both a nonzero and a zero store. **Run tests** repeats the suite
+in an isolated worker. **CSV** exports the trace or the test results.
+
+The [embed builder](https://circt.io/#embed) generates HTML for a model
+and its initial inputs. In Inspect view, `probes` sets the signal order
+and `probe` selects the highlighted wire and waveform.
+The [host API](https://circt.io/docs/tools/embedding#host-controls-and-events)
+supports `runUntil(signal, expected)` and `requestTrace()` in
+`view="inspect"`, `runTests()` for isolated regression checks and
+`compareFrames()` for paired Game Boy input replays.
 
 ## Compile and simulate
 
