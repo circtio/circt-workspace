@@ -21,7 +21,7 @@ Each repository's README covers its standalone setup.
 | [circt-visualizer](https://github.com/circtio/circt-visualizer) | Shared schematic rendering library |
 | [circt-web](https://github.com/circtio/circt-web) | Browser UI, simulation workers and checked-in WebAssembly |
 | [circt-desktop](https://github.com/circtio/circt-desktop) | Electrobun shell and verified web bundle consumer |
-| [circt-docs](https://github.com/circtio/circt-docs) | Developer guide and runnable plugin example |
+| [circt-docs](https://github.com/circtio/circt-docs) | Public guides, technical reference, contributor procedures and Ruby emitter example |
 | [circt-workspace](https://github.com/circtio/circt-workspace) | Pinned projects, board runners, shared fixtures, integration tests and CI |
 
 ## Select a check

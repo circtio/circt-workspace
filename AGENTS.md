@@ -142,7 +142,7 @@ Notes:
 
 Use `bundle exec rake -T` to inspect full task list.
 
-Choose the [smallest relevant test level](https://github.com/circtio/circt-docs/blob/main/docs/circt.md#test-levels).
+Choose the [smallest relevant test level](https://github.com/circtio/circt-docs/blob/main/docs/contributing/verification.md#test-levels).
 Use a file or example first. Stop when the change is covered. Each larger
 level includes the smaller ones, so avoid running all three in order.
 
@@ -156,7 +156,7 @@ level includes the smaller ones, so avoid running all three in order.
   The older `spec[scope]` and `pspec[scope]` commands run all regular files in that scope, including expensive setup.
 - In `web/` use `bun test <file>`, then `bun run test:short` for units,
   `bun run test:med` for normal browser checks or `bun run test:full` for the complete suite.
-  See [browser prerequisites](https://github.com/circtio/circt-docs/blob/main/docs/web_simulator.md#run-tests).
+  See [browser prerequisites](https://github.com/circtio/circt-docs/blob/main/docs/contributing/tools-web.md#browser-tests).
 
 Spec benchmarks:
 - `bundle exec rake spec:bench[all,20]`
@@ -209,17 +209,22 @@ Do not document or introduce non-existent tasks like `rake hdl:*`, `rake diagram
 
 ## Documentation Source of Truth
 
-- The guides and screenshots live in the `circt-docs` submodule.
-  Use `git -C packages/circt-docs` to inspect or stage source changes.
-  Link to its GitHub URLs from other projects. The `docs/` symlink is for local use.
-- Keep RISC-V and xv6 instructions together in `docs/riscv.md` there.
-  The web architecture section lives in `docs/web_simulator.md`.
-- Keep the quick start in the workspace README and board commands in
-  the documentation project's `reference.md`.
+- Author all public guides and technical reference pages under
+  `packages/circt-docs/docs/public/`. Use explicit relative `.md` links.
+  The website renders this tree under `/docs/` from the workspace pin.
+- Keep board details in `docs/public/reference/`, including `risc-v.md` for
+  xv6 and `web-simulator.md` for browser architecture. Keep contributor
+  procedures, build instructions for maintainers and language previews
+  in `docs/contributing/`. The old flat manual paths are link indexes.
+- Use `git -C packages/circt-docs` to inspect or stage source changes.
+  Link to the published guides or the component's GitHub URL from other
+  projects. The `docs/` symlink in this workspace is for local use.
+- Check `ruby packages/circt-docs/test/links.rb .` before promoting a pin.
+  Follow the [publishing procedure](https://github.com/circtio/circt-docs/blob/main/docs/contributing/index.md#publishing-the-guides).
 
 When changing user-facing behavior:
 1. Update `README.md` (top-level usage/docs links).
-2. Update the corresponding guide in `packages/circt-docs/docs/` and pin its published commit.
+2. Update the corresponding guide in `packages/circt-docs/docs/public/` and pin its published commit.
 3. Update CLI `--help` text if command semantics changed.
 
 ## Coding Guidelines for Agents

@@ -1,7 +1,7 @@
 # CIRCT workspace
 
 [![Integration tests](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml)
-[circt.io](https://circt.io/) · [Blog](https://circt.io/blog/) · [Web simulator](https://circt.io/simulator/) · [Developer guides](https://github.com/circtio/circt-docs) · [Repository map](packages/circt-workspace/README.md)
+[circt.io](https://circt.io/) · [Blog](https://circt.io/blog/) · [Web simulator](https://circt.io/simulator/) · [Documentation](https://circt.io/docs/) · [Technical reference](https://circt.io/docs/reference/) · [Repository map](packages/circt-workspace/README.md)
 
 CIRCT provides a Ruby hardware DSL, simulation backends and a compiler for
 Verilog export and synthesis. Frontends feed a common MLIR pipeline.
@@ -26,7 +26,7 @@ circt --help
 ```
 
 The version should be `0.1.0.pre.1`. Add the [seven board libraries](https://rubygems.org/gems/circt-examples/versions/0.1.0.pre.1)
-with `gem install circt-examples --pre`. See the [Ruby installation guide](https://github.com/circtio/circt-docs/blob/main/docs/circt.md#install-the-ruby-sdk)
+with `gem install circt-examples --pre`. See the [Ruby installation guide](https://circt.io/docs/installation/ruby-sdk#install-from-rubygems)
 for a Gemfile, the interpreter-only install and a circuit to try.
 
 ## Quick start
@@ -63,11 +63,10 @@ RUBY
 The output is `0 -> 1` and `1 -> 0`. For an interactive session use
 `RHDL_MINIMAL_RUNTIME=1 irb -Ilib -rcirct/dsl`.
 
-The [coding agent guide](https://circt.io/docs/tools/coding-agents)
-uses the same interpreter to reproduce a failing half-adder test. Restrict
-the change to the Ruby component, review the diff and rerun all four input
-pairs against the original test. For a clocked design, record reset, inputs
-and the first divergent cycle for [regression testing](https://circt.io/docs/tools/verification).
+For work with a coding agent, give it the [agent instructions](https://circt.io/docs/tools/coding-agents),
+the relevant Ruby source and the expected pin values. The
+[verification guide](https://circt.io/docs/tools/verification) describes how to
+capture a failing input sequence and check the repair.
 
 ## Browser simulation and verification
 
@@ -156,8 +155,8 @@ git submodule update --init --recursive -- \
 ```
 
 The Linux source tree is only needed to rebuild the Linux kernel.
-See [board workflows](https://github.com/circtio/circt-docs/blob/main/reference.md#examples)
-and the [web simulator guide](https://github.com/circtio/circt-docs/blob/main/docs/web_simulator.md).
+See [board workflows](https://circt.io/docs/reference/#processors-and-systems)
+and the [web simulator guide](https://circt.io/docs/reference/web-simulator).
 
 ## Rake tasks
 
@@ -168,7 +167,7 @@ to test one component with just its declared dependencies.
 
 Start with the tests for the component you changed. The short suite
 includes two Apple II audio tests that use Icarus Verilog and the
-reference RTL. After installing the [test dependencies](https://github.com/circtio/circt-docs/blob/main/docs/circt.md#verify-the-transition)
+reference RTL. After installing the [test dependencies](https://github.com/circtio/circt-docs/blob/main/docs/contributing/verification.md#dependencies)
 and building the native simulators, run
 
 ```sh
@@ -184,7 +183,7 @@ tests.
 The optional `bundle exec rake packages:matrix` builds the local SDK
 archives and compares three frontends on five backends. The
 [workspace guide](packages/circt-workspace/README.md) lists prerequisites
-and explains how to update a pin. The [command reference](https://github.com/circtio/circt-docs/blob/main/reference.md#rake-tasks)
+and explains how to update a pin. The [command reference](https://github.com/circtio/circt-docs/blob/main/docs/contributing/verification.md#rake-tasks)
 includes coverage, benchmarks and build tasks.
 
 ## Updating a checkout
