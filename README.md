@@ -80,21 +80,25 @@ covers keyboard controls, hierarchy navigation and VCD export.
 To try the verification tools, open the [half-adder exercise](https://circt.io/simulator/?example=half-adder)
 and run the four input pairs before and after editing the Ruby implementation.
 
-The [blog](https://circt.io/blog/) pairs local Ruby tests with compiled
-models for [logic gates](https://circt.io/blog/series/foundations/),
-[CPU8](https://circt.io/blog/series/cpu8/) and
-[RISC-V](https://circt.io/blog/series/risc-v/), among other designs.
-In the [CPU8 program](https://circt.io/blog/cpu8/), select the
-`mem_write_en` wire in **Schematic**. The corresponding **Waveforms** lane
-shows when the processor drives the write enable. Select a sample to read
-the schematic at that clock. **Probes** filters the available signals by
-name or module. **Trace** shows the write to `0x0F` at clock 18.
-Opening **Tests** automatically
-checks both a nonzero and a zero store. **Run tests** repeats the suite
-in an isolated worker. **CSV** exports the trace or the test results.
+The [engineering books](https://circt.io/blog/) pair local Ruby tests with
+compiled models. Start with the [program counter](https://circt.io/blog/series/foundations/)
+or follow a program through the [CPU8](https://circt.io/blog/series/cpu8/),
+[MOS 6502](https://circt.io/blog/series/mos-6502/),
+[Apple II](https://circt.io/blog/series/apple-ii/),
+[Game Boy](https://circt.io/blog/series/game-boy/) or
+[RISC-V](https://circt.io/blog/series/risc-v/) implementation.
+
+In the [CPU8 checksum](https://circt.io/blog/cpu8/), the CPU writes zero to
+`$0D` at clock 32. Select `mem_write_en` in **Schematic** to inspect the
+write strobe alongside the address and data. Change the data byte to
+`0x05`. The write still occurs but the result is now eight. Expand
+**Assertions** to compare the values. **Restore** replays the opening
+inputs. **Tests** runs the regression suite in isolation. **CSV** exports
+the trace or test results.
 
 The [embed builder](https://circt.io/#embed) generates HTML for a model
-and its initial inputs. In Inspect view, `probes` sets the signal order
+and its initial inputs. Program embeds can also specify a named
+`checkpoint` or an exact `tick`. In Inspect view, `probes` sets the signal order
 and `probe` selects the highlighted wire and waveform.
 The [host API](https://circt.io/docs/tools/embedding#host-controls-and-events)
 supports `runUntil(signal, expected)` and `requestTrace()` in
