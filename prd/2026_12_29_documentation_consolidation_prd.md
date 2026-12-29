@@ -54,9 +54,11 @@ commit restores its matching workspace and docs if a rollback is needed.
 
 - [x] Record the site and manual baselines. Shared public sources and standalone redirects were absent.
 - [x] Consolidate guides, examples and technical references. Validate the coverage map.
-- [ ] Verify clean and preview builds, Ruby checks, links, search, simulations and accessibility.
+- [x] Verify clean and preview builds, Ruby checks, links, search, simulations and accessibility.
 - [x] Publish the component and update this workspace pin.
-- [ ] Publish the site and check the live documentation and old addresses.
+- [x] Publish the site and check the live documentation and old addresses.
+- [x] Verify interactive Linux shell output on both cores.
+- [ ] Release the corrected verification guidance and check its source link.
 
 ## Verification record
 
@@ -64,9 +66,10 @@ commit restores its matching workspace and docs if a rollback is needed.
   and no public directory in the docs component. The new
   [documentation map](https://github.com/circtio/circt-docs/blob/main/docs/contributing/coverage.md)
   records the 19 manual paths and the root reference, all 55 guide paths
-  and 19 redirects. GitHub-flavored Markdown parsing verified all 737
-  previous heading IDs. The offline checker verified 2,234 links in
-  the component, workspace and website checkouts.
+  and 19 redirects. Comparing GitHub's rendered HTML for both revisions
+  confirmed all 737 previous section IDs. All 1,476 relative links in
+  the 105 files resolved. The offline checker verified 2,234 links
+  across the component, workspace and website checkouts.
 - All 60 original guide examples and all 19 standalone examples retain
   their exact Ruby source and runtime requirements. The independent
   frontend example checked 16 vectors on each of five session adapters.
@@ -78,16 +81,55 @@ commit restores its matching workspace and docs if a rollback is needed.
   copied code. After fixing the copy handler, the clipboard matched
   all 19 original files at both widths. All 12 migrated embeds ran.
   A first search during index creation returned incomplete results in
-  WebKit. The corrected search waits for indexing and passes in WebKit,
-  Firefox and Chromium.
+  WebKit. After making search wait for indexing, all 73 documentation
+  pages appeared by title in WebKit, Firefox and Chromium.
 - [Documentation checks](https://github.com/circtio/circt-docs/actions/runs/52628510686)
   passed on `5064385`. All 135 public Ruby examples and the archived
-  introduction ran with the full native setup. All 56 chapter downloads
-  passed against the installed gems. The compiled RV32 core booted the
-  bundled xv6 guest, executed `echo 42` and returned to the prompt.
+  introduction ran with the full native setup. The compiled RV32 core
+  booted the bundled xv6 guest, executed `echo 42` and returned to the
+  prompt.
 - The Apple II throughput benchmark starts different adapters at different
   points in reset. Supplying the same reset sequence to all three produced
   matching PCs at all 140,304 master tick observations in a separate replay.
 - The initial workspace hygiene check found a retired export method in
   the migration table. Describing the operation by purpose and retaining
   the link to the historical names in the changelog resolved it.
+- The CPU8 guide used to stack the instruments at 1,360 pixels. The
+  desktop grid now keeps the schematic to the left of the waveform
+  at 1,280 pixels. At clock 15 the ALU produces 8 while ACC holds 3.
+  ACC takes 8 at clock 16. The store drives 8 at address 15 on clock 18.
+  The site test checks those values by selecting the actual probe
+  and moving through the captured samples.
+- The clean build checked 7,882 internal links and 304 GitHub paths.
+  The 73 documentation pages contain 38 interactive examples. All
+  57 documented component interfaces matched the SDK, and the embed guide
+  covered all 12 widget definitions. All 56 chapter downloads passed
+  against the installed gems and again with Verilog export enabled.
+  All 568 automated accessibility scans passed, including the two
+  documentation themes and keyboard scrolling in wide code examples.
+- The [workspace suite](https://github.com/circtio/circt-workspace/actions/runs/52628569209)
+  passed all five jobs at `9bbe2aac`, which pins `circt-docs` at
+  `5064385`. A separate run passed 33 RISC-V privilege and device
+  checks.
+- [GitHub Pages](https://github.com/circtio/circt-io/actions/runs/52631000078)
+  published `94930d8`. All 73 live [documentation](https://circt.io/docs/)
+  pages matched the build, including the [technical reference](https://circt.io/docs/reference/)
+  and 191 existing website section IDs. All 19 old addresses redirected
+  without JavaScript. With JavaScript enabled the browser copied the
+  original Ruby source and ran the 12 migrated embeds at phone and
+  desktop widths. This included the [counter example](https://circt.io/examples/counter.html).
+- The Linux reference led to a false positive in the boot regression.
+  The shell matcher stripped the space from `# ` and matched `#2`
+  in the kernel version before init. The recorded pipeline run ended
+  after the init message. A fixture replay reproduced the early return.
+  The revised check searches after init, sends `echo 42` and requires
+  the result on a separate line and another prompt. Replays with a
+  prompt in the same batch and a later batch passed. An echo without a
+  command result failed as expected. No hardware or guest code changed.
+- Both the single-cycle and pipelined RV32 models booted the bundled
+  Linux image and produced `/ # echo 42`, `42` and a fresh `/ #` prompt
+  on separate lines. Run the two checks with
+  `RSPEC_QUIET_OUTPUT=0 bundle exec rspec --tag slow spec/examples/riscv/linux_boot_milestones_spec.rb`.
+  The [updated reference](https://github.com/circtio/circt-docs/blob/c783f2f9a90e05cd998cb2ba6963bba3ecaae808/docs/public/reference/risc-v.md#linux-handoff)
+  describes this protocol. Its [documentation checks](https://github.com/circtio/circt-docs/actions/runs/52634282920)
+  passed. All 136 Ruby blocks ran again with the new revision.

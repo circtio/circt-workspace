@@ -44,12 +44,8 @@ LINUX_INIT_MARKERS = begin
 end.freeze
 
 LINUX_SHELL_MARKERS = begin
-  raw = ENV.fetch(
-    'RHDL_LINUX_SHELL_MARKERS',
-    'rhdl-sh$,/ #,# '
-  )
-  markers = raw.split(',').map(&:strip).reject(&:empty?)
-  markers.empty? ? ['# '] : markers
+  markers = ENV.fetch('RHDL_LINUX_SHELL_MARKERS', '').split(',').map(&:strip).reject(&:empty?)
+  markers.empty? ? ['rhdl-sh$', '/ #', '# '] : markers
 end.freeze
 
 LINUX_BOOT_BACKEND = RHDL::Sim::Native::IR::COMPILER_AVAILABLE ? :compile : nil
@@ -104,14 +100,14 @@ RSpec.shared_examples 'linux boot milestones' do |core:, boot_cycles:, milestone
     end
   end
 
-  def wait_for_uart_any(cpu, markers, max_cycles:, chunk:, stream_state:)
+  def wait_for_uart_any(cpu, markers, max_cycles:, chunk:, stream_state:, after: 0)
     ran = 0
     no_progress = 0
     loop do
       output, advanced = pump_uart(cpu, stream_state)
       assert_no_fail_fast_marker!(output)
       no_progress = 0 if advanced
-      marker = markers.find { |m| output.include?(m) }
+      marker = markers.find { |m| output.index(m, after) }
       return [output, marker] if marker
       raise "Timed out waiting for UART milestones #{markers.inspect} after #{ran} cycles" if ran >= max_cycles
 
@@ -156,17 +152,32 @@ RSpec.shared_examples 'linux boot milestones' do |core:, boot_cycles:, milestone
       stream_state: stream_state
     )
     cpu.uart_receive_bytes([0x0A]) if init_marker.include?('Please press Enter')
-    shell_output, shell_marker = wait_for_uart_any(
+    # The kernel banner contains a build number such as "#2". Search
+    # only after init, retaining a prompt in the same batch of UART bytes.
+    shell_output, = wait_for_uart_any(
       cpu,
       LINUX_SHELL_MARKERS,
       max_cycles: milestone_cycles,
       chunk: LINUX_STEP_CYCLES,
-      stream_state: stream_state
+      stream_state: stream_state,
+      after: init_output.index(init_marker) + init_marker.length
     )
 
+    # A terminal can echo input before the guest has executed a command.
+    # Require its result on a separate line followed by a fresh prompt.
+    response_start = shell_output.length
+    cpu.uart_receive_text("echo 42\n")
+    output, = wait_for_uart_any(
+      cpu,
+      LINUX_SHELL_MARKERS,
+      max_cycles: milestone_cycles,
+      chunk: LINUX_STEP_CYCLES,
+      stream_state: stream_state,
+      after: response_start
+    )
     expect(boot_output).to include('Linux version')
     expect(init_output).to include(init_marker)
-    expect(shell_output).to include(shell_marker)
+    expect(output[response_start..].lines(chomp: true)).to include('42')
   ensure
     $stderr.puts if LINUX_LIVE_UART
   end
