@@ -266,6 +266,15 @@ jobs:
           set -euo pipefail
           bundle exec rake build:circt_host native:build native:check
 
+      - name: Test editable imports, source diagnostics and Ruby clock sampling
+        env:
+          RHDL_FAIL_ON_PENDING: "1"
+        run: |
+          bundle exec rspec spec/rhdl/codegen/circt/source_{view,verilog,firrtl}_spec.rb \
+            spec/rhdl/hdl/sequential_hierarchy_spec.rb spec/rhdl/sim/arcilator_hierarchy_spec.rb \
+            spec/examples/riscv_mini/{core,ruby}_spec.rb spec/examples/ao486/import/editable_arithmetic_spec.rb \
+            spec/examples/sparc64/import/{source_raising,source_bundle,pcx_fifo,reusable_cells,w1_interconnect}_spec.rb
+
       - name: Regenerate both SPARC64 profiles and the full ao486 CPU without modifying tracked Ruby
         run: bundle exec ruby packages/circt-workspace/verify_imports.rb
 
@@ -279,6 +288,8 @@ jobs:
           RHDL_FAIL_ON_PENDING: "1"
         run: |
           bundle exec rspec spec/examples/ao486/import
+          bundle exec rspec spec/examples/ao486/integration/{hdl_runtime,verilator_runner_boot_smoke}_spec.rb \
+            -e 'boots DOS and processes keyboard input' -e 'accepts keyboard input at the DOS 6.22 shell prompt'
           bundle exec rspec spec/examples/sparc64/integration/{source_reference,raised_source,multicore,runtime_parity,w1}_spec.rb
 
       - name: Check the FIRRTL frontend and Ruby parity on the component library

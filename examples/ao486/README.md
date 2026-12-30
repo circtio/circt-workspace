@@ -41,9 +41,11 @@ The [source report](raised/import_report.json) records the original
 definition and its source locations for each emitted component. The
 [registered multiplier](raised/simple_mult.rb) preserves width parameters.
 Modules labeled `fixed` represent the elaborated instance configuration.
-The project targets synthesizable two-state behavior. Check
-`startup_unknown` before sampling registers that need a clock or reset
-before their first valid value.
+The project targets synthesizable two-state behavior. The report lists
+registers without initial values under `startup_unknown`. For example,
+the multiplier captures its inputs on the first rising edge. Its output
+is unknown until the second. The [arithmetic tests](../../spec/examples/ao486/import/editable_arithmetic_spec.rb)
+check that startup window in the original RTL and compare every valid product.
 
 Edit the Ruby files directly or copy `examples/ao486/raised` and set
 `AO486_RUBY_DIR` to the copy. The runtime hashes the report and every

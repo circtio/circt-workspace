@@ -37,24 +37,37 @@ The original RTL remains an independent behavioral reference.
 
 - The pinned host reads the Moore and FIRRTL dialects through the CIRCT C API.
   The Verilog tests compare changed widths with the original RTL in Icarus at
-  3, 5, 37 and 65 bits. Edited constant encodings change the state machine.
-  The FIRRTL tests check both read-under-write policies and reject unmodeled IR.
+  3, 5, 37 and 65 bits. Initializers and asynchronous resets agree on both
+  clock phases at 2, 4 and 39 bits, including a list with reset before clock.
+  Edited constant encodings change the state machine. The FIRRTL tests check both read-under-write policies and reject unmodeled IR.
 - The 54 ao486 classes regenerate byte for byte. The per-source checks use
   Icarus to cover all 47 source files and two device models. Six programs
   exercised original and raised CPU outputs across both clock phases.
   Rust, Arcilator and Verilator passed the fetch, register and memory checks.
   Editing the multiplier in the checked-in hierarchy changed the x86 store.
-- Both SPARC profiles regenerate with complete source manifests. The W1
-  hierarchy compiles all 493 modules from Ruby. Icarus matches every output
+- Both SPARC profiles regenerate with complete source manifests. Their
+  490 CPU files are identical and shared in the checkout. The cell tests
+  exercise 17 parameterized definitions across 264 specializations and
+  change SIZE to 131 bits. W1 compiles all 493 modules from Ruby, including
+  the additional top and two bus modules. Icarus matches every output
   of its Wishbone fabric at 642 sampling points, including all eight masters,
   all eight targets, simultaneous requests, and reset. The 490-module
-  processor and bridge match 14,533 acknowledgments over seven scenarios on
-  Arcilator. The native Rust and Verilator checks are still running.
+  processor and bridge matched 14,533 acknowledgments over seven scenarios
+  on the native Rust compiler, Arcilator and Verilator. The 493-module W1
+  profile matched the same transfers through its memory adapter in Arcilator.
+  The reference in each case is an independent build of the staged CPU RTL.
+  A repeat Mandelbrot run after the sieve exposed stale RAM after switching
+  guest images. The loaders now clear reused program and stack regions.
 - Berkeley riscv-mini at `3eda724c437c73f3192fcbaaf76ae93b5eb870b0` produces
   eight editable classes for each of the area and simple configurations.
   All 41 upstream ISA programs matched the Chisel-emitted Verilator reference
   on each of five candidate backends for each configuration (410 comparisons,
   118,300 cycles). The CLI regenerates both trees before running the comparison.
+  A separate test runs both ALUs without gems or an external compiler.
+  Comparing the complete core on the Ruby interpreter exposed an early
+  clock sample on aggregate inputs and missing behavior dispatch on
+  sequential classes. Tests cover both fixes. The two Ruby configurations
+  now pass the 41-cycle simple program with gems disabled.
 
 ## Acceptance, risks and boundaries
 

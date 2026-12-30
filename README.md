@@ -175,12 +175,41 @@ To prepare the reference hardware and xv6 used by CI, run
 ```sh
 git submodule update --init --recursive -- \
   examples/apple2/reference examples/ao486/reference examples/gameboy/reference \
-  examples/sparc64/reference examples/riscv/software/xv6
+  examples/sparc64/reference examples/riscv_mini/reference examples/riscv/software/xv6
 ```
 
 The Linux source tree is only needed to rebuild the Linux kernel.
 See [board workflows](https://circt.io/docs/reference/#processors-and-systems)
 and the [web simulator guide](https://circt.io/docs/reference/web-simulator).
+
+## Edit imported hardware
+
+Start with the [ao486 multiplier](examples/ao486/raised/simple_mult.rb),
+the [SPARC64 register cell](examples/sparc64/raised/s1_top/T1-common/common/dff_s.rb)
+or [riscv-mini's register file](examples/riscv_mini/hardware/area/reg_file.rb).
+The simulators compile the checked-in Ruby. Change it directly to experiment.
+Each import records source locations, configuration and startup state.
+Use the original design as an independent reference when checking a change.
+
+| Project | Input | Comparison |
+| --- | --- | --- |
+| [ao486](examples/ao486/README.md) | Verilog CPU and RAM models | Both clock phases, fetches, stores and DOS keyboard input |
+| [SPARC64](examples/sparc64/README.md) | OpenSPARC cores, bridge and W1 interconnect | Wishbone transfers, single-worker programs and both hardware strands |
+| [riscv-mini](examples/riscv_mini/README.md) | Two elaborated Berkeley Chisel cores | Cycle-by-cycle comparison across the RV32I suite |
+
+Regeneration reads Verilog with Moore and Slang, or Chisel output through
+CIRCT's FIRRTL dialect. The following checks compare fresh output in
+temporary directories. Install the [pinned compiler and host](https://github.com/circtio/circt-docs/blob/main/docs/circt.md)
+and initialize the references first. The Chisel check also uses JDK 17
+and Coursier (`cs`).
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install pyslang==10.0.0
+export CIRCT_SLANG_PYTHON="$PWD/.venv/bin/python"
+bundle exec ruby packages/circt-workspace/verify_imports.rb
+bundle exec examples/riscv_mini/bin/riscv-mini check
+```
 
 ## Rake tasks
 
