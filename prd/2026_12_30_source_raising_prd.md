@@ -1,0 +1,47 @@
+# Editable HDL imports
+
+**Status** In progress, 2026-12-30. All changes stay on feature branches pending merge approval.
+
+## Context and goals
+
+The previous example importers start with flattened or specialized HW dialect operations.
+Production runners can read that hardware directly, so existing comparisons can miss a
+broken Ruby translation. Preserve control flow and generator expressions before lowering.
+The original RTL remains an independent behavioral reference.
+
+## Phases and gates
+
+- [ ] **Source interfaces.** First reproduce the missing SDK method and loss of type,
+  source span and control flow. Retain typed Moore and Slang information and typed
+  CHIRRTL/FIRRTL before lowering. Reject unsupported behavior with source diagnostics.
+  Require fresh generated Ruby and changed behavior after a source edit.
+- [ ] **ao486.** First exercise signed products at widths the importer has never seen.
+  Cover the multiplier and its parent, memory primitives and the whole CPU. Reject
+  omitted logic. Compare the 47 source definitions, two memory models, fetch and
+  writeback traces, compact programs and memory operations. All production backends
+  must compile the checked-in Ruby. Preserve the host PC and its peripherals.
+- [ ] **SPARC64 after ao486.** Exercise both W1 and the dual-core s1_top configuration.
+  Compare the 190-file inventory, 240 directly covered modules and the full elaborated
+  hierarchy. Test FIFO capacity, forwarding, resets, all single-worker benchmarks,
+  both hardware strand witnesses, the exact shared-memory protocol, corrupted data
+  and missing-core failures. Check each acknowledged Wishbone transfer.
+- [ ] **Chisel.** Fail on an untranslated upstream riscv-mini Core first. Raise the
+  two elaborated RV32I configurations separately. Exercise register file timing,
+  the simple program and all 41 upstream ISA tests against independent simulation.
+- [ ] **Web after native comparisons.** Prove the previous builds bypassed Ruby.
+  Rebuild both Verilator binaries from the tracked sources and verify the DOS prompt,
+  VER, ECHO, two-core results and deterministic replay. Check the desktop bundle,
+  corresponding source, license notices, CLI, guides and CI regeneration.
+
+## Acceptance, risks and boundaries
+
+Tests load only generated component files in a clean process. Changes to them must
+invalidate cached compilation. Build from original inputs into temporary directories
+and compare regenerated trees in CI without overwriting the editable checkout.
+Preserve the reference revisions, patch profiles and explicit external model bindings.
+Report fixed configurations, startup unknowns and unsupported X/Z-dependent behavior.
+Do not infer a working system from file counts, normalized IR or successful parsing.
+Use focused tests while iterating, then explicit hardware gates with no silent skips.
+
+The full FPGA peripherals, recovering arbitrary Scala generators, general four-state
+simulation and extracting a shared native frontend core are outside this change.
