@@ -690,6 +690,52 @@ RSpec.describe Sparc64ParityHelper do
     end
   end
 
+  it 'matches elaborated pins when both copies retain conditional module headers' do
+    Dir.mktmpdir('sparc64_parity_conditional_headers') do |dir|
+      source = <<~VERILOG
+        `ifdef SINGLE_THREAD
+        module reserved_port_probe(legacy, out);
+        endmodule
+        `else
+        module reserved_port_probe(out, in);
+        endmodule
+        `endif
+      VERILOG
+      mapping = described_class.original_port_by_component_name(
+        component_class: reserved_port_component_class,
+        original_verilog_path: write(File.join(dir, 'original.v'), source),
+        staged_verilog_path: write(File.join(dir, 'staged.v'), source),
+        module_name: 'reserved_port_probe'
+      )
+
+      expect(mapping).to eq('_in' => 'in', 'out' => 'out')
+    end
+  end
+
+  it 'rejects conditional module headers with missing or ambiguous elaborated pins' do
+    Dir.mktmpdir('sparc64_parity_unresolved_headers') do |dir|
+      [%w[legacy alternate], %w[in _in]].each do |first, second|
+        source = <<~VERILOG
+          `ifdef SINGLE_THREAD
+          module reserved_port_probe(#{first}, out);
+          endmodule
+          `else
+          module reserved_port_probe(#{second}, out);
+          endmodule
+          `endif
+        VERILOG
+        expect do
+          described_class.original_port_by_component_name(
+            component_class: reserved_port_component_class,
+            original_verilog_path: write(File.join(dir, 'original.v'), source),
+            staged_verilog_path: write(File.join(dir, 'staged.v'), source),
+            module_name: 'reserved_port_probe'
+          )
+        end.to raise_error(ArgumentError, /unique.*header.*reserved_port_probe/)
+      end
+    end
+  end
+
   it 'keeps a staged-only input on the wrapper without aliasing the next original port' do
     Dir.mktmpdir('sparc64_parity_added_input') do |dir|
       component = Class.new(RHDL::Sim::Component) do
