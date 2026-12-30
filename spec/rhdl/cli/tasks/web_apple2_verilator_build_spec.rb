@@ -69,6 +69,7 @@ RSpec.describe RHDL::CLI::Tasks::WebApple2VerilatorBuild do
       entries = mod.build_signal_entries
       expect(entries.find { |entry| entry[:name] == 'ram_addr' }[:width]).to eq('SIG_U16')
       expect(entries.find { |entry| entry[:name] == 'speaker' }[:width]).to eq('SIG_BIT')
+      expect(entries).to include(a_hash_including(name: 'cycle2_debug', width: 'SIG_BIT', is_input: 0))
     end
   end
 

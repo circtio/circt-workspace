@@ -35,7 +35,7 @@ module RHDL
           clk_14m flash_clk reset ram_do pd ps2_clk ps2_data gameport pause
         ].freeze
         OUTPUT_SIGNALS = %w[
-          ram_addr ram_we d speaker pc_debug opcode_debug a_debug x_debug y_debug s_debug p_debug
+          ram_addr ram_we d speaker pc_debug opcode_debug a_debug x_debug y_debug s_debug p_debug cycle2_debug
         ].freeze
         SIGNAL_WIDTHS = {
           'clk_14m' => 'SIG_BIT',
@@ -57,7 +57,8 @@ module RHDL
           'x_debug' => 'SIG_U8',
           'y_debug' => 'SIG_U8',
           's_debug' => 'SIG_U8',
-          'p_debug' => 'SIG_U8'
+          'p_debug' => 'SIG_U8',
+          'cycle2_debug' => 'SIG_BIT'
         }.freeze
         LINK_EXPORTS = %w[
           sim_create sim_destroy sim_free_error sim_wasm_alloc sim_wasm_dealloc

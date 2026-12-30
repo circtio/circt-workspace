@@ -68,6 +68,7 @@ RSpec.describe RHDL::CLI::Tasks::WebApple2ArcilatorBuild do
         'ram_addr' => { offset: 10, num_bits: 16 },
         'speaker' => { offset: 20, num_bits: 1 },
         'pc_debug' => { offset: 30, num_bits: 16 },
+        'cycle2_debug' => { offset: 32, num_bits: 1 },
         'unknown_signal' => { offset: 99, num_bits: 8 }
       }
     end
@@ -75,7 +76,7 @@ RSpec.describe RHDL::CLI::Tasks::WebApple2ArcilatorBuild do
     it 'includes known Apple II signals that exist in offsets' do
       table = mod.build_signal_table(offsets)
       names = table.map { |e| e[:name] }
-      expect(names).to include('clk_14m', 'reset', 'ram_addr', 'speaker', 'pc_debug')
+      expect(names).to include('clk_14m', 'reset', 'ram_addr', 'speaker', 'pc_debug', 'cycle2_debug')
     end
 
     it 'excludes unknown signals not in INPUT_SIGNALS or OUTPUT_SIGNALS' do
