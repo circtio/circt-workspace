@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
-require 'tmpdir'
 require_relative '../../../../lib/rhdl/cli/tasks/utilities/web_apple2_arcilator_build'
 require_relative '../../../../lib/rhdl/cli/tasks/utilities/web_riscv_arcilator_build'
 require_relative '../../../../lib/rhdl/cli/tasks/utilities/web_apple2_verilator_build'
@@ -44,18 +43,17 @@ RSpec.describe 'Web simulator build inputs' do
     end
   end
 
-  it 'remaps generated Rust under both spellings of a linked workspace' do
+  it 'remaps the logical Cargo output and the physical source path in a linked workspace' do
     Dir.mktmpdir do |dir|
-      checkout = File.join(File.realpath(dir), 'checkout')
-      linked = File.join(dir, 'linked workspace')
-      Dir.mkdir(checkout)
-      File.symlink(checkout, linked)
-      allow(RHDL::Workspace).to receive(:root).and_return(linked)
+      checkout = File.expand_path('../../../..', __dir__)
+      link = File.join(dir, 'linked checkout')
+      File.symlink(checkout, link)
+      env = { 'CIRCT_WORKSPACE_ROOT' => link, 'CARGO_ENCODED_RUSTFLAGS' => "-C\x1fopt-level=3" }
+      flags = RHDL::CLI::Tasks::WebCompilerBuild.wasm_environment(env).fetch('CARGO_ENCODED_RUSTFLAGS').split("\x1f")
 
-      flags = RHDL::CLI::Tasks::WebCompilerBuild.wasm_environment.fetch('CARGO_ENCODED_RUSTFLAGS')
-      expect(flags.split("\x1f")).to include(
-        "--remap-path-prefix=#{checkout}=rhdl", "--remap-path-prefix=#{linked}=rhdl"
-      )
+      expect(flags.first(2)).to eq(['-C', 'opt-level=3'])
+      expect(flags).to include("--remap-path-prefix=#{link}=rhdl", "--remap-path-prefix=#{checkout}=rhdl")
+      expect(flags.uniq).to eq(flags)
     end
   end
 

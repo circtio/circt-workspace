@@ -2,7 +2,6 @@
 
 require 'fileutils'
 require 'tmpdir'
-require 'rhdl/workspace'
 
 module RHDL
   module CLI
@@ -19,12 +18,12 @@ module RHDL
           cargo_home = File.expand_path(env.fetch('CARGO_HOME', '~/.cargo'))
           flags = env['CARGO_ENCODED_RUSTFLAGS']&.split("\x1f") || env.fetch('RUSTFLAGS', '').split
           flags << "--remap-path-prefix=#{cargo_home}=cargo"
-          # Cargo retains the spelling of --target-dir in OUT_DIR. When a
-          # checkout is linked, generated AOT code can use the link while
-          # Ruby resolves __dir__ to its physical path. Last match wins.
-          package = File.expand_path('../../../../..', __dir__)
-          RHDL::Workspace.source_prefixes(package).sort_by(&:length).each do |prefix|
-            flags << "--remap-path-prefix=#{prefix.delete_suffix('/')}=rhdl"
+          # Ruby resolves __dir__ physically. Cargo can preserve the linked
+          # workspace prefix in OUT_DIR when it includes aot_generated.rs.
+          checkout = File.expand_path('../../../../..', __dir__)
+          workspace = File.expand_path(env.fetch('CIRCT_WORKSPACE_ROOT', checkout))
+          [checkout, workspace].uniq.sort_by(&:length).each do |root|
+            flags << "--remap-path-prefix=#{root}=rhdl"
           end
           { 'CARGO_ENCODED_RUSTFLAGS' => flags.join("\x1f") }
         end

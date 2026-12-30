@@ -160,7 +160,14 @@ checks. On pushes to main that change chip8, and on a manual run with
 edit check and both default programs. It passes the two executable files
 and their build hashes to separate TLB and floating-point jobs. Each job
 checks those hashes and runs the same Sun programs on both simulators.
-The original results above are the baseline for that rerun.
+With Verilator 5.048, the [baseline](https://github.com/circtio/circt-workspace/actions/runs/52834110636/job/163551298220),
+[edited CPU](https://github.com/circtio/circt-workspace/actions/runs/52834110636/job/163551298295),
+[TLB](https://github.com/circtio/circt-workspace/actions/runs/52834110636/job/163563026892)
+and [floating-point jobs](https://github.com/circtio/circt-workspace/actions/runs/52834110636/job/163563026889)
+passed. Their build receipts matched the staged sources, generated Ruby,
+FIRRTL, HW MLIR and SystemVerilog from the local build. The edited CPU
+again diverged at W event 45. All five unmodified programs matched the
+counts and traces above.
 
 ## Risks and mitigations
 
