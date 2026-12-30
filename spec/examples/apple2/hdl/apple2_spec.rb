@@ -153,6 +153,28 @@ RSpec.describe RHDL::Examples::Apple2::Apple2 do
       reset_system
     end
 
+    it 'reports the opcode address once per instruction, including jumps to the same address' do
+      # The CPU holds cycle 2 for several board clocks. Ignore the reset
+      # latch and sample the PC and opcode on each new rising edge.
+      previous = apple2.get_output(:cycle2_debug)
+      expect([0, 1]).to include(previous)
+      starts = []
+      420.times do
+        clock_14m_cycle
+        current = apple2.get_output(:cycle2_debug)
+        if previous.zero? && current == 1
+          starts << [apple2.get_output(:pc_debug), apple2.get_output(:opcode_debug)]
+          break if starts.size == 6
+        end
+        previous = current
+      end
+
+      expect(starts).to eq([
+        [0xF000, 0xA2], [0xF002, 0x9A], [0xF003, 0xA9],
+        [0xF005, 0x8D], [0xF008, 0x4C], [0xF008, 0x4C]
+      ])
+    end
+
     it 'reads reset vector and jumps to boot code' do
       # Complete reset sequence
       run_cycles(10)
