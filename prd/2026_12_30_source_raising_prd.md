@@ -45,6 +45,17 @@ The original RTL remains an independent behavioral reference.
   repeated instances and generate choices, including a valid integer override
   with an unused four-state default. CLI checks cover report paths that alias
   a source file, a supplied model or a generated Ruby class.
+- Arithmetic tests cover context-sensitive sign and zero extension through
+  unary operators and mixed expressions. The packed-array tests cover
+  ascending and descending ranges, variable reads and writes, nested bits
+  and non-byte strides. Both the Ruby interpreter and a fresh FIRRTL export
+  match Icarus. For variable indexed ranges of packed words, the pinned
+  Icarus aborts on the original syntax. The independent test uses equivalent
+  bit offsets written directly in Verilog for this case.
+- A second round trip through optimized HW dialect exposed an accidental
+  feedback loop in the MMU. The Ruby emitter now keeps a dotted instance
+  result distinct from every existing wire, including numbered suffixes.
+  A two-module regression reproduces it without the large SPARC64 build.
 - The 54 ao486 classes regenerate byte for byte. The per-source checks use
   Icarus to cover all 47 source files and two device models. The multiplier
   remains parameterized. The FIFO, memory models and the enclosing CPU
@@ -70,8 +81,12 @@ The original RTL remains an independent behavioral reference.
   The reference in each case is an independent build of the staged CPU RTL.
   A repeat Mandelbrot run after the sieve exposed stale RAM after switching
   guest images. The loaders now clear reused program and stack regions.
-  The original boot profile has 492 classes. Its 190-source inventory
-  verifies all 240 original module names. The extra class in the fast-boot
+  The Rust JIT also matched all 835 acknowledged transfers of the
+  3,663-cycle W1 dual-core run and returned 1,027.
+  The original boot profile has 492 classes. The 190-file sweep compared
+  all 240 original module definitions. The register-file wrapper selects
+  its header from the elaborated pins when the original source retains
+  alternate thread-count declarations. The extra class in the fast-boot
   W1 profile specializes the startup counter. The fetch control wiring test
   follows all four lanes from the register through the mux and inverter.
   The Rust comparison now starts the production runner with an isolated

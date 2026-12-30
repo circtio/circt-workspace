@@ -272,7 +272,7 @@ jobs:
           RHDL_FAIL_ON_PENDING: "1"
         run: |
           bundle exec rspec spec/rhdl/cli/{import,source_import}_spec.rb \
-            spec/rhdl/codegen/circt/source_{view,verilog,firrtl}_spec.rb \
+            spec/rhdl/codegen/circt/{source_view,source_verilog,source_packed,source_firrtl,raise}_spec.rb \
             spec/rhdl/hdl/sequential_hierarchy_spec.rb spec/rhdl/sim/arcilator_hierarchy_spec.rb \
             spec/examples/riscv_mini/{core,ruby}_spec.rb spec/examples/ao486/import/editable_arithmetic_spec.rb \
             spec/examples/sparc64/import/{source_raising,source_bundle,pcx_fifo,reusable_cells,w1_interconnect}_spec.rb
