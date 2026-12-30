@@ -230,7 +230,8 @@ jobs:
           distribution: temurin
       - uses: coursier/setup-action@v1
         with:
-          apps: cs
+          version: '2.1.17'
+          apps: ''
 
       - name: Install all simulator dependencies via rake deps
         run: |

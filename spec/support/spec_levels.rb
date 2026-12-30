@@ -30,6 +30,7 @@ module SpecLevels
     examples/gameboy/hdl/{cpu/alu,cpu/mcode,cpu/registers,dma/*,memory/*,timer}
     examples/gameboy/utilities/{hdl_loader,import_cli,import_source_cache,tasks/*}
     examples/mos6502/hdl/{registers/*,address_gen/*,memory}
+    examples/riscv_mini/ruby
     examples/riscv/{assembler_fp_encoding,fp_register_file,plic,register_file,uart,virtio_blk}
     examples/sparc64/runners/{arcilator,headless,ir,verilator}_runner
     examples/sparc64/runners/{ir_runner_mlir_opt_matrix,multicore,program_image_builder,toolchain}
@@ -46,6 +47,7 @@ module SpecLevels
     examples/gameboy/hdl/{gb,ppu/video,ppu/video_pipeline}
     examples/gameboy/import/gameplay
     examples/mos6502/integration/{karateka_divergence,verilator_runner}
+    examples/riscv_mini/upstream
     examples/sparc64/integration/**/*
     examples/sparc64/runners/{import_loader,ir_runner_mlir_profile}
     rhdl/sim/native/ir/sparc64_runner_extension

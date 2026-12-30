@@ -338,6 +338,7 @@ SPEC_PATHS = {
   mos6502: 'spec/examples/mos6502/',
   apple2: 'spec/examples/apple2/',
   riscv: 'spec/examples/riscv/',
+  riscv_mini: 'spec/examples/riscv_mini/',
   sparc64: 'spec/examples/sparc64/'
 }.freeze
 
