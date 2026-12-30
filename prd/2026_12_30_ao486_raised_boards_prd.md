@@ -96,8 +96,10 @@ checks. Both native CPUs reached `ECHO CIRCT` at 21,650,000 clocks with
 the shortcut enabled. The full-board WebAssembly model is 666,654 bytes.
 Its 234-file source archive matched the independent packaging check.
 The CPU-only model is 479,656 bytes. The short local checks verified both
-boards' source and ABI hashes. CI repeats both startup modes, the SPARC64
-module comparisons and the browser input tests.
+boards' source and ABI hashes. [The board job](https://github.com/circtio/circt-workspace/actions/runs/52834110636/job/163551169436)
+reproduced the CPU build hashes and all 15 observations at each of the eight
+checkpoints for both startup policies. The [browser job](https://github.com/circtio/circt-web/actions/runs/52834026923/job/163550726592)
+verified both DOS demos and the two-core SPARC64 guest.
 
 A linked checkout initially leaked build-specific paths into the browser
 inputs. The SDK now normalizes the checkout prefix in source locations.
@@ -109,6 +111,15 @@ generated preset files. Regenerating both fixed the web and desktop bundle
 checks. The short web tests now compare every binding with the build stamp
 and the shipped binary. The refreshed Verilator checkpoint also passed
 the Game Boy title, menu and first-level checks.
+
+The first release check on GitHub exposed a second source of paths.
+Cargo kept the linked directory in Rust panic locations for four
+simulators. A test now exercises a checkout alias containing spaces.
+The Rust compiler receives both the physical and linked path prefixes.
+A fresh build through the alias reproduced all four direct-checkout
+binaries byte for byte. The other eight outputs were unchanged. The
+short tests and package checks reject a local source path even if
+the recorded checksum matches.
 
 ## Risks and acceptance
 

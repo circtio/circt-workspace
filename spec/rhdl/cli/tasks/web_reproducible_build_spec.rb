@@ -43,6 +43,20 @@ RSpec.describe 'Web simulator build inputs' do
     end
   end
 
+  it 'remaps the logical Cargo output and the physical source path in a linked workspace' do
+    Dir.mktmpdir do |dir|
+      checkout = File.expand_path('../../../..', __dir__)
+      link = File.join(dir, 'linked checkout')
+      File.symlink(checkout, link)
+      env = { 'CIRCT_WORKSPACE_ROOT' => link, 'CARGO_ENCODED_RUSTFLAGS' => "-C\x1fopt-level=3" }
+      flags = RHDL::CLI::Tasks::WebCompilerBuild.wasm_environment(env).fetch('CARGO_ENCODED_RUSTFLAGS').split("\x1f")
+
+      expect(flags.first(2)).to eq(['-C', 'opt-level=3'])
+      expect(flags).to include("--remap-path-prefix=#{link}=rhdl", "--remap-path-prefix=#{checkout}=rhdl")
+      expect(flags.uniq).to eq(flags)
+    end
+  end
+
   it 'remaps Cargo paths without discarding flags or splitting paths at spaces' do
     env = { 'CARGO_HOME' => '/path to/cargo', 'RUSTFLAGS' => '-C opt-level=2' }
     flags = RHDL::CLI::Tasks::WebCompilerBuild.wasm_environment(env).fetch('CARGO_ENCODED_RUSTFLAGS')
