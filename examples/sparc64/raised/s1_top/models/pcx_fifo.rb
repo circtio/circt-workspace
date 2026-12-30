@@ -1,5 +1,5 @@
 # frozen_string_literal: true
-
+# Modified 2026-12-30 by circtio. Translated from W1 RTL for two-state simulation.
 # models/pcx_fifo.v:4 (fixed configuration)
 class PcxFifo < RHDL::Sim::SequentialComponent
   include RHDL::DSL::Behavior

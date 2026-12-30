@@ -1,5 +1,5 @@
 # frozen_string_literal: true
-
+# Modified 2026-12-30 by circtio. Translated from W1 RTL for two-state simulation.
 # os2wb/l1idir.v:1 (fixed configuration)
 class L1idir < RHDL::Sim::SequentialComponent
   include RHDL::DSL::Behavior

@@ -1,5 +1,5 @@
 # frozen_string_literal: true
-
+# Modified 2026-12-30 by circtio. Translated from W1 RTL for two-state simulation.
 # models/st2.v:2 (fixed configuration)
 class St2 < RHDL::Sim::Component
   include RHDL::DSL::Behavior

@@ -1,5 +1,5 @@
 # frozen_string_literal: true
-
+# Modified 2026-12-30 by circtio. Translated from W1 RTL for two-state simulation.
 # // ========== Copyright Header Begin ==========================================
 # //
 # // OpenSPARC T1 Processor File: lsu_dctl.v

@@ -53,6 +53,28 @@ RSpec.describe 'SPARC64 editable source generation' do
     expect(trees.first).to eq(trees.last)
   end
 
+  it 'dates every translation without moving source locations or replacing original notices' do
+    File.write(top_file, <<~SV)
+      // SPDX-License-Identifier: GPL-2.0-only
+      module s1_top(input a, output y);
+        buffer_cell u(.a(a), .y(y));
+      endmodule
+    SV
+    File.write(File.join(reference, 'buffer_cell.v'), "module buffer_cell(input a, output y); assign y = a; endmodule\n")
+    result = importer.new(reference_root: reference, top_file: top_file, output_dir: out, progress: ->(_) {}).run
+    expect(result.success?).to be(true), result.diagnostics.join
+    header = [
+      '# frozen_string_literal: true',
+      '# Modified 2026-12-30 by circtio. Translated from W1 RTL for two-state simulation.'
+    ]
+    expect(File.readlines(File.join(out, 'test/s1_top.rb'), chomp: true).first(5)).to eq(
+      header + ['# // SPDX-License-Identifier: GPL-2.0-only', '', '# test/s1_top.v:2 (fixed configuration)']
+    )
+    expect(File.readlines(File.join(out, 'buffer_cell.rb'), chomp: true).first(3)).to eq(
+      header + ['# buffer_cell.v:1 (fixed configuration)']
+    )
+  end
+
   it 'leaves existing Ruby files untouched when the importer rejects an unknown-dependent design' do
     options = { reference_root: reference, top_file: top_file, output_dir: out, progress: ->(_) {} }
     original = importer.new(**options).run

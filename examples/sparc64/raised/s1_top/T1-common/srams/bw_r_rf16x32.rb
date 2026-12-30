@@ -1,5 +1,5 @@
 # frozen_string_literal: true
-
+# Modified 2026-12-30 by circtio. Translated from W1 RTL for two-state simulation.
 # // ========== Copyright Header Begin ==========================================
 # //
 # // OpenSPARC T1 Processor File: bw_r_rf16x32.v
