@@ -206,6 +206,28 @@ RSpec.describe 'Vec mux (hardware indexing)' do
 end
 
 RSpec.describe 'Parameterized Vec' do
+  it 'binds aggregate pins from each instance without changing class defaults' do
+    group = Class.new(RHDL::Sim::Component) do
+      parameter :lanes, default: 1
+      parameter :bits, default: -> { @lanes * 2 }
+      input :enabled
+      input_vec :word, count: :lanes, width: :bits
+      output_vec :result, count: :lanes, width: :bits
+    end
+
+    expanded = group.new('wide', lanes: 3)
+    expect(expanded.parameter_values).to eq(lanes: 3, bits: 6)
+    expect(expanded.inputs.keys).to eq(%i[enabled word_0 word_1 word_2])
+    expect(expanded.outputs.keys).to eq(%i[result_0 result_1 result_2])
+    expect(expanded.inputs.fetch(:word_2).width).to eq(6)
+    expect(expanded.outputs.fetch(:result_1).width).to eq(6)
+
+    standard = group.new('default')
+    expect(standard.parameter_values).to eq(lanes: 1, bits: 2)
+    expect(standard.inputs.keys).to eq(%i[enabled word_0])
+    expect(standard.outputs.keys).to eq(%i[result_0])
+  end
+
   describe 'with default parameters' do
     let(:component) { TestVecParam.new('param_vec') }
 
