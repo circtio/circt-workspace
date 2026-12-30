@@ -63,9 +63,12 @@ bundle exec examples/riscv_mini/bin/riscv-mini verify --suite isa --backend all
 The check regenerates both trees in a temporary directory and compares every
 file. Verify includes that check. It runs six directed programs by default.
 The ISA suite runs [all 41 selected upstream tests](https://github.com/ucb-bar/riscv-mini/blob/3eda724c437c73f3192fcbaaf76ae93b5eb870b0/src/test/scala/mini/TestConfig.scala)
-on both configurations. Choose interpreter, jit, compiler, arcilator or verilator
-to run one candidate backend. Each backend needs its workspace build dependencies.
-No RISC-V cross-compiler is required for the included images.
+on both configurations. Select `ruby` to simulate the editable hierarchy directly.
+The five compiled choices are `interpreter`, `jit`, `compiler`, `arcilator` and
+`verilator`. Use `all` to compare all six candidates. The Ruby candidate is
+the slowest, so start with the default native interpreter when iterating.
+Verification still needs the Chisel tools and Verilator to regenerate the
+sources and build the reference. No RISC-V cross-compiler is required.
 
 To inspect a new translation without overwriting edits, use an empty destination.
 
@@ -77,9 +80,11 @@ diff -ru examples/riscv_mini/hardware tmp/mini-regenerated
 ## What the comparison measures
 
 Chisel independently emits SystemVerilog for the [Verilator oracle](reference_main.cpp).
-A separate Ruby process loads the checked-in components alone, requests a fresh
-FIRRTL build and verifies every module was generated. The two runs have independent
-memories and use the same guest image. They compare every cycle from reset release
+For compiled backends a separate process loads the checked-in components, requests
+a fresh FIRRTL build and verifies every module was generated. The Ruby interpreter
+runs in its own process with an empty tool path, drives the same ports and samples
+all register inputs before committing the clock edge. Each candidate and the
+reference use independent memories and the same guest image. They compare every cycle from reset release
 through the completion write, including valid fetch addresses, data requests,
 selected write lanes, aborts and the host result. Invalid ports and unselected
 byte lanes carry no comparable data.
