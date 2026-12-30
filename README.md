@@ -93,8 +93,14 @@ native build on a short BIOS run.
 To load a board yourself, select a runner and choose **Load**. Open
 **Settings** to change the backend, clock or theme. Navigate the tab bar
 with the arrow keys.
-Use **Waveforms** for watches and breakpoints, or **Schematic** to find
-a signal and inspect its live value. The [simulator guide](https://circt.io/docs/simulation/browser-simulation)
+In **System**, select the live views and I/O panels to watch together.
+Open a device in **Hierarchy** to inspect its blocks and source. In
+**Schematic**, turn on **Group outlines** to see where those blocks sit
+on the wired canvas. Use **Waveforms** for watches and signal stops.
+
+Try **Editor → Program** to assemble a starter, load the bytes into the
+selected machine and pause at a line by clicking its number. **Follow source**
+tracks the running code. The [simulator guide](https://circt.io/docs/simulation/browser-simulation)
 covers keyboard controls, hierarchy navigation and VCD export.
 To try the verification tools, open the [half-adder exercise](https://circt.io/simulator/?example=half-adder)
 and run the four input pairs before and after editing the Ruby implementation.

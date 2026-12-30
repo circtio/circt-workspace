@@ -628,7 +628,12 @@ jobs:
             test/integration/ao486_dos.test.ts \
             test/integration/multicore_pipeline.test.ts \
             test/integration/gameboy_runner.test.ts \
+            test/integration/editor_program.test.ts \
+            test/integration/hierarchy.test.ts \
+            test/integration/live_panels.test.ts \
+            test/integration/live_views.test.ts \
             test/integration/renderer_visibility.test.ts \
+            test/integration/schematic_groups.test.ts \
             test/integration/schematic_probe.test.ts \
             test/integration/schematic_zoom_pan.test.ts \
             test/integration/schematic_webgl_wires.test.ts \
