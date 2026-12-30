@@ -251,6 +251,10 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
     'a folded constant function' => "function automatic logic flag(); flag = 1'bz === 1'bz; endfunction " \
                                     "localparam logic F = flag(); assign y = F;",
     'a folded enumeration member' => "typedef enum logic { BAD = 1'bz !== 1'b0 } code_t; assign y = BAD;",
+    'a generate function call' => "function automatic logic flag(); flag = 1'bz === 1'bz; endfunction " \
+                                  "if (flag()) assign y = 1; else assign y = 0;",
+    'a generate enum condition' => "typedef enum logic { BAD = 1'bx === 1'bx } code_t; " \
+                                   "if (BAD) assign y = 1; else assign y = 0;",
     'an elaborated generate condition' => "if (1'bx === 1'bx) assign y = 1; else assign y = 0;",
     'an elaborated generate case' => "case (1'b0) 1'bz: assign y = 1; default: assign y = 0; endcase",
     'a generate loop bound' => "for (genvar i = 0; i < ('x === 'x); i++) assign y = 1;",
@@ -263,6 +267,21 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
         expect(report.diagnostics.first.line).to eq(2)
         expect(report.diagnostics.first.column).to be_positive
       end
+    end
+  end
+
+  it 'checks the selected function without matching another function with the same name' do
+    with_source(<<~SV) do |report|
+      package Flags;
+        function automatic logic flag(); flag = 1'b1; endfunction
+      endpackage
+      module Counter(output wire y);
+        function automatic logic flag(); flag = 1'bz === 1'bz; endfunction
+        if (Flags::flag()) assign y = 1; else assign y = 0;
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to eq([])
+      expect(report.sources.fetch('Counter')).to include('y <=')
     end
   end
 
