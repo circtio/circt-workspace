@@ -56,15 +56,15 @@ module RHDL
                 -d, --debug
 
               Subcommands:
-                import       Import rtl/ao486/ao486.v via CIRCT and raise DSL output
-                parity       Run bounded Verilog (Verilator) vs raised RHDL parity harness
+                import       Regenerate the CPU Ruby package from RTL
+                parity       Compare source Verilator and the Ruby CPU through FIRRTL
                 verify       Run AO486 importer + parity + import-path verification specs
 
               Examples:
                 #{program_name} --bios --dos
                 #{program_name} -m verilog --bios --dos --headless --cycles 100000
                 #{program_name} -m circt --bios --dos -d -s 5000
-                #{program_name} import --out examples/ao486/import
+                #{program_name} import --out examples/ao486/raised
                 #{program_name} parity
                 #{program_name} verify
           HELP
@@ -235,13 +235,8 @@ module RHDL
             output_dir: nil,
             workspace_dir: nil,
             top: nil,
-            import_strategy: RHDL::CLI::Tasks::AO486Task::DEFAULT_CLI_IMPORT_STRATEGY,
-            fallback_to_stubbed: false,
-            maintain_directory_structure: true,
-            format_output: false,
             keep_workspace: false,
-            clean_output: true,
-            strict: false,
+            models: {},
             report: nil,
             help: false
           }
@@ -250,7 +245,7 @@ module RHDL
             opts.banner = <<~BANNER
               Usage: #{program_name} import [options]
 
-              Import AO486 `rtl/ao486/ao486.v` via CIRCT and raise RHDL DSL.
+              Raise AO486 `rtl/ao486/ao486.v` to editable Ruby with Slang and CIRCT Moore.
 
               Options:
             BANNER
@@ -258,35 +253,19 @@ module RHDL
             opts.on('--source FILE', 'Override source Verilog path (default: examples/ao486/reference/rtl/ao486/ao486.v)') do |v|
               options[:source_path] = v
             end
-            opts.on('--out DIR', 'Output directory for raised DSL (required)') { |v| options[:output_dir] = v }
-            opts.on('--workspace DIR', 'Workspace directory for intermediate artifacts') { |v| options[:workspace_dir] = v }
+            opts.on('--out DIR', 'Ruby package and import_report.json directory (required)') { |v| options[:output_dir] = v }
+            opts.on('--workspace DIR', 'Retained workspace directory for staged sources') { |v| options[:workspace_dir] = v }
             opts.on('--report FILE', 'Write AO486 import report JSON to FILE') { |v| options[:report] = v }
-            opts.on('--top NAME', 'Top module name override (default: ao486)') { |v| options[:top] = v }
-            opts.on('--strategy STRATEGY', %i[stubbed tree],
-                    'Import strategy: tree (default) or stubbed (force top-level baseline)') do |v|
-              options[:import_strategy] = v
+            opts.on('--top NAME', %w[ao486 system], 'Source project (default: ao486). system requires model bindings.') do |v|
+              options[:top] = v
             end
-            opts.on('--[no-]fallback',
-                    'Tree strategy: fallback to stubbed strategy if tree import fails (default: false)') do |v|
-              options[:fallback_to_stubbed] = v
+            opts.on('--model NAME=FILE', 'Verilog model for a system.v VHDL entity (repeatable)') do |binding|
+              name, file = binding.split('=', 2)
+              raise OptionParser::InvalidArgument, binding if name.empty? || file.to_s.empty?
+
+              options[:models][name] = file
             end
-            opts.on('--[no-]keep-structure',
-                    'Keep source Verilog directories in output DSL paths (default: true)') do |v|
-              options[:maintain_directory_structure] = v
-            end
-            opts.on('--[no-]format',
-                    'Format raised RHDL output with RuboCop after import (default: false)') do |v|
-              options[:format_output] = v
-            end
-            opts.on('--[no-]strict',
-                    'Treat importer/raise issues as failures and keep AO486 strict gate enabled (default: false)') do |v|
-              options[:strict] = v
-            end
-            opts.on('--keep-workspace', 'Keep workspace artifacts after run') { options[:keep_workspace] = true }
-            opts.on('--[no-]clean', '--[no-]clean-output',
-                    'Clean output directory contents before write (default: true)') do |v|
-              options[:clean_output] = v
-            end
+            opts.on('--keep-workspace', 'Keep the staged source tree') { options[:keep_workspace] = true }
             opts.on('-h', '--help', 'Show this help') do
               out.puts opts
               options[:help] = true

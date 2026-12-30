@@ -4,21 +4,12 @@ require 'spec_helper'
 
 RSpec.describe RHDL::Examples::AO486::Unit::SourceFileDriver do
   let(:ir) { RHDL::Codegen::CIRCT::IR }
-  let(:input) { ir::Signal.new(name: 'a', width: 4) }
-  let(:limit) { ir::Literal.new(value: 7, width: 4) }
-
-  def binary(op, left, right)
-    ir::BinaryOp.new(op: op, left: left, right: right, width: 1)
+  def compare!(mlir, component)
+    reference = RHDL::Codegen::CIRCT::Design.from_mlir(mlir, top: 'Top')
+    described_class.check_compiled_outputs!(reference, component)
   end
 
-  def signature(expr)
-    ports = [ir::Port.new(name: 'a', direction: :in, width: 4), ir::Port.new(name: 'q', direction: :out, width: 1)]
-    mod = ir::ModuleOp.new(name: 'Compare', ports: ports, nets: [], regs: [], processes: [],
-                          assigns: [ir::Assign.new(target: 'q', expr: expr)])
-    described_class.normalized_semantic_signature_from_mlir(RHDL::Codegen::CIRCT::MLIR.generate(mod))
-  end
-
-  it 'checks fresh Ruby instance wiring before the compiler rewrites the logic' do
+  it 'detects swapped same-width child wiring in a freshly compiled hierarchy', timeout: 90 do
     child = Class.new(RHDL::Sim::Component) do
       def self.verilog_module_name = 'Bank'
       input :d
@@ -41,11 +32,9 @@ RSpec.describe RHDL::Examples::AO486::Unit::SourceFileDriver do
       }
     MLIR
     expect(top).not_to receive(:to_ir_hierarchy)
-    actual = described_class.raised_component_signature(top, 'Top')
-    expected = described_class.normalized_semantic_signature_from_mlir(reference, module_names: ['Top'])
-    swapped = described_class.normalized_semantic_signature_from_mlir(reference.sub('d: %a:', 'd: %b:'), module_names: ['Top'])
-    expect(actual).to eq(expected.to_h.fetch('Top'))
-    expect(actual).not_to eq(swapped.to_h.fetch('Top'))
+    expect { compare!(reference, top) }.not_to raise_error
+    expect { compare!(reference.sub('d: %a:', 'd: %b:'), top) }
+      .to raise_error(RuntimeError, /q expected=.*actual=/)
   end
 
   it 'detects incorrect next state with an identical interface and reset after fresh FIRRTL compilation', timeout: 60 do
@@ -131,17 +120,51 @@ RSpec.describe RHDL::Examples::AO486::Unit::SourceFileDriver do
     end
   end
 
-  { :<= => :<, :>= => :> }.each do |inclusive, strict|
-    it "matches #{inclusive} only when the strict comparison and equality use the same operands" do
-      expected = signature(binary(inclusive, input, limit))
-      comparison = binary(strict, input, limit)
-      equality = binary(:==, input, limit)
-      different = binary(:==, input, ir::Literal.new(value: 8, width: 4))
-
-      expect(signature(binary(:|, comparison, equality))).to eq(expected)
-      expect(signature(comparison)).not_to eq(expected)
-      expect(signature(binary(:|, comparison, different))).not_to eq(expected)
-      expect(signature(binary(inclusive, limit, input))).not_to eq(expected)
+  it 'checks the source and range of a descending slice through a named concatenation', timeout: 90 do
+    raised = Class.new(RHDL::Sim::Component) do
+      input :a, width: 8
+      input :b, width: 8
+      output :q, width: 3
+      behavior do
+        pair = local(:pair, cat(a, b), width: 16)
+        q <= pair[10..8]
+      end
     end
+    source = <<~MLIR
+      hw.module @Top(in %a : i8, in %b : i8, out q : i3) {
+        %value = comb.extract %a from 0 : (i8) -> i3
+        hw.output %value : i3
+      }
+    MLIR
+    expect { compare!(source, raised) }.not_to raise_error
+    expect { compare!(source.sub('extract %a', 'extract %b'), raised) }
+      .to raise_error(RuntimeError, /q expected=.*actual=/)
+    expect { compare!(source.sub('from 0', 'from 1'), raised) }
+      .to raise_error(RuntimeError, /q expected=.*actual=/)
+  end
+
+  it 'keeps both operands and the low bits of a nested, padded arithmetic result', timeout: 90 do
+    raised = Class.new(RHDL::Sim::Component) do
+      input :a, width: 4
+      input :b, width: 4
+      output :q, width: 4
+      behavior do
+        lhs = local(:lhs, cat(lit(0, width: 1), a), width: 5)
+        rhs = local(:rhs, cat(lit(0, width: 1), b), width: 5)
+        difference = local(:difference, (lhs - rhs)[4..0], width: 5)
+        q <= difference[3..0]
+      end
+    end
+    source = <<~MLIR
+      hw.module @Top(in %a : i4, in %b : i4, out q : i4) {
+        %value = comb.sub %a, %b : i4
+        hw.output %value : i4
+      }
+    MLIR
+    expect { compare!(source, raised) }.not_to raise_error
+    expect { compare!(source.sub('sub %a, %b', 'sub %b, %a'), raised) }
+      .to raise_error(RuntimeError, /q expected=.*actual=/)
+    expect { compare!(source.sub('sub', 'add'), raised) }
+      .to raise_error(RuntimeError, /q expected=.*actual=/)
   end
 end

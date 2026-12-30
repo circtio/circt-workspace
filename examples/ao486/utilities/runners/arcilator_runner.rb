@@ -21,15 +21,15 @@ module RHDL
         FetchPcGroupEvent = Struct.new(:pc, :bytes, keyword_init: true)
         StepEvent = Struct.new(:eip, :consumed, :bytes, keyword_init: true)
 
-        def self.build_from_cleaned_mlir(mlir_text, work_dir:)
+        def self.build_for_parity(package: RuntimeDesign.load, work_dir:)
           new(headless: true).tap do |runner|
-            runner.send(:build_imported_parity!, mlir_text, work_dir: work_dir)
+            runner.send(:build_imported_parity!, package.design.mlir, work_dir: work_dir)
           end
         end
 
-        def self.runtime_bundle(threads: 1)
+        def self.runtime_bundle(threads: 1, package: RuntimeDesign.load)
           mutex.synchronize do
-            runtime_cache[:arcilator] ||= HdlModel.build_arcilator(RuntimeDesign.import)
+            runtime_cache[package.digest] ||= HdlModel.build_arcilator(package)
           end
         end
 

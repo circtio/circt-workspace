@@ -34,19 +34,19 @@ module RHDL
 
         attr_reader :runner, :mode, :sim_backend, :speed, :debug, :headless, :cycles, :threads
 
-        def self.build_from_cleaned_mlir(cleaned_mlir, mode: DEFAULT_MODE, sim: DEFAULT_SIM, debug: false, speed: nil, headless: true, cycles: nil, work_dir: nil, threads: 1)
+        def self.build_for_parity(package: RuntimeDesign.load, mode: DEFAULT_MODE, sim: DEFAULT_SIM, debug: false, speed: nil, headless: true, cycles: nil, work_dir: nil, threads: 1)
           instance = new(mode: mode, sim: sim, debug: debug, speed: speed, headless: headless, cycles: cycles, runner: nil, threads: threads)
           backend_runner = case instance.effective_mode
                            when :ir
-                             IrRunner.build_from_cleaned_mlir(cleaned_mlir, backend: sim || DEFAULT_SIM)
+                             IrRunner.build_for_parity(package: package, backend: sim || DEFAULT_SIM)
                            when :verilog
                              raise ArgumentError, 'work_dir is required for AO486 Verilator parity runner builds' if work_dir.nil?
 
-                             VerilatorRunner.build_from_cleaned_mlir(cleaned_mlir, work_dir: work_dir, threads: threads)
+                             VerilatorRunner.build_for_parity(package: package, work_dir: work_dir, threads: threads)
                            when :circt
                              raise ArgumentError, 'work_dir is required for AO486 Arcilator parity runner builds' if work_dir.nil?
 
-                             ArcilatorRunner.build_from_cleaned_mlir(cleaned_mlir, work_dir: work_dir)
+                             ArcilatorRunner.build_for_parity(package: package, work_dir: work_dir)
                            else
                              raise ArgumentError, "Unsupported AO486 mode: #{mode.inspect}"
                            end

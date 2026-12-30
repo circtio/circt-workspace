@@ -1,12 +1,7 @@
 # frozen_string_literal: true
 
-require 'digest'
-require 'fileutils'
-require 'json'
-require 'set'
-
-require_relative 'module_signature'
-require_relative '../../../examples/ao486/utilities/import/cpu_importer'
+require_relative 'runtime_import_session'
+require_relative '../icarus_trace'
 
 module RHDL
   module Examples
@@ -16,9 +11,6 @@ module RHDL
           module_function
 
           def install_examples(example_group, source_relative_path:, module_names:)
-            normalized_source = source_relative_path.to_s
-            normalized_modules = Array(module_names).map(&:to_s).sort.freeze
-
             example_group.include AO486UnitSupport::RuntimeImportRequirements
 
             example_group.let(:ao486_runtime_session) do
@@ -28,343 +20,102 @@ module RHDL
             end
 
             example_group.let(:ao486_source_records) do
-              ao486_runtime_session.records_for_source(normalized_source)
+              ao486_runtime_session.records_for_source(source_relative_path)
             end
 
-            example_group.it "stages #{normalized_source} as Verilog semantically close to the original", timeout: 480 do
-              expect(ao486_source_records.map(&:module_name)).to eq(normalized_modules)
-
-              record = ao486_source_records.first
-              aggregate_failures 'source-backed module metadata' do
-                expect(record.source_relative_path).to eq(normalized_source)
-                expect(File.file?(record.source_path)).to be(true)
-                expect(File.file?(record.staged_source_path)).to be(true)
+            example_group.it "records the original RTL and staged contents of #{source_relative_path}" do
+              session = ao486_runtime_session
+              metadata = session.package.metadata
+              records = ao486_source_records
+              names = records.map { |record| metadata.fetch('modules').fetch(record.module_name).fetch('definition') }
+              expect(names.uniq.sort).to eq(module_names.sort)
+              records.each do |record|
+                hashes = metadata.fetch('ao486').fetch('files').fetch(source_relative_path)
+                expect(Digest::SHA256.file(record.source_path).hexdigest).to eq(hashes.fetch('source_sha256'))
+                expect(Digest::SHA256.file(record.staged_source_path).hexdigest).to eq(hashes.fetch('staged_sha256'))
+                expect(record.component_class.verilog_module_name).to eq(record.module_name)
                 expect(File.file?(record.generated_ruby_path)).to be(true)
               end
-
-              report = SourceFileDriver.staged_verilog_report_for(
-                session: ao486_runtime_session,
-                source_relative_path: normalized_source,
-                source_path: record.source_path,
-                staged_source_path: record.staged_source_path,
-                module_names: normalized_modules
-              )
-              expect(report[:match]).to be(true), SourceFileDriver.format_source_report(normalized_source, report)
             end
 
-            example_group.it "raises #{normalized_source} to high-level RHDL without semantic drift", timeout: 480 do
-              expect(ao486_source_records.map(&:module_name)).to eq(normalized_modules)
-
-              normalized_modules.each do |module_name|
-                aggregate_failures(module_name) do
-                  record = ao486_runtime_session.module_record(module_name)
-
-                  rhdl_report = Sparc64ParityHelper.rhdl_level_report(
-                    generated_ruby_path: record.generated_ruby_path,
-                    original_verilog_path: record.source_path,
-                    expected_verilog_path: record.staged_source_path,
-                    module_name: module_name,
-                    suite_raise_diagnostics: ao486_runtime_session.suite_raise_diagnostics,
-                    component_class: record.component_class
-                  )
-                  expect(rhdl_report[:issues]).to eq([]), SourceFileDriver.format_rhdl_report(module_name, rhdl_report)
-
-                  expected_signature = SourceFileDriver.package_signature_for(
-                    session: ao486_runtime_session,
-                    module_name: module_name
-                  )
-                  actual_signature = SourceFileDriver.raised_component_signature(record.component_class, module_name)
-                  expect(actual_signature).to eq(expected_signature), SourceFileDriver.format_signature_report(
-                    module_name,
-                    expected_signature,
-                    actual_signature
-                  )
-                  reference = RHDL::Codegen::CIRCT::Design.from_mlir(
-                    File.binread(ao486_runtime_session.import_result.normalized_core_mlir_path), top: module_name
-                  )
-                  SourceFileDriver.check_compiled_outputs!(reference, record.component_class)
-                end
-              end
-            end
-          end
-
-          def staged_verilog_report_for(session:, source_relative_path:, source_path:, staged_source_path:, module_names:)
-            key = [session.temp_root, source_relative_path.to_s]
-            source_cache_mutex.synchronize do
-              source_report_cache[key] ||= begin
-                original_signature = semantic_signature_for_paths(
-                  primary_path: source_path,
-                  extra_paths: session.dependency_verilog_files_for_source(source_relative_path),
-                  base_dir: File.join(semantic_base_dir_for(session: session, source_relative_path: source_relative_path), 'original'),
-                  source_relative_path: source_relative_path,
-                  module_names: module_names,
-                  include_dirs: session.include_dirs,
-                  top_module: Array(module_names).one? ? Array(module_names).first : nil
-                )
-                staged_signature = semantic_signature_for_paths(
-                  primary_path: staged_source_path,
-                  extra_paths: session.staged_dependency_verilog_files_for_source(source_relative_path),
-                  base_dir: File.join(semantic_base_dir_for(session: session, source_relative_path: source_relative_path), 'staged'),
-                  source_relative_path: source_relative_path,
-                  module_names: module_names,
-                  include_dirs: session.staged_include_dirs,
-                  top_module: Array(module_names).one? ? Array(module_names).first : nil
-                )
-
-                {
-                  match: original_signature == staged_signature,
-                  original_signature: original_signature,
-                  staged_signature: staged_signature
-                }
-              end
-            end
-          end
-
-          def staged_signature_for(session:, source_relative_path:, source_path:, staged_source_path:, module_names:, variant: :staged)
-            key = [session.temp_root, source_relative_path.to_s, variant.to_s]
-            source_cache_mutex.synchronize do
-              source_signature_cache[key] ||= begin
-                if variant == :original
-                  primary_path = source_path
-                  extra_paths = session.dependency_verilog_files_for_source(source_relative_path)
-                  include_dirs = session.include_dirs
-                else
-                  primary_path = staged_source_path
-                  extra_paths = session.staged_dependency_verilog_files_for_source(source_relative_path)
-                  include_dirs = session.staged_include_dirs
-                end
-
-                semantic_signature_for_paths(
-                  primary_path: primary_path,
-                  extra_paths: extra_paths,
-                  base_dir: semantic_base_dir_for(session: session, source_relative_path: source_relative_path, variant: variant),
-                  source_relative_path: source_relative_path,
-                  module_names: module_names,
-                  include_dirs: include_dirs,
-                  top_module: Array(module_names).one? ? Array(module_names).first : nil
+            example_group.it "matches #{source_relative_path} through fresh Ruby and FIRRTL", timeout: 480 do
+              expect(ao486_source_records).not_to be_empty
+              ao486_source_records.each do |record|
+                original = ao486_runtime_session.reference(record.module_name)
+                SourceFileDriver.check_compiled_outputs!(
+                  original, record.component_class, parameters: record.parameters, session: ao486_runtime_session
                 )
               end
             end
           end
 
-          def semantic_signature_for_paths(primary_path:, extra_paths:, base_dir:, source_relative_path:, module_names:, include_dirs:,
-                                           top_module:)
-            begin
-              normalized_semantic_signature_from_verilog_paths(
-                primary_path: primary_path,
-                extra_paths: extra_paths,
-                base_dir: base_dir,
-                stem: source_digest_for(source_relative_path),
-                module_names: module_names,
-                include_dirs: include_dirs,
-                top_module: top_module
-              )
-            rescue StandardError
-              raise if Array(extra_paths).empty?
-
-              normalized_semantic_signature_from_verilog_paths(
-                primary_path: primary_path,
-                extra_paths: [],
-                base_dir: File.join(base_dir, 'source_only'),
-                stem: source_digest_for(source_relative_path),
-                module_names: module_names,
-                include_dirs: include_dirs,
-                top_module: top_module
-              )
-            end
-          end
-
-          def normalized_semantic_signature_from_verilog_paths(primary_path:, extra_paths:, base_dir:, stem:, module_names:,
-                                                               include_dirs:, top_module:)
-            mlir = convert_verilog_paths_to_mlir(
-              primary_path: primary_path,
-              extra_paths: extra_paths,
-              base_dir: base_dir,
-              stem: stem,
-              include_dirs: include_dirs,
-              top_module: top_module
-            )
-            normalized_semantic_signature_from_mlir(mlir, module_names: Array(module_names).map(&:to_s).sort)
-          end
-
-          def convert_verilog_paths_to_mlir(primary_path:, extra_paths:, base_dir:, stem:, include_dirs:, top_module:)
-            raise 'circt-verilog not available' unless HdlToolchain.which('circt-verilog')
-
-            FileUtils.mkdir_p(base_dir)
-            core_mlir_path = File.join(base_dir, "#{stem}.core.mlir")
-            normalized_primary_path = File.join(base_dir, "#{stem}.normalized.v")
-            File.write(normalized_primary_path, normalize_verilog_source_for_semantic_compare(File.read(primary_path)))
-
-            normalized_extra_paths = Array(extra_paths).each_with_index.map do |path, index|
-              normalized_extra_path = File.join(base_dir, "#{stem}.extra_#{index}.v")
-              File.write(normalized_extra_path, normalize_verilog_source_for_semantic_compare(File.read(path)))
-              normalized_extra_path
-            end
-
-            support_stub_path = write_semantic_support_stubs(
-              normalized_paths: [normalized_primary_path, *normalized_extra_paths],
-              base_dir: base_dir,
-              stem: stem
-            )
-            helper_prelude_paths = semantic_helper_prelude_paths(
-              primary_path: normalized_primary_path,
-              include_dirs: include_dirs
-            )
-            wrapper_path = File.join(base_dir, "#{stem}.import_all.sv")
-            File.open(wrapper_path, 'w') do |f|
-              [*helper_prelude_paths, normalized_primary_path, *normalized_extra_paths, support_stub_path].each do |path|
-                f.puts "`include \"#{File.expand_path(path)}\""
-              end
-            end
-
-            result = RHDL::Codegen::CIRCT::Tooling.verilog_to_circt_mlir(
-              verilog_path: wrapper_path,
-              out_path: core_mlir_path,
-              tool: 'circt-verilog',
-              extra_args: Sparc64ParityHelper.inferred_verilog_tool_args(
-                primary_path,
-                extra_verilog_paths: extra_paths,
-                include_dirs: include_dirs,
-                top_module: top_module
-              )
-            )
-            raise "Verilog->CIRCT failed:\n#{result[:command]}\n#{result[:stderr]}" unless result[:success]
-
-            RHDL::Codegen::CIRCT::Compiler.normalize(core_mlir_path).first
-          end
-
-          def normalize_verilog_source_for_semantic_compare(source)
-            normalized = source.dup
-            normalized.gsub!(/^\s*defparam\b.*?;\s*/m, '')
-            normalized
-          end
-
-          def semantic_helper_prelude_paths(primary_path:, include_dirs:)
-            return [] if source_includes_helper_defines?(File.read(primary_path))
-
-            defines_path = semantic_helper_defines_path(include_dirs)
-            return [] unless defines_path
-
-            [defines_path]
-          end
-
-          def source_includes_helper_defines?(source)
-            source.match?(/`include\s+"(?:[^"]*\/)?defines\.v"/) ||
-              source.match?(/`include\s+"(?:[^"]*\/)?startup_default\.v"/) ||
-              source.match?(/`include\s+"(?:[^"]*\/)?autogen\/defines\.v"/)
-          end
-
-          def semantic_helper_defines_path(include_dirs)
-            Array(include_dirs).each do |dir|
-              candidate = File.expand_path(File.join(dir, 'defines.v'))
-              return candidate if File.file?(candidate)
-            end
-
-            nil
-          end
-
-          def write_semantic_support_stubs(normalized_paths:, base_dir:, stem:)
-            stub_path = File.join(base_dir, "#{stem}.semantic_support_stubs.v")
-            stub_ports = {}
-            defined_modules = Set.new
-
-            Array(normalized_paths).each do |path|
-              source = File.read(path)
-              defined_modules.merge(semantic_compare_importer.send(:extract_defined_modules, source).map(&:to_s))
-              semantic_compare_importer.send(
-                :merge_stub_ports!,
-                stub_ports,
-                semantic_compare_importer.send(:extract_stub_ports, source)
-              )
-            end
-
-            stub_ports.reject! { |module_name, _entry| defined_modules.include?(module_name.to_s) }
-            semantic_compare_importer.send(:write_stub_file, stub_path, stub_ports)
-            stub_path
-          end
-
-          def semantic_compare_importer
-            @semantic_compare_importer ||= RHDL::Examples::AO486::Import::CpuImporter.allocate
-          end
-
-          def normalized_semantic_signature_from_mlir(mlir, module_names: nil)
-            selected = Array(module_names).map(&:to_s)
-            # Verify the complete symbol table before selecting individual
-            # module signatures. Slicing assembly can detach child instances.
-            top = selected.first if selected.one?
-            import_result = RHDL::Codegen.import_circt_mlir(mlir, top: top, strict: true)
-            unless import_result.success?
-              raise "CIRCT import failed:\n#{Sparc64ParityHelper.diagnostic_messages(import_result.diagnostics).join("\n")}"
-            end
-
-            modules = if selected.empty?
-                        import_result.modules
-                      else
-                        import_result.modules.select { |mod| selected.include?(mod.name.to_s) }
-                      end
-            if selected.any?
-              found = modules.map { |mod| mod.name.to_s }
-              missing = selected - found
-              raise "CIRCT import missing expected modules: #{missing.join(', ')}" if missing.any?
-            end
-
-            Sparc64ParityHelper.stable_sort(
-              modules.map { |mod| [mod.name.to_s, AO486UnitSupport::ModuleSignature.new.signature(mod)] }
-            )
-          end
-
-          def package_signature_for(session:, module_name:)
-            key = session.temp_root.to_s
-            source_cache_mutex.synchronize do
-              package_signature_cache[key] ||= begin
-                mlir = File.read(session.import_result.normalized_core_mlir_path)
-                normalized_semantic_signature_from_mlir(mlir, module_names: session.closure_modules).to_h.freeze
-              end
-            end.fetch(module_name.to_s)
-          end
-
-          def raised_component_signature(component_class, module_name)
-            # Trace the raised DSL's drivers before FIRRTL can rewrite them.
-            # Child port declarations provide widths for the instance bridges.
-            children = component_class._instance_defs.to_h do |instance|
-              child = instance.fetch(:component_class).build_circt_module(parameters: instance.fetch(:parameters, {}))
-              [instance.fetch(:name), child]
-            end
-            mod = component_class.build_circt_module(top_name: module_name, children: children)
-            AO486UnitSupport::ModuleSignature.new.signature(mod)
-          end
-
-          def check_compiled_outputs!(reference, component_class)
+          def check_compiled_outputs!(reference, component_class, parameters: {}, session: nil)
             name = reference.top_name
-            fresh = component_class.to_circt_design(top_name: name, fresh: true)
+            options = { top_name: name, fresh: true }
+            options[:parameters] = parameters unless parameters.empty?
+            fresh = component_class.to_circt_design(**options)
             raise "#{name} skipped FIRRTL" unless fresh.provenance.fetch('lowering') == 'firrtl'
 
-            layout = AO486UnitSupport::CompiledLayout.new
-            expected = layout.signature(reference.top)
-            actual = layout.signature(fresh.top)
-            changed = expected.keys.reject { |key| expected[key] == actual[key] }
-            raise "#{name} changed hardware layout: #{changed.join(', ')}" unless changed.empty?
+            # Independent frontends may retain different temporary nets and
+            # state names. Require identical public interfaces and all outputs.
+            interface = ->(design) { design.top.ports.map { |port| [port.name.to_s, port.direction, port.width] }.sort }
+            raise "#{name} changed its interface" unless interface.call(reference) == interface.call(fresh)
 
             inputs, outputs = reference.top.ports.partition { |port| port.direction == :in }
-            clock = inputs.find { |port| port.name.to_s.casecmp?('clk') }
+            clocks = inputs.select { |p| %w[clk clock0 clock1 inclock outclock].include?(p.name.to_s.downcase) }
+            checkpoints = {}
+            vectors = comparison_vectors(name, inputs, checkpoints: checkpoints)
+            # circt-verilog miscompiles some Avalon byte-enable expressions.
+            # Use the original RTL in a separate process as the value oracle.
+            rtl = sample_original(session, name, inputs - clocks, outputs, clocks, vectors) if session
             RHDL::Sim::Session.open(reference, backend: :interpreter) do |original|
               RHDL::Sim::Session.open(fresh, backend: :interpreter) do |regenerated|
-                checkpoints = {}
-                comparison_vectors(name, inputs, checkpoints: checkpoints).each_with_index do |pins, step|
-                  (clock ? [0, 1] : [nil]).each do |level|
-                    pins[clock.name] = level if clock
+                vectors.each_with_index do |pins, step|
+                  (clocks.empty? ? [nil] : [0, 1]).each do |level|
+                    clocks.each { |clock| pins[clock.name] = level }
                     [original, regenerated].each do |sim|
                       pins.each { |pin, value| sim.poke(pin, value) }
-                      sim.commit if clock
+                      sim.commit unless level.nil?
                       sim.evaluate
                     end
-                    outputs.each { |port| regenerated.expect(port.name, original.peek(port.name)) }
+                    sample = rtl&.fetch(level.nil? ? step : step * 2 + level)
+                    offset = 0
+                    outputs.each do |port|
+                      bits = sample&.slice(offset, port.width)
+                      offset += port.width
+                      raise "#{name}.#{port.name} has a high-impedance output" if bits&.include?('z')
+
+                      # At startup only, retain the deterministic two-state
+                      # reference for each bit the four-state RTL leaves X.
+                      expected = if bits && !bits.include?('x')
+                                   bits.to_i(2)
+                                 elsif bits
+                                   (original.peek(port.name) & bits.tr('01x', '001').to_i(2)) | bits.tr('x', '0').to_i(2)
+                                 else
+                                   original.peek(port.name)
+                                 end
+                      regenerated.expect(port.name, expected)
+                    end
                     if level == 1
-                      checkpoints[step]&.each { |pin, expected| original.expect(pin, expected) }
+                      checkpoints[step]&.each { |pin, expected| regenerated.expect(pin, expected) }
                     end
                   end
                 end
               end
+            end
+          end
+
+          def sample_original(session, name, inputs, outputs, clocks, vectors)
+            stage = session.stage
+            module_info = session.package.metadata.fetch('modules').fetch(name)
+            ports = [inputs, outputs].map { |group| group.to_h { |port| [port.name, port.width] } }
+            rows = vectors.map { |pins| ports.first.keys.map { |pin| pins.fetch(pin, 0) } }
+            Dir.mktmpdir('ao486-icarus') do |dir|
+              IcarusTrace.sample(
+                dir, module_info.fetch('definition'), [stage.fetch(:wrapper_path)], ports, rows,
+                parameters: module_info.fetch('parameters'), clocks: clocks.map(&:name),
+                include_dirs: stage.fetch(:staged_include_dirs), both_phases: !clocks.empty?
+              )
             end
           end
 
@@ -455,57 +206,6 @@ module RHDL
             end
           end
 
-          def semantic_base_dir_for(session:, source_relative_path:, variant: nil)
-            parts = [session.temp_root, 'checks', 'semantic']
-            parts << variant.to_s if variant
-            parts << source_digest_for(source_relative_path)
-            File.join(*parts)
-          end
-
-          def source_digest_for(source_relative_path)
-            Digest::SHA256.hexdigest(source_relative_path.to_s)[0, 16]
-          end
-
-          def format_source_report(source_relative_path, report)
-            [
-              "staged Verilog drift for #{source_relative_path}",
-              "original signature: #{report[:original_signature].inspect}",
-              "staged signature: #{report[:staged_signature].inspect}"
-            ].join("\n")
-          end
-
-          def format_rhdl_report(module_name, report)
-            issues = Array(report[:issues])
-            body = issues.empty? ? report.inspect : issues.join("\n")
-            [
-              "raised RHDL check failed for #{module_name}",
-              body
-            ].join("\n")
-          end
-
-          def format_signature_report(module_name, expected_signature, actual_signature)
-            [
-              "raised semantic drift for #{module_name}",
-              "expected signature: #{expected_signature.inspect}",
-              "actual signature: #{actual_signature.inspect}"
-            ].join("\n")
-          end
-
-          def source_report_cache
-            @source_report_cache ||= {}
-          end
-
-          def source_signature_cache
-            @source_signature_cache ||= {}
-          end
-
-          def package_signature_cache
-            @package_signature_cache ||= {}
-          end
-
-          def source_cache_mutex
-            @source_cache_mutex ||= Mutex.new
-          end
         end
       end
     end

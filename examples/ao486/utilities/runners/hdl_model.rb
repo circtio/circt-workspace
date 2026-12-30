@@ -6,7 +6,6 @@ require 'open3'
 require 'rbconfig'
 require 'rhdl/codegen/circt/tooling'
 require 'rhdl/codegen/build_manifest'
-require_relative 'verilator_probes'
 
 module RHDL
   module Examples
@@ -17,7 +16,7 @@ module RHDL
         # The host holds reset stable across both phases of the clock.
         # The ABI reads only the ports and integer registers in the state layout.
         ARC_FLAGS = %w[--async-resets-as-sync --observe-ports --observe-registers].freeze
-        BUILD_ROOT = File.expand_path('../../../../tmp/ao486_arcilator', __dir__)
+        BUILD_ROOT = File.expand_path(File.join(ENV.fetch('XDG_CACHE_HOME', '~/.cache'), 'rhdl', 'ao486', 'arcilator'))
         HEADER = File.join(__dir__, 'hdl_abi.hpp')
 
         INPUTS = {
@@ -42,13 +41,20 @@ module RHDL
           'trace_prefetchfifo_accept_empty' => 1, 'trace_prefetchfifo_accept_do' => 1, 'trace_arch_new_export' => 1,
           'trace_arch_eax' => 32, 'trace_arch_ebx' => 32, 'trace_arch_ecx' => 32,
           'trace_arch_edx' => 32, 'trace_arch_esi' => 32, 'trace_arch_edi' => 32,
-          'trace_arch_esp' => 32, 'trace_arch_ebp' => 32, 'trace_arch_eip' => 32
+          'trace_arch_esp' => 32, 'trace_arch_ebp' => 32, 'trace_arch_eip' => 32,
+          'trace_rd_eip' => 32, 'trace_exe_eip' => 32, 'trace_exc_vector' => 8, 'trace_exc_eip' => 32
         }.freeze
         PORTS = INPUTS.merge(OUTPUTS).freeze
-        HISTORY_SIGNALS = %w[
-          pipeline_inst__decode_inst__eip pipeline_inst__read_inst__rd_eip
-          pipeline_inst__execute_inst__exe_eip exception_inst__exc_vector exception_inst__exc_eip
-        ].freeze
+        # History uses these names on the host ABI. The actual nets are
+        # top-level observer outputs, independent of inlining and DCE.
+        HISTORY_PINS = {
+          'pipeline_inst__decode_inst__eip' => 'trace_arch_eip',
+          'pipeline_inst__read_inst__rd_eip' => 'trace_rd_eip',
+          'pipeline_inst__execute_inst__exe_eip' => 'trace_exe_eip',
+          'exception_inst__exc_vector' => 'trace_exc_vector',
+          'exception_inst__exc_eip' => 'trace_exc_eip'
+        }.freeze
+        HISTORY_SIGNALS = HISTORY_PINS.keys.freeze
 
         module_function
 
@@ -61,8 +67,8 @@ module RHDL
           mlir
         end
 
-        def build_arcilator(import_result)
-          mlir = arcilator_input(import_result.normalized_core_mlir_path)
+        def build_arcilator(package)
+          mlir = arcilator_input(package.mlir_path)
           tooling = RHDL::Codegen::CIRCT::Tooling
           inputs = [mlir, __FILE__, HEADER, *tooling::ARC_SOURCES]
           digest = Digest::SHA256.hexdigest(inputs.map { |path| Digest::SHA256.file(path).hexdigest }.join)
@@ -95,7 +101,7 @@ module RHDL
             run!('clang++', '-std=c++17', '-O2', '-shared', '-fPIC', wrapper, obj, '-o', "#{library}.tmp")
             File.rename("#{library}.tmp", library)
           end
-          { import_result: import_result, build_dir: dir, library_path: library }
+          { package: package, build_dir: dir, library_path: library }
         end
 
         def run!(*args)
@@ -121,9 +127,7 @@ module RHDL
             name = entry.fetch('name').gsub('/', '__')
             pins[name] ||= entry if name.match?(/\A\w+\z/)
           end
-          # The exception register has an additional valid bit above the vector.
-          vector = pins.fetch('exception_inst__exc_vector_full')
-          pins['exception_inst__exc_vector'] ||= vector.merge('numBits' => 8)
+          HISTORY_PINS.each { |name, pin| pins[name] = pins.fetch(pin) }
           size = Integer(mod.fetch('numStateBytes'))
           reads = {}
           writes = {}
@@ -157,18 +161,13 @@ module RHDL
         def verilator_source
           reads = PORTS.keys.to_h { |name| [name, "return dut->#{name};"] }
           writes = INPUTS.to_h { |name, width| [name, "dut->#{name} = value & #{(1 << width) - 1}ULL;"] }
-          VerilatorProbes.fields.each do |name, path|
-            reads[name] = "return root->#{path};"
-            writes[name] = "root->#{path} = value;" if VerilatorProbes::WRITABLE.include?(name)
-          end
-          reads.merge!(VerilatorProbes.computed)
+          HISTORY_PINS.each { |name, pin| reads[name] = reads.fetch(pin) }
           declarations = <<~CPP
             #include "Vao486.h"
-            #include "Vao486___024root.h"
             #include "verilated.h"
             double sc_time_stamp() { return 0; }
           CPP
-          source(reads, writes, declarations: declarations, root: 'auto* root = dut->rootp;', model: <<~CPP)
+          source(reads, writes, declarations: declarations, model: <<~CPP)
             Vao486 *dut = nullptr;
             ~Model() { delete dut; }
             void eval() { dut->eval(); }

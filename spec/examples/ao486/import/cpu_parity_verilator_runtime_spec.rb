@@ -5,7 +5,6 @@ require 'tmpdir'
 require 'fileutils'
 require 'timeout'
 
-require_relative '../../../../examples/ao486/utilities/import/cpu_importer'
 require_relative '../../../../examples/ao486/utilities/import/cpu_parity_programs'
 require_relative '../../../../examples/ao486/utilities/runners/arcilator_runner'
 require_relative '../../../../examples/ao486/utilities/runners/ir_runner'
@@ -42,11 +41,6 @@ RSpec.describe 'AO486 CPU parity runtime across IR, Verilator, and Arcilator' do
     end
   end
 
-  def require_import_tool!
-    tool = RHDL::Codegen::CIRCT::Tooling::DEFAULT_VERILOG_IMPORT_TOOL
-    skip "#{tool} not available" unless HdlToolchain.which(tool)
-  end
-
   def require_program_assembler!
     skip 'llvm-mc not available' unless HdlToolchain.which('llvm-mc')
     skip 'llvm-objcopy not available' unless HdlToolchain.which('llvm-objcopy')
@@ -67,12 +61,11 @@ RSpec.describe 'AO486 CPU parity runtime across IR, Verilator, and Arcilator' do
     backend
   end
 
-  # All four comparisons use the same imported design. Program#load_into
+  # All comparisons start from the same Ruby CPU. Program#load_into
   # clears memory and each run starts a fresh simulation.
   attr_reader :ir_runtime, :verilator_runtime, :arcilator_runtime
 
   before(:context) do
-    require_import_tool!
     require_program_assembler!
     require_arcilator_toolchain!
     skip 'circt-opt not available' unless HdlToolchain.which('circt-opt')
@@ -82,13 +75,13 @@ RSpec.describe 'AO486 CPU parity runtime across IR, Verilator, and Arcilator' do
 
     @parity_root = Dir.mktmpdir('ao486_cpu_parity')
     Timeout.timeout(600) do
-      cleaned_mlir = AO486SpecSupport::ParityPackage.mlir
-      @ir_runtime = build_ao486_import_headless_runner(cleaned_mlir, mode: :ir, sim: backend)
+      package = AO486SpecSupport::ParityPackage.load
+      @ir_runtime = build_ao486_import_headless_runner(package, mode: :ir, sim: backend)
       @verilator_runtime = build_ao486_import_headless_runner(
-        cleaned_mlir, mode: :verilog, work_dir: File.join(@parity_root, 'verilator')
+        package, mode: :verilog, work_dir: File.join(@parity_root, 'verilator')
       )
       @arcilator_runtime = build_ao486_import_headless_runner(
-        cleaned_mlir, mode: :circt, work_dir: File.join(@parity_root, 'arcilator')
+        package, mode: :circt, work_dir: File.join(@parity_root, 'arcilator')
       )
     end
   end
@@ -183,5 +176,63 @@ RSpec.describe 'AO486 CPU parity runtime across IR, Verilator, and Arcilator' do
     end
   ensure
     print_benchmark_summary(benchmark_results) unless benchmark_results.empty?
+  end
+
+  it 'matches the expected fetch-PC prefixes on the selected IR backend, Verilator, and Arcilator for the compact benchmark set', slow: true, timeout: 1200 do
+    RHDL::Examples::AO486::Import::CpuParityPrograms.benchmark_programs.each do |program|
+      expected = program.expected_fetch_pc_trace
+      expect(expected).not_to be_empty, "program=#{program.name}"
+
+      program.load_into(ir_runtime)
+      ir_trace = ir_runtime.run_fetch_pc_groups(max_cycles: program.max_cycles).map { |event| [event.pc, event.bytes] }
+
+      program.load_into(verilator_runtime)
+      verilator_trace = verilator_runtime.run_fetch_pc_groups(max_cycles: program.max_cycles).map { |event| [event.pc, event.bytes] }
+
+      program.load_into(arcilator_runtime)
+      arcilator_trace = arcilator_runtime.run_fetch_pc_groups(max_cycles: program.max_cycles).map { |event| [event.pc, event.bytes] }
+
+      expect(ir_trace.length).to be >= expected.length, "program=#{program.name}"
+      expect(verilator_trace.length).to be >= expected.length, "program=#{program.name}"
+      expect(arcilator_trace.length).to be >= expected.length, "program=#{program.name}"
+      expect(ir_trace.first(expected.length)).to eq(expected), "program=#{program.name}"
+      expect(verilator_trace.first(expected.length)).to eq(expected), "program=#{program.name}"
+      expect(arcilator_trace.first(expected.length)).to eq(expected), "program=#{program.name}"
+    end
+  end
+
+  it 'matches the selected IR backend, Verilator, and Arcilator on the final exported architectural state of the compact benchmark set', slow: true, timeout: 1200 do
+    RHDL::Examples::AO486::Import::CpuParityPrograms.benchmark_programs.each do |program|
+      program.load_into(ir_runtime)
+      ir_runtime.run(max_cycles: program.max_cycles)
+      ir_state = ir_runtime.final_state_snapshot
+      expect(ir_state).not_to be_empty, "program=#{program.name}"
+      expect(ir_state.fetch('trace_wr_hlt_in_progress')).to eq(1), "program=#{program.name}"
+      expect(ir_state.fetch('trace_wr_ready')).to eq(1), "program=#{program.name}"
+      program.expected_final_registers.each do |signal_name, expected_value|
+        expect(ir_state.fetch(signal_name)).to eq(expected_value), "program=#{program.name} signal=#{signal_name}"
+      end
+
+      program.load_into(verilator_runtime)
+      verilator_state = verilator_runtime.run_final_state(max_cycles: program.max_cycles)
+      expect(verilator_state).not_to be_empty, "program=#{program.name}"
+      expect(verilator_state.fetch('trace_wr_hlt_in_progress')).to eq(1), "program=#{program.name}"
+      expect(verilator_state.fetch('trace_wr_ready')).to eq(1), "program=#{program.name}"
+      program.expected_final_registers.each do |signal_name, expected_value|
+        expect(verilator_state.fetch(signal_name)).to eq(expected_value), "program=#{program.name} signal=#{signal_name}"
+      end
+
+      program.load_into(arcilator_runtime)
+      arcilator_state = arcilator_runtime.run_final_state(max_cycles: program.max_cycles)
+      expect(arcilator_state).not_to be_empty, "program=#{program.name}"
+      expect(arcilator_state.fetch('trace_wr_hlt_in_progress')).to eq(1), "program=#{program.name}"
+      expect(arcilator_state.fetch('trace_wr_ready')).to eq(1), "program=#{program.name}"
+      program.expected_final_registers.each do |signal_name, expected_value|
+        expect(arcilator_state.fetch(signal_name)).to eq(expected_value), "program=#{program.name} signal=#{signal_name}"
+      end
+
+      expect(verilator_state).to eq(ir_state), "program=#{program.name}"
+      expect(arcilator_state).to eq(ir_state), "program=#{program.name}"
+    end
   end
 end

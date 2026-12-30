@@ -17,9 +17,9 @@ RSpec.describe RHDL::Examples::AO486::VerilatorRunner, timeout: 360 do
     skip 'verilator not available' unless HdlToolchain.verilator_available?
 
     bundle = described_class.runtime_bundle
-    result = bundle.fetch(:import_result)
-    expect(result).to be_success
-    expect(File.read(result.normalized_verilog_path)).to include('module ao486(')
+    package = bundle.fetch(:package)
+    expect(package.design.provenance.fetch('lowering')).to eq('firrtl')
+    expect(File.read(package.verilog_path)).to include('module ao486')
     expect(File).to exist(bundle.fetch(:library_path))
   end
 

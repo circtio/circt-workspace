@@ -1,29 +1,25 @@
 # frozen_string_literal: true
 
 require 'tmpdir'
-require_relative '../../../examples/ao486/utilities/import/cpu_importer'
+require_relative '../../../examples/ao486/utilities/runners/runtime_design'
+require_relative '../../../examples/ao486/utilities/runners/verilator_runner'
 
 module AO486SpecSupport
-  # Parity specs all use the same patched CPU design. Retain only its immutable
-  # MLIR for this RSpec process, never simulator state or workspace paths.
+  # The two legs share only the input RTL project and the board pin contract.
+  # Never pass generated SV or hardware MLIR to the reference compiler.
   module ParityPackage
-    def self.mlir
-      @mlir ||= Dir.mktmpdir('ao486_cpu_parity_import') do |root|
-        importer = RHDL::Examples::AO486::Import::CpuImporter
-        result = importer.new(
-          output_dir: File.join(root, 'out'),
-          workspace_dir: File.join(root, 'workspace'),
-          keep_workspace: true,
-          maintain_directory_structure: false,
-          patch_profile: :parity
-        ).run
-        unless result.success?
-          details = result.diagnostics + result.raise_diagnostics.map(&:message)
-          raise "AO486 parity import failed: #{details.join("\n")}"
-        end
+    def self.load
+      RHDL::Examples::AO486::RuntimeDesign.load
+    end
 
-        File.read(result.normalized_core_mlir_path).freeze
+    def self.reference
+      @binary ||= begin
+        root = Dir.mktmpdir('ao486-reference')
+        owner = Process.pid
+        at_exit { FileUtils.remove_entry(root) if Process.pid == owner && File.directory?(root) }
+        RHDL::Examples::AO486::VerilatorRunner.build_from_staged_verilog(work_dir: root).binary_path
       end
+      RHDL::Examples::AO486::VerilatorRunner.new(headless: true, parity_binary: @binary)
     end
   end
 end

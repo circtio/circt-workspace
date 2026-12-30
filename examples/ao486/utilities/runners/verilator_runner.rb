@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'digest'
 require 'open3'
 require 'fileutils'
 require 'rbconfig'
@@ -19,7 +20,7 @@ module RHDL
         extend VerilatorParity
 
         DEFAULT_MAX_CYCLES = IrRunner::PARITY_DEFAULT_MAX_CYCLES
-        BUILD_ROOT = File.expand_path('../../.verilator_build', __dir__)
+        BUILD_ROOT = File.expand_path(File.join(ENV.fetch('XDG_CACHE_HOME', '~/.cache'), 'rhdl', 'ao486', 'verilator'))
         attr_reader :binary_path
 
         FetchWordEvent = Struct.new(:address, :word, keyword_init: true)
@@ -27,65 +28,44 @@ module RHDL
         FetchPcGroupEvent = Struct.new(:pc, :bytes, keyword_init: true)
         StepEvent = Struct.new(:eip, :consumed, :bytes, keyword_init: true)
 
-        class << self
-          def runtime_bundle(threads: 1)
-            normalized_threads = RHDL::Codegen::Verilog::VerilogSimulator.normalize_threads(threads)
-            mutex.synchronize do
-              runtime_cache[normalized_threads] ||= build_runtime_bundle(threads: normalized_threads)
-            end
-          end
+        def self.runtime_bundle(threads: 1, package: RuntimeDesign.load)
+          threads = RHDL::Codegen::Verilog::VerilogSimulator.normalize_threads(threads)
+          rtl = package.verilog_path
+          wrapper = HdlModel.verilator_source
+          # The wrapper inlines the ABI header. Isolate concurrent edits by
+          # content and let compile_cached check flags, tools and the library.
+          digest = Digest::SHA256.hexdigest(Digest::SHA256.file(rtl).digest + wrapper.b)
+          build_dir = File.join(BUILD_ROOT, "ao486_runner_#{threads}", digest)
+          wrapper_path = File.join(build_dir, 'verilog', 'ao486_runner_wrapper.cpp')
 
-          private
+          simulator = RHDL::Codegen::Verilog::VerilogSimulator.new(
+            backend: :verilator,
+            build_dir: build_dir,
+            library_basename: 'ao486_runner',
+            top_module: 'ao486',
+            verilator_prefix: 'Vao486',
+            x_assign: '0',
+            x_initial: '0',
+            extra_verilator_flags: [
+              '-Wno-UNOPTFLAT',
+              '-Wno-PINMISSING',
+              '-Wno-WIDTHEXPAND',
+              '-Wno-WIDTHTRUNC'
+            ],
+            threads: threads
+          )
+          simulator.prepare_build_dirs!
+          simulator.write_file_if_changed(wrapper_path, wrapper)
+          simulator.compile_cached(
+            verilog_files: [rtl], wrapper_file: wrapper_path, dependencies: [],
+            input_names: { rtl => 'ao486.sv' }
+          )
 
-          def mutex
-            @mutex ||= Mutex.new
-          end
-
-          def runtime_cache
-            @runtime_cache ||= {}
-          end
-
-          def build_runtime_bundle(threads:)
-            import_result = RuntimeDesign.import
-            build_dir = File.join(BUILD_ROOT, "ao486_runner_#{threads}")
-
-            wrapper_path = File.join(build_dir, 'verilog', 'ao486_runner_wrapper.cpp')
-
-            simulator = RHDL::Codegen::Verilog::VerilogSimulator.new(
-              backend: :verilator,
-              build_dir: build_dir,
-              library_basename: 'ao486_runner',
-              top_module: 'ao486',
-              verilator_prefix: 'Vao486',
-              x_assign: '0',
-              x_initial: '0',
-              extra_verilator_flags: [
-                '--public-flat-rw',
-                '-Wno-UNOPTFLAT',
-                '-Wno-PINMISSING',
-                '-Wno-WIDTHEXPAND',
-                '-Wno-WIDTHTRUNC'
-              ],
-              threads: threads
-            )
-            simulator.prepare_build_dirs!
-            simulator.write_file_if_changed(wrapper_path, wrapper_source)
-            rtl = import_result.normalized_verilog_path
-            simulator.compile_cached(
-              verilog_files: [rtl], wrapper_file: wrapper_path, dependencies: [__FILE__, HdlModel::HEADER],
-              input_names: { rtl => 'ao486.sv' }
-            )
-
-            {
-              import_result: import_result,
-              build_dir: build_dir,
-              library_path: simulator.shared_library_path
-            }
-          end
-
-          def wrapper_source
-            HdlModel.verilator_source
-          end
+          {
+            package: package,
+            build_dir: build_dir,
+            library_path: simulator.shared_library_path
+          }
         end
 
         def initialize(threads: 1, parity_binary: nil, **kwargs)
@@ -143,15 +123,30 @@ module RHDL
           end
         end
 
+        # Record the actual bus responses and every top-level pin at both
+        # phases, so another backend can replay the exact same stimuli.
+        def run_pin_trace(max_cycles: DEFAULT_MAX_CYCLES)
+          rows = run_harness(max_cycles: max_cycles, pins: true).lines.grep(/^pins /)
+          expected = 2 * (max_cycles + 1)
+          raise "AO486 expected #{expected} pin samples, got #{rows.size}" unless rows.size == expected
+
+          rows.map do |row|
+            values = row.split.drop(1).map { |value| Integer(value, 16) }
+            raise 'Incomplete AO486 pin sample' unless values.length == HdlModel::PORTS.size
+
+            HdlModel::PORTS.keys.zip(values).to_h
+          end
+        end
+
         private
 
-        def run_harness(max_cycles:)
+        def run_harness(max_cycles:, pins: false)
           raise 'Verilator binary not built' unless @binary_path && File.exist?(@binary_path)
 
           memory_path = File.join(File.dirname(@binary_path), 'memory_init.txt')
           write_memory_file(memory_path)
 
-          stdout, stderr, status = Open3.capture3(@binary_path, memory_path, max_cycles.to_i.to_s)
+          stdout, stderr, status = Open3.capture3(@binary_path, memory_path, max_cycles.to_i.to_s, *(pins ? ['--pins'] : []))
           raise "Verilator parity runner failed:\n#{stdout}\n#{stderr}" unless status.success?
 
           replace_memory!(read_memory_file(memory_path))
@@ -328,11 +323,16 @@ module RHDL
               Vao486* dut = new Vao486();
               apply_defaults(dut);
 
+              auto sample = [&]() {
+                if (argc < 4) return;
+                std::printf("pins#{' %llX' * HdlModel::PORTS.size}\\n",
+                    #{HdlModel::PORTS.keys.map { |name| "static_cast<unsigned long long>(dut->#{name})" }.join(",\n                    ")});
+              };
               dut->clk = 0;
               dut->rst_n = 0;
-              dut->eval();
+              dut->eval(); sample();
               dut->clk = 1;
-              dut->eval();
+              dut->eval(); sample();
 
               BurstState burst;
               uint32_t prev_trace_wr_eip = 0;
@@ -364,7 +364,7 @@ module RHDL
 
                 dut->clk = 0;
                 dut->rst_n = 1;
-                dut->eval();
+                dut->eval(); sample();
 
                 if (!burst.active && dut->avm_read) {
                   burst.active = true;
@@ -377,7 +377,7 @@ module RHDL
                 }
 
                 dut->clk = 1;
-                dut->eval();
+                dut->eval(); sample();
 
                 if (dut->avm_write) {
                   write_word(

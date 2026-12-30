@@ -6,31 +6,12 @@ require 'json'
 require 'tmpdir'
 
 RSpec.describe RHDL::CLI::Tasks::AO486Task do
-  FakeDiag = Struct.new(:severity, :op, :message, :line, :column, keyword_init: true)
-
-  FakeImportResult = Struct.new(
-    :success,
-    :files_written,
-    :output_dir,
-    :workspace,
-    :diagnostics,
-    :raise_diagnostics,
-    :strategy_requested,
-    :strategy_used,
-    :fallback_used,
-    :attempted_strategies,
-    :stub_modules,
-    keyword_init: true
-  ) do
-    def success?
-      !!success
-    end
-  end
+  FakeImportResult = Struct.new(:success?, :files_written, :output_dir, :workspace, :diagnostics,
+                                :metadata, keyword_init: true)
 
   class FakeImporter
     DEFAULT_SOURCE_PATH = '/tmp/source.v'
-    DEFAULT_TOP = 'system'
-    DEFAULT_IMPORT_STRATEGY = :stubbed
+    DEFAULT_TOP = 'ao486'
 
     class << self
       attr_accessor :last_init_kwargs, :next_result
@@ -224,198 +205,55 @@ RSpec.describe RHDL::CLI::Tasks::AO486Task do
     )
   end
 
-  it 'runs import action and prints summary on success' do
+  it 'imports a complete source project and exports its provenance without a stub strategy' do
+    metadata = { 'top' => 'ao486', 'modules' => { 'ao486' => { 'configuration' => 'fixed' } } }
     FakeImporter.next_result = FakeImportResult.new(
-      success: true,
-      files_written: %w[a.rb b.rb],
-      output_dir: '/tmp/generated',
-      workspace: '/tmp/ws',
-      diagnostics: ['warn line'],
-      raise_diagnostics: [],
-      strategy_requested: :tree,
-      strategy_used: :tree,
-      fallback_used: false,
-      attempted_strategies: %i[tree],
-      stub_modules: %w[foo bar]
+      success?: true, output_dir: '/tmp/out', files_written: ['ao486.rb'], diagnostics: [], metadata: metadata
     )
-
-    task = described_class.new(
-      action: :import,
-      output_dir: '/tmp/out',
-      importer_class: FakeImporter
-    )
-
-    expect { task.run }.to output(/AO486 import success=true files=2/).to_stdout
-    expect(FakeImporter.last_init_kwargs[:source_path]).to eq(FakeImporter::DEFAULT_SOURCE_PATH)
-    expect(FakeImporter.last_init_kwargs[:output_dir]).to eq('/tmp/out')
-    expect(FakeImporter.last_init_kwargs[:top]).to eq(FakeImporter::DEFAULT_TOP)
-    expect(FakeImporter.last_init_kwargs[:clean_output]).to eq(true)
-    expect(FakeImporter.last_init_kwargs[:import_strategy]).to eq(:tree)
-    expect(FakeImporter.last_init_kwargs[:fallback_to_stubbed]).to eq(false)
-    expect(FakeImporter.last_init_kwargs[:maintain_directory_structure]).to eq(true)
-    expect(FakeImporter.last_init_kwargs[:format_output]).to eq(false)
-    expect(FakeImporter.last_init_kwargs[:strict]).to eq(false)
-    expect(FakeImporter.last_init_kwargs[:progress]).to respond_to(:call)
-  end
-
-  it 'uses the CLI default import strategy instead of inheriting the importer default' do
-    FakeImporter.next_result = FakeImportResult.new(
-      success: true,
-      files_written: [],
-      output_dir: '/tmp/generated',
-      workspace: '/tmp/ws',
-      diagnostics: [],
-      raise_diagnostics: [],
-      strategy_requested: :tree,
-      strategy_used: :tree,
-      fallback_used: false,
-      attempted_strategies: %i[tree],
-      stub_modules: []
-    )
-
-    task = described_class.new(
-      action: :import,
-      output_dir: '/tmp/out',
-      importer_class: FakeImporter
-    )
-
-    task.run
-    expect(FakeImporter::DEFAULT_IMPORT_STRATEGY).to eq(:stubbed)
-    expect(FakeImporter.last_init_kwargs[:import_strategy]).to eq(described_class::DEFAULT_CLI_IMPORT_STRATEGY)
-  end
-
-  it 'passes clean_output=false through to importer' do
-    FakeImporter.next_result = FakeImportResult.new(
-      success: true,
-      files_written: [],
-      output_dir: '/tmp/generated',
-      workspace: '/tmp/ws',
-      diagnostics: [],
-      raise_diagnostics: [],
-      strategy_requested: :tree,
-      strategy_used: :tree,
-      fallback_used: false,
-      attempted_strategies: %i[tree],
-      stub_modules: []
-    )
-
-    task = described_class.new(
-      action: :import,
-      output_dir: '/tmp/out',
-      clean_output: false,
-      importer_class: FakeImporter
-    )
-
-    expect { task.run }.to output(/AO486 import success=true files=0/).to_stdout
-    expect(FakeImporter.last_init_kwargs[:clean_output]).to eq(false)
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'metadata.json')
+      task = described_class.new(action: :import, output_dir: '/tmp/out', importer_class: FakeImporter, report: path)
+      expect { task.run }.to output(/AO486 import success=true files=1/).to_stdout
+      expect(FakeImporter.last_init_kwargs).to include(
+        source_path: FakeImporter::DEFAULT_SOURCE_PATH, top: 'ao486', output_dir: '/tmp/out'
+      )
+      expect(FakeImporter.last_init_kwargs.keys).not_to include(:import_strategy, :fallback_to_stubbed, :strict)
+      expect(JSON.parse(File.read(path))).to eq(metadata)
+    end
   end
 
   it 'requires output_dir for import action' do
-    FakeImporter.next_result = FakeImportResult.new(success: true, files_written: [])
-
-    task = described_class.new(
-      action: :import,
-      importer_class: FakeImporter
-    )
-
+    task = described_class.new(action: :import, importer_class: FakeImporter)
     expect { task.run }.to raise_error(ArgumentError, /AO486 import requires output_dir/)
   end
 
-  it 'writes import report JSON when report path is provided' do
-    FakeImporter.next_result = FakeImportResult.new(
-      success: true,
-      files_written: ['/tmp/generated/system.rb'],
-      output_dir: '/tmp/generated',
-      workspace: '/tmp/ws',
-      diagnostics: ['warn line'],
-      raise_diagnostics: [],
-      strategy_requested: :stubbed,
-      strategy_used: :stubbed,
-      fallback_used: false,
-      attempted_strategies: %i[stubbed],
-      stub_modules: %w[foo bar]
-    )
-
-    Dir.mktmpdir('ao486_task_report_spec') do |dir|
-      report_path = File.join(dir, 'import_report.json')
-      task = described_class.new(
-        action: :import,
-        output_dir: '/tmp/out',
-        report: report_path,
-        importer_class: FakeImporter
+  it 'rejects symlinks and generated modules as explicit report paths' do
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, 'cpu.rb')
+      link = File.join(dir, 'report.json')
+      File.write(file, '# Ruby CPU')
+      File.symlink(file, link)
+      FakeImporter.next_result = FakeImportResult.new(
+        success?: true, files_written: [file], output_dir: dir, metadata: {}, diagnostics: []
       )
-
-      expect { task.run }.to output(/AO486 import report=#{Regexp.escape(report_path)}/).to_stdout
-      expect(File.exist?(report_path)).to be(true)
-
-      report = JSON.parse(File.read(report_path))
-      expect(report['success']).to eq(true)
-      expect(report['strategy_used']).to eq('stubbed')
-      expect(report['files_written']).to include('/tmp/generated/system.rb')
-      expect(report['diagnostics']).to include('warn line')
+      [file, link].each do |path|
+        task = described_class.new(action: :import, output_dir: dir, importer_class: FakeImporter, report: path)
+        expect { task.run }.to raise_error(ArgumentError, /report/)
+        expect(File.read(file)).to eq('# Ruby CPU')
+      end
     end
   end
 
-  it 'adds missing-ops summary and strict gate status to import report and fails strict gate' do
+  it 'does not publish a success report on an incomplete import' do
     FakeImporter.next_result = FakeImportResult.new(
-      success: true,
-      files_written: ['/tmp/generated/system.rb'],
-      output_dir: '/tmp/generated',
-      workspace: '/tmp/ws',
-      diagnostics: ['warn line'],
-      raise_diagnostics: [
-        FakeDiag.new(severity: :warning, op: 'parser', message: 'Unsupported MLIR line, skipped: %a = hw.array_get %x[%i] : !hw.array<2xi8>, i1'),
-        FakeDiag.new(severity: :warning, op: 'comb.icmp', message: "Unsupported comb.icmp predicate 'ceq', defaulting to eq"),
-        FakeDiag.new(severity: :warning, op: 'raise.structure', message: 'Unsupported instance input connection for u.a')
-      ],
-      strategy_requested: :tree,
-      strategy_used: :tree,
-      fallback_used: false,
-      attempted_strategies: %i[tree],
-      stub_modules: %w[foo]
+      success?: false, files_written: [], diagnostics: ['unbound model'], metadata: {}
     )
-
-    Dir.mktmpdir('ao486_task_report_summary_spec') do |dir|
-      report_path = File.join(dir, 'import_report.json')
-      task = described_class.new(
-        action: :import,
-        output_dir: '/tmp/out',
-        report: report_path,
-        importer_class: FakeImporter
-      )
-      expect { task.run }.to raise_error(RuntimeError, /AO486 import failed/)
-
-      report = JSON.parse(File.read(report_path))
-      expect(report['missing_ops_summary']['parser:hw.array_get']).to eq(1)
-      expect(report['missing_ops_summary']['comb.icmp:predicate_fallback']).to eq(1)
-      expect(report['missing_ops_summary']['raise.structure:unsupported_instance_input_connection']).to eq(1)
-      expect(report['strict_gate']).to include('passed' => false)
-      expect(report['strict_gate']['blocking_categories']).to include('parser:hw.array_get')
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'metadata.json')
+      task = described_class.new(action: :import, output_dir: dir, importer_class: FakeImporter, report: path)
+      expect { task.run }.to raise_error(RuntimeError, /AO486 import failed.*unbound model/m)
+      expect(File.exist?(path)).to be(false)
     end
-  end
-
-  it 'raises on import failure' do
-    FakeImporter.next_result = FakeImportResult.new(
-      success: false,
-      files_written: [],
-      output_dir: '/tmp/generated',
-      workspace: '/tmp/ws',
-      diagnostics: ['import failed'],
-      raise_diagnostics: [],
-      strategy_requested: :tree,
-      strategy_used: :tree,
-      fallback_used: true,
-      attempted_strategies: %i[tree stubbed],
-      stub_modules: []
-    )
-
-    task = described_class.new(
-      action: :import,
-      output_dir: '/tmp/out',
-      importer_class: FakeImporter
-    )
-
-    expect { task.run }.to raise_error(RuntimeError, /AO486 import failed/)
   end
 
   it 'runs parity action with parity spec' do

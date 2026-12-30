@@ -4,12 +4,7 @@ require 'spec_helper'
 
 require_relative '../../../../examples/ao486/utilities/import/cpu_importer'
 
-RSpec.describe 'AO486 default patch-series package' do
-  def require_import_tool!
-    tool = RHDL::Codegen::CIRCT::Tooling::DEFAULT_VERILOG_IMPORT_TOOL
-    skip "#{tool} not available" unless HdlToolchain.which(tool)
-  end
-
+RSpec.describe 'AO486 Ruby CPU package' do
   def require_ir_backend!
     backend = AO486SpecSupport::IRBackendHelper.preferred_ir_backend
     skip 'IR compiler/JIT backend unavailable' unless backend
@@ -17,21 +12,11 @@ RSpec.describe 'AO486 default patch-series package' do
     backend
   end
 
-  def raise_runtime_component(cleaned_mlir, top:)
-    raised = RHDL::Codegen.raise_circt_components(cleaned_mlir, top: top, strict: false)
-    expect(raised.success?).to be(true), Array(raised.diagnostics).join("\n")
-    raised.components.fetch(top)
-  end
-
   it 'builds a parity package that issues the reset-vector code fetch with cache disabled', timeout: 240 do
-    require_import_tool!
-    skip 'circt-opt not available' unless HdlToolchain.which('circt-opt')
     backend = require_ir_backend!
-
-    cleaned_mlir = AO486SpecSupport::ParityPackage.mlir
-    flat = raise_runtime_component(cleaned_mlir, top: 'ao486').to_flat_circt_nodes(top_name: 'ao486')
-    ir_json = RHDL::Sim::Native::IR.sim_json(flat, backend: backend)
-    sim = RHDL::Sim::Native::IR::Simulator.new(ir_json, backend: backend)
+    package = AO486SpecSupport::ParityPackage.load
+    plan = RHDL::Sim::Native::IR.compiled_plan(package.design, backend: backend)
+    sim = RHDL::Sim::Native::IR::Simulator.new(plan, backend: backend, input_format: :plan)
 
     {
       'a20_enable' => 1,

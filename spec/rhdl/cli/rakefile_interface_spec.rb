@@ -154,7 +154,7 @@ RSpec.describe 'Rakefile interface' do
       files = spec_files_for_pattern('spec/')
       fast = %w[
         spec/examples/gameboy/hdl/cpu/alu_spec.rb
-        spec/examples/ao486/import/unit/module_signature_spec.rb
+        spec/examples/ao486/utilities/runners/runtime_design_spec.rb
         spec/rhdl/codegen/circt/typed_array_spec.rb
         spec/rhdl/codegen/schematic_live_signals_spec.rb
         spec/rhdl/dsl_minimal_runtime_spec.rb

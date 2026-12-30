@@ -1,0 +1,55 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+require 'tmpdir'
+require_relative '../../../../../examples/ao486/utilities/runners/verilator_runner'
+
+RSpec.describe RHDL::Examples::AO486::VerilatorRunner do
+  it 'reuses an identical emitted CPU across imports and rebuilds when compilation inputs change' do
+    Dir.mktmpdir do |dir|
+      stub_const("#{described_class}::BUILD_ROOT", File.join(dir, 'build'))
+      package = Struct.new(:digest, :verilog_path)
+      initial = package.new('first', File.join(dir, 'first.sv'))
+      edited = package.new('second', File.join(dir, 'second.sv'))
+      [initial, edited].each { |cpu| File.write(cpu.verilog_path, 'module ao486; endmodule') }
+
+      versions = { 'verilator' => '1', 'clang++' => '1' }
+      allow(RHDL::Codegen::BuildManifest).to receive(:version) { |tool| versions.fetch(tool) }
+      wrapper = 'original wrapper'
+      allow(RHDL::Examples::AO486::HdlModel).to receive(:verilator_source) { wrapper }
+      compilations = 0
+      allow(RHDL::Codegen::Verilog::VerilogSimulator).to receive(:new).and_wrap_original do |constructor, **options|
+        constructor.call(**options).tap do |simulator|
+          allow(simulator).to receive(:compile_backend) do
+            compilations += 1
+            File.write(simulator.shared_library_path, "build #{compilations}")
+          end
+        end
+      end
+
+      first = described_class.runtime_bundle(package: initial)
+      second = described_class.runtime_bundle(package: edited)
+      expect(second.fetch(:package)).to equal(edited)
+      expect(second.fetch(:library_path)).to eq(first.fetch(:library_path))
+      expect(compilations).to eq(1)
+
+      File.write(edited.verilog_path, 'module ao486; wire modified; endmodule')
+      changed_cpu = described_class.runtime_bundle(package: edited)
+      expect(changed_cpu.fetch(:library_path)).not_to eq(first.fetch(:library_path))
+      wrapper = 'changed wrapper'
+      changed_wrapper = described_class.runtime_bundle(package: edited)
+      expect(changed_wrapper.fetch(:library_path)).not_to eq(changed_cpu.fetch(:library_path))
+      expect(compilations).to eq(3)
+
+      described_class.runtime_bundle(package: edited, threads: 2)
+      expect(compilations).to eq(4)
+      versions.each_key do |tool|
+        versions[tool] = '2'
+        described_class.runtime_bundle(package: edited)
+      end
+      expect(compilations).to eq(6)
+      described_class.runtime_bundle(package: edited)
+      expect(compilations).to eq(6)
+    end
+  end
+end

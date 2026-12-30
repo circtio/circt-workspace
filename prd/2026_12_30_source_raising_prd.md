@@ -15,7 +15,7 @@ The original RTL remains an independent behavioral reference.
   source span and control flow. Retain typed Moore and Slang information and typed
   CHIRRTL/FIRRTL before lowering. Reject unsupported behavior with source diagnostics.
   Require fresh generated Ruby and changed behavior after a source edit.
-- [ ] **ao486.** First exercise signed products at widths the importer has never seen.
+- [x] **ao486.** First exercise signed products at widths the importer has never seen.
   Cover the multiplier and its parent, memory primitives and the whole CPU. Reject
   omitted logic. Compare the 47 source definitions, two memory models, fetch and
   writeback traces, compact programs and memory operations. All production backends
@@ -39,6 +39,11 @@ The original RTL remains an independent behavioral reference.
   The Verilog tests compare changed widths with the original RTL in Icarus at
   3, 5, 37 and 65 bits. Edited constant encodings change the state machine.
   The FIRRTL tests check both read-under-write policies and reject unmodeled IR.
+- The 54 ao486 classes regenerate byte for byte. The per-source checks use
+  Icarus to cover all 47 source files and two device models. Six programs
+  exercised original and raised CPU outputs across both clock phases.
+  Rust, Arcilator and Verilator passed the fetch, register and memory checks.
+  Editing the multiplier in the checked-in hierarchy changed the x86 store.
 - Berkeley riscv-mini at `3eda724c437c73f3192fcbaaf76ae93b5eb870b0` produces
   eight editable classes for each of the area and simple configurations.
   All 41 upstream ISA programs matched the Chisel-emitted Verilator reference

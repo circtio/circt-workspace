@@ -3,17 +3,11 @@
 require 'spec_helper'
 require 'timeout'
 
-require_relative '../../../../examples/ao486/utilities/import/cpu_importer'
 require_relative '../../../../examples/ao486/utilities/import/cpu_parity_programs'
 require_relative '../../../../examples/ao486/utilities/runners/ir_runner'
 
 RSpec.describe RHDL::Examples::AO486::IrRunner do
   include AO486SpecSupport::HeadlessImportRunnerHelper
-
-  def require_import_tool!
-    tool = RHDL::Codegen::CIRCT::Tooling::DEFAULT_VERILOG_IMPORT_TOOL
-    skip "#{tool} not available" unless HdlToolchain.which(tool)
-  end
 
   def require_program_assembler!
     skip 'llvm-mc not available' unless HdlToolchain.which('llvm-mc')
@@ -30,13 +24,13 @@ RSpec.describe RHDL::Examples::AO486::IrRunner do
   attr_reader :runtime
 
   before(:context) do
-    require_import_tool!
     require_program_assembler!
+    skip 'firtool not available' unless HdlToolchain.which('firtool')
     skip 'circt-opt not available' unless HdlToolchain.which('circt-opt')
     backend = require_ir_backend!
 
     @runtime = Timeout.timeout(240) do
-      build_ao486_import_headless_runner(AO486SpecSupport::ParityPackage.mlir, mode: :ir, sim: backend)
+      build_ao486_import_headless_runner(AO486SpecSupport::ParityPackage.load, mode: :ir, sim: backend)
     end
   end
 
@@ -180,15 +174,14 @@ RSpec.describe RHDL::Examples::AO486::IrRunner do
   end
 
   it 'advances beyond the first aligned fetch window of a larger program on the selected IR backend', timeout: 240, slow: true do
-    program = RHDL::Examples::AO486::Import::CpuParityPrograms.fetch(:prime_sieve)
-
-    program.load_into(runtime)
-    trace = runtime.run_fetch_pc_groups(max_cycles: program.max_cycles)
-
-    expect(trace.length).to be >= program.initial_fetch_pc_groups.length
-    expect(trace.map(&:pc).max).to be >= 0x1000C
-    expect(runtime.peek('memory_inst__prefetch_inst__prefetch_length')).to be > 0
-    expect(runtime.peek('memory_inst__prefetch_inst__prefetch_address')).to be >= RHDL::Examples::AO486::Import::CpuParityPrograms::RESET_SEGMENT_BASE
-    expect(runtime.peek('memory_inst__prefetch_inst__prefetch_address')).not_to eq(RHDL::Examples::AO486::Import::CpuParityPrograms::RESET_VECTOR_PHYSICAL)
+    # Reset starts with a 16-byte code limit. Far jump to F000:0100 and
+    # run through an entire 32-byte line before writing a witness to AX.
+    runtime.load_bytes(0xffff0, [0xea, 0, 1, 0, 0xf0])
+    runtime.load_bytes(0xf0100, [0x90] * 40 + [0xb8, 0x5a, 0x5a, 0xf4])
+    trace = runtime.run_fetch_pc_groups(max_cycles: 480)
+    expect(trace.map(&:pc)).to include(0xfff0, 0x100, 0x11c, 0x120, 0x128)
+    expect(runtime.peek('trace_arch_eax')).to eq(0x5a5a)
+    expect(runtime.peek('trace_wr_hlt_in_progress')).to eq(1)
+    expect(runtime.peek('trace_wr_ready')).to eq(1)
   end
 end

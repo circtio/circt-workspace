@@ -13,18 +13,14 @@ RSpec.describe 'AO486 l1_icache runtime startup' do
 
     session = AO486UnitSupport::RuntimeImportSession.current
     record = session.module_record('l1_icache')
+    design = record.component_class.to_circt_design(top_name: 'l1_icache', fresh: true)
+    expect(design.provenance.fetch('lowering')).to eq('firrtl')
     case input_format
     when :circt
-      flat = record.component_class.to_flat_circt_nodes(top_name: 'l1_icache')
-      ir_json = RHDL::Sim::Native::IR.sim_json(
-        flat,
-        backend: :jit
-      )
-
-      RHDL::Sim::Native::IR::Simulator.new(ir_json, backend: :jit)
+      plan = RHDL::Sim::Native::IR.compiled_plan(design, backend: :jit)
+      RHDL::Sim::Native::IR::Simulator.new(plan, backend: :jit, input_format: :plan)
     when :mlir
-      mlir = record.component_class.to_mlir_hierarchy(top_name: 'l1_icache')
-      RHDL::Sim::Native::IR::Simulator.new(mlir, backend: :jit, input_format: :mlir)
+      RHDL::Sim::Native::IR::Simulator.new(design.mlir, backend: :jit, input_format: :mlir)
     else
       raise ArgumentError, "unsupported input format #{input_format.inspect}"
     end

@@ -1,0 +1,166 @@
+--- a/ao486/ao486.v
++++ b/ao486/ao486.v
+@@ -28,4 +28,33 @@
+ 
+ module ao486 (
++    output trace_retired,
++    output trace_wr_finished,
++    output trace_wr_ready,
++    output trace_wr_hlt_in_progress,
++    output trace_cs_cache_valid,
++    output [3:0] trace_fetch_valid,
++    output [63:0] trace_fetch_bytes,
++    output [3:0] trace_dec_acceptable,
++    output [3:0] trace_fetch_accept_length,
++    output trace_arch_new_export,
++    output [31:0] trace_arch_eax,
++    output [31:0] trace_arch_ebx,
++    output [31:0] trace_arch_ecx,
++    output [31:0] trace_arch_edx,
++    output [31:0] trace_arch_esi,
++    output [31:0] trace_arch_edi,
++    output [31:0] trace_arch_esp,
++    output [31:0] trace_arch_ebp,
++    output [31:0] trace_arch_eip,
++    output [31:0] trace_wr_eip,
++    output [3:0] trace_wr_consumed,
++    output [63:0] trace_cs_cache,
++    output [31:0] trace_prefetch_eip,
++    output trace_prefetchfifo_accept_empty,
++    output trace_prefetchfifo_accept_do,
++    output [31:0] trace_rd_eip,
++    output [31:0] trace_exe_eip,
++    output [31:0] trace_exc_eip,
++    output [7:0] trace_exc_vector,
+ 	input               clk,
+ 	input               rst_n,
+@@ -540,4 +569,22 @@
+ 
+ pipeline pipeline_inst(
++    .trace_retired(trace_retired),
++    .trace_wr_finished(trace_wr_finished),
++    .trace_wr_ready(trace_wr_ready),
++    .trace_wr_hlt_in_progress(trace_wr_hlt_in_progress),
++    .trace_cs_cache_valid(trace_cs_cache_valid),
++    .trace_fetch_valid(trace_fetch_valid),
++    .trace_fetch_bytes(trace_fetch_bytes),
++    .trace_dec_acceptable(trace_dec_acceptable),
++    .trace_fetch_accept_length(trace_fetch_accept_length),
++    .trace_arch_new_export(trace_arch_new_export),
++    .trace_arch_eax(trace_arch_eax),
++    .trace_arch_ebx(trace_arch_ebx),
++    .trace_arch_ecx(trace_arch_ecx),
++    .trace_arch_edx(trace_arch_edx),
++    .trace_arch_esi(trace_arch_esi),
++    .trace_arch_edi(trace_arch_edi),
++    .trace_arch_esp(trace_arch_esp),
++    .trace_arch_ebp(trace_arch_ebp),
+     .clk                (clk),
+     .rst_n              (rst_n),
+@@ -779,3 +826,15 @@
+ //------------------------------------------------------------------------------
+ 
++assign trace_arch_eip = eip;
++assign trace_wr_eip = wr_eip;
++assign trace_wr_consumed = wr_consumed;
++assign trace_cs_cache = cs_cache;
++assign trace_prefetch_eip = prefetch_eip;
++assign trace_prefetchfifo_accept_empty = prefetchfifo_accept_empty;
++assign trace_prefetchfifo_accept_do = prefetchfifo_accept_do;
++assign trace_rd_eip = rd_eip;
++assign trace_exe_eip = exe_eip;
++assign trace_exc_eip = exc_eip;
++assign trace_exc_vector = exc_vector;
++
+ endmodule
+--- a/ao486/pipeline/pipeline.v
++++ b/ao486/pipeline/pipeline.v
+@@ -28,4 +28,22 @@
+ 
+ module pipeline(
++    output trace_retired,
++    output trace_wr_finished,
++    output trace_wr_ready,
++    output trace_wr_hlt_in_progress,
++    output trace_cs_cache_valid,
++    output [3:0] trace_fetch_valid,
++    output [63:0] trace_fetch_bytes,
++    output [3:0] trace_dec_acceptable,
++    output [3:0] trace_fetch_accept_length,
++    output trace_arch_new_export,
++    output [31:0] trace_arch_eax,
++    output [31:0] trace_arch_ebx,
++    output [31:0] trace_arch_ecx,
++    output [31:0] trace_arch_edx,
++    output [31:0] trace_arch_esi,
++    output [31:0] trace_arch_edi,
++    output [31:0] trace_arch_esp,
++    output [31:0] trace_arch_ebp,
+     input           clk,
+     input           rst_n,
+@@ -1150,4 +1168,7 @@
+ 
+ write write_inst(
++    .trace_wr_finished(trace_wr_finished),
++    .trace_wr_ready(trace_wr_ready),
++    .trace_wr_hlt_in_progress(trace_wr_hlt_in_progress),
+     .clk                (clk),
+     .rst_n              (rst_n),
+@@ -1416,22 +1437,21 @@
+ //------------------------------------------------------------------------------
+ 
+-// synthesis translate_off
+-cpu_export cpu_export_inst(
+-    .clk                (clk),
+-    .rst_n              (rst_n),
+-    .new_export         (exe_ready),
+-    //.commandcount       (),
+-           
+-    .eax                (eax),
+-    .ebx                (ebx),
+-    .ecx                (ecx),
+-    .edx                (edx),
+-    .esp                (esp),
+-    .ebp                (ebp),
+-    .esi                (esi),
+-    .edi                (edi),
+-    .eip                (eip)
+-);
+-// synthesis translate_on
++
++
++assign trace_retired = trace_wr_finished || (trace_wr_ready && trace_wr_hlt_in_progress);
++assign trace_cs_cache_valid = cs_cache_valid;
++assign trace_fetch_valid = fetch_valid;
++assign trace_fetch_bytes = fetch;
++assign trace_dec_acceptable = dec_acceptable;
++assign trace_fetch_accept_length = (fetch_valid < dec_acceptable) ? fetch_valid : dec_acceptable;
++assign trace_arch_new_export = exe_ready;
++assign trace_arch_eax = eax;
++assign trace_arch_ebx = ebx;
++assign trace_arch_ecx = ecx;
++assign trace_arch_edx = edx;
++assign trace_arch_esi = esi;
++assign trace_arch_edi = edi;
++assign trace_arch_esp = esp;
++assign trace_arch_ebp = ebp;
+ 
+ endmodule
+--- a/ao486/pipeline/write.v
++++ b/ao486/pipeline/write.v
+@@ -28,4 +28,7 @@
+ 
+ module write(
++    output trace_wr_finished,
++    output trace_wr_ready,
++    output trace_wr_hlt_in_progress,
+     input               clk,
+     input               rst_n,
+@@ -1509,3 +1512,7 @@
+ //------------------------------------------------------------------------------
+     
++assign trace_wr_finished = wr_finished;
++assign trace_wr_ready = wr_ready;
++assign trace_wr_hlt_in_progress = wr_hlt_in_progress;
++
+ endmodule

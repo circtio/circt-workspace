@@ -9,15 +9,14 @@ module RHDL
       # Public VerilatorRunner factories for comparing the staged RTL with
       # regenerated logic. Only the regenerated leg goes through firtool.
       module VerilatorParity
-        def build_from_cleaned_mlir(mlir_text, work_dir:, threads: 1)
-          FileUtils.mkdir_p(work_dir)
-          source = File.expand_path('cpu_parity.v', work_dir)
-          File.write(source, RHDL::Codegen.verilog_from_mlir(mlir_text))
-          build_cpu_runner(source, work_dir, threads)
+        def build_for_parity(package: RuntimeDesign.load, work_dir:, threads: 1)
+          build_cpu_runner(package.verilog_path, work_dir, threads)
         end
 
-        def build_from_staged_verilog(work_dir:, patch_profile: :tooling, threads: 1)
-          importer = Import::CpuImporter.new(output_dir: work_dir, patch_profile: patch_profile)
+        # Independent oracle. This is the original RTL with observer ports,
+        # before any call to the importer or to the Ruby frontend.
+        def build_from_staged_verilog(work_dir:, threads: 1)
+          importer = Import::CpuImporter.new(output_dir: work_dir)
           staged = importer.stage_verilog(workspace: File.expand_path('staged', work_dir))
           build_cpu_runner(staged.fetch(:wrapper_path), work_dir, threads, staged.fetch(:staged_include_dirs))
         end

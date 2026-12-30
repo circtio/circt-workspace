@@ -259,6 +259,9 @@ jobs:
           set -euo pipefail
           bundle exec rake build:circt_host native:build native:check
 
+      - name: Regenerate the full ao486 CPU and compare all sources
+        run: bundle exec ruby packages/circt-workspace/verify_imports.rb ao486
+
       - name: Compare both riscv-mini configurations with independently emitted Chisel RTL
         run: bundle exec examples/riscv_mini/bin/riscv-mini verify --suite isa --backend all
 

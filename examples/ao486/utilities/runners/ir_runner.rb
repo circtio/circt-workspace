@@ -8,6 +8,7 @@ require 'rhdl/sim/native/ir/simulator'
 
 require_relative 'backend_runner'
 require_relative 'runtime_design'
+require_relative 'hdl_model'
 
 module RHDL
   module Examples
@@ -149,9 +150,9 @@ module RHDL
             nil
           end
 
-          def runtime_bundle(backend:)
+          def runtime_bundle(backend:, package: RuntimeDesign.load)
             mutex.synchronize do
-              runtime_cache[backend] ||= build_runtime_bundle(backend: backend)
+              runtime_cache[[package.digest, backend]] ||= build_runtime_bundle(backend: backend, package: package)
             end
           end
 
@@ -165,34 +166,17 @@ module RHDL
             @mutex ||= Mutex.new
           end
 
-          def build_runtime_bundle(backend:)
-            import_result = RuntimeDesign.import
-            cleaned_mlir = File.read(import_result.normalized_core_mlir_path)
-            component_result = RHDL::Codegen::CIRCT::Raise.to_components(
-              cleaned_mlir,
-              namespace: Module.new,
-              top: 'ao486',
-              strict: true
-            )
-            raise Array(component_result.diagnostics).join("\n") unless component_result.success?
-
-            component = component_result.components.fetch('ao486') do
-              raise "Raised AO486 component set did not define top component 'ao486'"
-            end
-            # Keep Verilator and Arcilator on the normalized source. The
-            # native runner must exercise the Ruby hierarchy and MLIR emitter.
-            design = component.to_circt_design(top_name: 'ao486', fresh: true)
-            model = RHDL::Sim::Native::IR.compiled_model(design, backend: backend, optimize: true)
-            { model: model, import_result: import_result }.freeze
+          def build_runtime_bundle(backend:, package:)
+            model = RHDL::Sim::Native::IR.compiled_model(package.design, backend: backend, optimize: true)
+            { model: model, package: package }.freeze
           end
         end
 
-        def self.build_from_cleaned_mlir(mlir_text, backend: preferred_import_backend)
-          raise ArgumentError, 'IrRunner imported AO486 runtime requires an IR compiler or JIT backend' unless backend
+        def self.build_for_parity(package: RuntimeDesign.load, backend: preferred_import_backend)
+          raise ArgumentError, 'AO486 parity requires an IR compiler or JIT backend' unless backend
 
           new(backend: backend, headless: true).tap do |runner|
-            design = RHDL::Codegen::CIRCT::Design.from_mlir(mlir_text)
-            plan = RHDL::Sim::Native::IR.compiled_plan(design, backend: backend)
+            plan = RHDL::Sim::Native::IR.compiled_plan(package.design, backend: backend)
             runner.send(:initialize_imported_parity_runtime!, plan, input_format: :plan)
           end
         end
@@ -350,7 +334,7 @@ module RHDL
 
         def peek(signal_name)
           ensure_sim!
-          @sim.peek(signal_name)
+          @sim.peek(HdlModel::HISTORY_PINS.fetch(signal_name.to_s, signal_name))
         end
 
         def sim
@@ -584,7 +568,7 @@ module RHDL
         end
 
         def snapshot_signal(signal_name)
-          @sim.peek(signal_name)
+          @sim.peek(HdlModel::HISTORY_PINS.fetch(signal_name.to_s, signal_name))
         rescue StandardError
           nil
         end

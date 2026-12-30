@@ -48,7 +48,7 @@ RSpec.describe 'AO486 shared memory primitive staging' do
     end
   end
 
-  it 'preserves high-address masked writes and asynchronous clears through direct and raised MLIR', timeout: 120 do
+  it 'preserves high-address masked writes and asynchronous clears through original RTL and source-raised Ruby', timeout: 120 do
     root = File.expand_path('../../../../examples/common/memories', __dir__)
     Dir.mktmpdir('ao486_ram') do |dir|
       source = File.join(dir, 'ram_pair.sv')
@@ -69,12 +69,15 @@ RSpec.describe 'AO486 shared memory primitive staging' do
             .clocken2(1'b1), .clocken3(1'b1), .aclr0(clear), .aclr1(clear),
             .addressstall_a(1'b0), .addressstall_b(1'b0), .address_a(addr),
             .address_b(addr), .data_a(data), .byteena_a(mask), .wren_a(write),
+            .data_b(16'd0), .byteena_b(1'b1), .wren_b(1'b0),
             .rden_a(1'b1), .rden_b(1'b1), .q_b(sync_q)
           );
         endmodule
       VERILOG
       direct = RHDL::Codegen::CIRCT::Compiler.new.compile(source, frontend: :systemverilog, top: 'ram_pair')
-      raised = RHDL::Codegen.raise_circt_components(direct.mlir, namespace: Module.new, top: 'ram_pair', strict: true)
+      report = CIRCT::Import.from_source(source, frontend: :verilog, top: 'ram_pair', include_dirs: [root])
+      expect(report).to be_success, report.diagnostics.map(&:message).join("\n")
+      raised = CIRCT::Raise.to_components(report, namespace: Module.new, top: 'ram_pair', strict: true)
       expect(raised).to be_success, raised.diagnostics.map(&:message).join("\n")
       [direct, raised.components.fetch('ram_pair').to_circt_design(fresh: true)].each do |design|
         RHDL::Sim::Session.open(design, backend: :interpreter) do |sim|
@@ -100,27 +103,18 @@ RSpec.describe 'AO486 shared memory primitive staging' do
           keep_workspace: true
         )
 
-        diagnostics = []
-        command_log = []
-        prepared_source = importer.send(:prepare_import_source_tree, workspace, diagnostics: diagnostics, command_log: command_log)
-        expect(prepared_source[:success]).to be(true), diagnostics.join("\n")
-
-        prepared = importer.send(:prepare_workspace, workspace, strategy: :tree)
+        prepared = importer.stage_verilog(workspace: workspace)
 
         expect(prepared[:stub_modules]).not_to include('altdpram')
         expect(prepared[:stub_modules]).not_to include('altsyncram')
-        expect(prepared[:include_paths]).to include(File.join(workspace, 'tree', 'common', 'memories', 'altdpram.v'))
-        expect(prepared[:include_paths]).to include(File.join(workspace, 'tree', 'common', 'memories', 'altsyncram.v'))
+        expect(prepared[:staged_module_files_by_name].values).to include(File.join(workspace, 'models', 'altdpram.v'))
+        expect(prepared[:staged_module_files_by_name].values).to include(File.join(workspace, 'models', 'altsyncram.v'))
       end
     end
   end
 
   it 'imports altsyncram without duplicating sequential state names', timeout: 480 do
-    # Reuse the same unpatched CPU import as the source-backed unit suite.
-    result = AO486UnitSupport::RuntimeImportSession.current.import_result
-    expect(result.success?).to be(true), Array(result.diagnostics).join("\n")
-
-    mlir = File.read(result.normalized_core_mlir_path)
+    mlir = AO486SpecSupport::ParityPackage.load.design.mlir
     memory = mlir[/hw\.module @altsyncram\b.*?^  }/m]
     expect(memory).not_to be_nil
 

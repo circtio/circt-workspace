@@ -1,0 +1,23 @@
+--- a/cache/l1_icache.v
++++ b/cache/l1_icache.v
+@@ -282,2 +282,6 @@
+ dirtyram (
++	.aclr(1'b0), .sclr(1'b0),
++	.inclocken(1'b1), .outclocken(1'b1),
++	.rdaddressstall(1'b0), .wraddressstall(1'b0),
++	.rden(1'b1), .byteena(1'b1),
+ 	.inclock(CLK),
+@@ -317,2 +321,6 @@
+ 		tagram (
++			.aclr(1'b0), .sclr(1'b0),
++			.inclocken(1'b1), .outclocken(1'b1),
++			.rdaddressstall(1'b0), .wraddressstall(1'b0),
++			.rden(1'b1), .byteena(1'b1),
+ 			.inclock(CLK),
+@@ -349,2 +357,6 @@
+ 		LRUram (
++			.aclr(1'b0), .sclr(1'b0),
++			.inclocken(1'b1), .outclocken(1'b1),
++			.rdaddressstall(1'b0), .wraddressstall(1'b0),
++			.rden(1'b1), .byteena(1'b1),
+ 			.inclock(CLK),

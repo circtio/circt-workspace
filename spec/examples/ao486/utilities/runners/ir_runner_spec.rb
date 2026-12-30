@@ -13,8 +13,13 @@ RSpec.describe RHDL::Examples::AO486::IrRunner do
     expect(RHDL::Sim::Native::IR::Simulator).to receive(:new)
       .with(an_instance_of(RHDL::Sim::Native::IR::Plan), backend: :jit, input_format: :plan).once.and_return(sim)
 
-    mlir = "hw.module @cpu(in %a: i32, out avm_address: i32) { hw.output %a : i32 }\n"
-    runner = described_class.build_from_cleaned_mlir(mlir, backend: :jit)
+    cpu = Class.new(RHDL::Sim::Component) do
+      input :a, width: 32
+      output :avm_address, width: 32
+      behavior { avm_address <= a }
+    end
+    package = double(design: cpu.to_circt_design(top_name: 'ao486', fresh: true))
+    runner = described_class.build_for_parity(package: package, backend: :jit)
     runner.load_bytes(0xFFFE0, [1, 2, 3, 4, 5, 6, 7, 8])
     cache_line = runner.run_fetch_trace(max_cycles: 4)
     expect(cache_line.map { |word| [word.cycle, word.address, word.word] }).to eq(

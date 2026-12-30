@@ -127,12 +127,8 @@ RSpec.describe 'rhdl examples ao486 command', timeout: 30 do
     expect(stdout).to include('--workspace DIR')
     expect(stdout).to include('--report FILE')
     expect(stdout).to include('default: ao486')
-    expect(stdout).to include('--strategy STRATEGY')
-    expect(stdout).to include('--[no-]fallback')
-    expect(stdout).to include('--[no-]keep-structure')
-    expect(stdout).to include('--[no-]format')
-    expect(stdout).to include('--[no-]strict')
-    expect(stdout).to include('--[no-]clean')
+    expect(stdout).to include('--model NAME=FILE')
+    expect(stdout).not_to include('--strategy', '--fallback', '--[no-]strict')
   end
 
   it 'requires --out for import' do
@@ -142,18 +138,12 @@ RSpec.describe 'rhdl examples ao486 command', timeout: 30 do
     expect(stderr).to include('Missing required option: --out DIR')
   end
 
-  it 'accepts --no-clean on import' do
-    _stdout, stderr, status = run_cli('examples', 'ao486', 'import', '--no-clean')
-
-    expect(status.success?).to be(false)
-    expect(stderr).to include('Missing required option: --out DIR')
-  end
-
-  it 'accepts --no-strict on import' do
-    _stdout, stderr, status = run_cli('examples', 'ao486', 'import', '--no-strict')
-
-    expect(status.success?).to be(false)
-    expect(stderr).to include('Missing required option: --out DIR')
+  %w[--fallback --no-strict].each do |flag|
+    it "rejects the retired option #{flag}" do
+      _stdout, stderr, status = run_cli('examples', 'ao486', 'import', flag)
+      expect(status.success?).to be(false)
+      expect(stderr).to include('invalid option', flag)
+    end
   end
 
   it 'fails cleanly for unknown explicit examples ao486 subcommand after a real subcommand token' do

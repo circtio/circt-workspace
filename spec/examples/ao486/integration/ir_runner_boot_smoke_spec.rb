@@ -29,41 +29,35 @@ RSpec.describe RHDL::Examples::AO486::IrRunner, timeout: 240 do
   let(:freedos_path) { File.join(described_class::BIN_ROOT, 'fdboot.img') }
 
   it 'regenerates the native CPU payload from the raised hierarchy' do
-    input = <<~MLIR
-      hw.module @ao486(in %a: i8, in %b: i8, out y: i1) {
-        %zero = hw.constant 0 : i8
-        %copy = comb.or %a, %zero : i8
-        %source_only_name = comb.icmp bin sge %copy, %b : i8
-        hw.output %source_only_name : i1
-      }
-    MLIR
     Dir.mktmpdir do |dir|
-      path = File.join(dir, 'cpu.mlir')
-      File.write(path, input)
-      result = double(normalized_core_mlir_path: path)
-      allow(RHDL::Examples::AO486::RuntimeDesign).to receive(:import).and_return(result)
-      allow(described_class).to receive(:runtime_cache).and_return({})
-
-      raised = RHDL::Codegen.raise_circt_components(input, namespace: Module.new, strict: true)
-      component = raised.components.fetch('ao486')
-      design = component.to_circt_design(top_name: 'ao486', fresh: true)
+      File.write(File.join(dir, 'ao486.rb'), <<~RUBY)
+        class Ao486 < RHDL::Sim::Component
+          input :a, width: 8
+          input :b, width: 8
+          output :y
+          behavior { y <= (a | 0).sge(b) }
+        end
+      RUBY
+      File.write(File.join(dir, 'import_report.json'), JSON.generate('top' => 'ao486', 'modules' => { 'ao486' => {} }))
+      expect(CIRCT::Import).not_to receive(:from_source)
+      expect(CIRCT::Import).not_to receive(:from_mlir)
+      package = RHDL::Examples::AO486::RuntimeDesign.load(root: dir)
+      design = package.design
       # Check the identity at the input to firtool. It can fold the OR
       # before the Rust backend receives any hardware operations.
-      expect(design.firrtl).to include('or(a, UInt<8>(0))')
+      expect(design.firrtl).to include('or(a, pad(UInt<1>(0), 8))')
       expected = design.mlir
-      expect(expected).not_to include('source_only_name')
+      expect(design.provenance.fetch('lowering')).to eq('firrtl')
       expect(expected).to include('comb.icmp bin sge')
       expect(RHDL::Sim::Native::IR).not_to receive(:sim_json)
-      bundle = described_class.runtime_bundle(backend: :compile)
+      bundle = described_class.runtime_bundle(backend: :compile, package: package)
       model = bundle.fetch(:model)
       expect(model.manifest.fetch('mlir_sha256')).to eq(Digest::SHA256.hexdigest(expected))
       expect(model.manifest.fetch('options')).to include('optimize' => true)
       expect(RHDL::Sim::Native::IR::Plan.load(File.binread(model.path)).model_id).to eq(model.model_id)
-      [input, expected].each do |source|
-        optimized = RHDL::Sim::Backends::Rust.optimize(source)
-        expect(optimized).to include('hw.module @ao486', 'comb.icmp bin sge')
-        expect(optimized).not_to include('hw.constant')
-      end
+      optimized = RHDL::Sim::Backends::Rust.optimize(expected)
+      expect(optimized).to include('hw.module @ao486', 'comb.icmp bin sge')
+      expect(optimized).not_to include('hw.constant')
       RHDL::Sim::Session.open(model) do |sim|
         [[0x80, 1, 0], [0, 0xff, 1], [0x80, 0x80, 1]].each do |a, b, result|
           sim.poke(:a, a).poke(:b, b).evaluate
@@ -80,28 +74,17 @@ RSpec.describe RHDL::Examples::AO486::IrRunner, timeout: 240 do
 
   it 'rejects unsupported operations before running a raised AO486 design' do
     Dir.mktmpdir do |dir|
-      path = File.join(dir, 'cpu.mlir')
-      File.write(path, <<~MLIR)
-        hw.module @ao486(in %a: i1, out y: i1) {
-          sv.verbatim "wire custom = 1'b1;"
-          hw.output %a : i1
-        }
-      MLIR
-      result = double(normalized_core_mlir_path: path)
-      allow(RHDL::Examples::AO486::RuntimeDesign).to receive(:import).and_return(result)
-      allow(described_class).to receive(:runtime_cache).and_return({})
-
-      expect { described_class.runtime_bundle(backend: :compile) }.to raise_error(/sv.verbatim/)
+      File.write(File.join(dir, 'ao486.rb'), "class Ao486 < RHDL::Sim::Component; invalid_op; end")
+      File.write(File.join(dir, 'import_report.json'), JSON.generate('top' => 'ao486', 'modules' => { 'ao486' => {} }))
+      expect(RHDL::Sim::Native::IR).not_to receive(:compiled_model)
+      expect { RHDL::Examples::AO486::RuntimeDesign.load(root: dir) }.to raise_error(/invalid_op/)
     end
   end
 
-  it 'builds imported parity runtimes from cleaned MLIR via the MLIR frontend', timeout: 360 do
+  it 'builds the parity runtime from the same saved Ruby as the normal runner', timeout: 360 do
     skip 'IR Compiler not available' unless RHDL::Sim::Native::IR::COMPILER_AVAILABLE
 
-    runner = described_class.build_from_cleaned_mlir(
-      AO486SpecSupport::ParityPackage.mlir,
-      backend: :compile
-    )
+    runner = described_class.build_for_parity(backend: :compile)
     sim = runner.send(:build_imported_parity_simulator!)
 
     expect(sim.input_format).to eq(:plan)
