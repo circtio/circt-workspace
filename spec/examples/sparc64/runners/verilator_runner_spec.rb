@@ -108,8 +108,11 @@ RSpec.describe RHDL::Examples::SPARC64::VerilatorRunner do
         )
         runner = described_class.new(source_kind: kind, source_bundle: bundle, compile_now: false)
         backend = RHDL::Codegen::Verilog::VerilogSimulator
-        sim = instance_double(backend, ensure_backend_available!: true, prepare_build_dirs!: nil,
-                              verilog_dir: dir, shared_library_path: File.join(dir, 'model.so'))
+        sim = instance_double(
+          backend,
+          ensure_backend_available!: true, prepare_build_dirs!: nil,
+          verilog_dir: dir, shared_library_path: File.join(dir, 'model.so')
+        )
         allow(backend).to receive(:new) do |**options|
           expect(options.fetch(:extra_verilator_flags).include?('--public-flat-rw')).to eq(kind == :rhdl_verilog)
           sim

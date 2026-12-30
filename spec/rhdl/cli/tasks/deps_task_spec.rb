@@ -233,6 +233,7 @@ RSpec.describe RHDL::CLI::Tasks::DepsTask do
       FileUtils.chmod(0o755, File.join(bin, 'verilator'))
       allow(sdk).to receive(:check!) do
         raise 'old version' unless ENV.fetch('PATH').split(File::PATH_SEPARATOR).first == bin
+
         expect(ENV.values_at('VERILATOR_ROOT', 'VERILATOR_BIN')).to eq([nil, nil])
         sdk::Installation.new("Verilator #{sdk::VERSION}", '/opt/verilator')
       end

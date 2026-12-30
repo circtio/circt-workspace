@@ -179,17 +179,10 @@ module RHDL
           end
 
           prefix = File.join(Dir.home, '.local', 'opt', "verilator-#{VERILATOR::VERSION}")
-          bin = File.join(prefix, 'bin')
           ENV.delete('VERILATOR_ROOT')
           ENV.delete('VERILATOR_BIN')
           install_local_verilator(platform, prefix) unless File.exist?(prefix)
-          raise "Incomplete Verilator installation at #{prefix}" unless File.executable?(File.join(bin, 'verilator'))
-
-          ENV['PATH'] = [bin, ENV.fetch('PATH', '')].join(File::PATH_SEPARATOR)
-          puts "[OK] verilator is installed: #{VERILATOR.check!.banner}"
-          puts 'In your shell run:'
-          puts '  unset VERILATOR_ROOT VERILATOR_BIN'
-          puts %Q(  export PATH="#{bin}:$PATH")
+          activate_verilator(prefix)
         end
 
         # Install just the verified CIRCT distribution for HDL and web builds.
@@ -476,6 +469,17 @@ module RHDL
             puts "  /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
             puts "Then run: brew install icarus-verilog"
           end
+        end
+
+        def activate_verilator(prefix)
+          bin = File.join(prefix, 'bin')
+          raise "Incomplete Verilator installation at #{prefix}" unless File.executable?(File.join(bin, 'verilator'))
+
+          ENV['PATH'] = [bin, ENV.fetch('PATH', '')].join(File::PATH_SEPARATOR)
+          puts "[OK] verilator is installed: #{VERILATOR.check!.banner}"
+          puts 'In your shell run:'
+          puts '  unset VERILATOR_ROOT VERILATOR_BIN'
+          puts %(  export PATH="#{bin}:$PATH")
         end
 
         def install_local_verilator(platform, prefix)

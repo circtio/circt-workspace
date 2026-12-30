@@ -685,19 +685,19 @@ RSpec.describe 'Rakefile interface' do
 
   describe 'rake task existence' do
     # Verify all custom rake tasks exist
-      %w[
-        spec pspec
-        spec:bench spec:bench:timing spec:bench:quick
-        pspec:n pspec:prepare pspec:balanced
-        deps deps:install deps:verilator deps:check deps:check_gpu
-        bench:native bench:web
-        gem:build gem:build:checksum gem:install gem:install:local gem:release
-        packages:verify packages:check packages:native packages:contracts packages:matrix
-        native:build native:clean native:check
-        web:start web:build web:generate
-        build:setup build:setup:binstubs
-        build:clean build:clobber
-      ].each do |task_name|
+    %w[
+      spec pspec
+      spec:bench spec:bench:timing spec:bench:quick
+      pspec:n pspec:prepare pspec:balanced
+      deps deps:install deps:verilator deps:check deps:check_gpu
+      bench:native bench:web
+      gem:build gem:build:checksum gem:install gem:install:local gem:release
+      packages:verify packages:check packages:native packages:contracts packages:matrix
+      native:build native:clean native:check
+      web:start web:build web:generate
+      build:setup build:setup:binstubs
+      build:clean build:clobber
+    ].each do |task_name|
       it "defines #{task_name} task" do
         expect(Rake::Task.task_defined?(task_name)).to be(true),
           "Expected rake task '#{task_name}' to be defined"

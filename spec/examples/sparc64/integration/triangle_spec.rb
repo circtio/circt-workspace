@@ -19,6 +19,27 @@ RSpec.describe 'SPARC64 dual-core triangle', slow: true, timeout: 3600 do
     runner.read_memory(addr, 8).pack('C*').unpack1('Q>')
   end
 
+  def check_row_stores(writes, address, published)
+    4.times do |i|
+      stores = writes.fetch(address + (8 * i))
+      expect(stores.size).to eq(1)
+      expect(stores.first.sel).to eq(0xff)
+      expect(stores.first.cycle).to be < published.cycle
+    end
+  end
+
+  def check_framebuffer(writes)
+    row = 1 << 128
+    128.times do |y|
+      address = 0x2000 + (32 * y)
+      expect(runner.read_memory(address, 32).pack('C*').unpack1('H*').hex).to eq(row)
+      row = (row << 1) ^ (row >> 1)
+      published = writes.fetch(y.even? ? 0x1048 : 0x1068).fetch(y / 2)
+      expect(published.write_data).to eq(1 + (y / 2))
+      check_row_stores(writes, address, published)
+    end
+  end
+
   it 'publishes the row count after all four framebuffer writes and verifies each core before completion' do
     result = run_guest
     expect(result.except(:wishbone_trace)).to include(
@@ -28,22 +49,9 @@ RSpec.describe 'SPARC64 dual-core triangle', slow: true, timeout: 3600 do
     expect(trace.size).to eq(22_859)
     writes = trace.select { |event| event.op == :write }.group_by(&:addr)
     expect(trace.last).to have_attributes(op: :write, addr: 0x1000, cycle: result[:cycles] - 1)
-    row = 1 << 128
-    128.times do |y|
-      address = 0x2000 + 32 * y
-      expect(runner.read_memory(address, 32).pack('C*').unpack1('H*').hex).to eq(row)
-      row = (row << 1) ^ (row >> 1)
-      published = writes.fetch(0x1048 + 32 * (y % 2)).fetch(y / 2)
-      expect(published.write_data).to eq(1 + y / 2)
-      4.times do |i|
-        stores = writes.fetch(address + 8 * i)
-        expect(stores.size).to eq(1)
-        expect(stores.first.sel).to eq(0xff)
-        expect(stores.first.cycle).to be < published.cycle
-      end
-    end
+    check_framebuffer(writes)
     [0, 1].each do |core|
-      base = 0x1040 + 32 * core
+      base = 0x1040 + (32 * core)
       expect(word(base) & 0x3f01).to eq((core << 10) | 1)
       expect(word(base + 24)).to eq(64)
       expect(writes.fetch(base + 24).first.cycle).to be < writes.fetch(0x1008).first.cycle
@@ -61,7 +69,7 @@ RSpec.describe 'SPARC64 dual-core triangle', slow: true, timeout: 3600 do
       expect(run_guest.except(:wishbone_trace)).to include(
         completed: true, timeout: false, mailbox_status: 0xffff_ffff_ffff_ffff, mailbox_value: 0, unmapped_accesses: []
       )
-      expect(word(0x1058 + 32 * core)).to eq(0)
+      expect(word(0x1058 + (32 * core))).to eq(0)
     end
   end
 
