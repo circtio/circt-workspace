@@ -9,6 +9,74 @@ RSpec.describe RHDL::Examples::AO486::Unit::SourceFileDriver do
     described_class.check_compiled_outputs!(reference, component)
   end
 
+  def sampled_value(name, pin, flags = {}, bits: '1xx0', step: 8, level: 1, inputs: {})
+    sample = flags.merge(pin => bits)
+    described_class.expected_output(name, pin, sample, step: step, level: level, inputs: inputs) { 0b0011 }
+  end
+
+  it 'rejects Icarus X on a combinational output even when the two-state models agree' do
+    component = Class.new(RHDL::Sim::Component) do
+      input :a
+      output :q
+      behavior { q <= a }
+    end
+    reference = RHDL::Codegen::CIRCT::Design.from_mlir(<<~MLIR, top: 'Top')
+      hw.module @Top(in %a : i1, out q : i1) { hw.output %a : i1 }
+    MLIR
+    allow(described_class).to receive(:sample_original).and_return(Array.new(32, 'x'))
+    expect { described_class.check_compiled_outputs!(reference, component, session: true) }
+      .to raise_error(RuntimeError, /Top\.q .*X.*step=0/)
+  end
+
+  it 'uses Icarus for known bits and the two-state reference only for inactive payload X bits' do
+    [
+      ['ao486', 'avm_address', { 'avm_read' => '0', 'avm_write' => '0' }],
+      ['memory', 'avm_byteenable', { 'avm_read' => '0', 'avm_write' => '0' }],
+      ['avalon_mem', 'avm_writedata', { 'avm_read' => '0', 'avm_write' => '0' }],
+      ['avalon_mem', 'readburst_data_out', { 'readburst_done' => '0' }],
+      ['avalon_mem', 'snoop_be', { 'snoop_we' => '0' }],
+      ['icache', 'readcode_address', { 'readcode_do' => '0' }],
+      ['icache', 'prefetchfifo_write_data', { 'prefetchfifo_write_do' => '0' }],
+      ['l1_icache', 'CPU_DATA', { 'CPU_VALID' => '0', 'CPU_DONE' => '0' }],
+      ['l1_icache', 'MEM_ADDR', { 'MEM_REQ' => '0' }],
+      ['memory_read', 'read_data', { 'read_done' => '0' }],
+      ['prefetch_fifo', 'prefetchfifo_accept_data', { 'prefetchfifo_accept_empty' => '1' }],
+      ['simple_fifo_mlab', 'q', { 'empty' => '1' }]
+    ].each do |name, pin, idle|
+      expect(sampled_value(name, pin, idle)).to eq(0b1010)
+      idle.each do |flag, inactive|
+        [inactive.tr('01', '10'), 'x'].each do |bad|
+          expect { sampled_value(name, pin, idle.merge(flag => bad)) }.to raise_error(RuntimeError, /X.*step=8/)
+        end
+      end
+    end
+  end
+
+  it 'bounds startup X by reset and the measured pipeline depth on both clock phases' do
+    reset = { 'rst_n' => 0 }
+    expect(sampled_value('ao486', 'trace_wr_eip', step: 0, level: 0, inputs: reset)).to eq(0b1010)
+    expect { sampled_value('ao486', 'trace_wr_eip', step: 0, level: 1, inputs: reset) }.to raise_error(/X/)
+    expect { sampled_value('ao486', 'trace_wr_eip', step: 16, level: 0, inputs: reset) }.to raise_error(/X/)
+    [
+      ['simple_mult', 'out', 2, {}],
+      ['execute_multiply', 'mult_result', 2, { 'mult_busy' => '1' }],
+      ['execute', 'exe_mult_overflow', 3, { 'exe_ready' => '0' }],
+      ['memory', 'read_done', 2, {}],
+      ['read', 'rd_debug_read', 2, { 'rd_ready' => '0' }],
+      ['prefetch', 'delivered_eip', 2, {}]
+    ].each do |name, pin, depth, flags|
+      expect(sampled_value(name, pin, flags, step: depth - 1, level: 0)).to eq(0b1010)
+      expect { sampled_value(name, pin, flags, step: depth - 1, level: 1) }.to raise_error(/X/)
+    end
+    expect { sampled_value('execute_multiply', 'mult_result', { 'mult_busy' => '0' }, step: 0) }.to raise_error(/X/)
+  end
+
+  it 'rejects high impedance at startup and on inactive buses' do
+    expect { sampled_value('simple_mult', 'out', bits: 'z', step: 0, level: 0) }.to raise_error(/high-impedance/)
+    expect { sampled_value('memory', 'read_data', { 'read_done' => '0' }, bits: 'z0x') }
+      .to raise_error(/high-impedance/)
+  end
+
   it 'detects swapped same-width child wiring in a freshly compiled hierarchy', timeout: 90 do
     child = Class.new(RHDL::Sim::Component) do
       def self.verilog_module_name = 'Bank'
