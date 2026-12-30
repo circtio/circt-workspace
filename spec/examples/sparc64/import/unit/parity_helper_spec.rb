@@ -1004,6 +1004,16 @@ RSpec.describe Sparc64ParityHelper do
     end
   end
 
+  it 'sizes Wishbone address literals from the recorded decode widths without dropping leading zeroes' do
+    overrides = { 's0_addr_w' => 1, 's0_addr' => 0, 's1_addr_w' => 41, 's1_addr' => 0x1000001ffe0,
+                  's7_addr_w' => 60, 's7_addr' => 0x600000f00000000, 'WIDTH' => 8 }
+    text = described_class.wrapper_parameter_suffix(overrides)
+    expect(text).to include(".s0_addr(1'h0)", ".s1_addr(41'h1000001ffe0)", ".s7_addr(60'h600000f00000000)",
+                            '.s7_addr_w(60)', '.WIDTH(8)')
+    expect { described_class.wrapper_parameter_suffix(overrides.merge('s1_addr_w' => 40)) }
+      .to raise_error(ArgumentError, /s1_addr.*40/)
+  end
+
   it 'matches Verilator against recorded specializations for parameterized source modules', timeout: 180 do
     require_parity_backends!
 

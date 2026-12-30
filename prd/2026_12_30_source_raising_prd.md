@@ -96,7 +96,10 @@ The original RTL remains an independent behavioral reference.
   The original boot profile has 492 classes. The 190-file sweep compared
   all 240 original module definitions. The register-file wrapper selects
   its header from the elaborated pins when the original source retains
-  alternate thread-count declarations. The extra class in the fast-boot
+  alternate thread-count declarations. Verilator 5.020 rejected seven
+  Wishbone address overrides written as unsized decimal constants. The
+  wrapper now sizes each address with its recorded decode width. Tests
+  also reject a value that would truncate. The extra class in the fast-boot
   W1 profile specializes the startup counter. The fetch control wiring test
   follows all four lanes from the register through the mux and inverter.
   The Rust comparison now starts the production runner with an isolated

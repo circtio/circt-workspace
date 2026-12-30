@@ -331,7 +331,7 @@ module Sparc64ParityHelper
         include_dirs: Array(include_dirs).sort,
         vector_plan: vector_plan,
         ports: component_ports(component_class),
-        parameter_overrides: parameter_overrides,
+        wrapper_parameters: wrapper_parameter_suffix(parameter_overrides),
         extra_verilator_flags: verilator_flags
       )
     )
@@ -914,7 +914,17 @@ module Sparc64ParityHelper
   def wrapper_parameter_suffix(parameter_overrides)
     return '' if parameter_overrides.nil? || parameter_overrides.empty?
 
-    assignments = parameter_overrides.sort_by { |name, _| name.to_s }.map do |name, value|
+    parameters = parameter_overrides.transform_keys(&:to_s)
+    assignments = parameters.sort.map do |name, value|
+      # W1 pairs each Wishbone address with its decode width. Preserve
+      # that width, including leading zeroes, in the reference instance.
+      if name.match?(/\As\d+_addr\z/) && (width = parameters["#{name}_w"])
+        unless width.is_a?(Integer) && width.positive? && value.is_a?(Integer) &&
+               value >= 0 && value.bit_length <= width
+          raise ArgumentError, "#{name} does not fit the recorded width #{width}"
+        end
+        value = "#{width}'h#{value.to_s(16)}"
+      end
       ".#{name}(#{value})"
     end
     " #(\n    #{assignments.join(",\n    ")}\n  )"
