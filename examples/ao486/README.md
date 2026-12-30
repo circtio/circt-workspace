@@ -85,7 +85,11 @@ python3 packages/circt-web/tools/ao486/system/test/compare_boot.py > /tmp/ao486-
 ```
 
 The original and Ruby-derived CPUs produced the following matching
-results on the full board with Verilator 5.032. Counts are cumulative
+results on the full board with Verilator 5.032. With Verilator 5.048,
+we repeated the Backspace run on both CPUs and observed the same eight
+checkpoints and final VGA screen. [Workspace CI](../../.github/workflows/tests.yml)
+runs both startup policies and stores the measurements in the `ao486-board`
+artifact as `ao486-boot.jsonl` and `ao486-wait.jsonl`. Counts are cumulative
 system clocks at the first 10,000-clock sample showing each result.
 
 | Startup | DOS prompt | After `VER` | After `ECHO CIRCT` |

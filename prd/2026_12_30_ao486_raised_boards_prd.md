@@ -104,6 +104,12 @@ inputs. The SDK now normalizes the checkout prefix in source locations.
 Both checkouts agree on all 96 build inputs. The package check verifies
 the hashes of all 12 shared simulator binaries.
 
+A production bundle check caught nine stale simulator hashes in the two
+generated preset files. Regenerating both fixed the web and desktop bundle
+checks. The short web tests now compare every binding with the build stamp
+and the shipped binary. The refreshed Verilator checkpoint also passed
+the Game Boy title, menu and first-level checks.
+
 ## Risks and acceptance
 
 A CPU-only check could miss a broken device interface. Test the actual

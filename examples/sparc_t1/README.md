@@ -197,6 +197,14 @@ also runs the edited CPU check and reuses the two verified executables for
 the TLB and floating-point programs. Select `native_imports` to request
 the same comparisons from a manual workflow run.
 
+For a day after the default comparison, the `chip8-pair` artifact contains
+`reference/VT1`, `raised/VT1` and `sha256.json`. The subsequent jobs restore
+the executable bits and run `replay` against that pair. Only use an artifact
+from a trusted run on a compatible Linux host. The hashes detect a changed
+executable but cannot authenticate a replacement manifest. The
+`chip8-comparisons`, `chip8-TLB` and `chip8-floating-point` artifacts
+include the observations and both traces for each passing diagnostic.
+
 The following results come from Verilator 5.032 with Sun's fast boot
 enabled. The runner compares the two executions directly. Its pass
 criteria come from the diagnostic programs, so the counts here serve
