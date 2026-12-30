@@ -83,7 +83,8 @@ The original RTL remains an independent behavioral reference.
   configuration, 41 upstream ISA programs cover 11,830 cycles against a
   Verilator build of the Chisel-emitted RTL. Five candidates start with
   fresh FIRRTL. Running the Ruby hierarchy directly adds a sixth candidate
-  for a total of 492 program comparisons and 141,960 cycles.
+  for a total of 492 program comparisons and 141,960 cycles. Every
+  sampled cycle matched in the two-configuration run.
   A separate test runs both ALUs without gems or an external compiler.
   Comparing the complete core on the Ruby interpreter exposed an early
   clock sample on aggregate inputs and missing behavior dispatch on
@@ -92,8 +93,12 @@ The original RTL remains an independent behavioral reference.
 - The browser builds read the checked-in Ruby for the 54-module ao486 CPU
   and the 490-module SPARC64 processor and bridge. The web verifier compares
   each source digest, FIRRTL, MLIR, emitted Verilog and explorer tree with a
-  fresh compilation. A separate audit covers 95 build inputs and 12 other
-  WebAssembly simulators. The SPARC64 source archive contains the RTL, patches, raised
+  fresh compilation. It regenerates the C++ wrappers and pin tables, and
+  checks both adapters, compatibility code and build settings. Both
+  boards initially accepted an edited adapter with stale WebAssembly.
+  Regression tests now reject those edits. The rebuilt ao486 binary
+  remained byte-identical. A separate audit covers 95 build inputs and
+  12 other WebAssembly simulators. The SPARC64 source archive contains the RTL, patches, raised
   Ruby, build inputs, scripts and license notices.
 - All 752 web unit tests, 47 packaged Chromium tests and the embedded Ruby
   terminal test passed. The browser exercised DOS keyboard and line input,
