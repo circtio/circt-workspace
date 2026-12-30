@@ -2,7 +2,7 @@
 
 ## Status
 
-In progress, 2026-12-30. Work stays on feature/ao486-full-system.
+Completed 2026-12-30 on `feature/ao486-full-system`.
 
 ## Context
 
@@ -36,9 +36,9 @@ together.
    VGA output, the final prompt after AUTOEXEC and an interactive VER response.
 3. [x] Use the same model in WASM. Exercise the worker and UI, default media,
    reset, legacy selection, input and existing hardware tests.
-4. [ ] Benchmark through identical guest milestones, compare checkpoints and
+4. [x] Benchmark through identical guest milestones, compare checkpoints and
    record the toolchain, clock settings, limitations and reproduction commands.
-5. [ ] Skip the DOS key delay automatically on the full system and the
+5. [x] Skip the DOS key delay automatically on the full system and the
    legacy CPU paths. Verify one key per reset, manual input priority,
    opt-out and the same DOS command output with and without the key.
 
@@ -70,6 +70,11 @@ bounded batches. Keep the previous CPU-only path available for comparison.
   expected a floppy read in 30 seconds now checks real DDR activity
   during POST. The boot test checks the first read and the DMA and IRQ6
   counters. All 765 web unit tests passed with the workspace fixtures.
+  The production suite passed 854 tests, skipped 27 widget tests and had
+  no failures. The TypeScript and bundle checks passed. A separate
+  two-boot test on the preview used a manual key, then reset and let the
+  automatic key fire. Both boots answered VER. The browser fetched each
+  ROM and disk only once.
 * DOS took 37 BIOS timer ticks to finish checking for keys. Sending Enter
   ended the wait but also submitted an extra line. Backspace on the first
   timer interrupt after CONFIG.SYS produced the same prompt, VER and ECHO
@@ -80,3 +85,41 @@ bounded batches. Keep the previous CPU-only path available for comparison.
   their existing BIOS adapters. User input cancels the automatic key.
   A reset rearms it. The native CPU path also checks the exact disk digest
   before using the known CONFIG.SYS location.
+* The original CPU reset left the old prompt on screen and jumped into
+  memory DOS had reused at 7C00. Reloading the boot sector from the
+  mounted drive, restoring the BIOS handoff and clearing the text page
+  fixed the second boot. A two-boot Verilator run selected the bundled
+  disk from the second slot, accepted VER, swapped disks while running,
+  reset and accepted VER again. Each boot used one automatic key.
+* A separate CPU-only Verilator comparison sampled every 100,000 clocks
+  until both post-AUTOEXEC prompt lines appeared. The default took
+  7.5 million clocks and the opt-out took 9.4 million. The guest text
+  matched at the prompt and after VER and ECHO CIRCT. This check ran
+  alongside other tests, so it compares guest clocks only.
+* With only `--dos`, the CPU runner previously installed service stubs
+  without a reset vector. Selecting a boot disk now loads the firmware
+  if needed. Tests cover an explicit BIOS, selection before the first
+  clock, mounting during a BIOS run, ROM versus RAM and a short image.
+  A headless `-m verilog --dos` command reached the prompt. Regenerating
+  the CPU browser's BIOS patches produced the same bytes.
+* 165 regular examples and all nine opt-in slow examples passed across
+  the CLI, runners and integration suite. Verilator, Arcilator and compiled
+  IR booted the disk with the automatic key and ran VER. The IR interpreter
+  and JIT ran a short x86 program that read the CONFIG.SYS sector and
+  received AX = 0E08h from INT 16h. Each CPU backend waited for manual
+  input with the shortcut disabled. The legacy Chromium demo booted with
+  the key enabled and disabled.
+  A native terminal test ran VER and ECHO READY, then exited on Ctrl+D.
+  The native pin tests and a rebuild from the downloadable source
+  archive passed. The archive reproduced the WebAssembly binary byte
+  for byte. GCC and Clang gave the same guest checkpoints and DOS text.
+  A fresh build of the launcher from tracked files passed all eight
+  checkpoints and verified the responses to VER and ECHO CIRCT.
+* RuboCop reported 231 findings across the changed Ruby files, down from
+  238 on the base branch. The new startup key spec had no findings.
+* The [12 timed boots](https://github.com/circtio/circt-web/blob/7a77aa188cc221b30e8a8ab24c2bd49f4c9ec6e7/tools/ao486/system/README.md#benchmark)
+  ran sequentially. Three-trial medians to the prompt were 122.4 seconds
+  native, 153.5 seconds in the production worker and 170.2 seconds from
+  local navigation to the visible prompt. With the startup key disabled,
+  one control per target took 489.9, 668.9 and 720.1 seconds, respectively.
+  All eight fixed guest checkpoints matched between native and the worker.

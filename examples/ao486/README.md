@@ -4,7 +4,7 @@ The full-system runner starts at reset and executes the workspace BIOS on
 MiSTer's `rtl/system.v`. The CPU, caches, VGA, floppy controller, DMA, PIC,
 PIT, RTC and keyboard controller all run in HDL. The same C++ code drives
 the external pins in native Verilator and in the browser's WebAssembly
-worker. The two builds share the [board implementation](https://github.com/circtio/circt-web/tree/cdc1f4e527adc5774729c5d75682ac1739dc721f/tools/ao486/system).
+worker. The two builds share the [board implementation](https://github.com/circtio/circt-web/tree/7a77aa188cc221b30e8a8ab24c2bd49f4c9ec6e7/tools/ao486/system).
 
 ## Native console
 
@@ -60,11 +60,40 @@ bun run bench:ao486 --compare /tmp/ao486-native.jsonl
 bun run bench:ao486 --ui
 ```
 
+## Measured time to the DOS prompt
+
+On the test VM, the visible browser boot took **2 minutes 50 seconds**
+with the automatic key and **12 minutes** with the full wait. Native
+Verilator took **2 minutes 2 seconds** and **8 minutes 10 seconds**,
+respectively. These compare the median of three default cold boots
+with one full-wait control per target. See the
+[timings and hardware counters](https://github.com/circtio/circt-web/blob/7a77aa188cc221b30e8a8ab24c2bd49f4c9ec6e7/tools/ao486/system/README.md#benchmark)
+and [browser screenshot](https://github.com/circtio/circt-web/blob/7a77aa188cc221b30e8a8ab24c2bd49f4c9ec6e7/bench/results/ao486-system.png).
+
 ## Other runners
 
-The existing `examples/ao486/bin/ao486 --bios --dos` CPU workflows keep
-their import, parity and host peripheral implementations. Verilator,
+The CPU-only command `examples/ao486/bin/ao486 --dos` loads the firmware
+if needed. It also accepts `--bios --dos`. The CPU runners keep their
+import, parity and host peripheral implementations. Verilator,
 Arcilator and IR use the same automatic startup key for the bundled disk.
 They accept `--no-startup-key` as well. In the browser, append `&board=cpu`
 for the CPU-only comparison. The two hardware configurations have different
 timing and boot paths. Compare like configurations when measuring speed.
+
+The native CPU runner recognizes the bundled image by its contents. A copy
+selected with `--dos-disk1 FILE` gets the same shortcut. Other images keep
+their own startup behavior. A reset boots the selected disk again and
+allows one new Backspace. Pressing a key before the shortcut cancels it
+for that boot.
+
+To check keyboard delivery across the CPU backends in a configured
+workspace, run the following from the workspace root. The optional slow
+tests also boot DOS and execute `VER` on Verilator, Arcilator and compiled
+IR. The interpreter and JIT run a short program that reads the CONFIG.SYS
+sector and checks the BIOS key code.
+
+```sh
+bundle exec rspec spec/examples/ao486/integration/startup_key_spec.rb
+INCLUDE_SLOW_TESTS=1 bundle exec rspec spec/examples/ao486/integration/hdl_runtime_spec.rb \
+  spec/examples/ao486/integration/verilator_runner_boot_smoke_spec.rb
+```
