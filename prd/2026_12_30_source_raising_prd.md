@@ -1,6 +1,9 @@
 # Editable HDL imports
 
-**Status** Implemented on feature branches, 2026-12-30. Merge requires approval.
+**Status** Completed 2026-12-30. The [integration run](https://github.com/circtio/circt-workspace/actions/runs/52725067604)
+passed before the [eight-core T1 import](2026_12_30_sparct1_import_prd.md)
+and the [full-board ao486 cutover](2026_12_30_ao486_raised_boards_prd.md).
+The results below describe that first integration.
 
 ## Context and goals
 

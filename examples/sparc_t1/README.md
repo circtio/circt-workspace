@@ -192,6 +192,11 @@ cache readback and traces. The programs and L2 data must agree across runs.
 Only the header selecting each simulator's L2 array bindings may differ.
 The runner checks the files and executable hashes again before recording a pass.
 
+When a push to `main` changes this project, [GitHub Actions](../../.github/workflows/tests.yml)
+also runs the edited CPU check and reuses the two verified executables for
+the TLB and floating-point programs. Select `native_imports` to request
+the same comparisons from a manual workflow run.
+
 The following results come from Verilator 5.032 with Sun's fast boot
 enabled. The runner compares the two executions directly. Its pass
 criteria come from the diagnostic programs, so the counts here serve

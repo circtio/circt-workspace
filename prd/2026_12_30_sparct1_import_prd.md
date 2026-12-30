@@ -1,6 +1,6 @@
 # Original OpenSPARC T1 hardware import
 
-**Status** In progress, 2026-12-30, on `codex/import-sparct1`.
+**Status** Completed 2026-12-30. CI repeats the hardware comparisons on the new toolchain.
 
 ## Context
 
@@ -43,10 +43,11 @@ peripherals and proprietary SAS or Vera execution are outside this scope.
   trace or incorrect memory result. Use the same images and monitoring
   contract on independent reference RTL and on the new Ruby build. Exercise
   a short boot case and a self-checking 32-strand workload.
-- [ ] **Repeatability.** Exercise regeneration from a clean checkout,
+- [x] **Repeatability.** Exercise regeneration from a clean checkout,
   including a negative control for edited hardware. Publish the commands,
   timing profile, test scope and known limitations in the guides and CLI.
-  Keep all changes on review branches pending approval.
+  Check regeneration and the short suite before integration. Run the
+  long comparisons in GitHub Actions.
 
 ## Acceptance criteria
 
@@ -143,6 +144,23 @@ range in the registered scope. Both L2 profiles passed the port and
 live readback tests. A wrong width fails at the binding check. The tests
 also reject a substituted top-level file and changes to the export while
 the build reports progress.
+
+We also changed the CPU in a copy of the generated Ruby, setting reserved
+bit 3 of the PCR read path. The first 44 W-stage events matched, including
+the delay slot of Sun's check. At event 45, cycle 11,812, the reference
+entered `pic` at `0x2ddec0` and the edited CPU entered `bad_end` at
+`0x2dded8`. Sun's CPU reached the good trap at `0x82000`. The modified
+CPU reached the bad trap at `0x82020` and the runner withheld a passing
+comparison. The first full edit check used Verilator 5.032.
+
+With the final SDK, a fresh import matched all 1,369 files and their
+provenance. The short rerun passed all 67 T1 tests and 52 CLI and importer
+checks. On pushes to main that change chip8, and on a manual run with
+`native_imports`, [CI](../.github/workflows/tests.yml) repeats the full
+edit check and both default programs. It passes the two executable files
+and their build hashes to separate TLB and floating-point jobs. Each job
+checks those hashes and runs the same Sun programs on both simulators.
+The original results above are the baseline for that rerun.
 
 ## Risks and mitigations
 

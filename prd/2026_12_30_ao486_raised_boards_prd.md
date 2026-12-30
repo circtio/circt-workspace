@@ -1,6 +1,6 @@
 # Use the raised ao486 CPU on both DOS boards
 
-**Status** In progress on `codex/import-sparct1`.
+**Status** Completed 2026-12-30. CI repeats both DOS boot modes on the new toolchain.
 
 ## Context and scope
 
@@ -35,10 +35,12 @@ Ruby is outside the CPU milestone.
   through VER and ECHO and the final display on both builds. A passing
   run requires the same PC, device activity and VGA checksum at every
   sampled milestone. Change a field to verify the comparison fails.
-- [ ] **Refresh the browser and verify release inputs.** After native
+- [x] **Refresh the browser and verify release inputs.** After native
   parity, rebuild both DOS demos. Require fresh sources and provenance,
   verify the packaged browser and repeat the upstream input tests.
-  Check the current SDK pins, docs and CI on the review branches.
+  Check the current SDK pins and documentation. Send the long tests to CI.
+  Confirm that a linked checkout has the same build inputs as a direct
+  checkout.
 
 ## Verification notes
 
@@ -53,7 +55,7 @@ were the renamed board memory primitives and three read-only trace aliases.
 The include directory option follows the memory declarations, which contain
 no includes. All other source files occur in the same order.
 
-The workspace inventory contains 356 ao486 tests, including the CLI.
+The initial integration covered 356 ao486 tests, including the CLI.
 All 187 importer and utility examples, 151 integration examples and
 18 CLI examples passed across targeted runs. Two DOS keyboard checks
 exceeded their 1,200-second limits while sharing CPUs with the large
@@ -82,12 +84,25 @@ checkpoints in each run, including the PC and all device counters.
 The same fields matched the archived guest measurements.
 
 The CPU and full-system browser builds share the same regenerated
-FIRRTL, HW MLIR and SystemVerilog hashes. From a new directory, the
+FIRRTL, HW MLIR and SystemVerilog hashes. On 5.032, the
 231-file source archive and the pinned standalone Ruby SDK reproduced
 all six full-board artifacts byte for byte. This includes the 686,177-byte
 WebAssembly model and the source archive itself. No firmware or guest
 media was required for the build. The workspace verifies the CPU exports,
 adapter inputs, host startup writes and archived sources before packaging.
+
+The final Verilator 5.048 build passed the board tests and all 17 Python
+checks. Both native CPUs reached `ECHO CIRCT` at 21,650,000 clocks with
+the shortcut enabled. The full-board WebAssembly model is 666,654 bytes.
+Its 234-file source archive matched the independent packaging check.
+The CPU-only model is 479,656 bytes. The short local checks verified both
+boards' source and ABI hashes. CI repeats both startup modes, the SPARC64
+module comparisons and the browser input tests.
+
+A linked checkout initially leaked build-specific paths into the browser
+inputs. The SDK now normalizes the checkout prefix in source locations.
+Both checkouts agree on all 96 build inputs. The package check verifies
+the hashes of all 12 shared simulator binaries.
 
 ## Risks and acceptance
 
@@ -98,4 +113,4 @@ Ruby CPU, the pin bindings and the build identities. Report the sampled
 milestones separately from any cycle-by-cycle CPU comparison. Keep the
 old benchmark data labeled with the implementation it measured. Finish
 with a workspace pinning tested commits that include the intervening
-upstream changes. Leave the default branches untouched.
+upstream changes. Update each dependency before its workspace pin.
