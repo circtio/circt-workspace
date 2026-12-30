@@ -39,11 +39,7 @@ RSpec.describe RHDL::HDL::Decoder3to8 do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::Decoder3to8.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @decoder3to8')
-      expect(mlir).to include('%a:')
-      expect(mlir).to include('y0:')
+      expect_circt_interface(described_class, 'decoder3to8')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? && HdlToolchain.iverilog_available? do

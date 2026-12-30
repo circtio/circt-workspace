@@ -146,6 +146,7 @@ jobs:
           echo "LD_LIBRARY_PATH=$HOME/.local/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
       - name: Verify the CIRCT host API without a native simulator
         run: |
+          bundle exec rake build:circt_host
           bundle exec rspec spec/rhdl/gemspec_spec.rb spec/rhdl/codegen/circt/{verified_module,origins,arc_probes}_spec.rb \
             spec/rhdl/cli/tasks/deps_task_spec.rb
 
@@ -242,10 +243,15 @@ jobs:
             packages/circt-runtime/ir/ir_compiler -> target
             examples/mos6502/utilities/simulators/isa_simulator_native -> target
 
-      - name: Build native extensions
+      - name: Build the compiler hosts and native extensions
         run: |
           set -euo pipefail
-          bundle exec rake native:build native:check
+          bundle exec rake build:circt_host native:build native:check
+
+      - name: Check the FIRRTL frontend and Ruby parity on the component library
+        run: |
+          RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/rhdl/codegen/circt/firrtl_*_spec.rb \
+            spec/rhdl/codegen/circt/library_parity_spec.rb
 
       - name: Exercise the native compiler and backend contracts
         run: |

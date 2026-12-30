@@ -110,6 +110,27 @@ RSpec.describe 'CIRCT hierarchical runtime flattening' do
     )
   end
 
+  # Follow each single-result instance through its wire to the corresponding
+  # top output. The compiler can legalize names and print wire symbols as SSA.
+  def output_bridges(design, top:, child:, names:, width:)
+    expect(design.top_name).to eq(top)
+    expect(design.definitions.keys).to contain_exactly(top, child)
+    instances = design.operations.select { |op| op.name == 'hw.instance' }
+    expect(instances.map { |op| op.attributes.fetch('instanceName') }).to match_array(names)
+    outputs = design.operations.find { |op| op.name == 'hw.output' }.operands
+    expect(outputs.length).to eq(names.length)
+    wires = design.operations.select { |op| op.name == 'hw.wire' }
+    names.each_with_index.map do |name, index|
+      instance = instances.find { |op| op.attributes.fetch('instanceName') == name }
+      expect(instance.attributes).to include('moduleName' => child, 'resultNames' => ['y'])
+      wire = wires.find { |op| op.results.first.id == outputs.fetch(index) }
+      expect(wire).not_to be_nil, "Missing output bridge for #{name}.y in #{top}"
+      expect(wire.operands).to eq(instance.results.map(&:id))
+      expect(wire.results.map(&:width)).to eq([width])
+      wire.attributes.fetch('name')
+    end
+  end
+
   it 'preserves shared subexpressions when prefixing each child instance' do
     mlir = <<~MLIR
       hw.module @double_square(in %a: i8, out y: i8) {
@@ -128,17 +149,28 @@ RSpec.describe 'CIRCT hierarchical runtime flattening' do
     expect(raised.success?).to be(true), Array(raised.diagnostics).join("\n")
     design = raised.components.fetch('top').to_circt_design(top_name: 'top')
     expect(design.mlir).not_to include('#<RHDL')
+    names = %w[first second]
+    bridges = output_bridges(design, top: 'top', child: 'double_square', names: names, width: 8)
+    expect(bridges.uniq.size).to eq(2)
     flat = design.flat
 
     assignments = flat.assigns.to_h { |assign| [assign.target.to_s, assign.expr] }
-    expect(assignments.fetch('first__a')).to be_a(ir::BinaryOp)
-    expect(assignments.fetch('left').name).to eq('first.y')
-    expect(assignments.fetch('right').name).to eq('second.y')
-    %w[first second].each do |instance|
-      expect(assignments.fetch("#{instance}.y").name.to_s).to eq("#{instance}__y")
+    expect(assignments.size).to eq(flat.assigns.size)
+    expect(assignments.fetch('first__a')).to have_attributes(op: :+)
+    expect(assignments.fetch('second__a')).to have_attributes(name: 'b')
+    names.zip(bridges, %w[left right]).each do |instance, bridge, output|
+      expect(assignments.fetch(output).name).to eq(bridge)
+      expect(assignments.fetch(bridge).name).to eq("#{instance}__y")
       expr = assignments.fetch("#{instance}__y")
-      expect(expr.left).to equal(expr.right)
-      expect(expr.left.left.name.to_s).to eq("#{instance}__a")
+      expect(expr.op).to eq(:*)
+      # CIRCT can lower a+a to a left shift. Both copies of the zero-padded
+      # value must reuse the same nonconstant slice inside each instance.
+      operands = [expr.left, expr.right].map do |value|
+        value.is_a?(ir::Concat) ? value.parts.find { |part| !part.is_a?(ir::Literal) } : value
+      end
+      expect(operands.first).to equal(operands.last)
+      expect(operands.first).not_to be_a(ir::Signal)
+      expect(ir.references_signal?(operands.first, "#{instance}__a")).to be(true)
     end
   end
 
@@ -193,8 +225,10 @@ RSpec.describe 'CIRCT hierarchical runtime flattening' do
     it "does not duplicate hierarchical sequential output bridges for #{label}" do
       skip "#{label} unavailable" unless RHDL::Sim::Native::IR.const_get(availability_const)
 
-      design = HierarchicalSequentialTop.to_circt_design(top_name: "hierarchical_seq_top_#{backend}")
-      expect(design.top_mlir).to match(/hw\.wire .* name "child_y" : i30/)
+      top = "hierarchical_seq_top_#{backend}"
+      design = HierarchicalSequentialTop.to_circt_design(top_name: top)
+      bridges = output_bridges(design, top: top, child: 'hierarchical_sequential_child', names: ['u'], width: 30)
+      expect(bridges).to eq(['child_y'])
       flat = design.flat
       bridge_targets = flat.assigns.map { |assign| assign.target.to_s }
 
@@ -208,17 +242,21 @@ RSpec.describe 'CIRCT hierarchical runtime flattening' do
 
       sim.reset
       sim.poke('rst', 0)
-      sim.poke('din', 1)
-      sim.poke('clk', 0)
-      sim.evaluate
-      sim.poke('clk', 1)
-      sim.tick
-      sim.poke('clk', 0)
-      sim.evaluate
+      [1, 0].each do |din|
+        sim.poke('din', din)
+        sim.poke('clk', 0)
+        sim.evaluate
+        sim.poke('clk', 1)
+        sim.tick
+        sim.poke('clk', 0)
+        sim.evaluate
 
-      expect(sim.peek('u__y')).to eq(64)
-      expect(sim.peek('child_y')).to eq(64)
-      expect(sim.peek('y')).to eq(64)
+        expect(sim.peek('u__y')).to eq(din * 64)
+        expect(sim.peek('child_y')).to eq(din * 64)
+        expect(sim.peek('y')).to eq(din * 64)
+      end
+    ensure
+      sim&.close
     end
   end
 

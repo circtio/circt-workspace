@@ -947,18 +947,22 @@ RSpec.describe RHDL::Examples::GameBoy::VerilogRunner do
     end
 
     [
+      ['gb', nil, 'gb__DOT__', ''],
+      ['gameboy', nil, 'gameboy__DOT__gb_core__DOT__', ''],
       ['gb', 'gb.normalized.v', 'gb__DOT__', ''],
       ['gameboy', 'gb.normalized.v', 'gameboy__DOT__gb_core__DOT__', ''],
       ['gameboy', 'gameboy.v', 'gameboy__DOT__gb_core__DOT__', '_q']
     ].each do |top, filename, prefix, suffix|
-      it "reads #{filename} through the #{top} state buses, ports and named registers" do
+      it "reads #{filename || 'fresh FIRRTL'} through the #{top} state buses, ports and named registers" do
         runner.instance_variable_set(:@top_module_name, top)
-        runner.instance_variable_set(:@direct_verilog_source_plan, { source_verilog_path: "/tmp/import/#{filename}" })
+        source_plan = { source_verilog_path: "/tmp/import/#{filename}" } if filename
+        runner.instance_variable_set(:@direct_verilog_source_plan, source_plan)
         runner.instance_variable_set(:@output_port_aliases, {})
         lines = runner.send(:c_peek_dispatch_lines)
         expect(lines).not_to match(/rt_tmp_|__DOT___GEN_/)
 
         gb = "ctx->dut->rootp->#{prefix}"
+        outputs = filename ? "#{gb}_" : gb
         t80 = "#{gb}cpu__DOT__u0__DOT__"
         register = "#{t80}regs__DOT__"
         check = lambda do |signal, expression|
@@ -966,8 +970,8 @@ RSpec.describe RHDL::Examples::GameBoy::VerilogRunner do
         end
         check.call(:cpu_pc, "#{t80}ireg_savestate_t80_1__DOT__din & 0xFFFFu")
         check.call(:cpu_tmpaddr, "(#{t80}ireg_savestate_t80_1__DOT__din >> 32) & 0xFFFFu")
-        check.call(:cpu_addr, "#{gb}_md_swizz_a_out")
-        check.call(:cpu_addr_raw, "#{gb}_cpu_A")
+        check.call(:cpu_addr, "#{outputs}md_swizz_a_out")
+        check.call(:cpu_addr_raw, "#{outputs}cpu_A")
         check.call(:cpu_di, "#{gb}cpu__DOT__DI")
         check.call(:cpu_di_reg, "#{t80}di")
         check.call(:cpu_t80_di_reg, "#{t80}di")
@@ -982,23 +986,23 @@ RSpec.describe RHDL::Examples::GameBoy::VerilogRunner do
         check.call(:cpu_regbusc, "(#{register}doch << 8) | #{register}docl")
         expect(lines).to include("#{t80}mcode__DOT__incdec_16 & 8u", "#{t80}mcode__DOT__exchangerp ?")
         check.call(:boot_rom_enabled, "#{gb}boot_rom_enabled#{suffix}")
-        check.call(:cpu_do, "#{gb}_cpu_DO")
-        check.call(:cpu_wr_n, "#{gb}_cpu_WR_n")
-        check.call(:cpu_rd_n, "#{gb}_cpu_RD_n")
+        check.call(:cpu_do, "#{outputs}cpu_DO")
+        check.call(:cpu_wr_n, "#{outputs}cpu_WR_n")
+        check.call(:cpu_rd_n, "#{outputs}cpu_RD_n")
         check.call(:interrupt_flags, "#{gb}if_r#{suffix}")
         check.call(:interrupt_enable, "#{gb}ie_r#{suffix}")
         %w[old_vblank_irq old_video_irq old_timer_irq old_serial_irq old_ack].each do |field|
           check.call(field, "#{gb}#{field}#{suffix}")
         end
-        check.call(:irq_ack, "(#{gb}_cpu_M1_n == 0u) ? 1u : 0u")
-        check.call(:video_vblank_irq, "#{gb}_video_vblank_irq")
-        check.call(:sel_ff50, "#{gb}_md_swizz_a_out == 0xFF50u ? 1u : 0u")
-        check.call(:savestate_reset_out, "#{gb}_gb_savestates_reset_out")
-        check.call(:request_loadstate, "#{gb}_gb_statemanager_request_loadstate")
-        check.call(:request_savestate, "#{gb}_gb_statemanager_request_savestate")
+        check.call(:irq_ack, "(#{outputs}cpu_M1_n == 0u) ? 1u : 0u")
+        check.call(:video_vblank_irq, "#{outputs}video_vblank_irq")
+        check.call(:sel_ff50, "#{outputs}md_swizz_a_out == 0xFF50u ? 1u : 0u")
+        check.call(:savestate_reset_out, "#{outputs}gb_savestates_reset_out")
+        check.call(:request_loadstate, "#{outputs}gb_statemanager_request_loadstate")
+        check.call(:request_savestate, "#{outputs}gb_statemanager_request_savestate")
         %w[lcd_on lcd_clkena lcd_vsync].each { |field| check.call("video_#{field}", "#{gb}video__DOT__#{field}") }
         %w[lcdc scy scx h_cnt v_cnt].each { |field| check.call("video_#{field}", "#{gb}video__DOT__#{field}#{suffix}") }
-        check.call(:video_mode, "#{gb}_video_mode")
+        check.call(:video_mode, "#{outputs}video_mode")
         if top == 'gameboy'
           %w[ce ce_n ce_2x].each { |field| check.call(field, "ctx->dut->rootp->gameboy__DOT__#{field}") }
           check.call(:boot_upload_active, "ctx->dut->rootp->gameboy__DOT__boot_upload_active#{suffix}")
@@ -1038,30 +1042,30 @@ RSpec.describe RHDL::Examples::GameBoy::VerilogRunner do
       expect(lines).to include('strcmp(name, "boot_upload_active_internal") == 0) return ctx->dut->rootp->gameboy__DOT__boot_upload_active;')
     end
 
-    it 'uses wrapped gb_core internals for component-mode gameboy wrapper tops' do
+    it 'samples named FIRRTL wires for handwritten CPU, video and write-watch probes' do
       runner.instance_variable_set(:@top_module_name, 'game_boy_gameboy')
       runner.instance_variable_set(:@direct_verilog_source_plan, nil)
       runner.instance_variable_set(:@output_port_aliases, {})
 
       lines = runner.send(:c_peek_dispatch_lines)
-
+      core = 'ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT__'
       expect(lines).to include('strcmp(name, "cpu_pc_internal") == 0) return ctx->dut->debug_pc;')
-      expect(lines).to include('strcmp(name, "cpu_di_internal") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT__cpu__DOT__data_in;')
+      expect(lines).to include(%{strcmp(name, "cpu_di_internal") == 0) return #{core}cpu__DOT__data_in;})
       %w[lcdc scy scx h_cnt v_cnt].each do |field|
-        expect(lines).to include(%Q{strcmp(name, "video_#{field}_internal") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT__video_unit__DOT__#{field}_q;})
+        expect(lines).to include(%{strcmp(name, "video_#{field}_internal") == 0) return #{core}video_unit__DOT__#{field};})
       end
-      expect(lines).to include('strcmp(name, "cpu_addr_internal") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___cpu_addr_bus;')
-      expect(lines).to include('strcmp(name, "cpu_do_internal") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___cpu_data_out;')
-      expect(lines).to include('strcmp(name, "cpu_rd_n_internal") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___cpu_rd_n;')
-      expect(lines).to include('strcmp(name, "cpu_wr_n_internal") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___cpu_wr_n;')
-      expect(lines).to include('strcmp(name, "cpu_m1_n_internal") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___cpu_m1_n;')
-      expect(lines).to include('strcmp(name, "boot_rom_enabled_internal") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT__boot_rom_enabled_q;')
-      expect(lines).to include('strcmp(name, "sel_ff50_internal") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___cpu_addr_bus == 0xFF50u ? 1u : 0u;')
-      expect(lines).to include('strcmp(name, "video_lcd_on_internal") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT__lcd_on;')
-      expect(lines).to include('strcmp(name, "video_lcd_clkena_internal") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT__lcd_clkena;')
-      expect(lines).to include('strcmp(name, "video_lcd_vsync_internal") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT__lcd_vsync;')
-      expect(lines).to include('strcmp(name, "video_vblank_irq_internal") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___video_unit_vblank_irq;')
-      expect(lines).to include('strcmp(name, "video_irq_internal") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___video_unit_irq;')
+      %w[cpu_addr cpu_do cpu_rd_n cpu_wr_n cpu_m1_n boot_rom_enabled].each do |field|
+        expect(lines).to include(%{strcmp(name, "#{field}_internal") == 0) return #{core}#{field};})
+      end
+      expect(lines).to include(%{strcmp(name, "sel_ff50_internal") == 0) return #{core}cpu_addr == 0xFF50u ? 1u : 0u;})
+      %w[lcd_on lcd_clkena lcd_vsync vblank_irq video_irq].each do |field|
+        probe = field == 'video_irq' ? field : "video_#{field}"
+        expect(lines).to include(%{strcmp(name, "#{probe}_internal") == 0) return #{core}#{field};})
+      end
+
+      watch = runner.send(:c_cpu_write_watch_lines, indent: '')
+      expect(watch).to include("write_active = (#{core}cpu_wr_n == 0u);", "write_addr = #{core}cpu_addr;",
+                               "write_data = #{core}cpu_do & 0xFFu;")
     end
 
     it 'does not assume normalized wrapper internals for raw direct gameboy wrappers' do

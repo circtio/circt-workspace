@@ -265,6 +265,13 @@ end
 # =============================================================================
 
 namespace :build do
+  desc "Compile both pinned CIRCT hosts before running timed specs"
+  task :circt_host do
+    require 'rhdl/codegen/circt/host'
+    host = RHDL::Codegen::CIRCT::Host
+    puts host.executable, host.executable('lower-scf')
+  end
+
   namespace :setup do
     desc "Generate binstubs for all gem executables"
     task :binstubs do

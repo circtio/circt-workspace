@@ -17,6 +17,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 The workspace retains its local `rhdl` development descriptor. The
 public SDK uses the `circt` package name.
 
+### FIRRTL frontend
+
+- Ruby elaborates the entire design into FIRRTL 5.1. The pinned CIRCT tools lower it to the verified HW, Comb and Seq operations shared by the compiled backends.
+- Read `design.firrtl` to inspect the exact compiler input. Use `CIRCT.compile(text, frontend: :firrtl)` to compile a circuit from another frontend. Pass `fresh: true` on Ruby builds to re-elaborate classes or live instances without using cached imports.
+- The CLI can export individual circuits or a whole component library with `circt export --lang firrtl`. Batch output defaults to `export/firrtl/`.
+- Vector and bundle ports keep their structure in FIRRTL. Simulation clients still address individual pins. See the [compiler guide](https://github.com/circtio/circt-docs/blob/main/docs/circt.md#compile-firrtl) for clocks, memory images, latch handling and source locations.
+- Out-of-range memory accesses now read zero and discard writes in both Ruby and compiled designs. Previously, a wide address could alias a valid word or grow the Ruby array.
+- Ruby and compiled designs agree on exclusive slices and case labels. In both directions, `...` excludes the final endpoint. Use `..` to include it. A case label outside the selector range no longer wraps around to a different value.
+- Ruby subtraction wraps at the width of the wider operand before the result is widened. Chained operations on a case expression now keep the declared result width. Negative parameter bindings keep their sign through FIRRTL and MLIR replay.
+- Giving a Ruby expression a local name now preserves its width, including the carry bit when adding operands of different widths.
+- The MOS 6502 control unit exports Verilog from its Ruby state machine. The module keeps its name. Its ports and behavior now match the compiled design, and generated internal names can differ from the old handwritten template.
+- The browser simulator ships rebuilt models and Game Boy checkpoints. Tracing during schematic layout keeps the worker canvas, signal labels and static legend mounted.
+
 ### RubyGems prerelease 0.1.0.pre.1
 
 - [`circt`](https://rubygems.org/gems/circt/versions/0.1.0.pre.1) adds the Ruby

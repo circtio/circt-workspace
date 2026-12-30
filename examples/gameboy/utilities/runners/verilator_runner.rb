@@ -1031,10 +1031,12 @@ module RHDL
       # (rtl/T80/T80.vhd) in both normalized and re-elaborated designs.
       def lowered_gb_probes
         wrapped = @top_module_name == 'gameboy'
-        named_state = (wrapped ? normalized_direct_verilog_import_wrapper_gameboy? : normalized_direct_verilog_gb?)
-        suffix = named_state ? '' : '_q'
+        # The FIRRTL path retains the register names. The older prebuilt
+        # wrapper used a _q suffix, and direct RTL names child wires with _.
+        suffix = raw_direct_verilog_import_wrapper_gameboy? ? '_q' : ''
         top = "ctx->dut->rootp->#{@top_module_name}__DOT__"
         gb = wrapped ? "#{top}gb_core__DOT__" : top
+        outputs = direct_verilog_mode? ? "#{gb}_" : gb
         cpu = "#{gb}cpu__DOT__"
         t80 = "#{cpu}u0__DOT__"
         regs = "#{t80}regs__DOT__"
@@ -1048,8 +1050,8 @@ module RHDL
         probes = {
           cpu_pc: "#{state1} & 0xFFFFu",
           cpu_ir: "#{mcode}ir",
-          cpu_addr: "#{gb}_md_swizz_a_out",
-          cpu_addr_raw: "#{gb}_cpu_A",
+          cpu_addr: "#{outputs}md_swizz_a_out",
+          cpu_addr_raw: "#{outputs}cpu_A",
           cpu_di_reg: "#{t80}di",
           cpu_t80_di_reg: "#{t80}di",
           cpu_set_addr_to: "#{mcode}set_addr_to",
@@ -1070,25 +1072,25 @@ module RHDL
           cpu_id16: "(#{bus_a} + ((#{mcode}incdec_16 & 8u) ? -1 : 1)) & 0xFFFFu",
           boot_rom_enabled: "#{gb}boot_rom_enabled#{suffix}",
           boot_rom_addr: "#{gb}boot_rom__DOT__address_a",
-          boot_rom_q: "#{gb}_boot_rom_q_a",
+          boot_rom_q: "#{outputs}boot_rom_q_a",
           cart_do: "#{gb}cart_do",
           cart_oe: "#{gb}cart_oe",
           cpu_di: "#{cpu}DI",
-          cpu_do: "#{gb}_cpu_DO",
-          cpu_rd_n: "#{gb}_cpu_RD_n",
-          cpu_wr_n: "#{gb}_cpu_WR_n",
-          cpu_m1_n: "#{gb}_cpu_M1_n",
+          cpu_do: "#{outputs}cpu_DO",
+          cpu_rd_n: "#{outputs}cpu_RD_n",
+          cpu_wr_n: "#{outputs}cpu_WR_n",
+          cpu_m1_n: "#{outputs}cpu_M1_n",
           interrupt_flags: "#{gb}if_r#{suffix}",
           interrupt_enable: "#{gb}ie_r#{suffix}",
-          irq_ack: "(#{gb}_cpu_M1_n == 0u) ? 1u : 0u",
-          video_irq: "#{gb}_video_irq",
-          video_vblank_irq: "#{gb}_video_vblank_irq",
-          sel_ff50: "#{gb}_md_swizz_a_out == 0xFF50u ? 1u : 0u",
-          savestate_reset_out: "#{gb}_gb_savestates_reset_out",
-          savestate_sleep: "#{gb}_gb_savestates_sleep_savestate",
-          request_loadstate: "#{gb}_gb_statemanager_request_loadstate",
-          request_savestate: "#{gb}_gb_statemanager_request_savestate",
-          video_mode: "#{gb}_video_mode"
+          irq_ack: "(#{outputs}cpu_M1_n == 0u) ? 1u : 0u",
+          video_irq: "#{outputs}video_irq",
+          video_vblank_irq: "#{outputs}video_vblank_irq",
+          sel_ff50: "#{outputs}md_swizz_a_out == 0xFF50u ? 1u : 0u",
+          savestate_reset_out: "#{outputs}gb_savestates_reset_out",
+          savestate_sleep: "#{outputs}gb_savestates_sleep_savestate",
+          request_loadstate: "#{outputs}gb_statemanager_request_loadstate",
+          request_savestate: "#{outputs}gb_statemanager_request_savestate",
+          video_mode: "#{outputs}video_mode"
         }
         %w[old_vblank_irq old_video_irq old_timer_irq old_serial_irq old_ack].each do |name|
           probes[name] = "#{gb}#{name}#{suffix}"
@@ -1113,6 +1115,26 @@ module RHDL
         @top_module_name == 'gb' && (!direct_verilog_mode? || normalized_direct_verilog_gb?)
       end
 
+      # Read the DSL's named wires. Connection temporaries inserted for
+      # child instances and output-register suffixes can vary by lowering.
+      def handwritten_gb_probes
+        core = "ctx->dut->rootp->#{@top_module_name}__DOT__gb_core__DOT__"
+        probes = {
+          cpu_pc: 'ctx->dut->debug_pc', cpu_ir: 'ctx->dut->debug_ir',
+          cpu_tstate: 'ctx->dut->debug_t_state', cpu_mcycle: 'ctx->dut->debug_m_cycle',
+          cpu_di: "#{core}cpu__DOT__data_in", cpu_addr: "#{core}cpu_addr", cpu_do: "#{core}cpu_do",
+          cpu_rd_n: "#{core}cpu_rd_n", cpu_wr_n: "#{core}cpu_wr_n", cpu_m1_n: "#{core}cpu_m1_n",
+          boot_rom_enabled: "#{core}boot_rom_enabled", sel_ff50: "#{core}cpu_addr == 0xFF50u ? 1u : 0u",
+          video_lcd_on: "#{core}lcd_on", video_lcd_clkena: "#{core}lcd_clkena",
+          video_lcd_vsync: "#{core}lcd_vsync", video_vblank_irq: "#{core}vblank_irq",
+          video_irq: "#{core}video_irq"
+        }
+        %w[lcdc scy scx h_cnt v_cnt].each do |field|
+          probes[:"video_#{field}"] = "#{core}video_unit__DOT__#{field}"
+        end
+        probes
+      end
+
       def c_peek_dispatch_lines
         lines = []
         @output_port_aliases.each_with_index do |(api_name, port_name), idx|
@@ -1120,32 +1142,12 @@ module RHDL
           lines << "#{keyword} (strcmp(name, \"#{api_name}\") == 0) return ctx->dut->#{port_name};"
         end
         keyword = lines.empty? ? 'if' : 'else if'
-        if lowered_gb_core? || lowered_gb_wrapper?
-          lowered_gb_probes.each do |probe, value|
+        if lowered_gb_core? || lowered_gb_wrapper? || handwritten_board?
+          probes = handwritten_board? ? handwritten_gb_probes : lowered_gb_probes
+          probes.each do |probe, value|
             lines << "#{keyword} (strcmp(name, \"#{probe}_internal\") == 0) return #{value};"
             keyword = 'else if'
           end
-        elsif handwritten_board?
-          lines << "#{keyword} (strcmp(name, \"cpu_addr_internal\") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___cpu_addr_bus;"
-          { pc: 'debug_pc', ir: 'debug_ir', tstate: 'debug_t_state', mcycle: 'debug_m_cycle' }.each do |field, port|
-            lines << %(else if (strcmp(name, "cpu_#{field}_internal") == 0) return ctx->dut->#{port};)
-          end
-          core = 'ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT__'
-          lines << %(else if (strcmp(name, "cpu_di_internal") == 0) return #{core}cpu__DOT__data_in;)
-          %w[lcdc scy scx h_cnt v_cnt].each do |field|
-            lines << %(else if (strcmp(name, "video_#{field}_internal") == 0) return #{core}video_unit__DOT__#{field}_q;)
-          end
-          lines << "else if (strcmp(name, \"cpu_do_internal\") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___cpu_data_out;"
-          lines << "else if (strcmp(name, \"cpu_rd_n_internal\") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___cpu_rd_n;"
-          lines << "else if (strcmp(name, \"cpu_wr_n_internal\") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___cpu_wr_n;"
-          lines << "else if (strcmp(name, \"cpu_m1_n_internal\") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___cpu_m1_n;"
-          lines << "else if (strcmp(name, \"boot_rom_enabled_internal\") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT__boot_rom_enabled_q;"
-          lines << "else if (strcmp(name, \"sel_ff50_internal\") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___cpu_addr_bus == 0xFF50u ? 1u : 0u;"
-          lines << "else if (strcmp(name, \"video_lcd_on_internal\") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT__lcd_on;"
-          lines << "else if (strcmp(name, \"video_lcd_clkena_internal\") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT__lcd_clkena;"
-          lines << "else if (strcmp(name, \"video_lcd_vsync_internal\") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT__lcd_vsync;"
-          lines << "else if (strcmp(name, \"video_vblank_irq_internal\") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___video_unit_vblank_irq;"
-          lines << "else if (strcmp(name, \"video_irq_internal\") == 0) return ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___video_unit_irq;"
         elsif staged_direct_verilog_import_wrapper_gameboy?
           lines << "#{keyword} (strcmp(name, \"cpu_pc_internal\") == 0) return ctx->dut->rootp->gameboy__DOT__gb_core__DOT__cpu__DOT__u0__DOT__pc;"
           lines << "else if (strcmp(name, \"cpu_ir_internal\") == 0) return ctx->dut->rootp->gameboy__DOT__gb_core__DOT__cpu__DOT__u0__DOT__ir;"
@@ -1211,18 +1213,12 @@ module RHDL
 
       def c_cpu_write_watch_lines(indent:)
         signal_lines =
-          if lowered_gb_core? || lowered_gb_wrapper?
-            probes = lowered_gb_probes
+          if lowered_gb_core? || lowered_gb_wrapper? || handwritten_board?
+            probes = handwritten_board? ? handwritten_gb_probes : lowered_gb_probes
             [
               "#{indent}write_active = (#{probes[:cpu_wr_n]} == 0u);",
               "#{indent}write_addr = #{probes[:cpu_addr]};",
               "#{indent}write_data = #{probes[:cpu_do]} & 0xFFu;"
-            ]
-          elsif handwritten_board?
-            [
-              "#{indent}write_active = (ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___cpu_wr_n == 0u);",
-              "#{indent}write_addr = ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___cpu_addr_bus;",
-              "#{indent}write_data = ctx->dut->rootp->game_boy_gameboy__DOT__gb_core__DOT___cpu_data_out & 0xFFu;"
             ]
           elsif staged_direct_verilog_import_wrapper_gameboy?
             [

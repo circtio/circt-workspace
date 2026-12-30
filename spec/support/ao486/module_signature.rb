@@ -11,6 +11,7 @@ module AO486UnitSupport
 
     def signature(mod)
       @expressions.clear
+      @widths = (mod.ports + mod.nets + mod.regs).to_h { |signal| [signal.name.to_s, signal.width] }
       @drivers = {}
       @instance_outputs = {}
       instances = {}
@@ -42,7 +43,10 @@ module AO486UnitSupport
         outputs: outputs.to_h { |p| [p.name.to_s, signal_signature(p.name, p.width)] },
         processes: stable_sort(mod.processes.map { |proc| process_signature(proc) }),
         instances: stable_sort(mod.instances.map { |inst| instance_signature(inst) }),
-        memories: stable_sort(mod.memories.map { |m| [m.name.to_s, m.depth, m.width, m.initial_data] }),
+        memories: stable_sort(mod.memories.map do |memory|
+          # The Ruby DSL materializes the default two-state image.
+          [memory.name.to_s, memory.depth, memory.width, memory.initial_data || Array.new(memory.depth, 0)]
+        end),
         # Keep the original order. A later write can take priority on a collision.
         write_ports: mod.write_ports.map do |port|
           [port.memory.to_s, port.clock.to_s, expr_signature(port.addr), expr_signature(port.data), expr_signature(port.enable)]
@@ -60,7 +64,8 @@ module AO486UnitSupport
     end
 
     def process_signature(process)
-      [process.clock, process.reset, process.reset_kind, process.reset_active_low, super]
+      # An absent reset has no sensitivity, regardless of the DSL default.
+      [process.clock&.to_s, process.reset&.to_s, process.reset && process.reset_kind, process.reset_active_low, super]
     end
 
     def statement_signature(stmt)
@@ -73,23 +78,47 @@ module AO486UnitSupport
 
     def instance_signature(inst)
       connections = inst.connections.map do |conn|
-        source = expr_signature(conn.signal) if conn.direction == :in
-        [conn.port_name.to_s, conn.direction.to_s, conn.width, source]
+        # Before lowering, a connection names the bound wire. In verified
+        # HW, the connection carries a typed SSA value.
+        width = conn.width || @widths.fetch(conn.signal.to_s)
+        if conn.direction == :in
+          source = conn.signal.is_a?(IR::Expr) ? expr_signature(conn.signal) : signal_signature(conn.signal, width)
+        end
+        [conn.port_name.to_s, conn.direction.to_s, width, source]
       end
       [instance_name(inst), inst.module_name.to_s, stable_sort((inst.parameters || {}).to_a), stable_sort(connections)]
     end
 
-    def expr_signature(expr)
-      if expr.is_a?(IR::Signal) && (driver = @drivers[expr.name.to_s])
-        raise "Width mismatch at #{expr.name}" unless driver.width == expr.width
-        raise "Combinational cycle at #{expr.name}" if @active[expr.name]
+    def driver_of(expr)
+      return expr unless expr.is_a?(IR::Signal) && (driver = @drivers[expr.name.to_s])
 
-        @active[expr.name] = true
-        result = expr_signature(driver)
-        @active.delete(expr.name)
+      raise "Width mismatch at #{expr.name}" unless driver.width == expr.width
+
+      driver
+    end
+
+    def expr_signature(expr)
+      if expr.is_a?(IR::Signal) && @drivers.key?(expr.name.to_s)
+        name = expr.name.to_s
+        raise "Combinational cycle at #{name}" if @active[name]
+
+        @active[name] = true
+        result = expr_signature(driver_of(expr))
+        @active.delete(name)
         return result
       end
+      if expr.is_a?(IR::Slice) && (base = driver_of(expr.base)).is_a?(IR::Concat)
+        # A whole selected member is a signal in its own right. Resolve
+        # its driver and instance identity before taking the digest.
+        return @expressions[expr] ||= expr_signature(slice_parts(base, slice_range(expr)))
+      end
       super
+    end
+
+    def slice_range(expr)
+      stop = expr.range.end - (expr.range.exclude_end? ? 1 : 0)
+      low, high = [expr.range.begin, stop].minmax
+      low..high
     end
 
     def expr_fields(expr)
@@ -102,25 +131,38 @@ module AO486UnitSupport
           expr = IR::BinaryOp.new(op: :^, left: expr.operand, right: ones, width: expr.width)
         end
       when IR::Slice
-        expr = slice_parts(expr) if expr.base.is_a?(IR::Concat)
+        range = slice_range(expr)
+        base = driver_of(expr.base)
+        # The DSL can take the low bits of an already truncated sum or
+        # difference. Retain the truncation unless both operands fit.
+        if range.begin.zero? && base.is_a?(IR::Slice) && slice_range(base).begin.zero? &&
+           base.base.is_a?(IR::BinaryOp) && %i[+ -].include?(base.base.op)
+          reduced = reduced_slice_signature(IR::Slice.new(base: base.base, range: range, width: expr.width))
+          return reduced if reduced
+        end
+        expr = IR::Slice.new(base: expr.base, range: range, width: expr.width)
       end
       super(expand_comparison(expr))
     end
 
+    def maybe_unpadded_operand_signature(expr, width)
+      super(driver_of(expr), width)
+    end
+
     # comb.extract can address a repeated word or its expanded concat.
     # Take just the overlapping bits, retaining most-significant-first order.
-    def slice_parts(expr)
-      offset = expr.base.width
-      parts = expr.base.parts.filter_map do |part|
+    def slice_parts(base, range)
+      offset = base.width
+      parts = base.parts.filter_map do |part|
         offset -= part.width
-        first = [0, expr.range.min - offset].max
-        last = [part.width - 1, expr.range.max - offset].min
+        first = [0, range.begin - offset].max
+        last = [part.width - 1, range.end - offset].min
         next if first > last
         next part if first.zero? && last == part.width - 1
 
         IR::Slice.new(base: part, range: first..last, width: last - first + 1)
       end
-      parts.one? ? parts.first : IR::Concat.new(parts: parts, width: expr.width)
+      parts.one? ? parts.first : IR::Concat.new(parts: parts, width: range.size)
     end
 
     # Raised DSL uses strict comparison OR equality for inclusive
@@ -133,6 +175,17 @@ module AO486UnitSupport
       comparison = binary.new(op: strict, left: expr.left, right: expr.right, width: 1)
       equality = binary.new(op: :==, left: expr.left, right: expr.right, width: 1)
       binary.new(op: :|, left: comparison, right: equality, width: expr.width)
+    end
+  end
+
+  # FIRRTL may reassociate Boolean logic and swap a mux's arms when
+  # negating its condition. Compare every hardware boundary after lowering,
+  # and check every observable output with the simulator.
+  class CompiledLayout < ModuleSignature
+    private
+
+    def expr_signature(expr)
+      expr.width
     end
   end
 end

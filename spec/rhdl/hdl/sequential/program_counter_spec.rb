@@ -62,11 +62,7 @@ RSpec.describe RHDL::HDL::ProgramCounter do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::ProgramCounter.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @program_counter')
-      expect(mlir).to include('%clk:')
-      expect(mlir).to include('q:')
+      expect_circt_interface(described_class, 'program_counter')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do

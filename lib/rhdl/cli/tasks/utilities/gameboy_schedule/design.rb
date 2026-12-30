@@ -186,27 +186,17 @@ module RHDL
 
             reset = names[1]
             defaults = {}
-            if body.first&.fetch('type') == 'IF'
+            return if !reset && conditional_store(body)
+
+            if reset && body.first&.fetch('type') == 'IF'
               branch = one(block, 'stmtsp')
               guard = ref(branch, 'condp')
-              if branch.fetch('elsesp').empty?
-                assign = one(branch, 'thensp')
-                dest = one(assign, 'lhsp')
-                unless !reset && assign['type'] == 'ASSIGNDLY' && dest['type'] == 'ARRAYSEL'
-                  raise 'Unsupported conditional Verilator assignment'
-                end
-                name = ref(dest, 'fromp')
-                check_writer(name)
-                @writes[name] = Write.new(guard, one(dest, 'bitp'), one(assign, 'rhsp'), false)
-                return
-              end
               raise 'Unexpected Verilator reset' unless guard == reset
 
               defaults = branch.fetch('thensp').to_h { |n| assignment(n) }
               body = branch.fetch('elsesp')
             end
-            body.each do |statement|
-              name, value = assignment(statement)
+            register_updates(body).each do |name, value|
               check_writer(name)
               if @packed.key?(name)
                 temp, index, data = @packed.fetch(name)
@@ -219,6 +209,53 @@ module RHDL
               end
             end
             raise 'Unmatched Verilator reset assignments' unless defaults.empty?
+          end
+
+          # FIRRTL lowering can emit an enabled byte store directly, either
+          # into an unpacked RAM or into a bit slice of a packed register.
+          def conditional_store(body)
+            branch = body.first
+            return unless body.one? && branch['type'] == 'IF' && branch.fetch('elsesp').empty?
+            return unless branch.fetch('thensp').one?
+
+            assign = one(branch, 'thensp')
+            return unless assign['type'] == 'ASSIGNDLY'
+
+            dest = one(assign, 'lhsp')
+            return unless %w[ARRAYSEL SEL].include?(dest['type'])
+
+            packed = dest['type'] == 'SEL'
+            raise 'Expected a packed byte store' if packed && number(one(dest, 'widthp')) != 8
+
+            name = ref(dest, 'fromp')
+            check_writer(name)
+            index = one(dest, packed ? 'lsbp' : 'bitp')
+            @writes[name] = Write.new(one(branch, 'condp'), index, one(assign, 'rhsp'), packed)
+          end
+
+          # Recover the nonblocking mux for each updated register, retaining
+          # the pre-edge value in a branch without an assignment. Treat only
+          # mutually exclusive assignments as a single writer.
+          def register_updates(body)
+            body.each_with_object({}) do |statement, updates|
+              if statement['type'] == 'IF'
+                yes = register_updates(statement.fetch('thensp'))
+                no = register_updates(statement.fetch('elsesp'))
+                (yes.keys | no.keys).each do |name|
+                  raise "Multiple Verilator writers to #{name}" if updates.key?(name)
+
+                  type = @variables.fetch(name).fetch('dtypep')
+                  hold = { 'type' => 'VARREF', 'name' => name, 'dtypep' => type }
+                  updates[name] = { 'type' => 'COND', 'dtypep' => type, 'condp' => statement.fetch('condp'),
+                                    'thenp' => [yes.fetch(name, hold)], 'elsep' => [no.fetch(name, hold)] }
+                end
+              else
+                name, value = assignment(statement)
+                raise "Multiple Verilator writers to #{name}" if updates.key?(name)
+
+                updates[name] = value
+              end
+            end
           end
 
           def check_writer(name)
@@ -250,7 +287,7 @@ module RHDL
               @updates[name] = value unless value == signal(name)
             end
             @writes.transform_values! do |w|
-              enable = w.packed ? expression(w.enable) : signal(w.enable)
+              enable = expression(w.enable)
               data = expression(w.data)
               raise 'Expected an enabled byte write' unless enable.width == 1 && data.width == 8
 

@@ -96,12 +96,7 @@ RSpec.describe RHDL::HDL::DualPortRAM do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::DualPortRAM.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @dual_port_ram')
-      expect(mlir).to include('%clk:')
-      expect(mlir).to include('%addr_a:')
-      expect(mlir).to include('dout_a:')
+      expect_circt_interface(described_class, 'dual_port_ram')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do

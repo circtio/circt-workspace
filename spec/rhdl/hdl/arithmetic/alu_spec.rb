@@ -120,12 +120,7 @@ RSpec.describe RHDL::HDL::ALU do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::ALU.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @alu')
-      expect(mlir).to include('%a:')
-      expect(mlir).to include('%b:')
-      expect(mlir).to include('result:')
+      expect_circt_interface(described_class, 'alu')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? && HdlToolchain.iverilog_available? do

@@ -71,11 +71,7 @@ RSpec.describe RHDL::Examples::MOS6502::InstructionDecoder do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = described_class.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @mos6502_instruction_decoder')
-      expect(mlir).to include('%opcode:')
-      expect(mlir).to include('addr_mode:')
+      expect_circt_interface(described_class, 'mos6502_instruction_decoder')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do

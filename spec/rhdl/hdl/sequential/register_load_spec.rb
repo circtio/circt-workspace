@@ -66,12 +66,7 @@ RSpec.describe RHDL::HDL::RegisterLoad do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::RegisterLoad.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @register_load')
-      expect(mlir).to include('%d:')
-      expect(mlir).to include('%clk:')
-      expect(mlir).to include('q:')
+      expect_circt_interface(described_class, 'register_load')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do

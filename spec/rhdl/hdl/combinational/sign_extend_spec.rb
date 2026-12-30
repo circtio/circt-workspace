@@ -38,11 +38,7 @@ RSpec.describe RHDL::HDL::SignExtend do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::SignExtend.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @sign_extend')
-      expect(mlir).to include('%a:')
-      expect(mlir).to include('y:')
+      expect_circt_interface(described_class, 'sign_extend')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do

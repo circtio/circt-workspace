@@ -87,35 +87,40 @@ RSpec.describe 'CIRCT assign-preservation roundtrip' do
     %i[+ * & | ^ == !=].include?(op.to_sym)
   end
 
-  def expr_signature(expr)
+  def expr_signature(expr, locals)
     case expr
     when RHDL::Codegen::CIRCT::IR::Signal
-      [:signal, expr.width.to_i]
+      local = locals[expr.name.to_s]
+      local ? expr_signature(local, locals) : [:signal, expr.width.to_i]
     when RHDL::Codegen::CIRCT::IR::Literal
       # hw.constant uses a signed spelling for signless bits, including -1 for i1 true.
       [:literal, expr.width.to_i, expr.value & ((1 << expr.width) - 1)]
     when RHDL::Codegen::CIRCT::IR::UnaryOp
-      [:unary, expr.op.to_s, expr.width.to_i, expr_signature(expr.operand)]
+      [:unary, expr.op.to_s, expr.width.to_i, expr_signature(expr.operand, locals)]
     when RHDL::Codegen::CIRCT::IR::BinaryOp
-      left = expr_signature(expr.left)
-      right = expr_signature(expr.right)
+      left = expr_signature(expr.left, locals)
+      right = expr_signature(expr.right, locals)
       left, right = stable_sort([left, right]) if commutative_binop?(expr.op)
       [:binary, expr.op.to_s, expr.width.to_i, left, right]
     when RHDL::Codegen::CIRCT::IR::Mux
-      [:mux, expr.width.to_i, expr_signature(expr.condition), expr_signature(expr.when_true), expr_signature(expr.when_false)]
+      [:mux, expr.width.to_i, expr_signature(expr.condition, locals), expr_signature(expr.when_true, locals), expr_signature(expr.when_false, locals)]
     when RHDL::Codegen::CIRCT::IR::Concat
-      [:concat, expr.width.to_i, expr.parts.map { |part| expr_signature(part) }]
+      [:concat, expr.width.to_i, expr.parts.map { |part| expr_signature(part, locals) }]
     when RHDL::Codegen::CIRCT::IR::Slice
-      [:slice, expr.width.to_i, expr_signature(expr.base), expr.range.min, expr.range.max]
+      [:slice, expr.width.to_i, expr_signature(expr.base, locals), expr.range.min, expr.range.max]
     when RHDL::Codegen::CIRCT::IR::Resize
-      [:resize, expr.width.to_i, expr_signature(expr.expr)]
+      [:resize, expr.width.to_i, expr_signature(expr.expr, locals)]
     else
       [:expr, expr.class.name, expr.respond_to?(:width) ? expr.width.to_i : nil]
     end
   end
 
-  def assign_signatures(mod)
-    stable_sort(mod.assigns.map { |assign| expr_signature(assign.expr) })
+  # Named local wires survive FIRRTL lowering. Inline shared intermediate
+  # expressions when comparing the original LLHD targets and their drivers.
+  def assign_signatures(mod, targets)
+    assigns, extra = mod.assigns.partition { |assign| targets.include?(assign.target.to_s) }
+    locals = extra.to_h { |assign| [assign.target.to_s, assign.expr] }
+    stable_sort(assigns.map { |assign| expr_signature(assign.expr, locals) })
   end
 
   def find_module(modules, name)
@@ -136,7 +141,8 @@ RSpec.describe 'CIRCT assign-preservation roundtrip' do
     source_mod = find_module(source_import.modules, top)
     roundtrip_mod = find_module(roundtrip_import.modules, top)
 
-    [assign_signatures(source_mod), assign_signatures(roundtrip_mod)]
+    targets = source_mod.assigns.map { |assign| assign.target.to_s }
+    [assign_signatures(source_mod, targets), assign_signatures(roundtrip_mod, targets), roundtrip_mlir]
   end
 
   it 'emits non-output assign statements in raised behavior' do
@@ -152,10 +158,31 @@ RSpec.describe 'CIRCT assign-preservation roundtrip' do
 
   ROUNDTRIP_PARITY_FIXTURES.each do |name, fixture_mlir|
     it "preserves assign-expression multiset for #{name}" do
-      source_assigns, roundtrip_assigns = roundtrip_assign_signatures(fixture_mlir, top: name)
-      # MLIR export intentionally normalizes away LLHD relay/signal assigns.
-      expected = source_assigns.reject { |signature| signature[0] == :signal }
-      expect(roundtrip_assigns).to eq(expected)
+      source_assigns, roundtrip_assigns, rebuilt = roundtrip_assign_signatures(fixture_mlir, top: name)
+      if name == 'execute_divide'
+        # FIRRTL needs an explicit zero-divisor guard for Ruby's two-state division.
+        source_assigns = source_assigns.map do |signature|
+          next signature unless signature.first == :binary
+
+          [:mux, 8, [:binary, '!=', 1, [:signal, 8], [:literal, 8, 0]], signature, [:literal, 8, 0]]
+        end
+      end
+      expect(roundtrip_assigns).to eq(stable_sort(source_assigns))
+
+      design = RHDL::Codegen::CIRCT::Design.from_mlir(rebuilt)
+      RHDL::Sim::Session.open(design, backend: :interpreter) do |sim|
+        [0, 1, 42, 128, 255].product([0, 1, 7, 128, 255]).each do |a, b|
+          sim.poke(:a, a).poke(:b, b).evaluate
+          expected = case name
+                     when 'decode' then a & b
+                     when 'execute' then a ^ b
+                     when 'l1_icache' then (a & b & 15) * 17
+                     when 'execute_divide' then b.zero? ? 0 : a / b
+                     when 'memory' then ((b & 15) << 4) | (a & 15)
+                     end
+          expect(sim.peek(:y)).to eq(expected)
+        end
+      end
     end
   end
 

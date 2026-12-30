@@ -144,7 +144,9 @@ module RHDL
           # lane so even a slice at the end of the vector has a safe neighbor.
           def table_read(source, index, bits)
             step = source.width / 16
-            unless [8, 27].include?(step) && source.width == step * 16 && bits <= 16
+            # A 27-bit sprite is read as one record in FIRRTL. Two adjacent
+            # lanes cover any such slice, including a misaligned start bit.
+            unless [8, 27].include?(step) && source.width == step * 16 && bits <= [step, 16].max
               raise "Unsupported wide Verilator selector (#{source.width} bits)"
             end
             table = @computed[source] ||= begin

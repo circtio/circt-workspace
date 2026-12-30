@@ -70,11 +70,7 @@ RSpec.describe RHDL::HDL::NandGate do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::NandGate.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @nand_gate')
-      expect(mlir).to include('%a0:')
-      expect(mlir).to include('y:')
+      expect_circt_interface(described_class, 'nand_gate')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? && HdlToolchain.iverilog_available? do

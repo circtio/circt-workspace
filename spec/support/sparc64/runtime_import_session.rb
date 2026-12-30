@@ -363,11 +363,25 @@ module Sparc64UnitSupport
       RuntimeImportSession.current.module_record(module_name).component_class
     end
 
-    # MLIR can inline the assignments to Ruby bridge wires. Inspect the
-    # verified hw.instance operands, which also cover unnamed expressions.
-    def typed_instance_ports(mod)
+    # FIRRTL may retain named bridge wires or inline their expressions.
+    # Follow only direct assignments, stopping at the first operation or pin.
+    def wiring_driver(expr, drivers)
+      seen = Set.new
+      while expr.is_a?(RHDL::Codegen::CIRCT::IR::Signal) && (driver = drivers[expr.name.to_sym])
+        raise "Combinational cycle at #{expr.name}" unless seen.add?(expr.name)
+        raise "Width mismatch at #{expr.name}" unless expr.width == driver.width
+
+        expr = driver
+      end
+      expr
+    end
+
+    def typed_instance_ports(mod, drivers)
       mod.instances.to_h do |instance|
-        [instance.name.to_sym, instance.connections.to_h { |connection| [connection.port_name.to_sym, connection.signal] }]
+        pins = instance.connections.to_h do |connection|
+          [connection.port_name.to_sym, wiring_driver(connection.signal, drivers)]
+        end
+        [instance.name.to_sym, pins]
       end
     end
 

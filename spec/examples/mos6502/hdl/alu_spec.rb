@@ -121,12 +121,7 @@ RSpec.describe RHDL::Examples::MOS6502::ALU do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::Examples::MOS6502::ALU.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @mos6502_alu')
-      expect(mlir).to include('%a:')
-      expect(mlir).to include('%b:')
-      expect(mlir).to include('result:')
+      expect_circt_interface(described_class, 'mos6502_alu')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do

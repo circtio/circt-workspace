@@ -643,7 +643,7 @@ module RHDL
               case RUNNER_PROBE_KIND:
                 return RUNNER_KIND_APPLE2;
               case RUNNER_PROBE_IS_MODE:
-                return 0;
+                return 1;
               case RUNNER_PROBE_SPEAKER_TOGGLES:
                 return ctx->speaker_toggles;
               case RUNNER_PROBE_SIGNAL:

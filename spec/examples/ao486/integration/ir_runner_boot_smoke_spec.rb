@@ -46,18 +46,30 @@ RSpec.describe RHDL::Examples::AO486::IrRunner, timeout: 240 do
 
       raised = RHDL::Codegen.raise_circt_components(input, namespace: Module.new, strict: true)
       component = raised.components.fetch('ao486')
-      expected = component.to_mlir_hierarchy(top_name: 'ao486', fresh: true)
+      design = component.to_circt_design(top_name: 'ao486', fresh: true)
+      # Check the identity at the input to firtool. It can fold the OR
+      # before the Rust backend receives any hardware operations.
+      expect(design.firrtl).to include('or(a, UInt<8>(0))')
+      expected = design.mlir
       expect(expected).not_to include('source_only_name')
-      expect(expected).to include('hw.constant')
+      expect(expected).to include('comb.icmp bin sge')
       expect(RHDL::Sim::Native::IR).not_to receive(:sim_json)
       bundle = described_class.runtime_bundle(backend: :compile)
       model = bundle.fetch(:model)
       expect(model.manifest.fetch('mlir_sha256')).to eq(Digest::SHA256.hexdigest(expected))
       expect(model.manifest.fetch('options')).to include('optimize' => true)
       expect(RHDL::Sim::Native::IR::Plan.load(File.binread(model.path)).model_id).to eq(model.model_id)
-      optimized = RHDL::Sim::Backends::Rust.optimize(expected)
-      expect(optimized).to include('hw.module @ao486', 'comb.icmp')
-      expect(optimized).not_to include('hw.constant')
+      [input, expected].each do |source|
+        optimized = RHDL::Sim::Backends::Rust.optimize(source)
+        expect(optimized).to include('hw.module @ao486', 'comb.icmp bin sge')
+        expect(optimized).not_to include('hw.constant')
+      end
+      RHDL::Sim::Session.open(model) do |sim|
+        [[0x80, 1, 0], [0, 0xff, 1], [0x80, 0x80, 1]].each do |a, b, result|
+          sim.poke(:a, a).poke(:b, b).evaluate
+          expect(sim.peek(:y)).to eq(result)
+        end
+      end
     end
   end
 

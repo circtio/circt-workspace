@@ -251,7 +251,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
       output :result
       behavior { result <= reduce_xor(bits) }
     end)
-    expect(ParityReduction.to_mlir).to include('comb.parity %bits : i17')
+    expect(ParityReduction.to_mlir.scan(/comb\.parity(?: bin)? %bits : i17\b/).size).to eq(1)
     unit = ParityReduction.to_circt_design(top_name: 'parity')
     raised = RHDL::Codegen.raise_circt_components(unit, strict: true)
     expect(raised).to be_success
@@ -268,7 +268,8 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
 
   it 'round-trips signed operators through strict import' do
     mlir = RHDL::Codegen::CIRCT::MLIR.generate(strict_import(signed))
-    expect(mlir).to include('comb.shrs', 'comb.icmp slt', 'comb.divs', 'comb.mods')
+    expect(mlir).to include('comb.shrs', 'comb.divs', 'comb.mods')
+    expect(mlir).to match(/comb\.icmp(?: bin)? slt\b/)
   end
 
   it 'regenerates signed operations from the raised DSL and simulates them in Ruby' do
@@ -276,7 +277,8 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
     expect(result.success?).to be(true), result.diagnostics.map(&:message).join("\n")
     component = result.components.fetch('signed_ops')
     mlir = component.to_mlir_hierarchy(fresh: true)
-    expect(mlir).to include('comb.shrs', 'comb.icmp slt', 'comb.divs', 'comb.mods')
+    expect(mlir).to include('comb.shrs', 'comb.divs', 'comb.mods')
+    expect(mlir).to match(/comb\.icmp(?: bin)? slt\b/)
     dut = component.new('dut')
     dut.set_input(:a, 129)
     dut.set_input(:b, 2)
@@ -301,6 +303,63 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
           sim.evaluate
           expect(sim.peek('small')).to eq(value < 9 ? 1 : 0)
         end
+      end
+    end
+  end
+
+  it 'interprets bare negative operands at the left width and preserves explicitly sized literals' do
+    component = stub_const('SignedOperands', Class.new(RHDL::Sim::Component) do
+      input :a, width: 8
+      output :less
+      output :quot, width: 8
+      output :rem, width: 8
+      output :narrow, width: 8
+      behavior do
+        less <= a.slt(-1)
+        quot <= a.divs(-1)
+        rem <= a.mods(-3)
+        narrow <= a.divs(lit(-1, width: 1))
+      end
+    end)
+    dut = component.new('signed')
+    ports = %i[less quot rem narrow]
+    with_sim(:interpreter, component.to_circt_design(fresh: true)) do |sim|
+      [0, 1, 5, 127, 128, 251, 255].each do |value|
+        dut.set_input(:a, value)
+        dut.propagate
+        sim.poke('a', value)
+        sim.evaluate
+        expect(ports.map { |name| sim.peek(name.to_s) }).to eq(ports.map { |name| dut.get_output(name) })
+      end
+    end
+  end
+
+  it 'treats a sized negative literal as a bit pattern unless the operation is explicitly signed' do
+    component = stub_const('SizedLiteralComparison', Class.new(RHDL::Sim::Component) do
+      input :a, width: 8
+      output :greater
+      output :less
+      output :equal
+      output :signed
+      behavior do
+        mask = lit(-1, width: 8)
+        greater <= (a > mask)
+        less <= (a < mask)
+        equal <= (a == mask)
+        signed <= a.sgt(mask)
+      end
+    end)
+    dut = component.new('reference')
+    ports = %i[greater less equal signed]
+    with_sim(:interpreter, component.to_circt_design(fresh: true)) do |sim|
+      [0, 1, 127, 128, 254, 255].each do |value|
+        expected = [0, value < 255 ? 1 : 0, value == 255 ? 1 : 0, value < 128 ? 1 : 0]
+        dut.set_input(:a, value)
+        dut.propagate
+        sim.poke('a', value)
+        sim.evaluate
+        expect(ports.map { |name| dut.get_output(name) }).to eq(expected)
+        expect(ports.map { |name| sim.peek(name.to_s) }).to eq(expected)
       end
     end
   end
@@ -432,7 +491,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
         top.port :"a#{i}" => [:"n#{i}", :a]
         top.port [:"n#{i}", :y] => :"y#{i}"
       end
-      expect(top.to_mlir_hierarchy.scan(/hw\.module @/).size).to eq(3)
+      expect(top.to_circt_design.modules.size).to eq(3)
       expect(top.to_verilog).to include('module parity_top')
       [top.to_mlir_hierarchy, top.to_circt_runtime_json].each do |text|
         with_sim(:interpreter, text) do |sim|
