@@ -212,6 +212,13 @@ instantiates all 264 specializations at their original widths and again
 with `SIZE: 131`. It checks high bits, reset polarity and timing, enables,
 disabled scan pins and every legal multiplexer selection.
 
+For the per-module comparisons, run
+`INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/examples/sparc64/import/unit`.
+The test imports W1 using its original boot sequence. It checks 190
+source files and compares 240 module definitions against Verilator.
+This profile produces 492 classes. The checked-in fast-boot profile
+produces 493 because it adds a nine-bit startup counter.
+
 The FIFO and tag RAM checks require Icarus Verilog (`iverilog` and `vvp`).
 Each stimulus runs on the model RTL and on fresh SystemVerilog exported
 from the checked-in Ruby. The FIFO test fills 32 entries with distinct
