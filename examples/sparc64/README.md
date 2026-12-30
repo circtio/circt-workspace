@@ -235,9 +235,11 @@ Wishbone trace. It omits the internal register and wire dump.
 The [W1 program test](../../spec/examples/sparc64/integration/w1_spec.rb)
 connects the board's RAM and boot PROM ports to the same memory model
 used by the processor tests. It disables the Ethernet master and leaves
-the other peripheral responses idle. Arcilator runs the dual-core program
-through the raised arbiter and interconnect. The test checks both strand
-IDs and compares the entire memory trace with the staged CPU in Verilator.
+the other peripheral responses idle. Arcilator runs all seven scenarios
+through the raised arbiter and interconnect. They cover three benchmarks,
+the two-core sum, an intentionally corrupted operand and each core held
+at boot in turn. The test checks the strand IDs and compares every
+acknowledged transfer with the staged CPU in Verilator.
 
 The opt-in multicore checks compare every acknowledged Wishbone transaction
 against the independent RTL on Verilator. Three candidates compile the
