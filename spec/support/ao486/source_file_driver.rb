@@ -78,22 +78,17 @@ module RHDL
                       sim.commit unless level.nil?
                       sim.evaluate
                     end
-                    sample = rtl&.fetch(level.nil? ? step : step * 2 + level)
+                    word = rtl&.fetch(level.nil? ? step : step * 2 + level)
                     offset = 0
-                    outputs.each do |port|
-                      bits = sample&.slice(offset, port.width)
+                    sample = outputs.to_h do |port|
+                      bits = word&.slice(offset, port.width)
                       offset += port.width
-                      raise "#{name}.#{port.name} has a high-impedance output" if bits&.include?('z')
-
-                      # At startup only, retain the deterministic two-state
-                      # reference for each bit the four-state RTL leaves X.
-                      expected = if bits && !bits.include?('x')
-                                   bits.to_i(2)
-                                 elsif bits
-                                   (original.peek(port.name) & bits.tr('01x', '001').to_i(2)) | bits.tr('x', '0').to_i(2)
-                                 else
-                                   original.peek(port.name)
-                                 end
+                      [port.name.to_s, bits]
+                    end
+                    outputs.each do |port|
+                      expected = expected_output(name, port.name.to_s, sample, step: step, level: level, inputs: pins) do
+                        original.peek(port.name)
+                      end
                       regenerated.expect(port.name, expected)
                     end
                     if level == 1
@@ -102,6 +97,70 @@ module RHDL
                   end
                 end
               end
+            end
+          end
+
+          def expected_output(name, pin, sample, step:, level:, inputs:)
+            bits = sample.fetch(pin)
+            return yield unless bits # Synthetic MLIR-only comparator tests.
+            raise "#{name}.#{pin} has a high-impedance output at step=#{step} clk=#{level}" if bits.include?('z')
+            return bits.to_i(2) unless bits.include?('x')
+
+            unless allowed_unknown?(name, pin, sample, step, level, inputs)
+              raise "#{name}.#{pin} has unexpected X at step=#{step} clk=#{level || 'combinational'}: #{bits}"
+            end
+
+            # Icarus owns every known bit. Even allowed X bits must still
+            # agree with the deterministic two-state original.
+            (yield & bits.tr('01x', '001').to_i(2)) | bits.tr('x', '0').to_i(2)
+          end
+
+          def allowed_unknown?(name, pin, sample, step, level, inputs)
+            return false if level.nil?
+
+            # Only the first low phase precedes the synchronous reset edge.
+            # Qualify data with strobes from the original Icarus sample.
+            edges = step + level
+            before_reset = edges.zero? && (inputs['rst_n'] == 0 || inputs['RESET'] == 1)
+            idle = lambda do |strobe, inactive = '0'|
+              sample[strobe] == inactive || (before_reset && sample[strobe] == 'x')
+            end
+
+            case [name, pin]
+            in ['ao486' | 'avalon_mem' | 'memory', 'avm_address' | 'avm_writedata' | 'avm_byteenable']
+              idle.call('avm_read') && idle.call('avm_write')
+            in ['avalon_mem', 'snoop_addr' | 'snoop_be' | 'snoop_data']
+              idle.call('snoop_we')
+            in ['avalon_mem', 'readburst_data_out']
+              idle.call('readburst_done')
+            in ['l1_icache', 'CPU_DATA']
+              idle.call('CPU_VALID') && idle.call('CPU_DONE')
+            in ['l1_icache', 'MEM_ADDR']
+              idle.call('MEM_REQ')
+            in ['icache', 'readcode_address']
+              idle.call('readcode_do')
+            in ['icache', 'prefetchfifo_write_data']
+              idle.call('prefetchfifo_write_do')
+            in ['memory' | 'prefetch_fifo', 'prefetchfifo_accept_data']
+              idle.call('prefetchfifo_accept_empty', '1')
+            in ['simple_fifo_mlab' | 'simple_fifo_mlab_0', 'q']
+              idle.call('empty', '1')
+            in ['memory' | 'memory_read', 'read_data']
+              sample['read_done'] == '0' || (edges < 2 && sample['read_done'] == 'x')
+            # read_done_next and delivered_eip first latch after reset.
+            in ['memory' | 'memory_read', 'read_done'] | ['prefetch', 'delivered_eip']
+              edges < 2
+            in ['read', 'rd_debug_read']
+              edges < 2 && idle.call('rd_ready')
+            # The multiplier has two stages, plus one in the execute block.
+            in ['simple_mult', 'out']
+              edges < 2
+            in ['execute_multiply', 'mult_result' | 'exe_mult_overflow']
+              edges < 2 && idle.call('mult_busy', '1')
+            in ['execute', 'exe_mult_overflow']
+              edges < 3 && idle.call('exe_ready')
+            else
+              before_reset
             end
           end
 
