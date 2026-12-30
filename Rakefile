@@ -479,6 +479,12 @@ end
 
 # Dependency Management
 namespace :deps do
+  desc "Install and verify the pinned Verilator compiler and runtime"
+  task :verilator do
+    load_cli_tasks
+    RHDL::CLI::Tasks::DepsTask.new.install_verilator
+  end
+
   desc "Install and verify the pinned CIRCT distribution"
   task :circt do
     load_cli_tasks

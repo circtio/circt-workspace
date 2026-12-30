@@ -15,8 +15,9 @@ and a simple `TMPDIR` path without spaces for the upstream Midas scripts.
 git submodule update --init -- examples/sparc_t1/reference
 export CIRCT_T1_TOOLS="$RUNNER_TEMP/t1-tools"
 examples/sparc_t1/bin/setup-diagnostics "$CIRCT_T1_TOOLS"
+bundle exec rake deps:verilator
 unset VERILATOR_ROOT VERILATOR_BIN
-export PATH="$CIRCT_T1_TOOLS/verilator/bin:$PATH"
+export PATH="$HOME/.local/opt/verilator-5.048/bin:$PATH"
 verilator --version
 ```
 
@@ -28,14 +29,14 @@ comparison. The installer runs without sudo. It keeps the diagnostic Perl,
 assembler and linker private. It leaves the package database and shell
 profile untouched.
 
-- [debian.sha256](../utilities/diagnostics/debian.sha256) pins the 16 binary
+- [debian.sha256](../utilities/diagnostics/debian.sha256) pins the 15 binary
   packages to Debian 13.8's signed amd64 index. The installer verifies each
   SHA-256 before extracting it. These packages supply GNU SPARC64 binutils 2.44,
-  a matching Perl 5.40 and Bit::Vector, parser generators, GMP, libelf and
-  Verilator 5.032. The simulator has its own `verilator/bin` directory.
-  We observed far more timed events during power-on reset with Ubuntu
-  24.04's Verilator 5.020. CI selects 5.032 for chip8 to keep the original
-  clock delays in the reference and the run within the available time.
+  a matching Perl 5.40 and Bit::Vector, parser generators, GMP and libelf.
+- `deps:verilator` installs Verilator 5.048 separately. The SDK checks both
+  the compiler and runtime headers before compiling each chip. The original
+  RTL uses timed reset, so the reference build enables Verilator's timing
+  scheduler. Replaying saved binaries needs no compiler.
 - [The native build](../tools/diagnostics/build) checks the Sun Goldfinger
   sources against the pinned Git tree and builds version 1.11. It builds GNU M4
   revision `9a929c868ac6fbc6afa159b42096248f25de38b5` with GMP for `mpeval`.

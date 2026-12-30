@@ -31,7 +31,7 @@ module RHDL
               @single_core ||= [prime_sieve, mandelbrot, game_of_life].freeze
               return @single_core unless include_multicore
 
-              @all ||= [*@single_core, dual_core_sum_squares].freeze
+              @all ||= [*@single_core, dual_core_sum_squares, dual_core_triangle].freeze
             end
 
             def fetch(name)
@@ -50,6 +50,18 @@ module RHDL
                 max_cycles: 20_000,
                 min_transactions: 32,
                 program_source: File.read(File.expand_path('../../firmware/dual_core_sum_squares.s', __dir__))
+              )
+            end
+
+            def dual_core_triangle
+              Program.new(
+                name: :dual_core_triangle,
+                description: 'Two cores draw alternating rows of a Rule 90 triangle and verify independent checksums.',
+                cores: 2,
+                expected_value: 128,
+                max_cycles: 120_000,
+                min_transactions: 512,
+                program_source: File.read(File.expand_path('../../firmware/dual_core_triangle.s', __dir__))
               )
             end
 

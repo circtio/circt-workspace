@@ -2,6 +2,7 @@
 
 require 'fileutils'
 require 'open3'
+require 'rhdl/codegen/verilog/toolchain'
 
 module RHDL
   module Examples
@@ -59,6 +60,7 @@ module RHDL
         end
 
         def build_harness(top, source, driver, work_dir, include_dirs = [], threads = 1)
+          RHDL::Codegen::Verilog::Toolchain.check!
           FileUtils.mkdir_p(work_dir)
           cpp = File.expand_path("#{top}_tb.cpp", work_dir)
           obj = File.expand_path("#{top}_obj", work_dir)

@@ -13,7 +13,7 @@ module RHDL
           INPUTS = { 'reset' => 0, 'clk_sys' => 1, 'speedup' => 1, 'is_gbc' => 0, 'is_sgb' => 0 }.freeze
           LIVE_INPUTS = %w[cart_do boot_rom_do joystick].freeze
           OPERANDS = {
-            cond: %w[condp thenp elsep], arraysel: %w[fromp bitp], sel: %w[fromp lsbp widthp],
+            cond: %w[condp thenp elsep], arraysel: %w[fromp bitp], sel: %w[fromp lsbp],
             replicate: %w[srcp countp]
           }.freeze
           Write = Struct.new(:enable, :index, :data, :packed)
@@ -38,15 +38,14 @@ module RHDL
             blocks = one(one_type(items, 'TOPSCOPE'), 'scopep').fetch('blocksp')
             blocks.each do |block|
               case block.fetch('type')
-              when 'ASSIGNW' then @wires[ref(block, 'lhsp')] = one(block, 'rhsp')
-              when 'ASSIGNALIAS', 'INITIAL' then next
+              when 'INITIAL' then next
               when 'ALWAYS' then read_block(block)
               else raise "Unsupported Verilator block #{block['type']}"
               end
             end
             resolve
           rescue KeyError => e
-            raise "Incompatible Verilator JSON (expected 5.032): #{e.message}"
+            raise "Incompatible Verilator JSON: #{e.message}"
           end
 
           def field(name)
@@ -148,6 +147,10 @@ module RHDL
             return signal(node.fetch('name')) if op == :varref
             return @logic.literal(width(node), number(node)) if op == :const
 
+            if op == :sel && node.fetch('widthConst') != width(node)
+              raise 'Verilator select width does not match its data type'
+            end
+
             keys = OPERANDS[op] || if Logic::UNARY.include?(op)
                                      %w[lhsp]
                                    elsif Logic::BINARY.key?(op) || op == :concat
@@ -164,7 +167,7 @@ module RHDL
             copy, store = body
             raise 'Unsupported combinational Verilator block' unless body.map { |n| n['type'] } == %w[ASSIGN ASSIGN]
             dest = one(store, 'lhsp')
-            unless dest['type'] == 'SEL' && ref(copy, 'lhsp') == ref(dest, 'fromp') && number(one(dest, 'widthp')) == 8
+            unless dest['type'] == 'SEL' && ref(copy, 'lhsp') == ref(dest, 'fromp') && dest.fetch('widthConst') == 8
               raise 'Expected a byte write to packed Verilator memory'
             end
 
@@ -174,11 +177,25 @@ module RHDL
             @packed[name] = [ref(copy, 'lhsp'), one(dest, 'lsbp'), one(store, 'rhsp')]
           end
 
-          def read_block(block)
+          # A continuous assignment is a single ASSIGNW in a sensitivity-free ALWAYS.
+          def continuous_assignment(block)
             body = block.fetch('stmtsp')
-            return packed_write(body) if block.fetch('sensesp').empty?
+            unless block.fetch('sentreep').empty? && body.one? && body.first['type'] == 'ASSIGNW'
+              raise 'Expected one Verilator continuous assignment without a sensitivity list'
+            end
 
-            edges = one(block, 'sensesp').fetch('sensesp')
+            name = ref(body.first, 'lhsp')
+            check_writer(name)
+            @wires[name] = one(body.first, 'rhsp')
+          end
+
+          def read_block(block)
+            return continuous_assignment(block) if block['keyword'] == 'cont_assign'
+
+            body = block.fetch('stmtsp')
+            return packed_write(body) if block.fetch('sentreep').empty?
+
+            edges = one(block, 'sentreep').fetch('sensesp')
             names = edges.map { |edge| ref(edge, 'sensp') }
             unless names.first == 'clk_sys' && names.size <= 2 && edges.all? { |e| e['edgeType'] == 'POS' }
               raise 'Expected clk_sys positive edge and optional positive edge reset'
@@ -225,7 +242,7 @@ module RHDL
             return unless %w[ARRAYSEL SEL].include?(dest['type'])
 
             packed = dest['type'] == 'SEL'
-            raise 'Expected a packed byte store' if packed && number(one(dest, 'widthp')) != 8
+            raise 'Expected a packed byte store' if packed && dest.fetch('widthConst') != 8
 
             name = ref(dest, 'fromp')
             check_writer(name)
@@ -259,7 +276,9 @@ module RHDL
           end
 
           def check_writer(name)
-            raise "Multiple Verilator writers to #{name}" if @registers.key?(name) || @writes.key?(name)
+            return unless @registers.key?(name) || @writes.key?(name) || @wires.key?(name)
+
+            raise "Multiple Verilator writers to #{name}"
           end
 
           def assignment(statement)

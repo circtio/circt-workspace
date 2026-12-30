@@ -25,8 +25,6 @@ module RHDL
         PKG_DIR = File.join(PROJECT_ROOT, 'web', 'assets', 'pkg')
         PKG_OUTPUT = File.join(PKG_DIR, 'riscv_verilator.wasm')
 
-        DEFAULT_VERILATOR_ROOT = '/opt/homebrew/Cellar/verilator/5.044/share/verilator'
-
         TOP_MODULE = 'riscv_cpu'
         VERILATOR_PREFIX = 'Vriscv'
 

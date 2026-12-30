@@ -34,6 +34,8 @@ module SparcT1
       else
         raise "Unknown profile #{profile.inspect}"
       end
+      require 'rhdl/codegen/verilog/toolchain'
+      RHDL::Codegen::Verilog::Toolchain.check!
       options << MAIN
       run_tool(File.join(dir, 'verilate.log'), options)
       sources

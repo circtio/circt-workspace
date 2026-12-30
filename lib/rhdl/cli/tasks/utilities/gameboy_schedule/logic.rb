@@ -115,7 +115,7 @@ module RHDL
               return literal(width, (a << right.width) | b) if a && b
               return apply(:extend, width, right) if a == 0
             when :sel
-              return slice(width, left, right, other) if b
+              return slice(width, left, right) if b
             when :and, :logand
               return literal(width, 0) if a == 0 || b == 0
               return right if a == mask || left == right
@@ -133,17 +133,17 @@ module RHDL
             nil
           end
 
-          def slice(width, source, base, count)
+          def slice(width, source, base)
             pos = base.constant
             return literal(width, source.constant >> pos) if source.constant
             return source if pos.zero? && width == source.width
 
             high, low = source.args
             if source.op == :sel && low.constant
-              return apply(:sel, width, high, literal(32, pos + low.constant), count)
+              return apply(:sel, width, high, literal(32, pos + low.constant))
             elsif source.op == :concat
-              return apply(:sel, width, low, base, count) if pos + width <= low.width
-              return apply(:sel, width, high, literal(32, pos - low.width), count) if pos >= low.width
+              return apply(:sel, width, low, base) if pos + width <= low.width
+              return apply(:sel, width, high, literal(32, pos - low.width)) if pos >= low.width
             end
             nil
           end

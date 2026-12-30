@@ -195,7 +195,12 @@ jobs:
       - name: Check standalone RTL adapters
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y ghdl verilator
+          sudo apt-get install -y ghdl ccache
+          bundle exec rake deps:verilator
+          export PATH="$HOME/.local/opt/verilator-$(cat web/tools/verilator.version)/bin:$PATH"
+          bundle exec rspec spec/rhdl/codegen/verilog/toolchain_spec.rb \
+            spec/rhdl/cli/tasks/utilities/{gameboy_schedule,web_gameboy_build}_spec.rb \
+            spec/rhdl/cli/tasks/{web_apple2_verilator_build,web_reproducible_build}_spec.rb
           bundle exec rspec spec/rhdl/sim/session_spec.rb --example "on arcilator" --example "on verilator"
           bundle exec rspec spec/rhdl/codegen/circt/{compiler,mixed_sources}_spec.rb
 
@@ -215,8 +220,9 @@ jobs:
       - name: Install the board and compiler dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y ghdl verilator
-          bundle exec rake deps:circt
+          sudo apt-get install -y ghdl
+          bundle exec rake deps:circt deps:verilator
+          echo "$HOME/.local/opt/verilator-$(cat web/tools/verilator.version)/bin" >> "$GITHUB_PATH"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           echo "LD_LIBRARY_PATH=$HOME/.local/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
       - name: Test the device pins and compile two independent system.v builds
@@ -259,12 +265,13 @@ jobs:
         with:
           ruby-version: "3.3"
           bundler-cache: true
-      - name: Install CIRCT
+      - name: Install CIRCT and Verilator
         run: |
-          bundle exec rake deps:circt
+          bundle exec rake deps:circt deps:verilator
+          echo "$HOME/.local/opt/verilator-$(cat web/tools/verilator.version)/bin" >> "$GITHUB_PATH"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           echo "LD_LIBRARY_PATH=$HOME/.local/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
-      - name: Compile the host and install the Sun diagnostic tools and Verilator 5.032
+      - name: Compile the host and install the Sun diagnostic tools
         run: |
           bundle exec rake build:circt_host
           examples/sparc_t1/bin/setup-diagnostics "$RUNNER_TEMP/t1-tools"
@@ -273,8 +280,6 @@ jobs:
         timeout-minutes: 320
         run: |
           export CIRCT_T1_TOOLS="$RUNNER_TEMP/t1-tools"
-          unset VERILATOR_ROOT VERILATOR_BIN
-          export PATH="$CIRCT_T1_TOOLS/verilator/bin:$PATH"
           verilator --version
           bundle exec ruby exe/rhdl examples sparc-t1 compare --out "$RUNNER_TEMP/chip8" --jobs 2
           for target in red_pcr_pic tso_fs8cvs; do
@@ -344,6 +349,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bison ccache ghdl llvm lld
           bundle exec rake deps:install
+          echo "$HOME/.local/opt/verilator-$(cat web/tools/verilator.version)/bin" >> "$GITHUB_PATH"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           echo "LD_LIBRARY_PATH=$HOME/.local/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
 
@@ -385,8 +391,6 @@ jobs:
         run: |
           export CIRCT_T1_TOOLS="$RUNNER_TEMP/t1-tools"
           examples/sparc_t1/bin/setup-diagnostics "$CIRCT_T1_TOOLS"
-          unset VERILATOR_ROOT VERILATOR_BIN
-          export PATH="$CIRCT_T1_TOOLS/verilator/bin:$PATH"
           bundle exec ruby exe/rhdl examples sparc-t1 export --out "$RUNNER_TEMP/raised-chip8"
           ruby examples/sparc_t1/tools/verify-wrappers "$RUNNER_TEMP/raised-chip8/OpenSPARCT1.sv"
           bundle exec rspec spec/examples/sparc_t1 --tag slow
@@ -439,6 +443,13 @@ jobs:
           bundle exec rspec spec/examples/sparc64/runners/{ir_runner,import_loader}_spec.rb \
             spec/examples/gameboy/import/{headless_runtime_support,system_importer}_spec.rb \
             spec/rhdl/cli/tasks/{import_task,import_task_mixed}_spec.rb
+
+      - name: Verify native W1 probes and both cores of the SPARC64 demo
+        run: |
+          bundle exec rspec spec/examples/sparc64/runners/{multicore,verilator_runner}_spec.rb
+          INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec \
+            spec/examples/sparc64/runners/verilator_runner_smoke_spec.rb \
+            spec/examples/sparc64/integration/triangle_spec.rb
 
       - name: Compare Synth state and memory across lane engines
         if: ${{ !cancelled() }}

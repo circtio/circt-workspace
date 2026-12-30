@@ -13,8 +13,13 @@ RSpec.describe RHDL::Examples::AO486::VerilatorRunner do
       edited = package.new('second', File.join(dir, 'second.sv'))
       [initial, edited].each { |cpu| File.write(cpu.verilog_path, 'module ao486; endmodule') }
 
-      versions = { 'verilator' => '1', 'clang++' => '1' }
-      allow(RHDL::Codegen::BuildManifest).to receive(:version) { |tool| versions.fetch(tool) }
+      toolchain = RHDL::Codegen::Verilog::Toolchain
+      versions = { 'verilator' => '1', 'verilator_root' => '1', 'clang++' => '1' }
+      allow(toolchain).to receive(:check!) do
+        toolchain::Installation.new("Verilator #{toolchain::VERSION} rev #{versions.fetch('verilator')}",
+                                    File.join(dir, versions.fetch('verilator_root')))
+      end
+      allow(RHDL::Codegen::BuildManifest).to receive(:version).with('clang++') { versions.fetch('clang++') }
       header = File.join(dir, 'pc.hpp')
       File.write(header, 'device logic')
       stub_const('RHDL::Examples::AO486::HdlModel::HEADERS', [header])
@@ -48,18 +53,19 @@ RSpec.describe RHDL::Examples::AO486::VerilatorRunner do
       expect(compilations).to eq(4)
       versions.each_key do |tool|
         versions[tool] = '2'
-        described_class.runtime_bundle(package: edited)
+        expect do
+          described_class.runtime_bundle(package: edited)
+        end.to change { compilations }.by(1), "did not rebuild after changing #{tool}"
       end
-      expect(compilations).to eq(6)
       described_class.runtime_bundle(package: edited)
-      expect(compilations).to eq(6)
+      expect(compilations).to eq(7)
 
       File.write(header, 'new device logic')
       changed_host = described_class.runtime_bundle(package: edited)
       expect(changed_host.fetch(:library_path)).not_to eq(changed_wrapper.fetch(:library_path))
-      expect(compilations).to eq(7)
+      expect(compilations).to eq(8)
       described_class.runtime_bundle(package: edited)
-      expect(compilations).to eq(7)
+      expect(compilations).to eq(8)
     end
   end
 end

@@ -99,6 +99,56 @@ RSpec.describe RHDL::Examples::SPARC64::VerilatorRunner do
     expect(runner.backend).to eq(:verilator)
   end
 
+  %i[staged_verilog rhdl_verilog].each do |kind|
+    it "selects probe visibility for #{kind} before compiling the RTL" do
+      Dir.mktmpdir do |dir|
+        if kind == :staged_verilog
+          top = File.join(dir, 's1_top.sv')
+          bundle = RHDL::Examples::SPARC64::Integration::StagedVerilogBundle::Result.new(
+            top_module: 's1_top', top_file: top, build_dir: dir, source_files: [], verilator_args: []
+          )
+          runner = described_class.new(source_kind: kind, source_bundle: bundle, compile_now: false)
+        else
+          # Enter through production elaboration. A pre-exported bundle
+          # is legal for web wrapper generation only.
+          component = double('S1Top', verilog_module_name: 's1_top')
+          design = double('fresh CIRCT hierarchy')
+          expect(component).to receive(:to_circt_design).with(top_name: 's1_top', fresh: true).and_return(design)
+          expect(RHDL::Codegen).to receive(:verilog).with(design).and_return('module s1_top; endmodule')
+          allow(ENV).to receive(:fetch).and_call_original
+          allow(ENV).to receive(:fetch).with('CIRCT_SPARC64_VERILATOR_CACHE', anything).and_return(dir)
+          runner = described_class.new(component_class: component, compile_now: false)
+        end
+        expect(runner.source_kind).to eq(kind)
+        backend = RHDL::Codegen::Verilog::VerilogSimulator
+        sim = instance_double(
+          backend,
+          ensure_backend_available!: true, prepare_build_dirs!: nil,
+          verilog_dir: dir, shared_library_path: File.join(dir, 'model.so')
+        )
+        allow(backend).to receive(:new) do |**options|
+          expect(options.fetch(:x_assign)).to eq('0')
+          expect(options.fetch(:extra_verilator_flags).include?('--public-flat-rw')).to eq(kind == :rhdl_verilog)
+          sim
+        end
+        expect(sim).to receive(:compile_cached) do |verilog_files:, **|
+          if kind == :staged_verilog
+            expect(verilog_files).to eq([described_class::STAGED_PROBES, top])
+            config = File.read(verilog_files.first)
+            expect(config).to include('public_flat_rd -module "os2wb_dual" -var "state"',
+                                      'public_flat_rd -module "sparc_ifu_thrfsm" -var "thr_state"')
+            expect(config).not_to include('public_flat_rw')
+          else
+            expect(verilog_files.length).to eq(1)
+            expect(File.read(verilog_files.first)).to eq('module s1_top; endmodule')
+          end
+        end
+        allow(runner).to receive(:load_shared_library)
+        runner.send(:build_and_load)
+      end
+    end
+  end
+
   it 'delegates run_cycles and load_images through the standard-ABI sim' do
     runner = build_runner_with_mock_sim(mock_sim)
     runner.load_images(boot_image: [0xAA], program_image: [0xBB, 0xCC])
@@ -240,6 +290,9 @@ RSpec.describe RHDL::Examples::SPARC64::VerilatorRunner do
   it 'caches the emitted wrapper and included RTL independently of Ruby staging code', timeout: 60 do
     Dir.mktmpdir do |dir|
       top = File.join(dir, 's1_top.sv')
+      probes = File.join(dir, 'staged_probes.vlt')
+      FileUtils.cp(described_class::STAGED_PROBES, probes)
+      stub_const("#{described_class}::STAGED_PROBES", probes)
       dependency = File.join(dir, 'child.v')
       File.write(top, '`include "child.v"')
       File.write(dependency, 'module child; endmodule')
@@ -253,18 +306,27 @@ RSpec.describe RHDL::Examples::SPARC64::VerilatorRunner do
       )
       allow(runner).to receive(:verilog_simulator).and_return(simulator)
       allow(runner).to receive(:load_shared_library)
+      # Exercise the real receipt without requiring a Verilator install
+      # for a build whose compiler is a stand-in.
+      tools = RHDL::Codegen::Verilog::Toolchain
+      allow(tools).to receive(:check!).and_return(tools::Installation.new("Verilator #{tools::VERSION}", dir))
       allow(simulator).to receive(:compile_backend) { File.write(simulator.shared_library_path, 'compiled') }
 
       2.times { runner.send(:build_and_load) }
       expect(simulator).to have_received(:compile_backend).once
       manifest = JSON.parse(File.read(File.join(dir, '.sparc_cache.build.json')))
       inputs = manifest.fetch('inputs').map { |path, _digest| File.basename(path) }
-      expect(inputs).to include('s1_top.sv', 'child.v', 'std_abi_wrapper_s1_top.cpp', 'std_abi_wrapper_s1_top.h')
+      expect(inputs).to include('s1_top.sv', 'child.v', 'staged_probes.vlt',
+                                'std_abi_wrapper_s1_top.cpp', 'std_abi_wrapper_s1_top.h')
       expect(inputs).not_to include('verilator_runner.rb', 'staged_verilog_bundle.rb', 'constants.rb')
 
       File.write(dependency, 'module child; wire extra; endmodule')
       runner.send(:build_and_load)
       expect(simulator).to have_received(:compile_backend).twice
+
+      File.open(probes, 'a') { |io| io.puts('public_flat_rd -module "child" -var "extra"') }
+      2.times { runner.send(:build_and_load) }
+      expect(simulator).to have_received(:compile_backend).exactly(3).times
     end
   end
 

@@ -49,6 +49,7 @@ RSpec.describe RHDL::Examples::SPARC64::VerilatorRunner, :slow, timeout: 3600 do
     # Build on a cold cache and reuse the same staged RTL as parity tests.
     # The firmware and simulator instance remain private to this example.
     runner = described_class.new(fast_boot: true, source_kind: :staged_verilog)
+    described_class::DEBUG_SIGNAL_WIDTHS.each_key { |name| expect(runner.sim).to have_signal(name) }
 
     runner.load_images(
       boot_image: images.boot_bytes,
@@ -76,6 +77,13 @@ RSpec.describe RHDL::Examples::SPARC64::VerilatorRunner, :slow, timeout: 3600 do
       )
     ).to eq(images.program_bytes.bytes)
 
+    # Sample the real reset state after the first clock on both cores.
+    runner.run_cycles(1)
+    expect(runner.debug_snapshot).to include(
+      bridge: include(state: 4), # INIT_DRAM_1
+      thread0: include(scheduler: include(nextthr: 1)),
+      thread1: include(scheduler: include(nextthr: 1))
+    )
     result = runner.run_until_complete(max_cycles: program.max_cycles, batch_cycles: 1_500)
     program_words = images.program_bytes.bytes.each_slice(8).first(2).map do |slice|
       slice.reduce(0) { |acc, byte| (acc << 8) | (byte & 0xFF) }

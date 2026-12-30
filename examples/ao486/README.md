@@ -32,15 +32,16 @@ to drive the external pins.
 ## Native console
 
 Use Linux with Ruby and Bundler, Python 3.9 or later, GHDL with Verilog
-synthesis support, Verilator, Make and a C++17 compiler. Set `CXX` to
+synthesis support, Verilator 5.048, Make and a C++17 compiler. Set `CXX` to
 select a compiler. From the workspace root, initialize the projects
 and install the [pinned CIRCT tools](https://github.com/circtio/circt-docs/blob/main/docs/public/installation/dev-environment.md#install-the-pinned-compiler).
+The CPU-only runner and the full board check the compiler and its runtime headers.
 
 ```sh
 git submodule update --init --recursive -- packages examples/ao486/reference
 bundle install
-bundle exec rake deps:circt
-export PATH="$HOME/.local/bin:$PATH"
+bundle exec rake deps:circt deps:verilator
+export PATH="$HOME/.local/opt/verilator-5.048/bin:$HOME/.local/bin:$PATH"
 export LD_LIBRARY_PATH="$HOME/.local/lib:${LD_LIBRARY_PATH:-}"
 bundle exec rake build:circt_host
 examples/ao486/bin/ao486-system
@@ -168,9 +169,9 @@ rates use the running interval, excluding page load.
 With `--no-startup-key`, the full board took 77.98 million clocks to
 reach the same prompt. One control boot took 410.7 seconds on native
 5.048 with PGO and 730.8 seconds in the browser with System visible.
-The startup key saved 59.23 million system clocks in those runs. See the
-[timings and hardware counters](https://github.com/circtio/circt-web/blob/24c9c0c367103b140a5fc8340deaa7f5a5186f74/tools/ao486/system/README.md#benchmark)
-and [browser screenshot](https://github.com/circtio/circt-web/blob/24c9c0c367103b140a5fc8340deaa7f5a5186f74/bench/results/ao486-system.png).
+The normal startup key saves 59.23 million system clocks. See the
+[timings and hardware counters](https://github.com/circtio/circt-web/blob/9a024ac8b049c6d57e755cf791c85a3a2e8aa0a4/tools/ao486/system/README.md#benchmark)
+and [browser screenshot](https://github.com/circtio/circt-web/blob/9a024ac8b049c6d57e755cf791c85a3a2e8aa0a4/bench/results/ao486-system.png).
 
 ## CPU-only runners
 
@@ -212,6 +213,9 @@ worker uses the same PC host compiled to WebAssembly. The default IR
 backend has its own native runtime. All three support `--no-startup-key`.
 
 ### CPU-only benchmark
+
+The measurements below record the earlier 5.032 build. Use the same
+commands with 5.048 to measure the current checkout.
 
 From the workspace root, run the following with the configured bundle.
 Append `--arcilator` or `--no-startup-key` to change one setting at a time.

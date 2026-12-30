@@ -96,6 +96,8 @@ module RHDL
 
         SIGNAL_WIDTHS = INPUT_SIGNAL_WIDTHS.merge(OUTPUT_SIGNAL_WIDTHS).merge(DEBUG_SIGNAL_WIDTHS).freeze
 
+        STAGED_PROBES = File.join(__dir__, 'staged_probes.vlt').freeze
+
         VERILATOR_WARNING_FLAGS = %w[
           --no-timing
           -Wno-fatal
@@ -106,7 +108,6 @@ module RHDL
           -Wno-WIDTHTRUNC
           -Wno-UNOPTFLAT
           -Wno-CASEINCOMPLETE
-          --public-flat-rw
         ].freeze
 
         VERILATOR_DEFAULT_FLAGS = %w[
@@ -398,10 +399,14 @@ module RHDL
           write_std_abi_wrapper(wrapper_file, header_file)
 
           lib_file = verilog_sim.shared_library_path
-          # The wrapper already contains the Wishbone implementation and
+          # Read only the staged debug probes. The selectors must precede
+          # the RTL, and the cache receipt must include their exact contents.
+          sources = [@source_bundle.top_file]
+          sources.unshift(STAGED_PROBES) if source_kind == :staged_verilog
+          # The emitted wrapper embeds the Wishbone implementation and
           # resolved constants. Cache the compilation inputs themselves.
           verilog_sim.compile_cached(
-            verilog_files: [@source_bundle.top_file], wrapper_file: wrapper_file,
+            verilog_files: sources, wrapper_file: wrapper_file,
             dependencies: [*@source_bundle.source_files, header_file], log_file: verilator_build_log
           )
 
@@ -409,6 +414,9 @@ module RHDL
         end
 
         def verilog_simulator
+          # The raised RTL has different module boundaries and probe paths.
+          flags = VERILATOR_WARNING_FLAGS + VERILATOR_DEFAULT_FLAGS + @source_bundle.verilator_args
+          flags << '--public-flat-rw' if source_kind == :rhdl_verilog
           @verilog_simulator ||= RHDL::Codegen::Verilog::VerilogSimulator.new(
             backend: :verilator,
             x_assign: '0',
@@ -416,7 +424,7 @@ module RHDL
             library_basename: "sparc64_std_sim_#{sanitize_identifier(@top_module)}",
             top_module: @top_module,
             verilator_prefix: @verilator_prefix,
-            extra_verilator_flags: (VERILATOR_WARNING_FLAGS + VERILATOR_DEFAULT_FLAGS + @source_bundle.verilator_args).uniq,
+            extra_verilator_flags: flags.uniq,
             threads: @threads
           ).tap(&:ensure_backend_available!)
         end

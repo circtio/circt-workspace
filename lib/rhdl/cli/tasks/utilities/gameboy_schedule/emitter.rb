@@ -176,7 +176,7 @@ module RHDL
 
             logic = @design.logic
             (0...node.width).step(step).map do |pos|
-              emit(logic.apply(:sel, step, node, logic.literal(32, pos), logic.literal(32, step)))
+              emit(logic.apply(:sel, step, node, logic.literal(32, pos)))
             end
           end
         end

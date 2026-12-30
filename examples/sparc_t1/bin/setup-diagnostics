@@ -31,18 +31,9 @@ while read -r sha path; do
   (cd "$work" && echo "$sha  $name" | sha256sum --check --status) || {
     echo "Invalid checksum for $name" >&2; exit 1;
   }
-  # Keep the simulator on its own path. Exposing the entire diagnostic
-  # usr/bin would replace the host Perl and assembler for unrelated tasks.
-  case "$name" in
-    verilator_*) dpkg-deb --extract "$work/$name" "$work/simulator" ;;
-    *) dpkg-deb --extract "$work/$name" "$work/dependencies" ;;
-  esac
+  dpkg-deb --extract "$work/$name" "$work/dependencies"
 done < "$root/utilities/diagnostics/debian.sha256"
 
-(
-  unset VERILATOR_BIN VERILATOR_ROOT
-  "$work/simulator/usr/bin/verilator" --version | grep -F 'Verilator 5.032 ' >&2
-)
 usr="$work/dependencies/usr"
 lib="$usr/lib/x86_64-linux-gnu"
 export PATH="$usr/bin:$PATH"
@@ -72,8 +63,6 @@ chmod 755 "$bin/launcher"
 for command in perl goldfinger m4-gmp sparc64-linux-gnu-as sparc64-linux-gnu-ld; do
   ln -s launcher "$bin/$command"
 done
-mv "$work/simulator/usr" "$work/tools/verilator"
 mv "$usr" "$work/tools/"
 mv -T "$work/tools" "$prefix"
 printf 'export CIRCT_T1_TOOLS=%q\n' "$prefix"
-printf 'unset VERILATOR_ROOT VERILATOR_BIN\nexport PATH=%q:"$PATH"\n' "$prefix/verilator/bin"

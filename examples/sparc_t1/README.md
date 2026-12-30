@@ -125,16 +125,17 @@ the original files.
 ## Run the Sun programs
 
 On x86-64 Linux, install a C++ compiler with coroutine support, Perl and
-Make. The [diagnostic tools](docs/diagnostics.md) include a private
-Verilator 5.032 for the timed chip8 comparison.
+Make. Install the [Sun diagnostic tools](docs/diagnostics.md) and the
+same Verilator 5.048 release used by the other workspace simulators.
 The native compilation is expensive. Start with two build workers and
 reuse the binaries for subsequent executions.
 
 ```sh
 export CIRCT_T1_TOOLS="$WORK/t1-tools"
 examples/sparc_t1/bin/setup-diagnostics "$CIRCT_T1_TOOLS"
+bundle exec rake deps:verilator
 unset VERILATOR_ROOT VERILATOR_BIN
-export PATH="$CIRCT_T1_TOOLS/verilator/bin:$PATH"
+export PATH="$HOME/.local/opt/verilator-5.048/bin:$PATH"
 bundle exec ruby exe/rhdl examples sparc-t1 build --jobs 2 --out "$WORK/build"
 bundle exec ruby exe/rhdl examples sparc-t1 replay --build "$WORK/build" --out "$WORK/runs"
 ```
