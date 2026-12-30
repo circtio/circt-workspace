@@ -4,7 +4,7 @@ The full-system runner starts at reset and executes the workspace BIOS on
 MiSTer's `rtl/system.v`. The CPU, caches, VGA, floppy controller, DMA, PIC,
 PIT, RTC and keyboard controller all run in HDL. The same C++ code drives
 the external pins in native Verilator and in the browser's WebAssembly
-worker. The two builds share the [board implementation](https://github.com/circtio/circt-web/tree/d33c8926762721ce3856e005acd3e4d992afabba/tools/ao486/system).
+worker. The two builds share the [board implementation](https://github.com/circtio/circt-web/tree/24c9c0c367103b140a5fc8340deaa7f5a5186f74/tools/ao486/system).
 
 ## Native console
 
@@ -80,13 +80,31 @@ bun run bench:ao486 --ui --cpu-only
 
 ## Measured time to the DOS prompt
 
-On the test VM, the visible browser boot took **2 minutes 50 seconds**
-with the automatic key and **12 minutes** with the full wait. Native
-Verilator took **2 minutes 2 seconds** and **8 minutes 10 seconds**,
-respectively. These compare the median of three default cold boots
-with one full-wait control per target. See the
-[timings and hardware counters](https://github.com/circtio/circt-web/blob/d33c8926762721ce3856e005acd3e4d992afabba/tools/ao486/system/README.md#benchmark)
-and [browser screenshot](https://github.com/circtio/circt-web/blob/d33c8926762721ce3856e005acd3e4d992afabba/bench/results/ao486-system.png).
+Each row is the median of three full-board cold boots on a Linux VM
+with an Intel Xeon Platinum 8573C. All include the automatic key and
+exclude compilation. The visible browser time includes page navigation.
+
+| Full system | Time to prompt | Simulated clocks per second |
+| --- | ---: | ---: |
+| Native Verilator 5.032 | 132.9 s | 141,044 |
+| Native Verilator 5.032 with PGO | 121.4 s | 154,467 |
+| Native Verilator 5.048 | 113.5 s | 165,264 |
+| Native Verilator 5.048 with PGO | 101.2 s | 185,307 |
+| Chromium worker | 170.2 s | 110,141 |
+| Chromium with System visible | 192.7 s | 97,719 |
+
+The previous native executable took 130.0 seconds on the same machine.
+The fastest build ran the same boot **1.28×** as fast. Each native and
+worker run reached the prompt at 18.75 million clocks. The CPU-only
+browser demo took 71.1 seconds with its shorter BIOS path. Browser
+rates use the running interval, excluding page load.
+
+With `--no-startup-key`, the full board took 77.98 million clocks to
+reach the same prompt. One control boot took 410.7 seconds on native
+5.048 with PGO and 730.8 seconds in the browser with System visible.
+The normal startup key saves 59.23 million system clocks. See the
+[timings and hardware counters](https://github.com/circtio/circt-web/blob/24c9c0c367103b140a5fc8340deaa7f5a5186f74/tools/ao486/system/README.md#benchmark)
+and [browser screenshot](https://github.com/circtio/circt-web/blob/24c9c0c367103b140a5fc8340deaa7f5a5186f74/bench/results/ao486-system.png).
 
 ## CPU-only runners
 
