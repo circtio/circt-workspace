@@ -227,8 +227,12 @@ RSpec.describe RHDL::CLI::Tasks::AO486Task do
     expect { task.run }.to raise_error(ArgumentError, /AO486 import requires output_dir/)
   end
 
-  it 'rejects symlinks and generated modules as explicit report paths' do
-    Dir.mktmpdir do |dir|
+  it 'rejects symlinks and generated modules as explicit report paths, including directory aliases' do
+    Dir.mktmpdir do |root|
+      dir = File.join(root, 'generated')
+      aliased = File.join(root, 'alias')
+      Dir.mkdir(dir)
+      File.symlink(dir, aliased)
       file = File.join(dir, 'cpu.rb')
       link = File.join(dir, 'report.json')
       File.write(file, '# Ruby CPU')
@@ -236,10 +240,35 @@ RSpec.describe RHDL::CLI::Tasks::AO486Task do
       FakeImporter.next_result = FakeImportResult.new(
         success?: true, files_written: [file], output_dir: dir, metadata: {}, diagnostics: []
       )
-      [file, link].each do |path|
+      [file, link, File.join(aliased, 'cpu.rb')].each do |path|
         task = described_class.new(action: :import, output_dir: dir, importer_class: FakeImporter, report: path)
         expect { task.run }.to raise_error(ArgumentError, /report/)
         expect(File.read(file)).to eq('# Ruby CPU')
+        expect(File.symlink?(link)).to be(true)
+      end
+    end
+  end
+
+  %w[system.v dpram.sv].each do |name|
+    it "protects the input #{name} from a report path through a directory alias" do
+      Dir.mktmpdir do |dir|
+        rtl = File.join(dir, 'rtl')
+        aliased = File.join(dir, 'alias')
+        Dir.mkdir(rtl)
+        File.symlink(rtl, aliased)
+        source = File.join(rtl, 'system.v')
+        model = File.join(rtl, 'dpram.sv')
+        File.write(source, 'module system; endmodule')
+        File.write(model, 'module dpram; endmodule')
+        FakeImporter.next_result = FakeImportResult.new(
+          success?: true, files_written: ['system.rb'], output_dir: dir, metadata: {}, diagnostics: []
+        )
+        task = described_class.new(action: :import, output_dir: dir, importer_class: FakeImporter,
+                                   top: 'system', source_path: source, models: { 'dpram' => model },
+                                   report: File.join(aliased, name))
+        expect { task.run }.to raise_error(ArgumentError, /report destination/)
+        expect(File.read(source)).to eq('module system; endmodule')
+        expect(File.read(model)).to eq('module dpram; endmodule')
       end
     end
   end
