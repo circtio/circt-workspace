@@ -15,19 +15,50 @@ module RiscvMini
 
   # The candidate loads only editable Ruby files. Neither the Chisel compiler
   # nor raw FIRRTL/MLIR participates in this build.
+  def self.core(ruby_dir)
+    RHDL::Codegen::Source::ComponentTree.load(ruby_dir).const_get(:Core, false)
+  end
+
   def self.design(ruby_dir)
-    tree = RHDL::Codegen::Source::ComponentTree.load(ruby_dir)
-    design = tree.const_get(:Core, false).to_circt_design(top_name: 'Core', fresh: true)
+    design = core(ruby_dir).to_circt_design(top_name: 'Core', fresh: true)
     raise 'Expected generated Ruby modules throughout Core' unless design.source_map.values.uniq == [:generated]
 
     design
+  end
+
+  # Run the same pin sequence on the Ruby hierarchy, without compiling it.
+  # Start each program with fresh registers and memory, as for the RTL oracle.
+  class RubyPins
+    def self.open(core)
+      yield new(core.new.cache_combinational_behavior!(static_expressions: true))
+    end
+
+    def initialize(dut)
+      @dut = dut
+    end
+
+    def poke(name, value)
+      @dut.inputs.fetch(name).set(value)
+      self
+    end
+
+    def peek(name)
+      @dut.outputs.fetch(name).get
+    end
+
+    def evaluate
+      @dut.propagate
+      self
+    end
+    alias commit evaluate
   end
 
   class Runner
     FIELDS = %w[cycle i_valid pc i_abort d_valid address mask write_data d_abort tohost].freeze
     MASK = (1 << 20) - 1
 
-    def initialize(model, oracle)
+    def initialize(model, oracle, session: CIRCT::Session)
+      @session = session
       @model = model
       @oracle = oracle
     end
@@ -45,7 +76,7 @@ module RiscvMini
         raise "#{name} invalid reference trace"
       end
 
-      CIRCT::Session.open(@model) do |sim|
+      @session.open(@model) do |sim|
         execute(sim, path, expected, name)
       end
       { cycles: expected.size, writes: expected.count { |event| !event[6].zero? }, tohost: expected.last.last }

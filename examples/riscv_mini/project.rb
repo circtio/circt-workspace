@@ -102,9 +102,15 @@ module RiscvMini
             File.join(dir, 'reference.sv'), File.join(__dir__, 'reference_main.cpp'))
         # A clean process loads the tracked components. No compiler objects,
         # generated classes or intermediate files from import are reused.
-        output = run(RbConfig.ruby, File.join(__dir__, 'verify.rb'), File.join(HARDWARE, name),
-                     File.join(objects, 'VCore'), backends.join(','), *tests)
-        puts output
+        verifier = [RbConfig.ruby, File.join(__dir__, 'verify.rb'), File.join(HARDWARE, name),
+                    File.join(objects, 'VCore')]
+        compiled = backends - ['ruby']
+        puts run(*verifier, compiled.join(','), *tests) unless compiled.empty?
+        next unless backends.include?('ruby')
+
+        # The only executable the Ruby candidate needs is the absolute oracle
+        # path. Keep compiler tools and native backends out of this process.
+        puts run(*verifier, 'ruby', *tests, env: { 'PATH' => '/nonexistent', 'RHDL_MINIMAL_RUNTIME' => '1' })
       end
     end
 
