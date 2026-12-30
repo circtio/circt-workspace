@@ -198,6 +198,24 @@ RSpec.describe RHDL::Examples::SPARC64::VerilatorRunner do
     end
   end
 
+  it 'rejects mislabeled source bundles before even preparing a wrapper' do
+    staged = RHDL::Examples::SPARC64::Integration::StagedVerilogBundle::Result.new(top_module: 's1_top')
+    generated = described_class::GeneratedSourceBundle.new(top_module: 's1_top')
+    expect { described_class.new(source_bundle: staged, compile_now: false) }
+      .to raise_error(ArgumentError, /source_bundle.*rhdl_verilog/)
+    expect { described_class.new(source_bundle: generated, source_kind: :staged_verilog, compile_now: false) }
+      .to raise_error(ArgumentError, /source_bundle.*staged_verilog/)
+  end
+
+  it 'requires editable Ruby for native compilation even when an injected bundle claims to be generated' do
+    bundle = described_class::GeneratedSourceBundle.new(top_module: 's1_top', top_file: 'original.sv')
+    expect(RHDL::Codegen::Verilog::VerilogSimulator).not_to receive(:new)
+    expect { described_class.new(source_bundle: bundle) }
+      .to raise_error(ArgumentError, /source_bundle.*wrapper/)
+    wrapper = described_class.new(source_kind: :rhdl_verilog, source_bundle: bundle, compile_now: false)
+    expect { wrapper.send(:build_and_load) }.to raise_error(ArgumentError, /source_bundle.*wrapper/)
+  end
+
   it 'can publish split browser samples without changing the native ABI' do
     bundle = described_class::GeneratedSourceBundle.new(top_module: 's1_top')
     runner = described_class.new(source_bundle: bundle, source_kind: :rhdl_verilog, compile_now: false)
@@ -225,10 +243,11 @@ RSpec.describe RHDL::Examples::SPARC64::VerilatorRunner do
       dependency = File.join(dir, 'child.v')
       File.write(top, '`include "child.v"')
       File.write(dependency, 'module child; endmodule')
-      bundle = described_class::GeneratedSourceBundle.new(
+      bundle = RHDL::Examples::SPARC64::Integration::StagedVerilogBundle::Result.new(
         build_dir: dir, top_module: 's1_top', top_file: top, source_files: [dependency], verilator_args: []
       )
-      runner = described_class.new(source_bundle: bundle, compile_now: false)
+      runner = described_class.new(source_kind: :staged_verilog, source_bundle: bundle, compile_now: false)
+      expect(runner.source_kind).to eq(:staged_verilog)
       simulator = RHDL::Codegen::Verilog::VerilogSimulator.new(
         backend: :verilator, build_dir: dir, library_basename: 'sparc_cache', top_module: 's1_top'
       )

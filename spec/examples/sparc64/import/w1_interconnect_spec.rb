@@ -61,7 +61,7 @@ RSpec.describe 'SPARC64 W1 Wishbone interconnect', timeout: 120 do
   it 'matches all eight masters and targets on both clock phases against the unpatched RTL' do
     add_ports
     rows = vectors
-    tree = RHDL::Codegen::Source::ComponentTree.load(File.join(path, 'raised/W1/WB'))
+    tree = RHDL::Codegen::Source::ComponentTree.load(File.join(path, 'raised/WB'))
     design = tree.const_get(:WbConbusTop).to_circt_design(top_name: 'wb_conbus_top', fresh: true)
     expect(design.source_map.values.uniq).to eq([:generated])
     Dir.mktmpdir('sparc-wishbone') do |dir|

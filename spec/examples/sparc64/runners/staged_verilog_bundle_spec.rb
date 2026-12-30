@@ -92,6 +92,18 @@ RSpec.describe RHDL::Examples::SPARC64::Integration::StagedVerilogBundle do
     expect(described_class.new(cache_root: cache_root, fast_boot: false).build.build_dir).not_to eq(first.build_dir)
   end
 
+  it 'uses identical compiler paths through a symlinked cache root', timeout: 120 do
+    Dir.mktmpdir('sparc64-cache-link') do |dir|
+      link = File.join(dir, 'link')
+      File.symlink(cache_root, link)
+      # The leaf directory does not exist until the first build.
+      aliased = described_class.new(cache_root: File.join(link, 'rtl')).build
+      direct = described_class.new(cache_root: File.join(cache_root, 'rtl')).build
+      expect(aliased.build_dir).to eq(direct.build_dir)
+      expect(aliased.to_h).to eq(direct.to_h)
+    end
+  end
+
   it 'recovers from a partial manifest and missing staged sources', timeout: 120 do
     bundle = described_class.new(cache_root: cache_root)
     first = bundle.build

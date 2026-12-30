@@ -131,6 +131,10 @@ module RHDL
                        threads: 1)
           @source_kind = normalize_source_kind(source_kind)
           @threads = RHDL::Codegen::Verilog::VerilogSimulator.normalize_threads(threads)
+          # Web builds supply an already exported design to generate the ABI
+          # wrapper. Only this runner's own elaboration can establish that
+          # native compilation started from the editable Ruby hierarchy.
+          @wrapper_only = !source_bundle.nil? && @source_kind == :rhdl_verilog
           @source_bundle = source_bundle || resolve_source_bundle(
             fast_boot: fast_boot,
             source_bundle_class: source_bundle_class,
@@ -143,6 +147,10 @@ module RHDL
             top: top,
             component_class: component_class
           )
+          expected = @source_kind == :rhdl_verilog ? GeneratedSourceBundle : Integration::StagedVerilogBundle::Result
+          unless @source_bundle.is_a?(expected)
+            raise ArgumentError, "source_bundle for #{@source_kind.inspect} must be a #{expected}"
+          end
           @top_module = @source_bundle.top_module
           @verilator_prefix = "V#{@top_module}"
           @clock_count = 0
@@ -378,6 +386,10 @@ module RHDL
         # ---- Build pipeline ----
 
         def build_and_load
+          if @wrapper_only
+            raise ArgumentError, 'An injected :rhdl_verilog source_bundle is for wrapper generation only. Omit it to compile the Ruby hierarchy.'
+          end
+
           verilog_sim = verilog_simulator
           verilog_sim.prepare_build_dirs!
 

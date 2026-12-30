@@ -39,7 +39,7 @@ RSpec.describe Sparc64UnitSupport::RuntimeImportSession do
       expect(w1.component_class.verilog_module_name).to eq('W1')
 
       expect(dff_s.source_relative_path).to eq('T1-common/common/swrvr_clib.v')
-      expect(dff_s.generated_ruby_relative_path).to eq('T1-common/common/dff_s.rb')
+      expect(dff_s.generated_ruby_relative_path).to eq('s1_top/T1-common/common/dff_s.rb')
       expect(dff_s.staged_source_path).to end_with('/source_rtl/T1-common/common/swrvr_clib.v')
       expect(File.file?(dff_s.source_path)).to be(true)
       expect(File.file?(dff_s.staged_source_path)).to be(true)

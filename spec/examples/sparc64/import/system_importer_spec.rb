@@ -104,17 +104,17 @@ RSpec.describe RHDL::Examples::SPARC64::Import::SystemImporter do
           end
           expect(relpaths).to include(
             'Top/w1.rb',
-            'os2wb/s1_top.rb',
-            'os2wb/os2wb_dual.rb',
+            's1_top/os2wb/s1_top.rb',
+            's1_top/os2wb/os2wb_dual.rb',
             'WB/wb_conbus_top.rb',
-            'T1-CPU/rtl/sparc.rb',
-            'T1-CPU/lsu/lsu.rb',
-            'T1-CPU/tlu/tlu.rb',
-            'T1-CPU/spu/spu.rb',
-            'T1-FPU/fpu.rb',
-            'T1-common/common/dff_s.rb',
-            'T1-common/u1/bw_u1_aoi21_4x.rb',
-            'T1-common/srams/bw_r_dcd.rb'
+            's1_top/T1-CPU/rtl/sparc.rb',
+            's1_top/T1-CPU/lsu/lsu.rb',
+            's1_top/T1-CPU/tlu/tlu.rb',
+            's1_top/T1-CPU/spu/spu.rb',
+            's1_top/T1-FPU/fpu.rb',
+            's1_top/T1-common/common/dff_s.rb',
+            's1_top/T1-common/u1/bw_u1_aoi21_4x.rb',
+            's1_top/T1-common/srams/bw_r_dcd.rb'
           )
           expect(relpaths).not_to include(
             'w1.rb',
@@ -127,7 +127,7 @@ RSpec.describe RHDL::Examples::SPARC64::Import::SystemImporter do
           )
           # Slang suffixes are elaboration-specific and can change when a
           # new parameter width is encountered in the design.
-          expect(relpaths.grep(%r{\AT1-common/common/dff_s_\d+\.rb\z})).not_to be_empty
+          expect(relpaths.grep(%r{\As1_top/T1-common/common/dff_s_\d+\.rb\z})).not_to be_empty
           expect(relpaths.grep(/\Adff_s_\d+\.rb\z/)).to be_empty
           expect(File.file?(result.report_path)).to be(true)
           expect(Dir.glob(File.join(out_dir, '**', '*.mlir'), File::FNM_DOTMATCH)).to be_empty

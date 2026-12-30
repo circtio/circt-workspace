@@ -58,19 +58,23 @@ tests, especially after updating from a version without the W1 PROM mapping.
 ## Regenerate the editable Ruby
 
 From a workspace with the pinned CIRCT tools, GNU `patch` and `diff`,
-install Slang in a local virtual environment. The two commands below
-regenerate into ignored import directories so you can compare the output
-with the checked-in Ruby before replacing any local edits.
+install Slang in a local virtual environment. The verifier compares both
+profiles against fresh imports in temporary directories. It also checks
+that both configurations produce identical Ruby for the entire processor.
 
 ```sh
 git submodule update --init --recursive examples/sparc64/reference
 python3 -m venv .venv
 .venv/bin/python -m pip install pyslang==10.0.0
 export CIRCT_SLANG_PYTHON="$PWD/.venv/bin/python"
+bundle exec ruby packages/circt-workspace/verify_imports.rb s1_top W1
+```
+
+To keep regenerated files for review, run both commands.
+
+```sh
 bundle exec ruby exe/rhdl examples sparc64 import --top s1_top
 bundle exec ruby exe/rhdl examples sparc64 import --top W1
-diff -ru examples/sparc64/raised/s1_top examples/sparc64/import/s1_top
-diff -ru examples/sparc64/raised/W1 examples/sparc64/import/W1
 ```
 
 Without `--out` the importer writes to `examples/sparc64/import/TOP`.
@@ -79,14 +83,18 @@ run, `--clean` replaces only a complete previous import of the same top.
 It refuses additional files, symlinks and the checked-in runtime trees.
 If you set `--workspace`, use a separate new or empty directory.
 
-After reviewing the diff, copy the approved changes from `import/TOP` to
-`raised/TOP`, including the two JSON reports. Remove obsolete classes shown
-by the diff. Check `git status --short examples/sparc64/raised` before
-running the guest again. Simulation reads only the editable Ruby files.
+The W1 tree in [raised](raised) includes the 490 CPU files in
+[raised/s1_top](raised/s1_top). Edit a processor class there once and both
+profiles use it. The board adds only the top, interconnect and arbiter.
+When updating the checked-in files, review and copy `import/W1/` into
+`raised/`. Keep the independent `import_report.json` and
+`source_manifest.json` from `import/s1_top/` under `raised/s1_top/`.
+Review removed files with Git and run the verifier again. Simulation
+reads only the editable Ruby files.
 
 The default `s1_top`
 contains both CPU cores and the OpenSPARC-to-Wishbone bridge. The
-[W1 simulation profile](raised/W1/Top/w1.rb) retains the original CPU
+[W1 simulation profile](raised/Top/w1.rb) retains the original CPU
 and bus fabric and exposes the peripheral-facing Wishbone endpoints.
 The board’s unavailable DRAM, flash, Ethernet, UART, PLL and debug IP
 are external to this profile. It does not simulate a complete FPGA board.
@@ -198,6 +206,12 @@ completion after the result store.
 
 ## Regression checks
 
+Run `bundle exec rspec spec/examples/sparc64/import/reusable_cells_spec.rb`
+to exercise the 17 reusable cell definitions directly in Ruby. The test
+instantiates all 264 specializations at their original widths and again
+with `SIZE: 131`. It checks high bits, reset polarity and timing, enables,
+disabled scan pins and every legal multiplexer selection.
+
 The FIFO and tag RAM checks require Icarus Verilog (`iverilog` and `vvp`).
 Each stimulus runs on the model RTL and on fresh SystemVerilog exported
 from the checked-in Ruby. The FIFO test fills 32 entries with distinct
@@ -208,7 +222,7 @@ through the pointer wrap and then checks asynchronous clear.
 bundle exec rspec spec/examples/sparc64/import/{pcx_fifo,source_bundle,source_raising}_spec.rb
 bundle exec rspec spec/examples/sparc64/runners/{arcilator_runner,headless_runner,ir_runner,multicore,program_image_builder,verilator_runner}_spec.rb
 cargo test --manifest-path lib/rhdl/sim/native/ir/ir_interpreter/Cargo.toml --lib sparc64_
-INCLUDE_SLOW_TESTS=1 bundle exec rspec spec/examples/sparc64/integration/multicore_spec.rb
+INCLUDE_SLOW_TESTS=1 bundle exec rspec spec/examples/sparc64/integration/{multicore,w1}_spec.rb
 INCLUDE_SLOW_TESTS=1 bundle exec rspec spec/examples/sparc64/integration/{raised_source,source_reference,runtime_correctness,runtime_parity}_spec.rb
 ```
 
@@ -217,6 +231,13 @@ Set `CIRCT_SPARC64_RTL_CACHE`, `CIRCT_SPARC64_VERILATOR_CACHE` and
 SystemVerilog and Arcilator builds in separate persistent directories.
 The native Arcilator harness observes the external pins needed for the
 Wishbone trace. It omits the internal register and wire dump.
+
+The [W1 program test](../../spec/examples/sparc64/integration/w1_spec.rb)
+connects the board's RAM and boot PROM ports to the same memory model
+used by the processor tests. It disables the Ethernet master and leaves
+the other peripheral responses idle. Arcilator runs the dual-core program
+through the raised arbiter and interconnect. The test checks both strand
+IDs and compares the entire memory trace with the staged CPU in Verilator.
 
 The opt-in multicore checks compare every acknowledged Wishbone transaction
 against the independent RTL on Verilator. Three candidates compile the

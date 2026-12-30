@@ -236,7 +236,8 @@ jobs:
           distribution: temurin
       - uses: coursier/setup-action@v1
         with:
-          apps: cs
+          version: '2.1.17'
+          apps: ''
 
       - name: Install all simulator dependencies via rake deps
         run: |
@@ -278,7 +279,7 @@ jobs:
           RHDL_FAIL_ON_PENDING: "1"
         run: |
           bundle exec rspec spec/examples/ao486/import
-          bundle exec rspec spec/examples/sparc64/integration/{source_reference,raised_source,multicore,runtime_parity}_spec.rb
+          bundle exec rspec spec/examples/sparc64/integration/{source_reference,raised_source,multicore,runtime_parity,w1}_spec.rb
 
       - name: Check the FIRRTL frontend and Ruby parity on the component library
         run: |

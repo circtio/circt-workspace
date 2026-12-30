@@ -193,9 +193,21 @@ RSpec.describe 'SPARC64 editable source generation' do
     expect(result.files_written).to be_empty
   end
 
+  it 'shares a single editable CPU between both board profiles' do
+    root = integration::ImportLoader.source_import_dir(top: 'W1')
+    processor = integration::ImportLoader.source_import_dir
+    expect(processor).to eq(File.join(root, 's1_top'))
+    cpu = Dir.glob('**/*.rb', base: processor).map { |name| "s1_top/#{name}" }
+    all = Dir.glob('**/*.rb', base: root).sort
+    expect(cpu.size).to eq(490)
+    expect(all - cpu).to eq(%w[Top/w1.rb WB/wb_conbus_arb.rb WB/wb_conbus_top.rb])
+    expect(JSON.parse(File.read(File.join(root, 'import_report.json'))).fetch('raised_files')).to eq(all)
+    expect(integration::ImportLoader.load_component_class(top: 'W1', import_top: 'W1').verilog_module_name).to eq('W1')
+  end
+
   it 'resolves the production trees without an RTL import or intermediate artifacts' do
     expect(integration::ImportLoader.source_import_dir).to end_with('/examples/sparc64/raised/s1_top')
-    expect(integration::ImportLoader.source_import_dir(top: 'W1')).to end_with('/examples/sparc64/raised/W1')
+    expect(integration::ImportLoader.source_import_dir(top: 'W1')).to end_with('/examples/sparc64/raised')
     expect { integration::ImportLoader.source_import_dir(top: '../W1') }.to raise_error(ArgumentError)
     expect(integration::ImportLoader).not_to receive(:build_import_dir)
     expect(integration::ImportLoader).to receive(:load_tree!).with(import_dir: integration::ImportLoader.source_import_dir)

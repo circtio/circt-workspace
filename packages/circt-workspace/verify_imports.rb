@@ -13,7 +13,7 @@ module VerifyImports
   PROJECTS = {
     'ao486' => ['examples/ao486/raised', %w[ao486 import]],
     's1_top' => ['examples/sparc64/raised/s1_top', %w[sparc64 import --top s1_top]],
-    'W1' => ['examples/sparc64/raised/W1', %w[sparc64 import --top W1]]
+    'W1' => ['examples/sparc64/raised', %w[sparc64 import --top W1]]
   }.freeze
   module_function
 
@@ -33,6 +33,12 @@ module VerifyImports
       system(RbConfig.ruby, 'exe/rhdl', 'examples', *command, '--out', dir, chdir: ROOT, exception: true)
       built = inventory(dir)
       current = inventory(checked)
+      # W1 contains the complete s1_top subtree. Its independent reports
+      # are verified by the s1_top invocation. Compare every Ruby file twice.
+      if top == 'W1'
+        current.delete('s1_top/import_report.json')
+        current.delete('s1_top/source_manifest.json')
+      end
       changed = (built.keys | current.keys).select { |name| built[name] != current[name] }
       raise "#{top} differs in #{changed.size} files\n#{changed.take(20).join("\n")}" unless changed.empty?
 

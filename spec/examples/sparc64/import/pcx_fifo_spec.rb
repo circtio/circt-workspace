@@ -13,17 +13,12 @@ RSpec.describe 'SPARC64 vendor memory models' do
 
   def simulate(module_name, component, stimulus)
     run_testbench(File.join(models, "#{module_name}.v"), stimulus)
-    # The two tracked profiles normally share the same Ruby. Exercise
-    # both implementations if a local edit makes them differ.
-    dirs = %w[s1_top W1].map { |top| File.join(loader.source_import_dir(top: top), 'models') }
-    dirs.uniq { |dir| File.binread(File.join(dir, "#{module_name}.rb")) }.each do |models_dir|
-      namespace = loader.load_tree!(import_dir: models_dir)
-      design = namespace.const_get(component, false).to_circt_design(top_name: module_name, fresh: true)
-      Dir.mktmpdir('sparc-raised') do |dir|
-        raised = File.join(dir, "#{module_name}.sv")
-        File.write(raised, RHDL::Codegen.verilog_from_mlir(design.mlir))
-        run_testbench(raised, stimulus)
-      end
+    namespace = loader.load_tree!(import_dir: File.join(loader.source_import_dir, 'models'))
+    design = namespace.const_get(component, false).to_circt_design(top_name: module_name, fresh: true)
+    Dir.mktmpdir('sparc-raised') do |dir|
+      raised = File.join(dir, "#{module_name}.sv")
+      File.write(raised, RHDL::Codegen.verilog_from_mlir(design.mlir))
+      run_testbench(raised, stimulus)
     end
   end
 

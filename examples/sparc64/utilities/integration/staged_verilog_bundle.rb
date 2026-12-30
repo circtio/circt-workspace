@@ -51,22 +51,25 @@ module RHDL
           # Give identical staged inputs the same absolute paths across runs.
           def build
             FileUtils.mkdir_p(cache_root)
-            Dir.mktmpdir('stage-', cache_root) do |workspace|
+            # Receipts include absolute paths and -I flags. Resolve aliases
+            # once so callers sharing a lock also share the compiler inputs.
+            canonical_root = File.realpath(cache_root)
+            Dir.mktmpdir('stage-', canonical_root) do |workspace|
               importer = build_importer(workspace_dir: workspace)
               staged = importer.write_import_source_bundle(workspace: workspace, reference: true)
-              publish(staged)
+              publish(staged, canonical_root)
             end
           end
 
           private
 
-          def publish(staged)
+          def publish(staged, canonical_root)
             root = staged.fetch(:staged_root)
             top_file = staged.fetch(:staged_top_file).delete_prefix("#{root}/")
             inputs = staged_files(root)
             flags = staged.fetch(:tool_args).map { |arg| arg.sub("-I#{root}", '-I.') }
             digest = Digest::SHA256.hexdigest(JSON.generate([top, top_file, flags, inputs]))
-            build_dir = File.join(cache_root, digest)
+            build_dir = File.join(canonical_root, digest)
             target = File.join(build_dir, 'source_rtl')
             result = Result.new(
               build_dir: build_dir, staged_root: target, top_module: top, fast_boot: fast_boot,
