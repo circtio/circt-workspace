@@ -11,7 +11,14 @@ RSpec.describe RHDL::Examples::AO486::IrRunner, timeout: 240 do
   def trace_until(runner, target, limit:)
     trace = []
     limit.times do
-      runner.run(cycles: 1)
+      # The first run binds the model. Subsequent cycles only need the
+      # writeback pin, so skip copying the display and board state each tick.
+      if runner.sim
+        step = runner.sim.runner_run_cycles(1)
+        raise 'Expected one AO486 clock' unless step.fetch(:cycles_run) == 1
+      else
+        runner.run(cycles: 1)
+      end
       trace << runner.peek('trace_wr_eip')
       break if target === trace.last
     end
