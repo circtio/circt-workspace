@@ -1,10 +1,10 @@
 # Compile Ruby designs through FIRRTL
 
-**Status** In progress, December 29, 2026. Changes stay on `codex/firrtl-transition` in the affected repositories pending review.
+**Status** Completed, December 30, 2026. Changes stay on `codex/firrtl-transition` in the affected repositories pending review.
 
 ## Context and goals
 
-The December MLIR transition brought the simulators and importers onto verified CIRCT modules. Ruby still emits HW/Comb/Seq directly. Its secondary FIRRTL exporter reconstructs the design after lowering. Nine small components passed FIRRTL parsing, yet four lost their asynchronous resets. The new path must preserve behavior and let callers compile FIRRTL without a Ruby DSL component.
+The December MLIR transition brought the simulators and importers onto verified CIRCT modules. At the start of this work, Ruby still emitted HW/Comb/Seq directly. Its secondary FIRRTL exporter reconstructed the design after lowering. Nine small components passed FIRRTL parsing, yet four lost their asynchronous resets. The new path must preserve behavior and let callers compile FIRRTL without a Ruby DSL component.
 
 The first milestone covers Ruby elaboration, FIRRTL, pinned firtool lowering and the existing verified design/backend contract. Preserve the dependency-free Ruby interpreter, existing compiled artifacts, direct MLIR input and HDL imports. Source-aware RTL translation and a shared native frontend core come later.
 
@@ -13,9 +13,15 @@ The first milestone covers Ruby elaboration, FIRRTL, pinned firtool lowering and
 - [x] **Compiler boundary.** First show missing FIRRTL input and direct HW generation on a fresh Ruby compile. Emit FIRRTL directly from elaboration, accept external FIRRTL, retain input and reject malformed designs with pinned-tool diagnostics. Require both tests to pass with the legacy Ruby emitter disabled.
 - [x] **Behavior.** Reproduce and fix width, sign, shift, register, reset, memory initialization and port timing failures. Compare pure Ruby, freshly lowered hardware, and independent expectations. Require coverage of reset between clock edges, clock enables, presets, signed arithmetic and memories.
 - [x] **Hierarchy and diagnostics.** Exercise specialized child definitions, omitted inputs, hierarchy probes, source locations, debug maps and immutable caches. Close any discrepancies, including during re-elaboration of raised components.
-- [ ] **Consumers and documentation.** Run focused gates before the broader library, simulator and board checks. Document FIRRTL input, tool requirements, guarantees and known limitations. Record exact verification results before declaring completion.
+- [x] **Consumers and documentation.** Run focused gates before the broader library, simulator and board checks. Document FIRRTL input, tool requirements, guarantees and known limitations. Record exact verification results before declaring completion.
 
-## Verification so far
+## Verification
+
+The final local run used Ruby 3.3.9 and the pinned `firtool-1.143.0` distribution. The two workers in `bundle exec rake 'pspec[all]'` ran 3,326 and 3,153 examples. All 6,479 passed with no pending tests. The reported files, example names and occurrence counts matched the dry run. The 165 focused examples overlap the default run. All 108 separately selected slow library examples passed.
+
+The additional checks covered 597 web unit tests, 27 production Chromium tests, the 25 locally installed gems, and selected long-running hardware regressions. The handwritten Game Boy on Verilator and the native compiler matched in timing and LCD content at all 17 checkpoints. The imported design replayed the same 17 LCD hashes using its own clock units. The falling-floor checkpoint uses the hardware reference because it differs from PyBoy at pixel (144, 90).
+
+The optional exhaustive slow hardware matrix was outside the selected test tier. Hosted CI and publication await branch review. The existing importer was exercised without starting the proposed source-aware raising work.
 
 - The direct Ruby path and missing external FIRRTL frontend failed the initial checks. A fresh Ruby build now produces reusable FIRRTL with the direct HW emitter disabled. The boundary, provenance and hierarchy suite passed all 56 examples, including cache invalidation and a cycle crossing instance ports.
 - Freshly compiled arithmetic, sequential and memory models passed independent checks. The dependency-free accumulator ran with gems disabled and an empty tool path. The installed SDK replayed previously compiled models without firtool.
@@ -43,6 +49,8 @@ The first milestone covers Ruby elaboration, FIRRTL, pinned firtool lowering and
 - Generating the five board models and twelve widgets again produced identical bytes. The release check validated all twelve Wasm binaries and the source map check resolved 116 widget references to local files and line ranges. All 597 web unit checks and 27 production Chromium tests passed, including cold boot, restored LCD output, backend switching, joypad input, hidden tabs and worker tracing.
 - The short SPARC top-level comparison checks compilation and startup. Its ten input vectors leave the reset controller asserted. Exercise active dual-core execution separately using the existing slow Wishbone comparison between staged Verilog and freshly generated Verilog.
 - The dual-core build found obsolete `_q` suffixes on three Wishbone bridge probes. Verilator's generated header declares `state`, `cpu` and `pcx_req_d` with the names preserved by FIRRTL. A targeted wrapper check first failed, then all six runner examples passed after using the declared names. The C++ compiler checked all 72 debug references against the full S1 headers.
+- The corrected Verilator runner and staged RTL matched all 835 Wishbone acknowledgments over 3,663 cycles. Both cores produced the same sum of 1,027. Two recorded repeats yielded byte-identical traces. Single-core and corrupt-image controls passed on staged RTL. A separate source-only rebuild proved that the Arcilator input and Verilator exporter both used the fresh Ruby design. Their MLIR differed from the original imported artifact.
+- All 14 component pins, 659 links and four FIRRTL guide examples passed. Restoring the local branch bundles from just their base commits reproduced the package graph, the 514-sample dependency-free trace, and both the half-adder and MOS 6502 compiler exports.
 
 ## Risks and mitigation
 
