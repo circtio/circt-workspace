@@ -98,12 +98,12 @@ Open a device in **Hierarchy** to inspect its blocks and source. In
 **Schematic**, turn on **Group outlines** to see where those blocks sit
 on the wired canvas. Use **Waveforms** for watches and signal stops.
 
-Try **Editor → Program** to assemble a starter, load the bytes into the
+Try **Editor** to assemble a starter, load the bytes into the
 selected machine and pause at a line by clicking its number. **Follow source**
 tracks the running code. The [simulator guide](https://circt.io/docs/simulation/browser-simulation)
 covers keyboard controls, hierarchy navigation and VCD export.
-To try the verification tools, open the [half-adder exercise](https://circt.io/simulator/?example=half-adder)
-and run the four input pairs before and after editing the Ruby implementation.
+For Ruby, open **Terminal** from any view. Enter `mirb` for an interactive
+session, `exit` to leave it, or `mirb 6 * 7` for a single expression.
 
 The [engineering books](https://circt.io/blog/) pair local Ruby tests with
 compiled models. Start with the [program counter](https://circt.io/blog/series/foundations/)

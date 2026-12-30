@@ -628,6 +628,7 @@ jobs:
             test/integration/ao486_dos.test.ts \
             test/integration/multicore_pipeline.test.ts \
             test/integration/gameboy_runner.test.ts \
+            test/integration/editor_tab.test.ts \
             test/integration/editor_program.test.ts \
             test/integration/hierarchy.test.ts \
             test/integration/live_panels.test.ts \

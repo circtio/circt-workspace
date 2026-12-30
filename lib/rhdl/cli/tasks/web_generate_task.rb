@@ -227,7 +227,6 @@ module RHDL
           puts 'Building web WASM artifacts...'
           ensure_dir(PKG_DIR)
           copy_ghostty_web_assets
-          copy_vim_wasm_assets
           raise 'Failed to install wasm32-unknown-unknown' unless run_rustup_target_add!
 
           # The browser supports the interpreter and design-specific AOT builds.
@@ -427,36 +426,6 @@ module RHDL
           content_lines << 'end'
           File.write(config_path, content_lines.join("\n") + "\n")
           config_path
-        end
-
-        def copy_vim_wasm_assets
-          package_dir = File.join(WEB_ROOT, 'node_modules', 'vim-wasm')
-          unless File.directory?(package_dir)
-            warn "WARNING: vim-wasm npm package not found at #{package_dir}; run `cd web && npm install`"
-            return
-          end
-
-          assets = {
-            'vim.js' => 'vim.js',
-            'vim.wasm' => 'vim.wasm',
-            'vim.data' => 'vim.data',
-            'vimwasm.js' => 'vimwasm.js',
-            'vimwasm.js.map' => 'vimwasm.js.map'
-          }
-
-          missing = assets.keys.reject { |name| File.file?(File.join(package_dir, name)) }
-          unless missing.empty?
-            warn "WARNING: vim-wasm assets missing: #{missing.join(', ')}"
-            return
-          end
-
-          assets.each do |src_name, dst_name|
-            src = File.join(package_dir, src_name)
-            dst = File.join(PKG_DIR, dst_name)
-            FileUtils.cp(src, dst)
-            File.chmod(0o644, dst) if File.file?(dst)
-            puts "Wrote #{dst}"
-          end
         end
 
         def copy_ghostty_web_assets
