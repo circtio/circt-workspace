@@ -11,19 +11,23 @@ module VerilatorToolchainFixture
     )
   end
 
-  def with_verilator
+  def with_verilator(&)
     Dir.mktmpdir('verilator') do |dir|
       @dir = dir
-      old = ENV.to_h.slice('PATH', 'VERILATOR_ROOT')
-      ENV['PATH'] = [dir, old.fetch('PATH')].join(File::PATH_SEPARATOR)
-      ENV.delete('VERILATOR_ROOT')
       write_executable(dir)
       install(version)
-      yield
-    ensure
-      ENV['PATH'] = old['PATH']
-      ENV['VERILATOR_ROOT'] = old['VERILATOR_ROOT']
+      with_verilator_path(dir, &)
     end
+  end
+
+  def with_verilator_path(dir)
+    old = ENV.to_h.slice('PATH', 'VERILATOR_ROOT')
+    ENV['PATH'] = [dir, old.fetch('PATH')].join(File::PATH_SEPARATOR)
+    ENV.delete('VERILATOR_ROOT')
+    yield
+  ensure
+    ENV['PATH'] = old['PATH']
+    ENV['VERILATOR_ROOT'] = old['VERILATOR_ROOT']
   end
 
   def write_executable(dir)

@@ -241,6 +241,16 @@ builds use the C++ Wishbone loop for the shared RAM and completion check.
 Ruby initializes the native model and requests clock batches. The browser
 worker calls the loop compiled to WebAssembly.
 
+On a shared Xeon Platinum 8573C, the production Chromium 145 simulator
+drew the triangle in 11.57 seconds at Normal and a median of 11.04 seconds
+over three Max replays (8,519 clocks/s). These runs include the worker
+round trips and live display. Each replay used 160-clock batches. The
+[paired browser benchmark](https://github.com/circtio/circt-web/blob/d723c5e244704d811bcb736c7913b718056c3413/bench/results/verilator-5-048.md)
+ran the whole guest in one call at 16,981 clocks/s on 5.048. The staged
+[native model](../../prd/2026_12_30_verilator_5_048_prd.md#measurements)
+ran at 14,800 clocks per wall second and 21,427 clocks per CPU second
+in a separate series. Host load varied between series.
+
 The sum-of-squares guest completed in 3,663 counted cycles with 835
 acknowledgments. Its final status write occurred at cycle 3,662.
 The test checks both active strand IDs, eight input reads, separate

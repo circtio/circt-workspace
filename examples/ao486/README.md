@@ -26,7 +26,7 @@ flowchart LR
 The full-system runner starts at reset and executes the workspace BIOS.
 The CPU, caches, VGA, floppy controller, DMA, PIC, PIT, RTC and keyboard
 controller all run in HDL. Native Verilator and the browser's WebAssembly
-worker use the same [C++ board implementation](https://github.com/circtio/circt-web/tree/main/tools/ao486/system)
+worker use the same [C++ board implementation](https://github.com/circtio/circt-web/tree/1ecc1b2ee859b6d3d8fe767c8321ac31fc499a43/tools/ao486/system)
 to drive the external pins.
 
 ## Native console
@@ -142,10 +142,12 @@ bun run bench:ao486 --ui --cpu-only
 
 ## Measured time to the DOS prompt
 
-These [original board measurements](https://github.com/circtio/circt-web/blob/24c9c0c367103b140a5fc8340deaa7f5a5186f74/tools/ao486/system/README.md#benchmark)
-used the upstream Verilog CPU before the full system switched to the Ruby
-export. Use `--benchmark` to measure the current checkout. The original
-toolchain included GHDL 5.0.1 and Clang 19.
+See the [paired browser runs](https://github.com/circtio/circt-web/blob/d723c5e244704d811bcb736c7913b718056c3413/bench/results/verilator-5-048.md)
+for both 5.048 browser builds and the [native release comparison](../../prd/2026_12_30_verilator_5_048_prd.md#measurements)
+for CPU time, elapsed time and host variability. The table below records
+the earlier board optimization study. Its browser rows use 5.032.
+Those runs used the upstream Verilog CPU. Use `--benchmark` to measure
+the current board with the raised Ruby CPU.
 
 Each row is the median of three full-board cold boots on a Linux VM
 with an Intel Xeon Platinum 8573C. All include the automatic key and
@@ -170,8 +172,8 @@ With `--no-startup-key`, the full board took 77.98 million clocks to
 reach the same prompt. One control boot took 410.7 seconds on native
 5.048 with PGO and 730.8 seconds in the browser with System visible.
 The normal startup key saves 59.23 million system clocks. See the
-[timings and hardware counters](https://github.com/circtio/circt-web/blob/9a024ac8b049c6d57e755cf791c85a3a2e8aa0a4/tools/ao486/system/README.md#benchmark)
-and [browser screenshot](https://github.com/circtio/circt-web/blob/9a024ac8b049c6d57e755cf791c85a3a2e8aa0a4/bench/results/ao486-system.png).
+[timings and hardware counters](https://github.com/circtio/circt-web/blob/d723c5e244704d811bcb736c7913b718056c3413/tools/ao486/system/README.md#benchmark)
+and [browser screenshot](https://github.com/circtio/circt-web/blob/d723c5e244704d811bcb736c7913b718056c3413/bench/results/ao486-system.png).
 
 ## CPU-only runners
 
