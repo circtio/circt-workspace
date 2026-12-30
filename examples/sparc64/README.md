@@ -1,7 +1,15 @@
 # Running both SPARC64 cores
 
-The W1 reference contains two physical OpenSPARC cores. The fast-boot
-configuration runs thread zero of each core, hardware strands 0 and 4.
+The W1 FPGA design uses two physical [OpenSPARC T1 cores](raised/s1_top/T1-CPU/rtl/sparc.rb).
+The [upstream S1 wrapper](https://github.com/freecores/sparc64soc/blob/9ed5e6cd18839fc5f2c234d99d6696d4813aee1e/os2wb/s1_top.v#L133-L298)
+and its [Ruby translation](raised/s1_top/os2wb/s1_top.rb) instantiate
+`sparc_0`, `sparc_1`, a shared floating-point unit and a Wishbone bridge.
+Sun's [full OpenSPARC T1](https://www.oracle.com/servers/technologies/opensparc-t1-page.html)
+has eight cores connected through a crossbar to a shared L2 cache and
+four DDR2 memory controllers.
+
+The W1 fast-boot configuration runs thread zero of each core,
+hardware strands 0 and 4.
 `dual_core_sum_squares` assigns four distinct inputs to each core. Each computes a
 partial sum of squares, reads the peer's partial from shared RAM and writes its
 own reduction. Core 0 waits for the second reduction and checks both answers
