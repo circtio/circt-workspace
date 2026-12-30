@@ -194,9 +194,12 @@ module RHDL
                       'examples/riscv/utilities/runners/hdl_*.h']
           # Arcilator also runs the native CIRCT host after the hierarchy
           # export. Keep its source list in sync with native build receipts.
-          root = Pathname.new(PROJECT_ROOT)
+          # Ruby can resolve the SDK's filenames through a symlink while
+          # CIRCT_WORKSPACE_ROOT still names the link. Use the same base
+          # for both paths so the stamp travels with the checkout.
+          root = Pathname.new(PROJECT_ROOT).realpath
           arc_sources = RHDL::Codegen::CIRCT::Tooling::ARC_SOURCES.map do |source|
-            Pathname.new(source).relative_path_from(root).to_s
+            Pathname.new(source).realpath.relative_path_from(root).to_s
           end
           (Dir.glob(wrappers, base: PROJECT_ROOT) + arc_sources).sort.each do |path|
             inputs[path] = Digest::SHA256.file(File.join(PROJECT_ROOT, path)).hexdigest

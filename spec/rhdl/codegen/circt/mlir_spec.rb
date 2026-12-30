@@ -8,6 +8,33 @@ RSpec.describe RHDL::Codegen::CIRCT::MLIR do
   let(:ir) { RHDL::Codegen::CIRCT::IR }
 
   describe '.generate' do
+    it 'uses the workspace-relative source name for both spellings of a symlink' do
+      old = ENV['CIRCT_WORKSPACE_ROOT']
+      Dir.mktmpdir do |dir|
+        root = File.realpath(dir)
+        link = File.join(root, 'linked')
+        checkout = File.join(root, 'project')
+        FileUtils.mkdir_p(File.join(checkout, 'rtl'))
+        File.symlink(checkout, link)
+        ENV['CIRCT_WORKSPACE_ROOT'] = link
+        File.write(File.join(checkout, 'rtl/foo.rb'), 'source')
+
+        [checkout, link].each do |path|
+          origin = [File.join(path, 'rtl/foo.rb'), 5]
+          mod = ir::ModuleOp.new(
+            name: 'foo', ports: [ir::Port.new(name: :y, direction: :out, width: 3)],
+            nets: [], regs: [], processes: [],
+            assigns: [ir::Assign.new(target: :y, expr: ir::Literal.new(value: 5, width: 3), origin: origin)]
+          )
+          sources = {}
+          expect(described_class.generate_module(mod, sources: sources)).to include('"rtl/foo.rb":5:1')
+          expect(sources).to eq('rtl/foo.rb' => Digest::SHA256.hexdigest('source'))
+        end
+      end
+    ensure
+      ENV['CIRCT_WORKSPACE_ROOT'] = old
+    end
+
     it 'avoids infinite recursion when self-referential expression graphs appear in assign selection' do
       mod = ir::ModuleOp.new(
         name: 'cycle_guard',

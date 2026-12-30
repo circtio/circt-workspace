@@ -359,6 +359,22 @@ RSpec.describe 'FIRRTL compiler boundary' do
     ENV['CIRCT_WORKSPACE_ROOT'] = old
   end
 
+  it 'keeps FIRRTL source locations and fingerprints across a linked checkout' do
+    old = ENV['CIRCT_WORKSPACE_ROOT']
+    Dir.mktmpdir do |dir|
+      link = File.join(dir, 'linked')
+      File.symlink(Dir.pwd, link)
+      ENV['CIRCT_WORKSPACE_ROOT'] = Dir.pwd
+      physical = CIRCT.compile(CIRCT::HDL::HalfAdder, frontend: :ruby, fresh: true)
+      ENV['CIRCT_WORKSPACE_ROOT'] = link
+      linked = CIRCT.compile(CIRCT::HDL::HalfAdder, frontend: :ruby, fresh: true)
+      expect(linked.firrtl).to eq(physical.firrtl)
+      expect(linked.fingerprint).to eq(physical.fingerprint)
+    end
+  ensure
+    ENV['CIRCT_WORKSPACE_ROOT'] = old
+  end
+
   it 'updates the source digest on a cache hit even if the logic is unchanged' do
     Dir.mktmpdir do |dir|
       file = File.join(dir, 'logic.rb')

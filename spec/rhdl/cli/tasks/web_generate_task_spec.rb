@@ -136,6 +136,26 @@ RSpec.describe RHDL::CLI::Tasks::WebGenerateTask do
       end
     end
 
+    it 'keeps native source keys relative when the workspace is opened through a symlink' do
+      Dir.mktmpdir do |dir|
+        root = File.join(dir, 'checkout')
+        link = File.join(dir, 'linked')
+        FileUtils.mkdir_p(File.join(root, 'packages', 'core'))
+        File.symlink(root, link)
+        header = File.join(root, 'packages', 'core', 'arc.h')
+        File.write(header, 'test header')
+        stub_const("#{described_class}::PROJECT_ROOT", link)
+        stub_const("#{described_class}::SIM_DIR", root)
+        stub_const("#{described_class}::AOT_INPUTS", {})
+        stub_const('RHDL::Codegen::CIRCT::Tooling::ARC_SOURCES', [File.realpath(header)])
+        allow(task).to receive(:runner_exports).and_return([])
+        inputs = task.send(:wasm_inputs)
+        expect(inputs).to include('packages/core/arc.h' => Digest::SHA256.file(header).hexdigest)
+        stub_const("#{described_class}::PROJECT_ROOT", root)
+        expect(task.send(:wasm_inputs)).to eq(inputs)
+      end
+    end
+
     it 'detects changed Rust, CIRCT host, design and binary bytes regardless of mtime' do
       Dir.mktmpdir do |dir|
         stub_const("#{described_class}::PKG_DIR", dir)
