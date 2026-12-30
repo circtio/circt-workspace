@@ -169,8 +169,9 @@ jobs:
         run: |
           bundle exec rspec spec/rhdl/codegen/circt/feedback_spec.rb
           bundle exec rspec spec/examples/gameboy/utilities/ir_runner_spec.rb --example 'precompiled handwritten board'
-      - name: Verify AO486 Rust source selection
+      - name: Build the Rust compiler and verify AO486 source selection and execution
         run: |
+          cargo build --release --locked --manifest-path packages/circt-runtime/ir/ir_compiler/Cargo.toml
           bundle exec rspec spec/examples/ao486/integration/ir_runner_boot_smoke_spec.rb \
             --example "regenerates the native" --example "failed CPU optimization" --example "rejects unsupported"
       - name: Test model identity and SPARC64 import isolation
