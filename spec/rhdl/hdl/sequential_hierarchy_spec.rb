@@ -213,3 +213,37 @@ RSpec.describe 'A standalone RAM with a decoded write enable' do
     end
   end
 end
+
+RSpec.describe 'Aggregate input sampling' do
+  let(:device) do
+    request = Class.new(RHDL::Sim::Bundle) do
+      field :data, width: 8, direction: :input
+    end
+    Class.new(RHDL::Sim::SequentialComponent) do
+      include RHDL::DSL::Sequential
+      input :clk
+      input :offset, width: 8
+      input_bundle :req, request
+      input_vec :lane, count: 2, width: 8
+      output :result, width: 8
+
+      sequential clock: :clk do
+        result <= req_data + lane_1 + offset
+      end
+    end.new('sampler')
+  end
+
+  %i[req_data lane_1].each do |pin|
+    it "samples #{pin} and ordinary pins together at the pending clock edge" do
+      device.set_input(:clk, 0)
+      device.propagate
+      device.set_input(:clk, 1)
+      device.set_input(pin, 12)
+      # Driving one field must not consume the edge before the last poke.
+      expect(device.get_output(:result)).to eq(0)
+      device.set_input(:offset, 9)
+      device.propagate
+      expect(device.get_output(:result)).to eq(21)
+    end
+  end
+end

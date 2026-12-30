@@ -23,7 +23,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Source::FIRRTL do
       component = RHDL::Codegen::Source::ComponentTree.load(dir).const_get(:Top, false)
       design = component.to_circt_design(top_name: 'Top', fresh: true)
       expect(design.source_map.values.uniq).to eq([:generated])
-      yield design
+      yield design, component
     end
   end
 
@@ -164,9 +164,18 @@ RSpec.describe RHDL::Codegen::CIRCT::Source::FIRRTL do
         connect value, count
     FIR
     expect(result.sources['Top']).to include('sequential clock: :clock', 'reset_kind: :sync')
-    elaborate(result) do |design|
+    elaborate(result) do |design, component|
+      ruby = component.new
       CIRCT::Session.open(design, backend: :interpreter) do |sim|
         [[1, 1, 1, 3], [0, 0, 0, 3], [0, 0, 1, 4], [0, 1, 0, 8], [0, 1, 1, 12]].each do |rst, set, inc, want|
+          ruby.set_input(:reset, rst)
+          ruby.set_input(:set, set)
+          ruby.set_input(:inc, inc)
+          [0, 1].each do |level|
+            ruby.set_input(:clock, level)
+            ruby.propagate
+          end
+          expect(ruby.get_output(:value)).to eq(want)
           sim.poke(:reset, rst).poke(:set, set).poke(:inc, inc)
           sim.step(:clock).expect(:value, want)
         end
