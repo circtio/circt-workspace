@@ -36,6 +36,25 @@ RSpec.describe 'OpenSPARC T1 build provenance' do
     expect(sim.binaries(@root).verify!.hashes).to eq(build.hashes)
   end
 
+  it 'rejects a different Verilog input even beside the actual Ruby export' do
+    other = File.join(@root, 'export/other.sv')
+    File.write(other, 'different design')
+    expect(sim).not_to receive(:run_tool)
+    expect do
+      sim.verilate(profile: :raised, out_dir: File.join(@root, 'recompile'), verilog: other)
+    end.to raise_error(/Expected Ruby export/)
+  end
+
+  it 'rejects an export replaced by a progress callback before calling Verilator' do
+    path = File.join(@root, 'export/OpenSPARCT1.sv')
+    expect(sim).not_to receive(:run_tool)
+    expect do
+      sim.verilate(profile: :raised, out_dir: File.join(@root, 'recompile'), verilog: path) do
+        File.write(path, 'different design')
+      end
+    end.to raise_error(/export changed/)
+  end
+
   it 'records the actual Ruby sources, every lowering stage and both distinct executables' do
     inputs = sim.build_inputs(@input)
     File.write(File.join(@input, 'import_report.json'), 'unused')

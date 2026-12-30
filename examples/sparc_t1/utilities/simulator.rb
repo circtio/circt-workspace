@@ -29,10 +29,20 @@ module SparcT1
       when :raised
         raise 'Missing Ruby export' unless verilog && File.file?(verilog)
 
-        sources = exported_sources(File.dirname(verilog))
-        options << File.expand_path(verilog)
+        export_dir = File.join(File.dirname(dir), 'export')
+        expected = File.join(export_dir, "#{Source::TOP}.sv")
+        raise "Expected Ruby export #{expected}" unless File.expand_path(verilog) == expected
+
+        sources = exported_sources(export_dir)
+        options << expected
       else
         raise "Unknown profile #{profile.inspect}"
+      end
+      if block_given?
+        yield "Verilating #{profile} in #{dir}"
+        if profile == :raised && sources != exported_sources(export_dir)
+          raise 'Chip8 Ruby export changed before Verilation'
+        end
       end
       require 'rhdl/codegen/verilog/toolchain'
       RHDL::Codegen::Verilog::Toolchain.check!
@@ -62,7 +72,7 @@ module SparcT1
       binary
     end
 
-    def build(out_dir:, input_dir: Model::ROOT, jobs: 2)
+    def build(out_dir:, input_dir: Model::ROOT, jobs: 2, &progress)
       root = Output.create(out_dir)
       inputs = build_inputs(input_dir)
       compiled = {}
@@ -70,12 +80,11 @@ module SparcT1
         dir = File.join(root, profile.to_s)
         verilog = nil
         if profile == :raised
-          yield 'Exporting fresh FIRRTL, HW and SystemVerilog from editable Ruby' if block_given?
+          progress&.call('Exporting fresh FIRRTL, HW and SystemVerilog from editable Ruby')
           verilog = Model.export(input_dir: input_dir, out_dir: File.join(root, 'export'))
         end
-        yield "Verilating #{profile} in #{dir}" if block_given?
-        compiled.merge!(verilate(profile: profile, out_dir: dir, verilog: verilog))
-        yield "Building #{profile} with #{jobs} C++ compiler workers" if block_given?
+        compiled.merge!(verilate(profile: profile, out_dir: dir, verilog: verilog, &progress))
+        progress&.call("Building #{profile} with #{jobs} C++ compiler workers")
         compiled[profile.to_s] = Digest::SHA256.file(make(dir, jobs: jobs)).hexdigest
       end
       raise 'Chip8 Ruby sources or harness changed during the build' unless inputs == build_inputs(input_dir)
