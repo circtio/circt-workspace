@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'tmpdir'
 require_relative '../../../../lib/rhdl/cli/tasks/utilities/web_apple2_arcilator_build'
 require_relative '../../../../lib/rhdl/cli/tasks/utilities/web_riscv_arcilator_build'
 require_relative '../../../../lib/rhdl/cli/tasks/utilities/web_apple2_verilator_build'
@@ -40,6 +41,21 @@ RSpec.describe 'Web simulator build inputs' do
       end
       builder.generate_verilator_cpp('objects')
       builder.compile_cpp_to_obj('source.cpp', 'out.o')
+    end
+  end
+
+  it 'remaps generated Rust under both spellings of a linked workspace' do
+    Dir.mktmpdir do |dir|
+      checkout = File.join(File.realpath(dir), 'checkout')
+      linked = File.join(dir, 'linked workspace')
+      Dir.mkdir(checkout)
+      File.symlink(checkout, linked)
+      allow(RHDL::Workspace).to receive(:root).and_return(linked)
+
+      flags = RHDL::CLI::Tasks::WebCompilerBuild.wasm_environment.fetch('CARGO_ENCODED_RUSTFLAGS')
+      expect(flags.split("\x1f")).to include(
+        "--remap-path-prefix=#{checkout}=rhdl", "--remap-path-prefix=#{linked}=rhdl"
+      )
     end
   end
 
