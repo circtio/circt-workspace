@@ -15846,7 +15846,6 @@
         "partial_length",
         "prefetch_checkaddr",
         "prefetch_checknext",
-        "reset_prefetch",
         "reset_waiting",
         "state"
       ],

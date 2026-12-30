@@ -11,6 +11,18 @@ RSpec.describe AO486UnitSupport::RuntimeImportSession do
     Array(mod.assigns).find { |assign| assign.target.to_s == target.to_s }
   end
 
+  it 'retains the icache output and internal register initializers at power-on', timeout: 60 do
+    require_reference_tree!
+    session = described_class.current
+    icache = session.module_record('icache')
+    unknown = session.package.metadata.fetch('modules').fetch('icache').fetch('startup_unknown')
+    aggregate_failures do
+      expect(icache.component_class._initial_values).to include(reset_prefetch: 0, reset_prefetch_count: 0)
+      expect(unknown & %w[reset_prefetch reset_prefetch_count]).to be_empty
+      expect(unknown).to include('state', 'reset_waiting')
+    end
+  end
+
   it 'builds a source-backed inventory from the default ao486 emitted import tree', timeout: 480 do
     require_reference_tree!
     require_import_tool!
