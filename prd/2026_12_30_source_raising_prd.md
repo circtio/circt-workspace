@@ -1,6 +1,6 @@
 # Editable HDL imports
 
-**Status** In progress, 2026-12-30. All changes stay on feature branches pending merge approval.
+**Status** Implemented on feature branches, 2026-12-30. Merge requires approval.
 
 ## Context and goals
 
@@ -20,7 +20,7 @@ The original RTL remains an independent behavioral reference.
   omitted logic. Compare the 47 source definitions, two memory models, fetch and
   writeback traces, compact programs and memory operations. All production backends
   must compile the checked-in Ruby. Preserve the host PC and its peripherals.
-- [ ] **SPARC64 after ao486.** Exercise both W1 and the dual-core s1_top configuration.
+- [x] **SPARC64 after ao486.** Exercise both W1 and the dual-core s1_top configuration.
   Compare the 190-file inventory, 240 directly covered modules and the full elaborated
   hierarchy. Test FIFO capacity, forwarding, resets, all single-worker benchmarks,
   both hardware strand witnesses, the exact shared-memory protocol, corrupted data
@@ -28,7 +28,7 @@ The original RTL remains an independent behavioral reference.
 - [x] **Chisel.** Fail on an untranslated upstream riscv-mini Core first. Raise the
   two elaborated RV32I configurations separately. Exercise register file timing,
   the simple program and all 41 upstream ISA tests against independent simulation.
-- [ ] **Web after native comparisons.** Prove the previous builds bypassed Ruby.
+- [x] **Web after native comparisons.** Prove the previous builds bypassed Ruby.
   Rebuild both Verilator binaries from the tracked sources and verify the DOS prompt,
   VER, ECHO, two-core results and deterministic replay. Check the desktop bundle,
   corresponding source, license notices, CLI, guides and CI regeneration.
@@ -39,12 +39,23 @@ The original RTL remains an independent behavioral reference.
   The Verilog tests compare changed widths with the original RTL in Icarus at
   3, 5, 37 and 65 bits. Initializers and asynchronous resets agree on both
   clock phases at 2, 4 and 39 bits, including a list with reset before clock.
-  Edited constant encodings change the state machine. The FIRRTL tests check both read-under-write policies and reject unmodeled IR.
+  Edited constant encodings change the state machine. The FIRRTL tests check
+  both read-under-write policies and reject unmodeled IR. The Verilog tests
+  check four-state operands hidden in folded constants, enum members, functions,
+  repeated instances and generate choices, including a valid integer override
+  with an unused four-state default. CLI checks cover report paths that alias
+  a source file, a supplied model or a generated Ruby class.
 - The 54 ao486 classes regenerate byte for byte. The per-source checks use
-  Icarus to cover all 47 source files and two device models. Six programs
-  exercised original and raised CPU outputs across both clock phases.
+  Icarus to cover all 47 source files and two device models. The multiplier
+  remains parameterized. The FIFO, memory models and the enclosing CPU
+  document their fixed configurations. Every known output bit must agree
+  with Icarus. X bits are restricted to startup, specific pipeline depths
+  and inactive bus payloads. Those bits must match the two-state reference.
+  Six programs exercised original and raised CPU outputs across both clock phases.
   Rust, Arcilator and Verilator passed the fetch, register and memory checks.
   Editing the multiplier in the checked-in hierarchy changed the x86 store.
+  On the full PC each of the three native backends booted DOS 6.22 and
+  returned the expected version after keyboard input.
 - Both SPARC profiles regenerate with complete source manifests. Their
   490 CPU files are identical and shared in the checkout. The cell tests
   exercise 17 parameterized definitions across 264 specializations and
@@ -52,22 +63,45 @@ The original RTL remains an independent behavioral reference.
   the additional top and two bus modules. Icarus matches every output
   of its Wishbone fabric at 642 sampling points, including all eight masters,
   all eight targets, simultaneous requests, and reset. The 490-module
-  processor and bridge matched 14,533 acknowledgments over seven scenarios
-  on the native Rust compiler, Arcilator and Verilator. The 493-module W1
-  profile matched the same transfers through its memory adapter in Arcilator.
+  processor and bridge matched 14,533 acknowledgments over 61,651 cycles
+  across seven scenarios on the native Rust compiler, Arcilator and Verilator.
+  The 493-module W1 profile matched the same transfers through its memory
+  adapter in Arcilator.
   The reference in each case is an independent build of the staged CPU RTL.
   A repeat Mandelbrot run after the sieve exposed stale RAM after switching
   guest images. The loaders now clear reused program and stack regions.
+  The original boot profile has 492 classes. Its 190-source inventory
+  verifies all 240 original module names. The extra class in the fast-boot
+  W1 profile specializes the startup counter. The fetch control wiring test
+  follows all four lanes from the register through the mux and inverter.
+  The Rust comparison now starts the production runner with an isolated
+  Ruby tree. It checks the actual FIRRTL origin and optimization settings
+  on the plan passed to the compiler.
 - Berkeley riscv-mini at `3eda724c437c73f3192fcbaaf76ae93b5eb870b0` produces
   eight editable classes for each of the area and simple configurations.
-  All 41 upstream ISA programs matched the Chisel-emitted Verilator reference
-  on each of five candidate backends for each configuration (410 comparisons,
-  118,300 cycles). The CLI regenerates both trees before running the comparison.
+  The CLI regenerates both trees before running the comparison. For each
+  configuration, 41 upstream ISA programs cover 11,830 cycles against a
+  Verilator build of the Chisel-emitted RTL. Five candidates start with
+  fresh FIRRTL. Running the Ruby hierarchy directly adds a sixth candidate
+  for a total of 492 program comparisons and 141,960 cycles.
   A separate test runs both ALUs without gems or an external compiler.
   Comparing the complete core on the Ruby interpreter exposed an early
   clock sample on aggregate inputs and missing behavior dispatch on
   sequential classes. Tests cover both fixes. The two Ruby configurations
   now pass the 41-cycle simple program with gems disabled.
+- The browser builds read the checked-in Ruby for the 54-module ao486 CPU
+  and the 490-module SPARC64 processor and bridge. The web verifier compares
+  each source digest, FIRRTL, MLIR, emitted Verilog and explorer tree with a
+  fresh compilation. A separate audit covers 95 build inputs and 12 other
+  WebAssembly simulators. The SPARC64 source archive contains the RTL, patches, raised
+  Ruby, build inputs, scripts and license notices.
+- All 752 web unit tests, 47 packaged Chromium tests and the embedded Ruby
+  terminal test passed. The browser exercised DOS keyboard and line input,
+  `VER`, `ECHO`, pause, step and reset. The SPARC64 guest verified a distinct
+  result from each core and the final shared-memory result of 1,027.
+  The terminal test checks a vector length and a computed width under two
+  sets of parameter overrides. It caught a difference between mruby and
+  MRI when transforming a hash.
 
 ## Acceptance, risks and boundaries
 

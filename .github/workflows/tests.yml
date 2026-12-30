@@ -15,6 +15,7 @@ on:
   push:
     branches:
       - main
+      - codex/import-integration
 
 permissions:
   contents: read
@@ -243,7 +244,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y ccache ghdl llvm lld
+          sudo apt-get install -y bison ccache ghdl llvm lld
           bundle exec rake deps:install
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           echo "LD_LIBRARY_PATH=$HOME/.local/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
@@ -280,6 +281,8 @@ jobs:
         run: bundle exec ruby packages/circt-workspace/verify_imports.rb
 
       - name: Compare both riscv-mini configurations with independently emitted Chisel RTL
+        env:
+          RUBY_YJIT_ENABLE: "1"
         run: bundle exec examples/riscv_mini/bin/riscv-mini verify --suite isa --backend all
 
       - name: Compare freshly raised CPUs against independent reference RTL
@@ -292,6 +295,13 @@ jobs:
           bundle exec rspec spec/examples/ao486/integration/{hdl_runtime,verilator_runner_boot_smoke}_spec.rb \
             -e 'boots DOS and processes keyboard input' -e 'accepts keyboard input at the DOS 6.22 shell prompt'
           bundle exec rspec spec/examples/sparc64/integration/{source_reference,raised_source,multicore,runtime_parity,w1}_spec.rb
+
+      - name: Compare 240 SPARC64 modules using the original boot sequence
+        if: inputs.native_imports
+        env:
+          INCLUDE_SLOW_TESTS: "1"
+          RHDL_FAIL_ON_PENDING: "1"
+        run: bundle exec rspec spec/examples/sparc64/import/unit
 
       - name: Check the FIRRTL frontend and Ruby parity on the component library
         run: |
@@ -338,8 +348,20 @@ jobs:
           bun run typecheck
           bun run test
 
+      - name: Build the embedded Ruby terminal for release checks
+        if: github.event_name == 'push' || inputs.native_imports
+        run: |
+          emsdk="$RUNNER_TEMP/emsdk"
+          git clone --quiet --depth 1 --branch 4.0.12 https://github.com/emscripten-core/emsdk.git "$emsdk"
+          "$emsdk/emsdk" install 4.0.12
+          "$emsdk/emsdk" activate 4.0.12
+          source "$emsdk/emsdk_env.sh"
+          bundle exec rake web:mruby
+
       - name: Verify checked-in simulators against fresh designs and the production bundle
         run: |
+          bundle exec ruby packages/circt-web/tools/raised_board.rb "$PWD" --fresh
+          bundle exec rspec packages/circt-web/test/tools/raised_board_spec.rb
           bundle exec rake hygiene:check web:check
           bundle exec ruby web/tools/compile_widgets.rb --check
           (cd packages/circt-web && bun run verify:bundle && bun run build:widgets --roms ../../examples/gameboy/software/roms)
@@ -354,6 +376,7 @@ jobs:
           RHDL_REQUIRE_CHROMIUM: "1"
           RHDL_TEST_DIST_ONLY: "1"
           RHDL_TEST_WIDGETS: "1"
+          CIRCT_TEST_DOS_BOOT: ${{ (github.event_name == 'push' || inputs.native_imports) && '1' || '0' }}
         run: |
           bunx playwright install --with-deps chromium --only-shell
           bun test \
@@ -361,12 +384,22 @@ jobs:
             test/integration/mos6502_compiler_backend.test.ts \
             test/integration/riscv_runner_load_flow.test.ts \
             test/integration/simulation_worker.test.ts \
+            test/integration/ao486_dos.test.ts \
+            test/integration/multicore_pipeline.test.ts \
             test/integration/gameboy_runner.test.ts \
             test/integration/renderer_visibility.test.ts \
             test/integration/schematic_probe.test.ts \
             test/integration/schematic_zoom_pan.test.ts \
             test/integration/schematic_webgl_wires.test.ts \
             test/integration/widgets.test.ts
+
+      - name: Check Ruby parameter overrides in the packaged terminal
+        if: github.event_name == 'push' || inputs.native_imports
+        working-directory: packages/circt-web
+        env:
+          RHDL_REQUIRE_CHROMIUM: "1"
+          RHDL_TEST_DIST_ONLY: "1"
+        run: bun test test/integration/terminal_mirb.test.ts
 
       - name: Fetch the Apple II diagnostic ROM for the MOS6502 netlist test
         run: |

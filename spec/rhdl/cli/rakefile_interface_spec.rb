@@ -456,6 +456,19 @@ RSpec.describe 'Rakefile interface' do
       Rake::Task['web:build'].invoke
     end
 
+    it 'checks the AO486 and SPARC64 Ruby inputs before bundling the web release' do
+      task = Rake::Task['web:verify']
+      commands = task.actions.first.binding.receiver
+      root = File.expand_path('../../..', __dir__)
+      allow(commands).to receive(:sh)
+      allow(RHDL::CLI::Tasks::WebGenerateTask).to receive(:new).and_return(
+        instance_double(RHDL::CLI::Tasks::WebGenerateTask, run_verify: true)
+      )
+      expect(commands).to receive(:ruby).with(File.join(root, 'web/tools/rv32_pipeline/generate.rb'), root, '--check')
+      expect(commands).to receive(:ruby).with(File.join(root, 'web/tools/raised_board.rb'), root)
+      task.invoke
+    end
+
     it 'checks the published simulator files after verification, generation and production bundling' do
       check = Rake::Task['web:check']
       expect(check.prerequisites).to eq(%w[web:verify web:generate web:bundle:prod])
