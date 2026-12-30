@@ -32,6 +32,9 @@ RSpec.describe RHDL::Examples::AO486::ArcilatorRunner do
 
   def stub_cpu_tools(mlir)
     tooling = RHDL::Codegen::CIRCT::Tooling
+    # The commands below are synthetic. Keep their versions deterministic
+    # without starting the installed LLVM binaries for every cache lookup.
+    allow(RHDL::Codegen::BuildManifest).to receive(:version) { |tool| "#{tool} test version" }
     allow(tooling).to receive(:prepare_arcilator_input_from_circt_mlir).and_return({})
     allow(tooling).to receive(:arcilator_input_path!).and_return(mlir)
     allow(tooling).to receive(:arcilator_command!) do |state_file:, out_path:, **|

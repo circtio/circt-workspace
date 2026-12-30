@@ -5,7 +5,7 @@ require 'tmpdir'
 require 'fileutils'
 require 'digest'
 
-require_relative '../../../support/ao486/module_signature'
+require_relative '../../../support/ao486/source_file_driver'
 require_relative '../../../../examples/ao486/utilities/import/system_importer'
 
 RSpec.describe 'AO486 import AST roundtrip (full tree baseline)', slow: true do
@@ -146,7 +146,21 @@ RSpec.describe 'AO486 import AST roundtrip (full tree baseline)', slow: true do
     lines.join("\n")
   end
 
-  it 'preserves normalized per-module AST signatures across CIRCT -> RHDL -> CIRCT for full import', timeout: 1800 do
+  # Select this module and its dependencies from the verified design.
+  # Re-reading the entire system for every leaf is expensive.
+  def select_module(design, name)
+    return design if design.top_name == name
+
+    names = Set.new
+    visit = lambda do |id|
+      design.definitions.fetch(id).children.each(&visit) if names.add?(id)
+    end
+    visit.call(name)
+    mlir = RHDL::Codegen::CIRCT::Host.project(design.bytecode, names.to_a)
+    RHDL::Codegen::CIRCT::Design.from_mlir(mlir, top: name)
+  end
+
+  it 'preserves full-tree wiring through Ruby and circuit behavior through FIRRTL', timeout: 1800 do
     skip 'circt-verilog not available' unless HdlToolchain.which('circt-verilog')
     skip 'circt-opt not available' unless HdlToolchain.which('circt-opt')
 
@@ -158,20 +172,20 @@ RSpec.describe 'AO486 import AST roundtrip (full tree baseline)', slow: true do
 
         source_mlir = File.read(import_result.normalized_core_mlir_path)
         expect(source_mlir).not_to include('llhd.')
-        source_import = RHDL::Codegen.import_circt_mlir(source_mlir)
+        source_import, source = RHDL::Codegen::CIRCT::Design.import_mlir(source_mlir, top: 'system')
         expect(source_import.success?).to be(true), diagnostic_summary(source_import)
+        expect(source).not_to be_nil
 
         raised = RHDL::Codegen.raise_circt_components(source_import.modules, namespace: Module.new, top: 'system')
         expect(raised.success?).to be(true), diagnostic_summary(raised)
 
-        # Compile every reachable definition once, without borrowing any
-        # imported operations. Missing and extra modules remain failures.
-        roundtrip_mlir = raised.components.fetch('system').to_mlir_hierarchy(top_name: 'system', fresh: true)
-        roundtrip_import = RHDL::Codegen.import_circt_mlir(roundtrip_mlir)
-        expect(roundtrip_import.success?).to be(true), diagnostic_summary(roundtrip_import)
-
+        # Check every driver and port binding before FIRRTL can reassociate
+        # expressions or invert a mux selector and exchange its two arms.
+        driver = RHDL::Examples::AO486::Unit::SourceFileDriver
         source_sigs = normalized_module_signatures(source_import.modules)
-        roundtrip_sigs = normalized_module_signatures(roundtrip_import.modules)
+        roundtrip_sigs = raised.components.to_h do |name, component|
+          [name, driver.raised_component_signature(component, name)]
+        end
 
         missing_modules = source_sigs.keys - roundtrip_sigs.keys
         extra_modules = roundtrip_sigs.keys - source_sigs.keys
@@ -189,6 +203,16 @@ RSpec.describe 'AO486 import AST roundtrip (full tree baseline)', slow: true do
         expect(missing_modules).to be_empty, mismatch_summary
         expect(extra_modules).to be_empty, mismatch_summary
         expect(mismatched).to be_empty, mismatch_summary
+
+        # Compile the actual hierarchy once. Verify the complete module set,
+        # then compare each lowered module's layout and simulated outputs
+        # against the original hardware with the same inputs.
+        fresh = raised.components.fetch('system').to_circt_design(top_name: 'system', fresh: true)
+        expect(fresh.provenance.fetch('lowering')).to eq('firrtl')
+        expect(fresh.definitions.keys).to match_array(source_sigs.keys)
+        source_sigs.each_key do |name|
+          driver.check_design_outputs!(select_module(source, name), select_module(fresh, name))
+        end
       end
     end
   end

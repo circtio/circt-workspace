@@ -103,6 +103,31 @@ RSpec.describe AO486UnitSupport::ModuleSignature do
     expect(high).not_to eq(low)
   end
 
+  it 'matches a register mux to paired assignments while preserving the guard, value and target' do
+    ir = RHDL::Codegen::CIRCT::IR
+    guard = ir::Signal.new(name: 'clear', width: 1)
+    data = ir::Signal.new(name: 'd', width: 4)
+    zero = ir::Literal.new(value: 0, width: 4)
+    update = ir::SeqAssign.new(target: 'q', expr: data)
+    signature_for = lambda do |stmt, preset = 0|
+      process = ir::Process.new(name: 'q', statements: [stmt], clocked: true, clock: 'inclock',
+                                reset: 'clear', reset_values: { q: preset })
+      described_class.new.signature(ir::ModuleOp.new(name: 'RAM', ports: [], nets: [], regs: [],
+                                                     assigns: [], processes: [process]))
+    end
+    conditional = lambda do |test, value, target = 'q'|
+      ir::If.new(condition: test, then_statements: [ir::SeqAssign.new(target: target, expr: value)],
+                 else_statements: [update])
+    end
+    mux = ir::Mux.new(condition: guard, when_true: zero, when_false: data, width: 4)
+    expected = signature_for.call(ir::SeqAssign.new(target: 'q', expr: mux))
+    expect(signature_for.call(conditional.call(guard, zero))).to eq(expected)
+    expect(signature_for.call(conditional.call(guard, zero), 1)).not_to eq(expected)
+    expect(signature_for.call(conditional.call(guard, zero, 'r'))).not_to eq(expected)
+    expect(signature_for.call(conditional.call(guard, ir::Literal.new(value: 1, width: 4)))).not_to eq(expected)
+    expect(signature_for.call(conditional.call(ir::Signal.new(name: 'enable', width: 1), zero))).not_to eq(expected)
+  end
+
   it 'matches the two-state default image without overlooking a changed word or reset sensitivity' do
     ir = RHDL::Codegen::CIRCT::IR
     layout = AO486UnitSupport::CompiledLayout.new
