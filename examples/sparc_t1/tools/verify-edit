@@ -1,0 +1,68 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Whole-chip negative control. Rebuild both sides so that the only change
+# is a reserved bit in the performance control register of the Ruby CPU.
+require_relative '../utilities/simulator'
+
+module Chip8Edit
+  PROGRAM = 'red_pcr_pic:chip8_mini'
+  SOURCE = 'sparc/tlu/rtl/tlu_pib.rb'
+  BIT = 'lit(0, width: 1), pcr_reg_rdata_e[2..0]'
+  module_function
+
+  def edit(source, dir)
+    files = Dir.glob('**/*.rb', base: source)
+    raise "Expected #{SOURCE} in #{source}" unless files.include?(SOURCE)
+
+    files.each do |name|
+      dst = File.join(dir, name)
+      FileUtils.mkdir_p(File.dirname(dst))
+      FileUtils.copy_file(File.join(source, name), dst)
+    end
+    cpu = File.join(dir, SOURCE)
+    text = File.read(cpu)
+    raise 'Expected one reserved PCR bit at position 3' unless text.scan(BIT).size == 1
+
+    File.write(cpu, text.sub(BIT, BIT.sub('lit(0', 'lit(1')))
+  end
+
+  def check_branch(diag, reference, raised)
+    address = ->(name) { diag.symbols.fetch(name).fetch(:pa) }
+    pc = ->(line) { line&.split&.fetch(3)&.hex }
+    # Both should reach the delay slot after "brnz %i3, bad_end".
+    i = reference.index { |row| pc.call(row) == address.call('.RED_SEC0.pic') }
+    unless i && reference.take(i) == raised.take(i) && pc.call(raised[i]) == address.call('.RED_SEC0.bad_end')
+      raise 'Expected identical W events until the edited hardware takes the branch to bad_end'
+    end
+    unless pc.call(reference.last) == address.call('.HTRAPS.good_trap') && pc.call(raised.last) == address.call('.HTRAPS.bad_trap')
+      raise 'Expected a good trap on Sun RTL and a bad trap on the edited CPU'
+    end
+    puts "First difference at W event #{i + 1}. Sun entered pic and the edited CPU entered bad_end."
+  end
+
+  def run(out, source)
+    root = SparcT1::Output.create(out)
+    input = File.join(root, 'edited')
+    edit(source, input)
+    dir = File.join(root, 'comparison')
+    begin
+      SparcT1::Simulator.build_and_compare(names: [PROGRAM], input_dir: input, out_dir: dir) { |msg| warn msg }
+      raise 'Edited hardware unexpectedly passed'
+    rescue RuntimeError => e
+      raise unless e.message.start_with?("raised failed on #{PROGRAM},") && e.message.include?('bad trap on strand 0')
+    end
+    runs = File.join(dir, 'runs')
+    test = File.join(runs, 'red_pcr_pic')
+    raise 'Failed run published a comparison' if File.exist?(File.join(test, 'comparison.json'))
+
+    diag = SparcT1::Diagnostics.load(File.join(runs, 'red_pcr_pic-image'))
+    traces = %w[reference raised].map { |side| File.readlines(File.join(test, side, 'retire.tsv')) }
+    check_branch(diag, *traces)
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  abort 'Usage: verify-edit NEW_DIRECTORY [RUBY_TREE]' unless (1..2).cover?(ARGV.size)
+  Chip8Edit.run(ARGV.first, ARGV[1] || SparcT1::Model::ROOT)
+end

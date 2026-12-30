@@ -3875,7 +3875,11 @@ class Lsu < RHDL::Sim::Component
     tlb_pgnum <= dtlb_tlb_pgnum
     tlb_pgnum_crit <= dtlb_tlb_pgnum_crit
     cache_way_hit <= dtlb_cache_way_hit
-    dtlb_tlb_cam_key <= cat(exu_lsu_ldst_va_e[47..28], lit(1, width: 1), exu_lsu_ldst_va_e[27..22], lit(1, width: 1), exu_lsu_ldst_va_e[21..16], lit(1, width: 1), exu_lsu_ldst_va_e[15..13], lit(1, width: 1), lsu_dtlb_cam_real_e, lsu_dtlb_cam_real_e)
+    dtlb_tlb_cam_key <= cat(
+      exu_lsu_ldst_va_e[47..28], lit(1, width: 1), exu_lsu_ldst_va_e[27..22], lit(1, width: 1),
+      exu_lsu_ldst_va_e[21..16], lit(1, width: 1), exu_lsu_ldst_va_e[15..13], lit(1, width: 1),
+      lsu_dtlb_cam_real_e, lsu_dtlb_cam_real_e
+    )
     dtlb_cache_ptag_w0 <= cat(dtag_rdata_w0_m[28..0], lsu_ldst_va_m[10])
     dtlb_cache_ptag_w1 <= cat(dtag_rdata_w1_m[28..0], lsu_ldst_va_m[10])
     dtlb_cache_ptag_w2 <= cat(dtag_rdata_w2_m[28..0], lsu_ldst_va_m[10])
@@ -4124,12 +4128,26 @@ class Lsu < RHDL::Sim::Component
     lsu_dcache_iob_way_e <= qdp2_lsu_dcache_iob_way_e
     lsu_st_dcfill_size_e <= qdp2_lsu_st_dcfill_size_e
     dfq_rdata <= dfq_dout
-    dfq_din <= cat(dfq_wdata[151..131], lsu_cpx_stack_dcfill_vld_b130, dfq_wdata[129], lsu_cpx_stack_icfill_vld, dfq_wdata[127..0])
+    dfq_din <= cat(
+      dfq_wdata[151..131], lsu_cpx_stack_dcfill_vld_b130, dfq_wdata[129], lsu_cpx_stack_icfill_vld,
+      dfq_wdata[127..0]
+    )
     lsu_sscan_data <= cat(qctl2_lsu_dfq_vld_entry_w, dctl_lsu_sscan_data, qctl1_lsu_sscan_data)
-    lsu_stb_empty <= cat(stb_ctl3_lsu_stb_empty, stb_ctl2_lsu_stb_empty, stb_ctl1_lsu_stb_empty, stb_ctl0_lsu_stb_empty)
-    stb_rd_for_pcx <= cat(stb_ctl3_stb_rd_for_pcx, stb_ctl2_stb_rd_for_pcx, stb_ctl1_stb_rd_for_pcx, stb_ctl0_stb_rd_for_pcx)
-    lsu_stb_rmo_st_issue <= cat(stb_ctl3_stb_rmo_st_issue, stb_ctl2_stb_rmo_st_issue, stb_ctl1_stb_rmo_st_issue, stb_ctl0_stb_rmo_st_issue)
+    lsu_stb_empty <= cat(
+      stb_ctl3_lsu_stb_empty, stb_ctl2_lsu_stb_empty, stb_ctl1_lsu_stb_empty, stb_ctl0_lsu_stb_empty
+    )
+    stb_rd_for_pcx <= cat(
+      stb_ctl3_stb_rd_for_pcx, stb_ctl2_stb_rd_for_pcx, stb_ctl1_stb_rd_for_pcx,
+      stb_ctl0_stb_rd_for_pcx
+    )
+    lsu_stb_rmo_st_issue <= cat(
+      stb_ctl3_stb_rmo_st_issue, stb_ctl2_stb_rmo_st_issue, stb_ctl1_stb_rmo_st_issue,
+      stb_ctl0_stb_rmo_st_issue
+    )
     lsu_tlu_stb_full_w2_t <= cat(stb_ctl3_stb_full, stb_ctl2_stb_full, stb_ctl1_stb_full, stb_ctl0_stb_full)
-    lsu_st_pcx_rq_kill_w2 <= cat(stb_ctl3_st_pcx_rq_kill_w2, stb_ctl2_st_pcx_rq_kill_w2, stb_ctl1_st_pcx_rq_kill_w2, stb_ctl0_st_pcx_rq_kill_w2)
+    lsu_st_pcx_rq_kill_w2 <= cat(
+      stb_ctl3_st_pcx_rq_kill_w2, stb_ctl2_st_pcx_rq_kill_w2, stb_ctl1_st_pcx_rq_kill_w2,
+      stb_ctl0_st_pcx_rq_kill_w2
+    )
   end
 end

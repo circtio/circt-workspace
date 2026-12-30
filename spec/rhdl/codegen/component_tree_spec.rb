@@ -33,6 +33,15 @@ RSpec.describe RHDL::Codegen::Source::ComponentTree do
     expect(ports).to eq([8, 16])
   end
 
+  it 'loads the literal directory even when a sibling matches its name as a glob' do
+    %w[run1 run[1]].each_with_index do |name, i|
+      Dir.mkdir(File.join(@dir, name))
+      emit("#{name}/top.rb", 'Top', "input :a, width: #{8 << i}")
+    end
+    namespace = described_class.load(File.join(@dir, 'run[1]'))
+    expect(namespace.const_get(:Top, false)._ports.first.width).to eq(16)
+  end
+
   it 'rejects missing children even if a same-named class was already loaded globally' do
     stub_const('ExternalChild', Class.new)
     emit('top.rb', 'Parent', 'instance :child, ExternalChild')

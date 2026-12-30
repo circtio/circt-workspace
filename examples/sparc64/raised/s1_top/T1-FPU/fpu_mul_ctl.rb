@@ -1210,7 +1210,12 @@ class FpuMulCtl < RHDL::Sim::Component
     m5stg_fmuls <= m5stg_opdec[1]
     m5stg_fmuld <= m5stg_opdec[0]
     m6stg_fmul_in <= (((m6stg_stepa & (~reset)) & m5stg_fmul) | (((~m6stg_stepa) & (~reset)) & m6stg_fmul))
-    _m6stg_id_in_1 = cat((m5stg_id[4..2] == lit(7, width: 3)), (m5stg_id[4..2] == lit(6, width: 3)), (m5stg_id[4..2] == lit(5, width: 3)), (m5stg_id[4..2] == lit(4, width: 3)), (m5stg_id[4..2] == lit(3, width: 3)), (m5stg_id[4..2] == lit(2, width: 3)), (m5stg_id[4..2] == lit(1, width: 3)), (m5stg_id[4..2] == lit(0, width: 3)), m5stg_id[1..0])
+    _m6stg_id_in_1 = cat(
+      (m5stg_id[4..2] == lit(7, width: 3)), (m5stg_id[4..2] == lit(6, width: 3)),
+      (m5stg_id[4..2] == lit(5, width: 3)), (m5stg_id[4..2] == lit(4, width: 3)),
+      (m5stg_id[4..2] == lit(3, width: 3)), (m5stg_id[4..2] == lit(2, width: 3)),
+      (m5stg_id[4..2] == lit(1, width: 3)), (m5stg_id[4..2] == lit(0, width: 3)), m5stg_id[1..0]
+    )
     m6stg_id_in <= ((m6stg_stepa.replicate(10) & _m6stg_id_in_1) | ((~m6stg_stepa).replicate(10) & m6stg_id))
     m6stg_fmul <= m6stg_opdec[2]
     m6stg_fmul_dbl_dst <= m6stg_opdec[1]

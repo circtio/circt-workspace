@@ -2495,7 +2495,10 @@ class TluTdp < RHDL::Sim::Component
     trap_pstate2 <= cat(true_pstate2[9..8], lit(0, width: 2), true_pstate2[4..1])
     trap_pstate3 <= cat(true_pstate3[9..8], lit(0, width: 2), true_pstate3[4..1])
     wsr_data_w <= tlu_wsr_data_w[16..0]
-    compose_tstate <= cat(wsr_data_w2[41..40], wsr_data_w2[39..32], wsr_data_w2[31..24], wsr_data_w2[17..16], lit(0, width: 2), wsr_data_w2[12..9], wsr_data_w2[2..0])
+    compose_tstate <= cat(
+      wsr_data_w2[41..40], wsr_data_w2[39..32], wsr_data_w2[31..24], wsr_data_w2[17..16],
+      lit(0, width: 2), wsr_data_w2[12..9], wsr_data_w2[2..0]
+    )
     compose_htstate <= cat(wsr_data_w2[10], wsr_data_w2[5], wsr_data_w2[2], wsr_data_w2[0])
     sftint_set_din <= (wsr_data_w | sftint)
     sftint_clr_din <= ((~wsr_data_w) & sftint)
@@ -2508,47 +2511,111 @@ class TluTdp < RHDL::Sim::Component
     tlu_partial_trap_pc_w1 <= partial_trap_pc_w2
     tlu_restore_pc_w1 <= restore_pc_w2
     tlu_restore_npc_w1 <= restore_npc_w2
-    sscan_data_test0 <= cat(cat(true_hpstate0_2_2, dffe_hpstate0_priv_q, true_hpstate0_0_0), true_pstate0[2], true_pstate0[1], true_pc0[47..2])
-    sscan_data_test1 <= cat(cat(true_hpstate1_2_2, dffe_hpstate1_priv_q, true_hpstate1_0_0), true_pstate1[2], true_pstate1[1], true_pc1[47..2])
-    sscan_data_test2 <= cat(cat(true_hpstate2_2_2, dffe_hpstate2_priv_q, true_hpstate2_0_0), true_pstate2[2], true_pstate2[1], true_pc2[47..2])
-    sscan_data_test3 <= cat(cat(true_hpstate3_2_2, dffe_hpstate3_priv_q, true_hpstate3_0_0), true_pstate3[2], true_pstate3[1], true_pc3[47..2])
+    sscan_data_test0 <= cat(
+      cat(true_hpstate0_2_2, dffe_hpstate0_priv_q, true_hpstate0_0_0), true_pstate0[2],
+      true_pstate0[1], true_pc0[47..2]
+    )
+    sscan_data_test1 <= cat(
+      cat(true_hpstate1_2_2, dffe_hpstate1_priv_q, true_hpstate1_0_0), true_pstate1[2],
+      true_pstate1[1], true_pc1[47..2]
+    )
+    sscan_data_test2 <= cat(
+      cat(true_hpstate2_2_2, dffe_hpstate2_priv_q, true_hpstate2_0_0), true_pstate2[2],
+      true_pstate2[1], true_pc2[47..2]
+    )
+    sscan_data_test3 <= cat(
+      cat(true_hpstate3_2_2, dffe_hpstate3_priv_q, true_hpstate3_0_0), true_pstate3[2],
+      true_pstate3[1], true_pc3[47..2]
+    )
     sscan_tid_sel <= ctu_sscan_tid
     tlu_sscan_test_data <= tdp_sscan_test_data
     pstate_priv_set <= ((tlu_select_tba_w2 | local_rst) | tlu_select_redmode)
-    ntrap_pstate0 <= cat(tlu_select_cle_0_0, tlu_select_tle_0_0, lit(1, width: 1), lit(0, width: 1), pstate_priv_thrd_set_0_0, lit(0, width: 1))
-    ntrap_pstate1 <= cat(tlu_select_cle_1_1, tlu_select_tle_1_1, lit(1, width: 1), lit(0, width: 1), pstate_priv_thrd_set_1_1, lit(0, width: 1))
-    ntrap_pstate2 <= cat(tlu_select_cle_2_2, tlu_select_tle_2_2, lit(1, width: 1), lit(0, width: 1), pstate_priv_thrd_set_2_2, lit(0, width: 1))
-    ntrap_pstate3 <= cat(tlu_select_cle_3_3, tlu_select_tle_3_3, lit(1, width: 1), lit(0, width: 1), pstate_priv_thrd_set_3_3, lit(0, width: 1))
+    ntrap_pstate0 <= cat(
+      tlu_select_cle_0_0, tlu_select_tle_0_0, lit(1, width: 1), lit(0, width: 1),
+      pstate_priv_thrd_set_0_0, lit(0, width: 1)
+    )
+    ntrap_pstate1 <= cat(
+      tlu_select_cle_1_1, tlu_select_tle_1_1, lit(1, width: 1), lit(0, width: 1),
+      pstate_priv_thrd_set_1_1, lit(0, width: 1)
+    )
+    ntrap_pstate2 <= cat(
+      tlu_select_cle_2_2, tlu_select_tle_2_2, lit(1, width: 1), lit(0, width: 1),
+      pstate_priv_thrd_set_2_2, lit(0, width: 1)
+    )
+    ntrap_pstate3 <= cat(
+      tlu_select_cle_3_3, tlu_select_tle_3_3, lit(1, width: 1), lit(0, width: 1),
+      pstate_priv_thrd_set_3_3, lit(0, width: 1)
+    )
     hpstate_redmode <= (local_rst | ((~local_rst) & tlu_select_redmode))
     wsr_data_hpstate_w2 <= cat(wsr_data_w2[10], wsr_data_w2[11], wsr_data_w2[5], wsr_data_w2[2], wsr_data_w2[0])
     wsr_data_pstate_w2 <= cat(wsr_data_w2[9..8], wsr_data_w2[4..1])
     tlu_pstate_nt_sel0 <= (~(tlu_pstate_din_sel0[0] | tlu_pstate_wsr_sel0))
     tlu_pstate_wsr_sel0 <= (tlu_pstate_din_sel0[1] | ((~(dffr_true_hpst0_enb_ibe_q[0] & wsr_data_w2[11])) & tlu_hpstate_din_sel0[1]))
-    true_pstate0 <= cat(lit(0, width: 2), dff_restore_pstate0_w3_q[4..3], lit(0, width: 2), lit(0, width: 1), cat(dff_restore_pstate0_w3_q[2..1], dffe_pstate0_priv_q, restore_pstate0_w3_0_0), lit(0, width: 1))
-    dnrtry_hpstate0_w2 <= cat(tsa_dnrtry_hpstate_w2[3], dffr_true_hpst0_enb_ibe_q[0], tsa_dnrtry_hpstate_w2[2], mx_hpstate_dnrtry_priv_w2_0_dout, tsa_dnrtry_hpstate_w2[0])
+    true_pstate0 <= cat(
+      lit(0, width: 2), dff_restore_pstate0_w3_q[4..3], lit(0, width: 2), lit(0, width: 1),
+      cat(dff_restore_pstate0_w3_q[2..1], dffe_pstate0_priv_q, restore_pstate0_w3_0_0),
+      lit(0, width: 1)
+    )
+    dnrtry_hpstate0_w2 <= cat(
+      tsa_dnrtry_hpstate_w2[3], dffr_true_hpst0_enb_ibe_q[0], tsa_dnrtry_hpstate_w2[2],
+      mx_hpstate_dnrtry_priv_w2_0_dout, tsa_dnrtry_hpstate_w2[0]
+    )
     hpstate_priv_set <= ((~tlu_select_tba_w2) | tlu_select_redmode)
-    hntrap_hpstate0_w2 <= cat(hpstate_ibe_set_0_0, hpstate_enb_set_0_0, hpstate_redmode, hpstate_priv_set, hpstate_tlz_set_0_0)
+    hntrap_hpstate0_w2 <= cat(
+      hpstate_ibe_set_0_0, hpstate_enb_set_0_0, hpstate_redmode, hpstate_priv_set,
+      hpstate_tlz_set_0_0
+    )
     tlu_hpstate_hnt_sel0 <= (~(tlu_hpstate_din_sel0[0] | tlu_hpstate_wsr_sel0))
     tlu_hpstate_wsr_sel0 <= (tlu_hpstate_din_sel0[1] | ((~dffr_true_hpst0_enb_ibe_q[0]) & tlu_pstate_din_sel0[1]))
     tlu_pstate_nt_sel1 <= (~(tlu_pstate_din_sel1[0] | tlu_pstate_wsr_sel1))
     tlu_pstate_wsr_sel1 <= (tlu_pstate_din_sel1[1] | ((~(dffr_true_hpst1_enb_ibe_q[0] & wsr_data_w2[11])) & tlu_hpstate_din_sel1[1]))
-    dnrtry_hpstate1_w2 <= cat(tsa_dnrtry_hpstate_w2[3], dffr_true_hpst1_enb_ibe_q[0], tsa_dnrtry_hpstate_w2[2], mx_hpstate_dnrtry_priv_w2_1_dout, tsa_dnrtry_hpstate_w2[0])
-    true_pstate1 <= cat(lit(0, width: 2), dff_restore_pstate1_w3_q[4..3], lit(0, width: 2), lit(0, width: 1), cat(dff_restore_pstate1_w3_q[2..1], dffe_pstate1_priv_q, restore_pstate1_w3_0_0), lit(0, width: 1))
-    hntrap_hpstate1_w2 <= cat(hpstate_ibe_set_1_1, hpstate_enb_set_1_1, hpstate_redmode, hpstate_priv_set, hpstate_tlz_set_1_1)
+    dnrtry_hpstate1_w2 <= cat(
+      tsa_dnrtry_hpstate_w2[3], dffr_true_hpst1_enb_ibe_q[0], tsa_dnrtry_hpstate_w2[2],
+      mx_hpstate_dnrtry_priv_w2_1_dout, tsa_dnrtry_hpstate_w2[0]
+    )
+    true_pstate1 <= cat(
+      lit(0, width: 2), dff_restore_pstate1_w3_q[4..3], lit(0, width: 2), lit(0, width: 1),
+      cat(dff_restore_pstate1_w3_q[2..1], dffe_pstate1_priv_q, restore_pstate1_w3_0_0),
+      lit(0, width: 1)
+    )
+    hntrap_hpstate1_w2 <= cat(
+      hpstate_ibe_set_1_1, hpstate_enb_set_1_1, hpstate_redmode, hpstate_priv_set,
+      hpstate_tlz_set_1_1
+    )
     tlu_hpstate_hnt_sel1 <= (~(tlu_hpstate_din_sel1[0] | tlu_hpstate_wsr_sel1))
     tlu_hpstate_wsr_sel1 <= (tlu_hpstate_din_sel1[1] | ((~dffr_true_hpst1_enb_ibe_q[0]) & tlu_pstate_din_sel1[1]))
     tlu_pstate_nt_sel2 <= (~(tlu_pstate_din_sel2[0] | tlu_pstate_wsr_sel2))
     tlu_pstate_wsr_sel2 <= (tlu_pstate_din_sel2[1] | ((~(dffr_true_hpst2_enb_ibe_q[0] & wsr_data_w2[11])) & tlu_hpstate_din_sel2[1]))
-    true_pstate2 <= cat(lit(0, width: 2), dff_restore_pstate2_w3_q[4..3], lit(0, width: 2), lit(0, width: 1), cat(dff_restore_pstate2_w3_q[2..1], dffe_pstate2_priv_q, restore_pstate2_w3_0_0), lit(0, width: 1))
-    dnrtry_hpstate2_w2 <= cat(tsa_dnrtry_hpstate_w2[3], dffr_true_hpst2_enb_ibe_q[0], tsa_dnrtry_hpstate_w2[2], mx_hpstate_dnrtry_priv_w2_2_dout, tsa_dnrtry_hpstate_w2[0])
-    hntrap_hpstate2_w2 <= cat(hpstate_ibe_set_2_2, hpstate_enb_set_2_2, hpstate_redmode, hpstate_priv_set, hpstate_tlz_set_2_2)
+    true_pstate2 <= cat(
+      lit(0, width: 2), dff_restore_pstate2_w3_q[4..3], lit(0, width: 2), lit(0, width: 1),
+      cat(dff_restore_pstate2_w3_q[2..1], dffe_pstate2_priv_q, restore_pstate2_w3_0_0),
+      lit(0, width: 1)
+    )
+    dnrtry_hpstate2_w2 <= cat(
+      tsa_dnrtry_hpstate_w2[3], dffr_true_hpst2_enb_ibe_q[0], tsa_dnrtry_hpstate_w2[2],
+      mx_hpstate_dnrtry_priv_w2_2_dout, tsa_dnrtry_hpstate_w2[0]
+    )
+    hntrap_hpstate2_w2 <= cat(
+      hpstate_ibe_set_2_2, hpstate_enb_set_2_2, hpstate_redmode, hpstate_priv_set,
+      hpstate_tlz_set_2_2
+    )
     tlu_hpstate_hnt_sel2 <= (~(tlu_hpstate_din_sel2[0] | tlu_hpstate_wsr_sel2))
     tlu_hpstate_wsr_sel2 <= (tlu_hpstate_din_sel2[1] | ((~dffr_true_hpst2_enb_ibe_q[0]) & tlu_pstate_din_sel2[1]))
     tlu_pstate_nt_sel3 <= (~(tlu_pstate_din_sel3[0] | tlu_pstate_wsr_sel3))
     tlu_pstate_wsr_sel3 <= (tlu_pstate_din_sel3[1] | ((~(dffr_true_hpst3_enb_ibe_q[0] & wsr_data_w2[11])) & tlu_hpstate_din_sel3[1]))
-    true_pstate3 <= cat(lit(0, width: 2), dff_restore_pstate3_w3_q[4..3], lit(0, width: 2), lit(0, width: 1), cat(dff_restore_pstate3_w3_q[2..1], dffe_pstate3_priv_q, restore_pstate3_w3_0_0), lit(0, width: 1))
-    dnrtry_hpstate3_w2 <= cat(tsa_dnrtry_hpstate_w2[3], dffr_true_hpst3_enb_ibe_q[0], tsa_dnrtry_hpstate_w2[2], mx_hpstate_dnrtry_priv_w2_3_dout, tsa_dnrtry_hpstate_w2[0])
-    hntrap_hpstate3_w2 <= cat(hpstate_ibe_set_3_3, hpstate_enb_set_3_3, hpstate_redmode, hpstate_priv_set, hpstate_tlz_set_3_3)
+    true_pstate3 <= cat(
+      lit(0, width: 2), dff_restore_pstate3_w3_q[4..3], lit(0, width: 2), lit(0, width: 1),
+      cat(dff_restore_pstate3_w3_q[2..1], dffe_pstate3_priv_q, restore_pstate3_w3_0_0),
+      lit(0, width: 1)
+    )
+    dnrtry_hpstate3_w2 <= cat(
+      tsa_dnrtry_hpstate_w2[3], dffr_true_hpst3_enb_ibe_q[0], tsa_dnrtry_hpstate_w2[2],
+      mx_hpstate_dnrtry_priv_w2_3_dout, tsa_dnrtry_hpstate_w2[0]
+    )
+    hntrap_hpstate3_w2 <= cat(
+      hpstate_ibe_set_3_3, hpstate_enb_set_3_3, hpstate_redmode, hpstate_priv_set,
+      hpstate_tlz_set_3_3
+    )
     tlu_hpstate_hnt_sel3 <= (~(tlu_hpstate_din_sel3[0] | tlu_hpstate_wsr_sel3))
     tlu_hpstate_wsr_sel3 <= (tlu_hpstate_din_sel3[1] | ((~dffr_true_hpst3_enb_ibe_q[0]) & tlu_pstate_din_sel3[1]))
     tstate_dummy_zero <= (tsa_rdata[17..16] & lit(0, width: 2))
@@ -3090,18 +3157,41 @@ class TluTdp < RHDL::Sim::Component
     rdpr_mx7_sel3 <= tlu_rdpr_mx7_sel[3]
     tlu_exu_rsr_data_m <= dff_tlu_exu_rsr_data_m_q
     dff_tlu_exu_rsr_data_m_si <= lit(0, width: 64)
-    trap0_tsa_wdata_135_132 <= cat(dffr_true_hpst0_enb_ibe_q[1], cat(true_hpstate0_2_2, dffe_hpstate0_priv_q, true_hpstate0_0_0))
-    trap0_tsa_wdata <= cat(trap0_tsa_wdata_135_132, trap_pc0, trap_npc0, tlu_gl_lvl0, trap_ccr0, trap_asi0, trap_pstate0, trap_cwp0, tlu_final_ttype_w2)
-    trap1_tsa_wdata_135_132 <= cat(dffr_true_hpst1_enb_ibe_q[1], cat(true_hpstate1_2_2, dffe_hpstate1_priv_q, true_hpstate1_0_0))
-    trap1_tsa_wdata <= cat(trap1_tsa_wdata_135_132, trap_pc1, trap_npc1, tlu_gl_lvl1, trap_ccr1, trap_asi1, trap_pstate1, trap_cwp1, tlu_final_ttype_w2)
-    trap2_tsa_wdata_135_132 <= cat(dffr_true_hpst2_enb_ibe_q[1], cat(true_hpstate2_2_2, dffe_hpstate2_priv_q, true_hpstate2_0_0))
-    trap2_tsa_wdata <= cat(trap2_tsa_wdata_135_132, trap_pc2, trap_npc2, tlu_gl_lvl2, trap_ccr2, trap_asi2, trap_pstate2, trap_cwp2, tlu_final_ttype_w2)
-    trap3_tsa_wdata_135_132 <= cat(dffr_true_hpst3_enb_ibe_q[1], cat(true_hpstate3_2_2, dffe_hpstate3_priv_q, true_hpstate3_0_0))
-    trap3_tsa_wdata <= cat(trap3_tsa_wdata_135_132, trap_pc3, trap_npc3, tlu_gl_lvl3, trap_ccr3, trap_asi3, trap_pstate3, trap_cwp3, tlu_final_ttype_w2)
+    trap0_tsa_wdata_135_132 <= cat(
+      dffr_true_hpst0_enb_ibe_q[1], cat(true_hpstate0_2_2, dffe_hpstate0_priv_q, true_hpstate0_0_0)
+    )
+    trap0_tsa_wdata <= cat(
+      trap0_tsa_wdata_135_132, trap_pc0, trap_npc0, tlu_gl_lvl0, trap_ccr0, trap_asi0, trap_pstate0,
+      trap_cwp0, tlu_final_ttype_w2
+    )
+    trap1_tsa_wdata_135_132 <= cat(
+      dffr_true_hpst1_enb_ibe_q[1], cat(true_hpstate1_2_2, dffe_hpstate1_priv_q, true_hpstate1_0_0)
+    )
+    trap1_tsa_wdata <= cat(
+      trap1_tsa_wdata_135_132, trap_pc1, trap_npc1, tlu_gl_lvl1, trap_ccr1, trap_asi1, trap_pstate1,
+      trap_cwp1, tlu_final_ttype_w2
+    )
+    trap2_tsa_wdata_135_132 <= cat(
+      dffr_true_hpst2_enb_ibe_q[1], cat(true_hpstate2_2_2, dffe_hpstate2_priv_q, true_hpstate2_0_0)
+    )
+    trap2_tsa_wdata <= cat(
+      trap2_tsa_wdata_135_132, trap_pc2, trap_npc2, tlu_gl_lvl2, trap_ccr2, trap_asi2, trap_pstate2,
+      trap_cwp2, tlu_final_ttype_w2
+    )
+    trap3_tsa_wdata_135_132 <= cat(
+      dffr_true_hpst3_enb_ibe_q[1], cat(true_hpstate3_2_2, dffe_hpstate3_priv_q, true_hpstate3_0_0)
+    )
+    trap3_tsa_wdata <= cat(
+      trap3_tsa_wdata_135_132, trap_pc3, trap_npc3, tlu_gl_lvl3, trap_ccr3, trap_asi3, trap_pstate3,
+      trap_cwp3, tlu_final_ttype_w2
+    )
     wrpr_tsa_wdata_8_0 <= wsr_data_w2[8..0]
     wrpr_tsa_wdata_84_38 <= cat(lit(0, width: 1), wsr_data_w2[47..2])
     wrpr_tsa_wdata_131_85 <= cat(lit(0, width: 1), wsr_data_w2[47..2])
-    wrpr_tsa_wdata <= cat(compose_htstate, wrpr_tsa_wdata_131_85, wrpr_tsa_wdata_84_38, compose_tstate, wrpr_tsa_wdata_8_0)
+    wrpr_tsa_wdata <= cat(
+      compose_htstate, wrpr_tsa_wdata_131_85, wrpr_tsa_wdata_84_38, compose_tstate,
+      wrpr_tsa_wdata_8_0
+    )
     sftin_din_mxsel_0_0 <= (~tlu_set_sftint_l_g)
     sftin_din_mxsel_1_1 <= (~tlu_clr_sftint_l_g)
     sftin_din_mxsel_2_2 <= (~tlu_wr_sftint_l_g)
@@ -3146,7 +3236,9 @@ class TluTdp < RHDL::Sim::Component
     tickcmp_intdis_din_1_1 <= ((tlu_wsr_data_w[63] | local_rst) | tlu_por_rstint_g[1])
     tickcmp_intdis_din_2_2 <= ((tlu_wsr_data_w[63] | local_rst) | tlu_por_rstint_g[2])
     tickcmp_intdis_din_3_3 <= ((tlu_wsr_data_w[63] | local_rst) | tlu_por_rstint_g[3])
-    tickcmp_intdis_din <= cat(tickcmp_intdis_din_3_3, tickcmp_intdis_din_2_2, tickcmp_intdis_din_1_1, tickcmp_intdis_din_0_0)
+    tickcmp_intdis_din <= cat(
+      tickcmp_intdis_din_3_3, tickcmp_intdis_din_2_2, tickcmp_intdis_din_1_1, tickcmp_intdis_din_0_0
+    )
     tickcmp_intdis_en_0_0 <= (((~tlu_tickcmp_en_l[0]) | local_rst) | tlu_por_rstint_g[0])
     tickcmp_intdis_en_1_1 <= (((~tlu_tickcmp_en_l[1]) | local_rst) | tlu_por_rstint_g[1])
     tickcmp_intdis_en_2_2 <= (((~tlu_tickcmp_en_l[2]) | local_rst) | tlu_por_rstint_g[2])
@@ -3161,12 +3253,17 @@ class TluTdp < RHDL::Sim::Component
     stickcmp_intdis_din_1_1 <= tickcmp_intdis_din_1_1
     stickcmp_intdis_din_2_2 <= tickcmp_intdis_din_2_2
     stickcmp_intdis_din_3_3 <= tickcmp_intdis_din_3_3
-    stickcmp_intdis_din <= cat(stickcmp_intdis_din_3_3, stickcmp_intdis_din_2_2, stickcmp_intdis_din_1_1, stickcmp_intdis_din_0_0)
+    stickcmp_intdis_din <= cat(
+      stickcmp_intdis_din_3_3, stickcmp_intdis_din_2_2, stickcmp_intdis_din_1_1,
+      stickcmp_intdis_din_0_0
+    )
     stickcmp_intdis_en_0_0 <= (((~tlu_stickcmp_en_l[0]) | local_rst) | tlu_por_rstint_g[0])
     stickcmp_intdis_en_1_1 <= (((~tlu_stickcmp_en_l[1]) | local_rst) | tlu_por_rstint_g[1])
     stickcmp_intdis_en_2_2 <= (((~tlu_stickcmp_en_l[2]) | local_rst) | tlu_por_rstint_g[2])
     stickcmp_intdis_en_3_3 <= (((~tlu_stickcmp_en_l[3]) | local_rst) | tlu_por_rstint_g[3])
-    stickcmp_intdis_en <= cat(stickcmp_intdis_en_3_3, stickcmp_intdis_en_2_2, stickcmp_intdis_en_1_1, stickcmp_intdis_en_0_0)
+    stickcmp_intdis_en <= cat(
+      stickcmp_intdis_en_3_3, stickcmp_intdis_en_2_2, stickcmp_intdis_en_1_1, stickcmp_intdis_en_0_0
+    )
     stickcmp_int_0_0 <= ((stick_match & (~dffe_stickcmp_intdis0_q)) & tlu_tickcmp_sel[0])
     stickcmp_int_1_1 <= ((stick_match & (~dffe_stickcmp_intdis1_q)) & tlu_tickcmp_sel[1])
     stickcmp_int_2_2 <= ((stick_match & (~dffe_stickcmp_intdis2_q)) & tlu_tickcmp_sel[2])
@@ -3186,17 +3283,26 @@ class TluTdp < RHDL::Sim::Component
     pstate_priv_thrd_set_1_1 <= (pstate_priv_set | (~dffr_true_hpst1_enb_ibe_q[0]))
     pstate_priv_thrd_set_2_2 <= (pstate_priv_set | (~dffr_true_hpst2_enb_ibe_q[0]))
     pstate_priv_thrd_set_3_3 <= (pstate_priv_set | (~dffr_true_hpst3_enb_ibe_q[0]))
-    pstate_priv_thrd_set <= cat(pstate_priv_thrd_set_3_3, pstate_priv_thrd_set_2_2, pstate_priv_thrd_set_1_1, pstate_priv_thrd_set_0_0)
+    pstate_priv_thrd_set <= cat(
+      pstate_priv_thrd_set_3_3, pstate_priv_thrd_set_2_2, pstate_priv_thrd_set_1_1,
+      pstate_priv_thrd_set_0_0
+    )
     pstate_priv_update_w2_0_0 <= ((~(tlu_update_pstate_l_w2[0] & (dffr_true_hpst0_enb_ibe_q[0] | tlu_update_hpstate_l_w2[0]))) | ((~wsr_data_w2[11]) & tlu_hpstate_din_sel0[1]))
     pstate_priv_update_w2_1_1 <= ((~(tlu_update_pstate_l_w2[1] & (dffr_true_hpst1_enb_ibe_q[0] | tlu_update_hpstate_l_w2[1]))) | ((~wsr_data_w2[11]) & tlu_hpstate_din_sel1[1]))
     pstate_priv_update_w2_2_2 <= ((~(tlu_update_pstate_l_w2[2] & (dffr_true_hpst2_enb_ibe_q[0] | tlu_update_hpstate_l_w2[2]))) | ((~wsr_data_w2[11]) & tlu_hpstate_din_sel2[1]))
     pstate_priv_update_w2_3_3 <= ((~(tlu_update_pstate_l_w2[3] & (dffr_true_hpst3_enb_ibe_q[0] | tlu_update_hpstate_l_w2[3]))) | ((~wsr_data_w2[11]) & tlu_hpstate_din_sel3[1]))
-    pstate_priv_update_w2 <= cat(pstate_priv_update_w2_3_3, pstate_priv_update_w2_2_2, pstate_priv_update_w2_1_1, pstate_priv_update_w2_0_0)
+    pstate_priv_update_w2 <= cat(
+      pstate_priv_update_w2_3_3, pstate_priv_update_w2_2_2, pstate_priv_update_w2_1_1,
+      pstate_priv_update_w2_0_0
+    )
     hpstate_priv_update_w2_0_0 <= (~(tlu_update_hpstate_l_w2[0] & (dffr_true_hpst0_enb_ibe_q[0] | tlu_update_pstate_l_w2[0])))
     hpstate_priv_update_w2_1_1 <= (~(tlu_update_hpstate_l_w2[1] & (dffr_true_hpst1_enb_ibe_q[0] | tlu_update_pstate_l_w2[1])))
     hpstate_priv_update_w2_2_2 <= (~(tlu_update_hpstate_l_w2[2] & (dffr_true_hpst2_enb_ibe_q[0] | tlu_update_pstate_l_w2[2])))
     hpstate_priv_update_w2_3_3 <= (~(tlu_update_hpstate_l_w2[3] & (dffr_true_hpst3_enb_ibe_q[0] | tlu_update_pstate_l_w2[3])))
-    hpstate_priv_update_w2 <= cat(hpstate_priv_update_w2_3_3, hpstate_priv_update_w2_2_2, hpstate_priv_update_w2_1_1, hpstate_priv_update_w2_0_0)
+    hpstate_priv_update_w2 <= cat(
+      hpstate_priv_update_w2_3_3, hpstate_priv_update_w2_2_2, hpstate_priv_update_w2_1_1,
+      hpstate_priv_update_w2_0_0
+    )
     hpstate_enb_set_0_0 <= (dffr_true_hpst0_enb_ibe_q[0] & (~(local_rst | tlu_select_redmode)))
     hpstate_enb_set_1_1 <= (dffr_true_hpst1_enb_ibe_q[0] & (~(local_rst | tlu_select_redmode)))
     hpstate_enb_set_2_2 <= (dffr_true_hpst2_enb_ibe_q[0] & (~(local_rst | tlu_select_redmode)))
@@ -3226,17 +3332,24 @@ class TluTdp < RHDL::Sim::Component
     tlu_ifu_pstate_pef_1_1 <= true_pstate1[4]
     tlu_ifu_pstate_pef_2_2 <= true_pstate2[4]
     tlu_ifu_pstate_pef_3_3 <= true_pstate3[4]
-    tlu_ifu_pstate_pef <= cat(tlu_ifu_pstate_pef_3_3, tlu_ifu_pstate_pef_2_2, tlu_ifu_pstate_pef_1_1, tlu_ifu_pstate_pef_0_0)
+    tlu_ifu_pstate_pef <= cat(
+      tlu_ifu_pstate_pef_3_3, tlu_ifu_pstate_pef_2_2, tlu_ifu_pstate_pef_1_1, tlu_ifu_pstate_pef_0_0
+    )
     tlu_lsu_pstate_cle_0_0 <= true_pstate0[9]
     tlu_lsu_pstate_cle_1_1 <= true_pstate1[9]
     tlu_lsu_pstate_cle_2_2 <= true_pstate2[9]
     tlu_lsu_pstate_cle_3_3 <= true_pstate3[9]
-    tlu_lsu_pstate_cle <= cat(tlu_lsu_pstate_cle_3_3, tlu_lsu_pstate_cle_2_2, tlu_lsu_pstate_cle_1_1, tlu_lsu_pstate_cle_0_0)
+    tlu_lsu_pstate_cle <= cat(
+      tlu_lsu_pstate_cle_3_3, tlu_lsu_pstate_cle_2_2, tlu_lsu_pstate_cle_1_1, tlu_lsu_pstate_cle_0_0
+    )
     tlu_lsu_pstate_priv_0_0 <= true_pstate0[2]
     tlu_lsu_pstate_priv_1_1 <= true_pstate1[2]
     tlu_lsu_pstate_priv_2_2 <= true_pstate2[2]
     tlu_lsu_pstate_priv_3_3 <= true_pstate3[2]
-    tlu_lsu_pstate_priv <= cat(tlu_lsu_pstate_priv_3_3, tlu_lsu_pstate_priv_2_2, tlu_lsu_pstate_priv_1_1, tlu_lsu_pstate_priv_0_0)
+    tlu_lsu_pstate_priv <= cat(
+      tlu_lsu_pstate_priv_3_3, tlu_lsu_pstate_priv_2_2, tlu_lsu_pstate_priv_1_1,
+      tlu_lsu_pstate_priv_0_0
+    )
     tlu_int_pstate_ie_0_0 <= true_pstate0[1]
     tlu_int_pstate_ie_1_1 <= true_pstate1[1]
     tlu_int_pstate_ie_2_2 <= true_pstate2[1]
@@ -3281,7 +3394,9 @@ class TluTdp < RHDL::Sim::Component
     local_hpstate_priv_1_1 <= dffe_hpstate1_priv_q
     local_hpstate_priv_2_2 <= dffe_hpstate2_priv_q
     local_hpstate_priv_3_3 <= dffe_hpstate3_priv_q
-    local_hpstate_priv <= cat(local_hpstate_priv_3_3, local_hpstate_priv_2_2, local_hpstate_priv_1_1, local_hpstate_priv_0_0)
+    local_hpstate_priv <= cat(
+      local_hpstate_priv_3_3, local_hpstate_priv_2_2, local_hpstate_priv_1_1, local_hpstate_priv_0_0
+    )
     tcl_hpstate_priv_0_0 <= dffe_hpstate0_priv_q
     tcl_hpstate_priv_1_1 <= dffe_hpstate1_priv_q
     tcl_hpstate_priv_2_2 <= dffe_hpstate2_priv_q
@@ -3317,12 +3432,18 @@ class TluTdp < RHDL::Sim::Component
     hpstate_rdata_5_5 <= true_hpstate[2]
     hpstate_rdata_10_10 <= true_hpstate[4]
     hpstate_rdata_11_11 <= true_hpstate[3]
-    hpstate_rdata <= cat(hpstate_rdata_11_11, hpstate_rdata_10_10, lit(0, width: 4), hpstate_rdata_5_5, lit(0, width: 2), hpstate_rdata_2_2, lit(0, width: 1), hpstate_rdata_0_0)
+    hpstate_rdata <= cat(
+      hpstate_rdata_11_11, hpstate_rdata_10_10, lit(0, width: 4), hpstate_rdata_5_5, lit(0, width: 2),
+      hpstate_rdata_2_2, lit(0, width: 1), hpstate_rdata_0_0
+    )
     htstate_rdata_0_0 <= tsa_rdata[130]
     htstate_rdata_2_2 <= tsa_rdata[131]
     htstate_rdata_5_5 <= tsa_rdata[132]
     htstate_rdata_10_10 <= tsa_rdata[133]
-    htstate_rdata <= cat(lit(0, width: 1), htstate_rdata_10_10, lit(0, width: 4), htstate_rdata_5_5, lit(0, width: 2), htstate_rdata_2_2, lit(0, width: 1), htstate_rdata_0_0)
+    htstate_rdata <= cat(
+      lit(0, width: 1), htstate_rdata_10_10, lit(0, width: 4), htstate_rdata_5_5, lit(0, width: 2),
+      htstate_rdata_2_2, lit(0, width: 1), htstate_rdata_0_0
+    )
     tstate_rdata_2_0 <= tsa_rdata[11..9]
     tstate_rdata_12_9 <= tsa_rdata[15..12]
     tstate_rdata_15_13 <= cat(lit(0, width: 1), tstate_dummy_zero)
@@ -3330,7 +3451,10 @@ class TluTdp < RHDL::Sim::Component
     tstate_rdata_31_24 <= tsa_rdata[27..20]
     tstate_rdata_39_32 <= tsa_rdata[35..28]
     tstate_rdata_41_40 <= tsa_rdata[37..36]
-    tstate_rdata <= cat(lit(0, width: 6), tstate_rdata_41_40, tstate_rdata_39_32, tstate_rdata_31_24, lit(0, width: 6), tstate_rdata_17_16, tstate_rdata_15_13, tstate_rdata_12_9, lit(0, width: 6), tstate_rdata_2_0)
+    tstate_rdata <= cat(
+      lit(0, width: 6), tstate_rdata_41_40, tstate_rdata_39_32, tstate_rdata_31_24, lit(0, width: 6),
+      tstate_rdata_17_16, tstate_rdata_15_13, tstate_rdata_12_9, lit(0, width: 6), tstate_rdata_2_0
+    )
     sftint0 <= cat(dffre_sftint0_b16_q, dffre_sftint0_b15_q, dffr_sftint0_q, dffre_sftint0_b0_q)
     sftint1 <= cat(dffre_sftint1_b16_q, dffre_sftint1_b15_q, sftint1ff_q, dffre_sftint1_b0_q)
     sftint2 <= cat(dffre_sftint2_b16_q, dffre_sftint2_b15_q, sftint2ff_q, dffre_sftint2_b0_q)
@@ -3348,7 +3472,10 @@ class TluTdp < RHDL::Sim::Component
     restore_pstate0_w3_0_0 <= dff_restore_pstate0_w3_q[0]
     restore_pstate0_w3_5_2 <= dff_restore_pstate0_w3_q[4..1]
     restore_pstate0_w3 <= cat(restore_pstate0_w3_5_2, dffe_pstate0_priv_q, restore_pstate0_w3_0_0)
-    hpstate_dnrtry_priv_w2 <= cat(mx_hpstate_dnrtry_priv_w2_3_dout, mx_hpstate_dnrtry_priv_w2_2_dout, mx_hpstate_dnrtry_priv_w2_1_dout, mx_hpstate_dnrtry_priv_w2_0_dout)
+    hpstate_dnrtry_priv_w2 <= cat(
+      mx_hpstate_dnrtry_priv_w2_3_dout, mx_hpstate_dnrtry_priv_w2_2_dout,
+      mx_hpstate_dnrtry_priv_w2_1_dout, mx_hpstate_dnrtry_priv_w2_0_dout
+    )
     true_hpstate0_0_0 <= dff_true_hpstate0_q[0]
     true_hpstate0_2_2 <= dff_true_hpstate0_q[1]
     true_hpstate0 <= cat(dffr_true_hpst0_enb_ibe_q, true_hpstate0_2_2, dffe_hpstate0_priv_q, true_hpstate0_0_0)

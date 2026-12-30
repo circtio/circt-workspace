@@ -1,0 +1,136 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Compare the cells in the *complete chip export* with the corresponding
+# Sun RTL. Each testbench sweeps all data, state and control bits together.
+require 'json'
+require 'open3'
+require 'tmpdir'
+require_relative '../utilities/source'
+
+module Chip8Wrappers
+  Source = SparcT1::Source
+  IOP = 'design/sys/iop'
+  FILES = %w[common/rtl/swrvr_clib.v ctu/common/rtl/ctu_lib.v jbi/jbi_mout/rtl/dffsle_ns.v].freeze
+  # The set of expected width specializations is independent of the report.
+  CELLS = {
+    'ctu_synch_cl_cg' => [[1], %w[start_clk_cl force_cken arst_l], %w[u_synch_jl_cl_ff1_nsr]],
+    'ctu_synch_cl_dl' => [[1], %w[ctu_dram_tx_sync_early], %w[u_synch_cl_dl_ff0]],
+    'ctu_synch_jl_dl' => [[1, 3, 5], %w[jbus_rx_sync coin_edge arst_l], %w[u_synch_cl_dl_ff0 u_synch_cl_dl_ff2]],
+    'dffsle_ns' => [[1, 2, 3, 7], %w[en set_l], %w[dff_reg]]
+  }.freeze
+  module_function
+
+  def select_modules(root)
+    report = JSON.parse(File.binread(File.join(root, 'import_report.json')))
+    modules = report.fetch('source_import').fetch('modules')
+    rows = modules.select { |_, info| CELLS.key?(info.fetch('definition')) }
+    CELLS.each do |definition, (widths, _, children)|
+      matching = rows.select { |_, info| info.fetch('definition') == definition }
+      actual = matching.map do |name, info|
+        raise "Expected a reusable wrapper #{name}" unless info.fetch('configuration') == 'reusable'
+        raise "Unexpected registers in #{name}" unless info.fetch('instances').keys.sort == children.sort
+        info.fetch('parameters').fetch('SIZE')
+      end
+      raise "Unexpected chip8 widths for #{definition}" unless actual.sort == widths
+    end
+    rows
+  end
+
+  # The generated modules use the same names as Sun's. Prefix definitions
+  # and instantiations in the exported copy so Icarus can run both at once.
+  def renamed_export(file, rows)
+    wanted = (rows.keys + rows.values.flat_map { |info| info.fetch('instances').values }).uniq
+    bodies = {}
+    active = nil
+    File.foreach(file) do |line|
+      if line.start_with?('module ')
+        name = line[/\Amodule (\w+)/, 1]
+        next unless wanted.include?(name)
+        raise "Duplicate exported #{name}" if bodies.key?(name)
+        active = bodies[name] = +''
+      end
+      active << line if active
+      active = nil if line.start_with?('endmodule')
+    end
+    missing = wanted - bodies.keys
+    raise "Missing modules #{missing.join(', ')}" unless missing.empty?
+    bodies.values.join.gsub(/\b(?:#{Regexp.union(wanted)})\b/) { |name| "export_#{name}" }
+  end
+
+  def testbench(name, info)
+    original = info.fetch('definition')
+    size = info.fetch('parameters').fetch('SIZE')
+    _, controls, children = CELLS.fetch(original)
+    clk, din, q = original == 'dffsle_ns' ? %w[clk din q] : %w[cmp_clk presyncdata syncdata]
+    reset = controls.include?('arst_l')
+    states = children.each_index.map { |i| "state#{i}" }
+    count = 1 << ((children.size + 1) * size + controls.size)
+    pins = ([clk, din] + controls).map { |pin| ".#{pin}(#{pin})" }.join(', ')
+    # Sun stores the bit in q, while firtool emits q_q backing the q pin.
+    deposit = children.zip(states).map do |ff, state|
+      "sun.#{ff}.q = #{state}; dut.#{ff}.q_q = #{state};"
+    end
+    observed = children.product(['q', 'din', reset ? 'rst_l' : 'en', 'clk'])
+    sun, dut = %w[sun dut].map do |side|
+      pins_out = observed.map { |ff, pin| "#{side}.#{ff}.#{pin}" }
+      "{#{(["#{side}_y"] + pins_out).join(', ')}}"
+    end
+    release = reset ? 'arst_l = 1;' : ''
+    <<~SV
+      module test_#{name};
+        reg #{clk}, #{controls.join(', ')};
+        reg [#{size - 1}:0] #{(states + [din]).join(', ')};
+        wire [#{size - 1}:0] sun_y, dut_y;
+        #{original} #(.SIZE(#{size})) sun(#{pins}, .#{q}(sun_y));
+        export_#{name} dut(#{pins}, .#{q}(dut_y));
+        integer i;
+        task check(input integer phase);
+          if (#{sun} !== #{dut} || (^{#{sun}}) === 1'bx)
+            $fatal(1, "#{name} row %d phase %d Sun %b emitted %b", i, phase, #{sun}, #{dut});
+        endtask
+        initial begin
+          #{clk} = 0; #{release} #1;
+          for (i = 0; i < #{count}; i = i + 1) begin
+            {#{(states + [din] + controls).join(', ')}} = i;
+            #{deposit.join("\n      ")}
+            #1; check(1);
+            #{clk} = 1; #1; check(2);
+            #{clk} = 0; #1; check(3);
+            #{release} #1; check(4);
+          end
+          $display("PASS #{name} SIZE=#{size} %0d vectors, 4 phases", i);
+        end
+      endmodule
+    SV
+  end
+
+  def run(file, root)
+    sources = FILES.map { |name| File.join(IOP, name) }
+    Source.verify_files!(Source::ROOT, sources)
+    rows = select_modules(root)
+    Dir.mktmpdir('chip8-wrappers') do |dir|
+      File.write(File.join(dir, 'export.sv'), renamed_export(file, rows))
+      File.open(File.join(dir, 'tb.sv'), 'w') do |io|
+        io.puts 'module tb;'
+        rows.each_key { |name| io.puts "test_#{name} check_#{name}();" }
+        io.puts 'endmodule'
+        rows.each { |name, info| io.puts testbench(name, info) }
+      end
+      system('iverilog', '-g2012', '-s', 'tb', '-o', 'probe', '-I', File.join(Source::ROOT, IOP, 'include'),
+             *sources.map { |name| File.join(Source::ROOT, name) }, 'export.sv', 'tb.sv', chdir: dir, exception: true)
+      log, status = Open3.capture2e('vvp', 'probe', chdir: dir)
+      puts log
+      passed = log.scan(/^PASS (\w+) SIZE=\d+ (\d+) vectors, 4 phases$/)
+      raise 'Incomplete chip8 wrapper comparison' unless status.success? && passed.map(&:first).sort == rows.keys.sort
+      total = passed.sum { |_, n| Integer(n) }
+      raise "Unexpected vector count #{total}" unless total == 332_216
+      puts "Checked #{total} vectors and #{4 * total} observations against Sun RTL."
+    end
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  abort 'Usage: verify-wrappers OpenSPARCT1.sv [RUBY_TREE]' unless (1..2).cover?(ARGV.size)
+  Chip8Wrappers.run(ARGV.first, ARGV[1] || File.expand_path('../raised', __dir__))
+end

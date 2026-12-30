@@ -166,7 +166,10 @@ class FpuInDp < RHDL::Sim::Component
     fp_srca_53_32_neq_0 <= reduce_or(fp_srca_in[53..32])
     fp_srca_exp_eq_0 <= (~(reduce_or(fp_srca_in[62..55]) | (fp_op_in[1] & reduce_or(fp_srca_in[54..52]))))
     fp_srca_exp_neq_ffs <= (~(reduce_and(fp_srca_in[62..55]) & (fp_op_in[0] | reduce_and(fp_srca_in[54..52]))))
-    _fp_src1_in_1 = cat(fp_srca_exp_neq_ffs, fp_srca_exp_eq_0, fp_srca_53_0_neq_0, fp_srca_50_0_neq_0, fp_srca_53_32_neq_0, fp_srca_in)
+    _fp_src1_in_1 = cat(
+      fp_srca_exp_neq_ffs, fp_srca_exp_eq_0, fp_srca_53_0_neq_0, fp_srca_50_0_neq_0,
+      fp_srca_53_32_neq_0, fp_srca_in
+    )
     fp_src1_in <= ((fp_op_in_7_inv.replicate(69) & _fp_src1_in_1) | (fp_op_in_7.replicate(69) & lit(0x180000000000000000, width: 69)))
     fp_src2_in <= ((fp_op_in_7_inv.replicate(69) & fp_srcb_in) | (fp_op_in_7.replicate(69) & _fp_src1_in_1))
     _inq_data_2 = (inq_fwrd.replicate(155) & cat(fp_id_in, fp_rnd_mode_in, fp_fcc_in, fp_op_in, fp_src1_in, fp_src2_in))

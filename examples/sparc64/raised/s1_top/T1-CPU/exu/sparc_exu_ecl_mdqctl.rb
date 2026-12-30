@@ -259,7 +259,10 @@ class SparcExuEclMdqctl < RHDL::Sim::Component
   behavior do
     div_used <= ((divcntl_wb_req_g & wb_divcntl_ack_g) & ecl_div_sel_div)
     new_div_vld <= (ifu_exu_muls_d | ifu_exu_muldivop_d[3])
-    div_input_data_d <= cat(lit(1, width: 1), ifu_exu_muls_d, ifu_exu_muldivop_d[2], ifu_exu_muldivop_d[1], ifu_exu_muldivop_d[0], ifu_exu_rd_d, tid_d)
+    div_input_data_d <= cat(
+      lit(1, width: 1), ifu_exu_muls_d, ifu_exu_muldivop_d[2], ifu_exu_muldivop_d[1],
+      ifu_exu_muldivop_d[0], ifu_exu_rd_d, tid_d
+    )
     div_zero_e <= (((isdiv_e & div_ecl_detect_zero_high) & div_ecl_detect_zero_low) & (~div_data[10]))
     invalid_div_w <= (isdiv_w & (((~ifu_exu_inst_vld_w) | ifu_tlu_flush_w) | early_flush_w))
     kill_thr_div <= ((~(div_data[1] ^ tid_w1[1])) & (~(div_data[0] ^ tid_w1[0])))

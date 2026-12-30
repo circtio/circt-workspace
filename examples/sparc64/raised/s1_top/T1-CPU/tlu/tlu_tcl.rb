@@ -3619,7 +3619,10 @@ class TluTcl < RHDL::Sim::Component
     tlu_itag_acc_sel_g <= itag_acc_sel_g
     isfsr_ctxt_g <= mux(trp_lvl_zero, lit(0, width: 2), lit(2, width: 2))
     isfsr_asi_g <= mux(thread_tl_zero_g, lit(128, width: 8), lit(4, width: 8))
-    tlu_isfsr_din_g <= cat(isfsr_asi_g, lit(0, width: 2), isfsr_ftype_g, lit(0, width: 1), isfsr_ctxt_g, lit(0, width: 2), isfsr_flt_vld_g, lit(1, width: 1))
+    tlu_isfsr_din_g <= cat(
+      isfsr_asi_g, lit(0, width: 2), isfsr_ftype_g, lit(0, width: 1), isfsr_ctxt_g, lit(0, width: 2),
+      isfsr_flt_vld_g, lit(1, width: 1)
+    )
     dmmu_va_oor_m <= (((exu_tlu_va_oor_m & (~pstate_am)) & memref_m) & (~lsu_tlu_squash_va_oor_m))
     agp_tid_sel <= (dnrtry_inst_g | (tlu_gl_rw_g & wsr_inst_g))
     agp_tid_g <= mux(agp_tid_sel, thrid_g, trap_tid_g)
@@ -4096,12 +4099,17 @@ class TluTcl < RHDL::Sim::Component
     tlu_thread_inst_vld_g_1_1 <= ((inst_vld_g & thread1_rsel_g) & (~pend_pich_cnt_hld[1]))
     tlu_thread_inst_vld_g_2_2 <= ((inst_vld_g & thread2_rsel_g) & (~pend_pich_cnt_hld[2]))
     tlu_thread_inst_vld_g_3_3 <= ((inst_vld_g & thread3_rsel_g) & (~pend_pich_cnt_hld[3]))
-    tlu_thread_inst_vld_g <= cat(tlu_thread_inst_vld_g_3_3, tlu_thread_inst_vld_g_2_2, tlu_thread_inst_vld_g_1_1, tlu_thread_inst_vld_g_0_0)
+    tlu_thread_inst_vld_g <= cat(
+      tlu_thread_inst_vld_g_3_3, tlu_thread_inst_vld_g_2_2, tlu_thread_inst_vld_g_1_1,
+      tlu_thread_inst_vld_g_0_0
+    )
     thread_inst_vld_w2_0_0 <= (inst_vld_w2 & thread0_wsel_w2)
     thread_inst_vld_w2_1_1 <= (inst_vld_w2 & thread1_wsel_w2)
     thread_inst_vld_w2_2_2 <= (inst_vld_w2 & thread2_wsel_w2)
     thread_inst_vld_w2_3_3 <= (inst_vld_w2 & thread3_wsel_w2)
-    thread_inst_vld_w2 <= cat(thread_inst_vld_w2_3_3, thread_inst_vld_w2_2_2, thread_inst_vld_w2_1_1, thread_inst_vld_w2_0_0)
+    thread_inst_vld_w2 <= cat(
+      thread_inst_vld_w2_3_3, thread_inst_vld_w2_2_2, thread_inst_vld_w2_1_1, thread_inst_vld_w2_0_0
+    )
     thread_inst_vld_g_0_0 <= (inst_vld_g & thread0_rsel_g)
     thread_inst_vld_g_1_1 <= (inst_vld_g & thread1_rsel_g)
     thread_inst_vld_g_2_2 <= (inst_vld_g & thread2_rsel_g)
@@ -4141,7 +4149,10 @@ class TluTcl < RHDL::Sim::Component
     tlu_lsu_redmode_rst_1_1 <= (((((rstint_taken | sirint_taken) & thread1_rsel_g) | tpl_maxless1_1_1) | internal_wdr_trap_1_1) | local_rst)
     tlu_lsu_redmode_rst_2_2 <= (((((rstint_taken | sirint_taken) & thread2_rsel_g) | tpl_maxless1_2_2) | internal_wdr_trap_2_2) | local_rst)
     tlu_lsu_redmode_rst_3_3 <= (((((rstint_taken | sirint_taken) & thread3_rsel_g) | tpl_maxless1_3_3) | internal_wdr_trap_3_3) | local_rst)
-    tlu_lsu_redmode_rst <= cat(tlu_lsu_redmode_rst_3_3, tlu_lsu_redmode_rst_2_2, tlu_lsu_redmode_rst_1_1, tlu_lsu_redmode_rst_0_0)
+    tlu_lsu_redmode_rst <= cat(
+      tlu_lsu_redmode_rst_3_3, tlu_lsu_redmode_rst_2_2, tlu_lsu_redmode_rst_1_1,
+      tlu_lsu_redmode_rst_0_0
+    )
     tlu_pstate_din_sel0_0_0 <= (dnrtry_inst_w2[0] & (~rst_tri_en))
     tlu_pstate_din_sel0_1_1 <= ((((pstate_rw_w2 & wsr_inst_w2) & (~rst_tri_en)) & (~tlu_pstate_din_sel0_0_0)) & thread0_wsel_w2)
     tlu_pstate_din_sel0 <= cat(tlu_pstate_din_sel0_1_1, tlu_pstate_din_sel0_0_0)
@@ -4172,7 +4183,10 @@ class TluTcl < RHDL::Sim::Component
     tlu_update_pstate_l_w2_1_1 <= (~(update_pstate_w2_1_1 | local_rst))
     tlu_update_pstate_l_w2_2_2 <= (~(update_pstate_w2_2_2 | local_rst))
     tlu_update_pstate_l_w2_3_3 <= (~(update_pstate_w2_3_3 | local_rst))
-    tlu_update_pstate_l_w2 <= cat(tlu_update_pstate_l_w2_3_3, tlu_update_pstate_l_w2_2_2, tlu_update_pstate_l_w2_1_1, tlu_update_pstate_l_w2_0_0)
+    tlu_update_pstate_l_w2 <= cat(
+      tlu_update_pstate_l_w2_3_3, tlu_update_pstate_l_w2_2_2, tlu_update_pstate_l_w2_1_1,
+      tlu_update_pstate_l_w2_0_0
+    )
     local_rdpr_mx1_sel_0_0 <= (tick_rw_e | tick_npriv_r_e)
     local_rdpr_mx1_sel <= cat(tlu_htickcmp_rw_e, stickcmp_rw_e, tickcmp_rw_e, local_rdpr_mx1_sel_0_0)
     tlu_rdpr_mx1_sel_0_0 <= (tickcmp_rw_e & (~rst_tri_en))
@@ -4246,17 +4260,28 @@ class TluTcl < RHDL::Sim::Component
     pib_priv_act_trap_thrd_qual_m_1_1 <= (pib_priv_act_trap_m[1] & thread1_rsel_m)
     pib_priv_act_trap_thrd_qual_m_2_2 <= (pib_priv_act_trap_m[2] & thread2_rsel_m)
     pib_priv_act_trap_thrd_qual_m_3_3 <= (pib_priv_act_trap_m[3] & thread3_rsel_m)
-    pib_priv_act_trap_thrd_qual_m <= cat(pib_priv_act_trap_thrd_qual_m_3_3, pib_priv_act_trap_thrd_qual_m_2_2, pib_priv_act_trap_thrd_qual_m_1_1, pib_priv_act_trap_thrd_qual_m_0_0)
+    pib_priv_act_trap_thrd_qual_m <= cat(
+      pib_priv_act_trap_thrd_qual_m_3_3, pib_priv_act_trap_thrd_qual_m_2_2,
+      pib_priv_act_trap_thrd_qual_m_1_1, pib_priv_act_trap_thrd_qual_m_0_0
+    )
     pib_priv_act_trap_thrd_hpstatepriv_qual_m_0_0 <= (pib_priv_act_trap_thrd_qual_m_0_0 & (~tlu_hpstate_priv[0]))
     pib_priv_act_trap_thrd_hpstatepriv_qual_m_1_1 <= (pib_priv_act_trap_thrd_qual_m_1_1 & (~tlu_hpstate_priv[1]))
     pib_priv_act_trap_thrd_hpstatepriv_qual_m_2_2 <= (pib_priv_act_trap_thrd_qual_m_2_2 & (~tlu_hpstate_priv[2]))
     pib_priv_act_trap_thrd_hpstatepriv_qual_m_3_3 <= (pib_priv_act_trap_thrd_qual_m_3_3 & (~tlu_hpstate_priv[3]))
-    pib_priv_act_trap_thrd_hpstatepriv_qual_m <= cat(pib_priv_act_trap_thrd_hpstatepriv_qual_m_3_3, pib_priv_act_trap_thrd_hpstatepriv_qual_m_2_2, pib_priv_act_trap_thrd_hpstatepriv_qual_m_1_1, pib_priv_act_trap_thrd_hpstatepriv_qual_m_0_0)
+    pib_priv_act_trap_thrd_hpstatepriv_qual_m <= cat(
+      pib_priv_act_trap_thrd_hpstatepriv_qual_m_3_3, pib_priv_act_trap_thrd_hpstatepriv_qual_m_2_2,
+      pib_priv_act_trap_thrd_hpstatepriv_qual_m_1_1, pib_priv_act_trap_thrd_hpstatepriv_qual_m_0_0
+    )
     pib_priv_act_trap_thrd_hpstatepriv_pstatepriv_m_0_0 <= (pib_priv_act_trap_thrd_hpstatepriv_qual_m_0_0 & (~tlu_pstate_priv[0]))
     pib_priv_act_trap_thrd_hpstatepriv_pstatepriv_m_1_1 <= (pib_priv_act_trap_thrd_hpstatepriv_qual_m_1_1 & (~tlu_pstate_priv[1]))
     pib_priv_act_trap_thrd_hpstatepriv_pstatepriv_m_2_2 <= (pib_priv_act_trap_thrd_hpstatepriv_qual_m_2_2 & (~tlu_pstate_priv[2]))
     pib_priv_act_trap_thrd_hpstatepriv_pstatepriv_m_3_3 <= (pib_priv_act_trap_thrd_hpstatepriv_qual_m_3_3 & (~tlu_pstate_priv[3]))
-    pib_priv_act_trap_thrd_hpstatepriv_pstatepriv_m <= cat(pib_priv_act_trap_thrd_hpstatepriv_pstatepriv_m_3_3, pib_priv_act_trap_thrd_hpstatepriv_pstatepriv_m_2_2, pib_priv_act_trap_thrd_hpstatepriv_pstatepriv_m_1_1, pib_priv_act_trap_thrd_hpstatepriv_pstatepriv_m_0_0)
+    pib_priv_act_trap_thrd_hpstatepriv_pstatepriv_m <= cat(
+      pib_priv_act_trap_thrd_hpstatepriv_pstatepriv_m_3_3,
+      pib_priv_act_trap_thrd_hpstatepriv_pstatepriv_m_2_2,
+      pib_priv_act_trap_thrd_hpstatepriv_pstatepriv_m_1_1,
+      pib_priv_act_trap_thrd_hpstatepriv_pstatepriv_m_0_0
+    )
     pib_trap_en_0_0 <= (tlu_int_pstate_ie[0] & (true_pil0 < lit(15, width: 4)))
     pib_trap_en_1_1 <= (tlu_int_pstate_ie[1] & (true_pil1 < lit(15, width: 4)))
     pib_trap_en_2_2 <= (tlu_int_pstate_ie[2] & (true_pil2 < lit(15, width: 4)))
@@ -4301,12 +4326,17 @@ class TluTcl < RHDL::Sim::Component
     lsu_defr_trp_taken_w2_1_1 <= (lsu_defr_trap_w2 & thread1_wsel_w2)
     lsu_defr_trp_taken_w2_2_2 <= (lsu_defr_trap_w2 & thread2_wsel_w2)
     lsu_defr_trp_taken_w2_3_3 <= (lsu_defr_trap_w2 & thread3_wsel_w2)
-    lsu_defr_trp_taken_w2 <= cat(lsu_defr_trp_taken_w2_3_3, lsu_defr_trp_taken_w2_2_2, lsu_defr_trp_taken_w2_1_1, lsu_defr_trp_taken_w2_0_0)
+    lsu_defr_trp_taken_w2 <= cat(
+      lsu_defr_trp_taken_w2_3_3, lsu_defr_trp_taken_w2_2_2, lsu_defr_trp_taken_w2_1_1,
+      lsu_defr_trp_taken_w2_0_0
+    )
     lsu_async_vld_en_g_0_0 <= ((local_lsu_async_ttype_vld_w & dmmu_async_thrd0) & (~lsu_defr_trp_taken_w2_0_0))
     lsu_async_vld_en_g_1_1 <= ((local_lsu_async_ttype_vld_w & dmmu_async_thrd1) & (~lsu_defr_trp_taken_w2_1_1))
     lsu_async_vld_en_g_2_2 <= ((local_lsu_async_ttype_vld_w & dmmu_async_thrd2) & (~lsu_defr_trp_taken_w2_2_2))
     lsu_async_vld_en_g_3_3 <= ((local_lsu_async_ttype_vld_w & dmmu_async_thrd3) & (~lsu_defr_trp_taken_w2_3_3))
-    lsu_async_vld_en_g <= cat(lsu_async_vld_en_g_3_3, lsu_async_vld_en_g_2_2, lsu_async_vld_en_g_1_1, lsu_async_vld_en_g_0_0)
+    lsu_async_vld_en_g <= cat(
+      lsu_async_vld_en_g_3_3, lsu_async_vld_en_g_2_2, lsu_async_vld_en_g_1_1, lsu_async_vld_en_g_0_0
+    )
     pend_pich_cnt_adj_0_0 <= ((_pend_to_thrd0_en_34 | (lsu_async_vld_en_g_0_0 & (~dffre_lsu_async_vld_en_w2_0_q))) & pic_cnt_en_0_0)
     pend_pich_cnt_adj_1_1 <= ((_pend_to_thrd1_en_36 | (lsu_async_vld_en_g_1_1 & (~dffre_lsu_async_vld_en_w2_1_q))) & pic_cnt_en_1_1)
     pend_pich_cnt_adj_2_2 <= ((_pend_to_thrd2_en_39 | (lsu_async_vld_en_g_2_2 & (~dffre_lsu_async_vld_en_w2_2_q))) & pic_cnt_en_2_2)
@@ -4370,7 +4400,10 @@ class TluTcl < RHDL::Sim::Component
     tlu_sftint_penc_sel_1_1 <= (((((~sftintctr[1]) & sftintctr[0]) & (~sftint_penc_update)) | sftint_penc_thrd_1_1) & (~rst_tri_en))
     tlu_sftint_penc_sel_2_2 <= ((((sftintctr[1] & (~sftintctr[0])) & (~sftint_penc_update)) | sftint_penc_thrd_2_2) & (~rst_tri_en))
     tlu_sftint_penc_sel_3_3 <= (~reduce_or(cat(tlu_sftint_penc_sel_2_2, tlu_sftint_penc_sel_1_1, tlu_sftint_penc_sel_0_0)))
-    tlu_sftint_penc_sel <= cat(tlu_sftint_penc_sel_3_3, tlu_sftint_penc_sel_2_2, tlu_sftint_penc_sel_1_1, tlu_sftint_penc_sel_0_0)
+    tlu_sftint_penc_sel <= cat(
+      tlu_sftint_penc_sel_3_3, tlu_sftint_penc_sel_2_2, tlu_sftint_penc_sel_1_1,
+      tlu_sftint_penc_sel_0_0
+    )
     sftint_wait_rst_0_0 <= (dffr_sftint_pend_wait_0_q & tlu_sftint_penc_sel_0_0)
     sftint_wait_rst_1_1 <= (dffr_sftint_pend_wait_1_q & tlu_sftint_penc_sel_1_1)
     sftint_wait_rst_2_2 <= (dffr_sftint_pend_wait_2_q & tlu_sftint_penc_sel_2_2)
@@ -4390,7 +4423,10 @@ class TluTcl < RHDL::Sim::Component
     tlu_int_sftint_pend_1_1 <= (reduce_or(sftint1_id) & (~dffr_sftint_pend_wait_1_q))
     tlu_int_sftint_pend_2_2 <= (reduce_or(sftint2_id) & (~dffr_sftint_pend_wait_2_q))
     tlu_int_sftint_pend_3_3 <= (reduce_or(sftint3_id) & (~dffr_sftint_pend_wait_3_q))
-    tlu_int_sftint_pend <= cat(tlu_int_sftint_pend_3_3, tlu_int_sftint_pend_2_2, tlu_int_sftint_pend_1_1, tlu_int_sftint_pend_0_0)
+    tlu_int_sftint_pend <= cat(
+      tlu_int_sftint_pend_3_3, tlu_int_sftint_pend_2_2, tlu_int_sftint_pend_1_1,
+      tlu_int_sftint_pend_0_0
+    )
     sftint_only_vld_0_0 <= mux(tlu_int_sftint_pend_0_0, (sftint0_id > true_pil0), lit(0, width: 1))
     sftint_only_vld_1_1 <= mux(tlu_int_sftint_pend_1_1, (sftint1_id > true_pil1), lit(0, width: 1))
     sftint_only_vld_2_2 <= mux(tlu_int_sftint_pend_2_2, (sftint2_id > true_pil2), lit(0, width: 1))
@@ -4431,7 +4467,9 @@ class TluTcl < RHDL::Sim::Component
     trp_lvl_gte_maxstl_1_1 <= ((trp_lvl1 > lit(2, width: 3)) | trp_lvl_at_maxstl_1_1)
     trp_lvl_gte_maxstl_2_2 <= ((trp_lvl2 > lit(2, width: 3)) | trp_lvl_at_maxstl_2_2)
     trp_lvl_gte_maxstl_3_3 <= ((trp_lvl3 > lit(2, width: 3)) | trp_lvl_at_maxstl_3_3)
-    trp_lvl_gte_maxstl <= cat(trp_lvl_gte_maxstl_3_3, trp_lvl_gte_maxstl_2_2, trp_lvl_gte_maxstl_1_1, trp_lvl_gte_maxstl_0_0)
+    trp_lvl_gte_maxstl <= cat(
+      trp_lvl_gte_maxstl_3_3, trp_lvl_gte_maxstl_2_2, trp_lvl_gte_maxstl_1_1, trp_lvl_gte_maxstl_0_0
+    )
     tlu_lsu_tl_zero_0_0 <= (((~trp_lvl0[2]) & (~trp_lvl0[1])) & (~trp_lvl0[0]))
     tlu_lsu_tl_zero_1_1 <= (((~trp_lvl1[2]) & (~trp_lvl1[1])) & (~trp_lvl1[0]))
     tlu_lsu_tl_zero_2_2 <= (((~trp_lvl2[2]) & (~trp_lvl2[1])) & (~trp_lvl2[0]))
@@ -4474,12 +4512,24 @@ class TluTcl < RHDL::Sim::Component
     isfsr_ftype_m_5_5 <= isfsr_ftype_sel_1_1
     isfsr_ftype_m_6_6 <= isfsr_ftype_sel_2_2
     isfsr_ftype_m <= cat(isfsr_ftype_m_6_6, isfsr_ftype_m_5_5, lit(0, width: 4), isfsr_ftype_m_0_0)
-    picl_wrap_pend <= cat(dffr_picl_wrap_pend_3_q, dffr_picl_wrap_pend_2_q, dffr_picl_wrap_pend_1_q, dffr_picl_wrap_pend_0_q)
+    picl_wrap_pend <= cat(
+      dffr_picl_wrap_pend_3_q, dffr_picl_wrap_pend_2_q, dffr_picl_wrap_pend_1_q,
+      dffr_picl_wrap_pend_0_q
+    )
     trap_cwp_enb <= cat(dffre_trap_cwp3_enb_q, dffre_trap_cwp2_enb_q, dffre_trap_cwp1_enb_q, dffre_trap_cwp0_enb_q)
-    lsu_async_vld_en_w2 <= cat(dffre_lsu_async_vld_en_w2_3_q, dffre_lsu_async_vld_en_w2_2_q, dffre_lsu_async_vld_en_w2_1_q, dffre_lsu_async_vld_en_w2_0_q)
-    pend_pich_cnt_hld_q <= cat(dffre_pend_pich_cnt_adj_3_q, dffre_pend_pich_cnt_adj_2_q, dffre_pend_pich_cnt_adj_1_q, dffre_pend_pich_cnt_adj_0_q)
+    lsu_async_vld_en_w2 <= cat(
+      dffre_lsu_async_vld_en_w2_3_q, dffre_lsu_async_vld_en_w2_2_q, dffre_lsu_async_vld_en_w2_1_q,
+      dffre_lsu_async_vld_en_w2_0_q
+    )
+    pend_pich_cnt_hld_q <= cat(
+      dffre_pend_pich_cnt_adj_3_q, dffre_pend_pich_cnt_adj_2_q, dffre_pend_pich_cnt_adj_1_q,
+      dffre_pend_pich_cnt_adj_0_q
+    )
     tt_unwritten <= cat(dffre_tt_init3_q, dffre_tt_init2_q, dffre_tt_init1_q, dffre_tt_init0_q)
-    sftint_pend_wait <= cat(dffr_sftint_pend_wait_3_q, dffr_sftint_pend_wait_2_q, dffr_sftint_pend_wait_1_q, dffr_sftint_pend_wait_0_q)
+    sftint_pend_wait <= cat(
+      dffr_sftint_pend_wait_3_q, dffr_sftint_pend_wait_2_q, dffr_sftint_pend_wait_1_q,
+      dffr_sftint_pend_wait_0_q
+    )
     tlz_thread <= cat(dffr_tlz_thread_3_q, dffr_tlz_thread_2_q, dffr_tlz_thread_1_q, dffr_tlz_thread_0_q)
     so <= lit(0, width: 1)
   end

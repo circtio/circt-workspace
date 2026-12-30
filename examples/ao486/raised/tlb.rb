@@ -410,7 +410,10 @@ class Tlb < RHDL::Sim::SequentialComponent
     su_entry_before_pte <= (pde[2] & dcacheread_data[2])
     fault_before_pte <= (((su & (~su_entry_before_pte)) | (((su & su_entry_before_pte) & (~rw_entry_before_pte)) & rw)) | (((wp & (~su)) & (~rw_entry_before_pte)) & rw))
     tlbcode_linear <= linear
-    __unused_ok_3 = cat(lit(0, width: 1), cr3[11..5], cr3[2..0], tlbread_lock, tlbwrite_lock, tlbwrite_rmw, cr3_base[11..0], lit(0, width: 1))
+    __unused_ok_3 = cat(
+      lit(0, width: 1), cr3[11..5], cr3[2..0], tlbread_lock, tlbwrite_lock, tlbwrite_rmw,
+      cr3_base[11..0], lit(0, width: 1)
+    )
     _unused_ok <= reduce_and(__unused_ok_3)
     cond_0 <= (state == lit(STATE_IDLE, width: 5))
     cond_1 <= tlbflushsingle_do

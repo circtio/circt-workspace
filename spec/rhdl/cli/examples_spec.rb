@@ -3,6 +3,7 @@
 require 'spec_helper'
 require 'open3'
 require 'rbconfig'
+require 'tmpdir'
 
 RSpec.describe 'rhdl examples command', timeout: 30 do
   let(:project_root) { File.expand_path('../../..', __dir__) }
@@ -20,7 +21,7 @@ RSpec.describe 'rhdl examples command', timeout: 30 do
     expect(stdout).to include('Subcommands:')
     expect(stdout).to include('gameboy')
     expect(stdout).to include('riscv')
-    expect(stdout).to include('sparc64')
+    expect(stdout).to include('sparc64', 'sparc-t1', 'riscv-mini')
   end
 
   it 'dispatches examples gameboy to the gameboy runner' do
@@ -49,6 +50,25 @@ RSpec.describe 'rhdl examples command', timeout: 30 do
     expect(stderr).not_to include('Unknown examples subcommand')
     expect(stdout).to include('RISC-V Core Runner')
     expect(stdout).not_to include('Unknown examples subcommand')
+  end
+
+  it 'finds the separate Sun chip8 and Chisel learning-core projects' do
+    { 'sparc-t1' => 'Sun and Ruby-based chip8', 'riscv-mini' => 'riscv-mini generate' }.each do |name, text|
+      stdout, stderr, status = run_cli('examples', name, '--help')
+      expect(status.success?).to be(true), stderr
+      expect(stdout).to include(text)
+    end
+  end
+
+  it 'rejects repeated chip8 targets before trying to assemble or compile the Sun design' do
+    Dir.mktmpdir do |work|
+      out = File.join(work, 'compare')
+      flags = %w[--diagnostic red_pcr_pic:chip8_mini --diagnostic tso_fs8cvs:chip8]
+      _, stderr, status = run_cli('examples', 'sparc-t1', 'compare', '--input', work, '--out', out, *flags, *flags)
+      expect(status.success?).to be(false)
+      expect(stderr).to include('distinct Sun diagnostics')
+      expect(File).not_to exist(out)
+    end
   end
 
   it 'dispatches examples sparc64 to the sparc64 importer CLI' do

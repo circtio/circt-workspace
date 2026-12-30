@@ -1,0 +1,5 @@
+#!/bin/sh
+# TRELoad uses only the root version of BitFieldTie in this Midas profile.
+set -eu
+[ "$1" = BitFieldTie ]
+awk '$1=="BitFieldTie" && $2=="/" {print $3; found=1} END{exit !found}' "$DV_ROOT/tools/env/tools.tver"

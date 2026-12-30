@@ -159,7 +159,10 @@ class WriteDebug < RHDL::Sim::SequentialComponent
     _wr_debug_read_active_14 = ((wr_debug_read_reg[3] & (dr7[7..6] != lit(0, width: 2))) | (wr_debug_read_reg[2] & (dr7[5..4] != lit(0, width: 2))))
     wr_debug_read_active <= ((_wr_debug_read_active_14 | (wr_debug_read_reg[1] & (dr7[3..2] != lit(0, width: 2)))) | (wr_debug_read_reg[0] & (dr7[1..0] != lit(0, width: 2))))
     wr_debug_linear_last <= ((write_address + cat(lit(0, width: 29), write_length)).resize(32) - lit(1, width: 32))
-    _wr_debug_write_current_15 = cat(wr_debug_b3_write_trigger, wr_debug_b2_write_trigger, wr_debug_b1_write_trigger, wr_debug_b0_write_trigger)
+    _wr_debug_write_current_15 = cat(
+      wr_debug_b3_write_trigger, wr_debug_b2_write_trigger, wr_debug_b1_write_trigger,
+      wr_debug_b0_write_trigger
+    )
     wr_debug_write_current <= mux(wr_debug_breakpoints_disabled, lit(0, width: 4), _wr_debug_write_current_15)
     wr_debug_write <= (wr_debug_write_current | wr_debug_write_reg)
     _wr_debug_write_active_16 = ((wr_debug_write[3] & (dr7[7..6] != lit(0, width: 2))) | (wr_debug_write[2] & (dr7[5..4] != lit(0, width: 2))))
@@ -177,11 +180,17 @@ class WriteDebug < RHDL::Sim::SequentialComponent
     wr_debug_b3_code_trigger <= ((wr_debug_code_trigger & (dr7[29..28] == lit(0, width: 2))) & _wr_debug_b3_code_trigger_21)
     _wr_debug_code_active_22 = ((wr_debug_b3_code_trigger & (dr7[7..6] != lit(0, width: 2))) | (wr_debug_b2_code_trigger & (dr7[5..4] != lit(0, width: 2))))
     wr_debug_code_active <= ((_wr_debug_code_active_22 | (wr_debug_b1_code_trigger & (dr7[3..2] != lit(0, width: 2)))) | (wr_debug_b0_code_trigger & (dr7[1..0] != lit(0, width: 2))))
-    _wr_debug_code_23 = cat(wr_debug_b3_code_trigger, wr_debug_b2_code_trigger, wr_debug_b1_code_trigger, wr_debug_b0_code_trigger)
+    _wr_debug_code_23 = cat(
+      wr_debug_b3_code_trigger, wr_debug_b2_code_trigger, wr_debug_b1_code_trigger,
+      wr_debug_b0_code_trigger
+    )
     wr_debug_code <= mux(wr_debug_code_active, _wr_debug_code_23, lit(0, width: 4))
     _wr_debug_prepare_24 = ((((wr_debug_task_trigger | wr_debug_step) | wr_debug_code_active) | wr_debug_read_active) | wr_debug_write_active)
     wr_debug_prepare <= ((wr_finished & (~wr_inhibit_interrupts_and_debug)) & _wr_debug_prepare_24)
-    __unused_ok_25 = cat(lit(0, width: 1), dr7[31..30], dr7[27..26], dr7[23..22], dr7[19..18], dr7[15..8], lit(0, width: 1))
+    __unused_ok_25 = cat(
+      lit(0, width: 1), dr7[31..30], dr7[27..26], dr7[23..22], dr7[19..18], dr7[15..8],
+      lit(0, width: 1)
+    )
     _unused_ok <= reduce_and(__unused_ok_25)
   end
 end

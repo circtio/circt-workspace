@@ -161,7 +161,10 @@ class ReadEffectiveAddress < RHDL::Sim::SequentialComponent
   end
 
   sequential clock: :clk do
-    _rd_address_effective_3 = cat((rd_address_32bit.replicate(16) & address_bits_transform_sum[31..16]), address_bits_transform_sum[15..0])
+    _rd_address_effective_3 = cat(
+      (rd_address_32bit.replicate(16) & address_bits_transform_sum[31..16]),
+      address_bits_transform_sum[15..0]
+    )
     _rd_address_effective_4 = mux(address_xlat_transform, cat((rd_address_32bit.replicate(16) & xlat_offset[31..16]), xlat_offset[15..0]), mux(address_bits_transform, _rd_address_effective_3, address_effective_modrm))
     _rd_address_effective_5 = mux(address_stack_pop, pop_offset, mux(address_stack_pop_next, stack_offset, _rd_address_effective_4))
     _rd_address_effective_6 = mux(address_leave, ebp_for_leave_offset, mux(address_esi, esi_offset, mux(address_edi, edi_offset, _rd_address_effective_5)))
@@ -269,8 +272,14 @@ class ReadEffectiveAddress < RHDL::Sim::SequentialComponent
       5 => ebp,
       6 => esi
     }, default: edi, width: 32)
-    _address_bits_transform_sum_20 = cat(address_bits_transform_reg[31].replicate(3), address_bits_transform_reg[31..5], lit(0, width: 2))
-    _address_bits_transform_sum_21 = cat(address_bits_transform_reg[15].replicate(19), address_bits_transform_reg[15..4], lit(0, width: 1))
+    _address_bits_transform_sum_20 = cat(
+      address_bits_transform_reg[31].replicate(3), address_bits_transform_reg[31..5],
+      lit(0, width: 2)
+    )
+    _address_bits_transform_sum_21 = cat(
+      address_bits_transform_reg[15].replicate(19), address_bits_transform_reg[15..4],
+      lit(0, width: 1)
+    )
     address_bits_transform_sum <= mux(rd_operand_32bit, (address_effective_modrm + _address_bits_transform_sum_20).resize(32), (address_effective_modrm + _address_bits_transform_sum_21).resize(32))
     ebp_for_enter_next <= mux(rd_operand_16bit, (ebp_for_enter - lit(2, width: 32)), (ebp_for_enter - lit(4, width: 32)))
     ebp_for_enter_offset <= mux(ss_cache[54], ebp_for_enter_next, cat(lit(0, width: 16), ebp_for_enter_next[15..0]))
@@ -278,7 +287,10 @@ class ReadEffectiveAddress < RHDL::Sim::SequentialComponent
     esp_for_enter_offset <= mux(ss_cache[54], esp_for_enter_next, cat(lit(0, width: 16), esp_for_enter_next[15..0]))
     ea_buffer_sum <= mux((rd_operand_16bit | address_ea_buffer_plus_2), (rd_address_effective + lit(2, width: 32)).resize(32), (rd_address_effective + lit(4, width: 32)).resize(32))
     ea_buffer_next <= mux(rd_address_16bit, cat(lit(0, width: 16), ea_buffer_sum[15..0]), ea_buffer_sum)
-    __unused_ok_22 = cat(lit(0, width: 1), ss_cache[63..55], ss_cache[53..0], glob_param_3[31..25], glob_param_3[18..0], rd_decoder[87..56], rd_decoder[7..1], address_bits_transform_reg[3..0], lit(0, width: 1))
+    __unused_ok_22 = cat(
+      lit(0, width: 1), ss_cache[63..55], ss_cache[53..0], glob_param_3[31..25], glob_param_3[18..0],
+      rd_decoder[87..56], rd_decoder[7..1], address_bits_transform_reg[3..0], lit(0, width: 1)
+    )
     _unused_ok <= reduce_and(__unused_ok_22)
   end
 end

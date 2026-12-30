@@ -451,7 +451,10 @@ class FpuAddFracDp < RHDL::Sim::Component
 
   behavior do
     se_l <= (~se)
-    _a1stg_in2_eq_in1_exp_1 = cat((~(a1stg_in1[62..55] ^ a1stg_in2[62..55])), ((~(a1stg_in1[54..52] ^ a1stg_in2[54..52])) | a1stg_sngop.replicate(3)))
+    _a1stg_in2_eq_in1_exp_1 = cat(
+      (~(a1stg_in1[62..55] ^ a1stg_in2[62..55])),
+      ((~(a1stg_in1[54..52] ^ a1stg_in2[54..52])) | a1stg_sngop.replicate(3))
+    )
     a1stg_in2_eq_in1_exp <= reduce_and(_a1stg_in2_eq_in1_exp_1)
     _a1stg_norm_frac1_2 = ((a1stg_norm_dbl_in1.replicate(64) & cat(lit(1, width: 1), a1stg_in1[51..0], lit(0, width: 11))) | (a1stg_denorm_dbl_in1.replicate(64) & cat(a1stg_in1[51..0], lit(0, width: 12))))
     _a1stg_norm_frac1_3 = (a1stg_norm_sng_in1.replicate(64) & cat(lit(1, width: 1), a1stg_in1[54..32], lit(0, width: 40)))
@@ -461,23 +464,45 @@ class FpuAddFracDp < RHDL::Sim::Component
     _a1stg_norm_frac2_6 = ((_a1stg_norm_frac2_4 | _a1stg_norm_frac2_5) | (a1stg_denorm_sng_in2.replicate(64) & cat(a1stg_in2[54..32], lit(0, width: 41))))
     a1stg_norm_frac2 <= (_a1stg_norm_frac2_6 | (a1stg_intlngop.replicate(64) & a1stg_in2))
     _a2stg_frac1_in_7 = (a1stg_faddsubop_inv | (~((a1stg_in2_gt_in1 & a1stg_2nan_in_inv) | a2stg_frac1_in_frac1))).replicate(64)
-    _a2stg_frac1_in_8 = cat(a1stg_norm_frac1[63], (a1stg_norm_frac1[62] | a2stg_frac1_in_qnan), (a1stg_norm_frac1[61..40] | a2stg_frac1_in_nv.replicate(22)), (a1stg_norm_frac1[39..11] | a2stg_frac1_in_nv_dbl.replicate(29)), a1stg_norm_frac1[10..0])
-    _a2stg_frac1_in_9 = cat(a1stg_norm_frac2[63], (a1stg_norm_frac2[62] | a2stg_frac1_in_qnan), (a1stg_norm_frac2[61..40] | a2stg_frac1_in_nv.replicate(22)), (a1stg_norm_frac2[39..11] | a2stg_frac1_in_nv_dbl.replicate(29)), a1stg_norm_frac2[10..0])
+    _a2stg_frac1_in_8 = cat(
+      a1stg_norm_frac1[63], (a1stg_norm_frac1[62] | a2stg_frac1_in_qnan),
+      (a1stg_norm_frac1[61..40] | a2stg_frac1_in_nv.replicate(22)),
+      (a1stg_norm_frac1[39..11] | a2stg_frac1_in_nv_dbl.replicate(29)), a1stg_norm_frac1[10..0]
+    )
+    _a2stg_frac1_in_9 = cat(
+      a1stg_norm_frac2[63], (a1stg_norm_frac2[62] | a2stg_frac1_in_qnan),
+      (a1stg_norm_frac2[61..40] | a2stg_frac1_in_nv.replicate(22)),
+      (a1stg_norm_frac2[39..11] | a2stg_frac1_in_nv_dbl.replicate(29)), a1stg_norm_frac2[10..0]
+    )
     _a2stg_frac1_in_10 = ((a2stg_frac1_in_frac2 & (a1stg_in2_gt_in1 | a2stg_frac1_in_frac1)).replicate(64) & _a2stg_frac1_in_9)
     a2stg_frac1_in <= ((_a2stg_frac1_in_7 & _a2stg_frac1_in_8) | _a2stg_frac1_in_10)
-    _a2stg_frac2_in_11 = cat(a1stg_norm_frac2[63], (a1stg_norm_frac2[62] | a2stg_frac2_in_qnan), a1stg_norm_frac2[61..0])
+    _a2stg_frac2_in_11 = cat(
+      a1stg_norm_frac2[63], (a1stg_norm_frac2[62] | a2stg_frac2_in_qnan), a1stg_norm_frac2[61..0]
+    )
     _a2stg_frac2_in_12 = ((a1stg_faddsubop_inv.replicate(64) & _a2stg_frac2_in_11) | ((a2stg_frac2_in_frac1 & (~a1stg_in2_gt_in1)).replicate(64) & _a2stg_frac2_in_11))
     a2stg_frac2_in <= (_a2stg_frac2_in_12 | ((a2stg_frac2_in_frac1 & a1stg_in2_gt_in1).replicate(64) & a1stg_norm_frac1))
     a2stg_frac2_63 <= a2stg_frac2[63]
     a2stg_frac2hi_neq_0 <= reduce_or(a2stg_frac2[62..32])
     a2stg_frac2lo_neq_0 <= reduce_or(a2stg_frac2[31..11])
-    _a2stg_shr_tmp2_13 = cat(a2stg_shr_cnt_5[0].replicate(24), a2stg_shr_cnt_5[1].replicate(16), a2stg_shr_cnt_5[2].replicate(13), a2stg_shr_cnt_5[3].replicate(11))
-    _a2stg_shr_tmp2_14 = cat(a2stg_shr_cnt_5_inv[0].replicate(24), a2stg_shr_cnt_5_inv[1].replicate(16), a2stg_shr_cnt_5_inv[2].replicate(13), a2stg_shr_cnt_5_inv[3].replicate(11))
+    _a2stg_shr_tmp2_13 = cat(
+      a2stg_shr_cnt_5[0].replicate(24), a2stg_shr_cnt_5[1].replicate(16),
+      a2stg_shr_cnt_5[2].replicate(13), a2stg_shr_cnt_5[3].replicate(11)
+    )
+    _a2stg_shr_tmp2_14 = cat(
+      a2stg_shr_cnt_5_inv[0].replicate(24), a2stg_shr_cnt_5_inv[1].replicate(16),
+      a2stg_shr_cnt_5_inv[2].replicate(13), a2stg_shr_cnt_5_inv[3].replicate(11)
+    )
     a2stg_shr_tmp2 <= ((_a2stg_shr_tmp2_13 & cat(lit(0, width: 32), a2stg_frac2a[63..32])) | (_a2stg_shr_tmp2_14 & a2stg_frac2a))
-    _a2stg_shr_tmp4_15 = cat(a2stg_shr_cnt_4[0].replicate(24), a2stg_shr_cnt_4[1].replicate(16), a2stg_shr_cnt_4[2].replicate(13), a2stg_shr_cnt_4[3].replicate(11))
+    _a2stg_shr_tmp4_15 = cat(
+      a2stg_shr_cnt_4[0].replicate(24), a2stg_shr_cnt_4[1].replicate(16),
+      a2stg_shr_cnt_4[2].replicate(13), a2stg_shr_cnt_4[3].replicate(11)
+    )
     _a2stg_shr_tmp4_16 = (cat((~a2stg_shr_cnt_4[4]).replicate(43), (~a2stg_shr_cnt_4[4]).replicate(21)) & a2stg_shr_tmp2)
     a2stg_shr_tmp4 <= ((_a2stg_shr_tmp4_15 & cat(lit(0, width: 16), a2stg_shr_tmp2[63..16])) | _a2stg_shr_tmp4_16)
-    _a2stg_shr_tmp6_17 = cat(a2stg_shr_cnt_3[0].replicate(24), a2stg_shr_cnt_3[1].replicate(16), a2stg_shr_cnt_3[2].replicate(13), a2stg_shr_cnt_3[3].replicate(11))
+    _a2stg_shr_tmp6_17 = cat(
+      a2stg_shr_cnt_3[0].replicate(24), a2stg_shr_cnt_3[1].replicate(16),
+      a2stg_shr_cnt_3[2].replicate(13), a2stg_shr_cnt_3[3].replicate(11)
+    )
     _a2stg_shr_tmp6_18 = ((_a2stg_shr_tmp6_17 & cat(lit(0, width: 8), a2stg_shr_tmp4[63..8])) | ((~a2stg_shr_cnt_3[4]).replicate(64) & a2stg_shr_tmp4))
     a2stg_shr_tmp6 <= (~_a2stg_shr_tmp6_18)
     _a2stg_shr_tmp8_19 = ((cat(a2stg_shr_cnt_2[0].replicate(43), a2stg_shr_cnt_2[0].replicate(21)) | a2stg_shr_tmp6) & ((~a2stg_shr_cnt_2[1]).replicate(64) | cat(lit(15, width: 4), a2stg_shr_tmp6[63..4])))
@@ -551,11 +576,23 @@ class FpuAddFracDp < RHDL::Sim::Component
     a4stg_rndadd_cout <= a4stg_rndadd_tmp[52]
     a4stg_rndadd <= a4stg_rndadd_tmp[51..0]
     a4stg_shl_data_neq_0 <= reduce_or(a4stg_shl_data)
-    _a4stg_shl_tmp4_43 = cat(a4stg_shl_cnt_dec54_0[0].replicate(32), a4stg_shl_cnt_dec54_0[1].replicate(21), a4stg_shl_cnt_dec54_0[2].replicate(11))
-    _a4stg_shl_tmp4_44 = cat(a4stg_shl_cnt_dec54_1[0].replicate(32), a4stg_shl_cnt_dec54_1[1].replicate(21), a4stg_shl_cnt_dec54_1[2].replicate(11))
+    _a4stg_shl_tmp4_43 = cat(
+      a4stg_shl_cnt_dec54_0[0].replicate(32), a4stg_shl_cnt_dec54_0[1].replicate(21),
+      a4stg_shl_cnt_dec54_0[2].replicate(11)
+    )
+    _a4stg_shl_tmp4_44 = cat(
+      a4stg_shl_cnt_dec54_1[0].replicate(32), a4stg_shl_cnt_dec54_1[1].replicate(21),
+      a4stg_shl_cnt_dec54_1[2].replicate(11)
+    )
     _a4stg_shl_tmp4_45 = ((_a4stg_shl_tmp4_43 & a4stg_shl_data) | (_a4stg_shl_tmp4_44 & cat(a4stg_shl_data[47..0], lit(0, width: 16))))
-    _a4stg_shl_tmp4_46 = cat(a4stg_shl_cnt_dec54_2[0].replicate(32), a4stg_shl_cnt_dec54_2[1].replicate(21), a4stg_shl_cnt_dec54_2[2].replicate(11))
-    _a4stg_shl_tmp4_47 = cat(a4stg_shl_cnt_dec54_3[0].replicate(32), a4stg_shl_cnt_dec54_3[1].replicate(21), a4stg_shl_cnt_dec54_3[2].replicate(11))
+    _a4stg_shl_tmp4_46 = cat(
+      a4stg_shl_cnt_dec54_2[0].replicate(32), a4stg_shl_cnt_dec54_2[1].replicate(21),
+      a4stg_shl_cnt_dec54_2[2].replicate(11)
+    )
+    _a4stg_shl_tmp4_47 = cat(
+      a4stg_shl_cnt_dec54_3[0].replicate(32), a4stg_shl_cnt_dec54_3[1].replicate(21),
+      a4stg_shl_cnt_dec54_3[2].replicate(11)
+    )
     a4stg_shl_tmp4 <= ((_a4stg_shl_tmp4_45 | (_a4stg_shl_tmp4_46 & cat(a4stg_shl_data[31..0], lit(0, width: 32)))) | (_a4stg_shl_tmp4_47 & cat(a4stg_shl_data[15..0], lit(0, width: 32), lit(0, width: 16))))
     a4stg_shl <= (a4stg_shl_tmp4 << a4stg_shl_cnt[3..0])
     _add_frac_out_48 = ((a5stg_frac_out_rndadd.replicate(64) & cat(lit(0, width: 1), a5stg_rndadd, lit(0, width: 11))) | (a5stg_frac_out_rnd_frac.replicate(64) & a5stg_rnd_frac))
@@ -587,7 +624,17 @@ class FpuAddFracDp < RHDL::Sim::Component
     i_a3stg_expdec_si <= lit(0, width: 54)
     i_a3stg_denorm_din1 <= cat(a3stg_ld0_frac[63..11], a3stg_ld0_dnrm_10)
     a3stg_lead0 <= i_a3stg_lead0_lead0
-    i_astg_xtra_regs_din <= cat(a2stg_shr_cnt_5_inv_in.replicate(4), a2stg_shr_cnt_in[5].replicate(4), a2stg_shr_cnt_in[5..3], a2stg_shr_cnt_in[4].replicate(5), a2stg_shr_cnt_in[3].replicate(5), a2stg_shr_cnt_in, a4stg_round_in, a2stg_shr_cnt_in[2].replicate(2), a2stg_shr_cnt_in[1].replicate(2), a2stg_shr_cnt_in[0].replicate(2), a4stg_shl_cnt_in[6].replicate(3), a4stg_shl_cnt_in[7].replicate(3), a4stg_shl_cnt_in[8].replicate(3), a4stg_shl_cnt_in[9].replicate(3), a4stg_shl_cnt_in[5..0], a2stg_shr_cnt_in[5].replicate(3), a2stg_fracadd_frac2_inv_in, a2stg_fracadd_frac2_inv_shr1_in, a3stg_denorm_inva, a2stg_fsdtoix_nx, a2stg_fsdtoi_nx, lit(0, width: 1), a2stg_fracadd_cin_in, a3stg_sub_in.replicate(2))
+    i_astg_xtra_regs_din <= cat(
+      a2stg_shr_cnt_5_inv_in.replicate(4), a2stg_shr_cnt_in[5].replicate(4), a2stg_shr_cnt_in[5..3],
+      a2stg_shr_cnt_in[4].replicate(5), a2stg_shr_cnt_in[3].replicate(5), a2stg_shr_cnt_in,
+      a4stg_round_in, a2stg_shr_cnt_in[2].replicate(2), a2stg_shr_cnt_in[1].replicate(2),
+      a2stg_shr_cnt_in[0].replicate(2), a4stg_shl_cnt_in[6].replicate(3),
+      a4stg_shl_cnt_in[7].replicate(3), a4stg_shl_cnt_in[8].replicate(3),
+      a4stg_shl_cnt_in[9].replicate(3), a4stg_shl_cnt_in[5..0], a2stg_shr_cnt_in[5].replicate(3),
+      a2stg_fracadd_frac2_inv_in, a2stg_fracadd_frac2_inv_shr1_in, a3stg_denorm_inva,
+      a2stg_fsdtoix_nx, a2stg_fsdtoi_nx, lit(0, width: 1), a2stg_fracadd_cin_in,
+      a3stg_sub_in.replicate(2)
+    )
     a3stg_suba <= i_astg_xtra_regs_q[0]
     a3stg_sub <= i_astg_xtra_regs_q[1]
     a2stg_fracadd_cin <= i_astg_xtra_regs_q[2]
@@ -621,7 +668,10 @@ class FpuAddFracDp < RHDL::Sim::Component
     i_a4stg_rnd_frac_pre2_si <= lit(0, width: 64)
     a4stg_shl_data <= i_a4stg_shl_data_q
     i_a4stg_shl_data_si <= lit(0, width: 64)
-    i_a5stg_rndadd_din <= cat(a4stg_rndadd_cout, add_frac_out_rndadd, add_frac_out_rnd_frac, a4stg_in_of, add_frac_out_shl, a4stg_to_0, a4stg_rndadd)
+    i_a5stg_rndadd_din <= cat(
+      a4stg_rndadd_cout, add_frac_out_rndadd, add_frac_out_rnd_frac, a4stg_in_of, add_frac_out_shl,
+      a4stg_to_0, a4stg_rndadd
+    )
     a5stg_rndadd <= i_a5stg_rndadd_q[51..0]
     a5stg_to_0 <= i_a5stg_rndadd_q[52]
     a5stg_frac_out_shl <= i_a5stg_rndadd_q[53]
@@ -638,7 +688,7 @@ class FpuAddFracDp < RHDL::Sim::Component
     a2stg_nx_neq0_84_tmp_6_1_1 <= (~((~a2stg_shr_cnt[0]) | a2stg_nx_neq0_84_tmp_5[11]))
     a2stg_nx_neq0_84_tmp_6 <= cat(a2stg_nx_neq0_84_tmp_6_1_1, a2stg_nx_neq0_84_tmp_6_0_0)
     astg_xtra_regs_3_3 <= i_astg_xtra_regs_q[3]
-    astg_xtra_regs <= cat(lit(0, width: 63), astg_xtra_regs_3_3, lit(0, width: 3))
+    astg_xtra_regs <= cat(lit(0, width: 60), astg_xtra_regs_3_3, lit(0, width: 3))
     so <= lit(0, width: 1)
   end
 end

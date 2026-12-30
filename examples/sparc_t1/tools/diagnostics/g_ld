@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Modern GNU ld drops zero-length output sections by default. Preserve
+# Goldfinger's named sections without changing their address or size.
+set -euo pipefail
+sed 's/) }$/) . = .; }/' diag.ld_scr > compat.ld
+exec sparc64-linux-gnu-ld "${@/diag.ld_scr/compat.ld}"

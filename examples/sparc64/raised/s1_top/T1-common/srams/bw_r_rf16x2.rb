@@ -67,7 +67,10 @@ class BwRRf16x2 < RHDL::Sim::SequentialComponent
              addr: :wr_addr, data: :inq_ary3_write_data
 
   sequential clock: :rd_clk_n do
-    _rd_data_temp_1 = cat(mem_read_expr(:inq_ary3, rd_addr, width: 2), mem_read_expr(:inq_ary2, rd_addr, width: 2), mem_read_expr(:inq_ary1, rd_addr, width: 2), mem_read_expr(:inq_ary0, rd_addr, width: 2))
+    _rd_data_temp_1 = cat(
+      mem_read_expr(:inq_ary3, rd_addr, width: 2), mem_read_expr(:inq_ary2, rd_addr, width: 2),
+      mem_read_expr(:inq_ary1, rd_addr, width: 2), mem_read_expr(:inq_ary0, rd_addr, width: 2)
+    )
     rd_data_temp <= mux((~reset_l), lit(0, width: 8), mux((ren == lit(1, width: 1)), _rd_data_temp_1, rd_data_temp))
   end
 
@@ -81,6 +84,9 @@ class BwRRf16x2 < RHDL::Sim::SequentialComponent
     inq_ary3_write_en <= ((reset_l & wen) & word_wen[3])
     inq_ary3_write_data <= cat(wr_data[7], wr_data[3])
     rd_clk_n <= (~rd_clk)
-    rd_data <= cat(rd_data_temp[7], rd_data_temp[5], rd_data_temp[3], rd_data_temp[1], rd_data_temp[6], rd_data_temp[4], rd_data_temp[2], rd_data_temp[0])
+    rd_data <= cat(
+      rd_data_temp[7], rd_data_temp[5], rd_data_temp[3], rd_data_temp[1], rd_data_temp[6],
+      rd_data_temp[4], rd_data_temp[2], rd_data_temp[0]
+    )
   end
 end

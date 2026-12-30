@@ -1133,7 +1133,10 @@ class SpuMactl < RHDL::Sim::Component
     wait4_trap_ack_ff_rst <= ((spu_mactl_ctl_rst_local | ifu_spu_trap_ack) | wait4_trap_ack_rst)
     wait4_trap_ack_ff_si <= lit(0, width: 1)
     spu_mactl_mactl_va_vld_m_ff_si <= lit(0, width: 1)
-    mactl_va_vld_g2_ff_din <= cat(spu_mactl_masync_va_vld_g, spu_mactl_mpa_va_vld_g, spu_mactl_maaddr_va_vld_g, spu_mactl_manp_va_vld_g, spu_mactl_mactl_va_vld_g, spu_mactl_illgl_va_g)
+    mactl_va_vld_g2_ff_din <= cat(
+      spu_mactl_masync_va_vld_g, spu_mactl_mpa_va_vld_g, spu_mactl_maaddr_va_vld_g,
+      spu_mactl_manp_va_vld_g, spu_mactl_mactl_va_vld_g, spu_mactl_illgl_va_g
+    )
     spu_mactl_illgl_va_g2 <= mactl_va_vld_g2_ff_q[0]
     spu_mactl_mactl_va_vld_g2 <= mactl_va_vld_g2_ff_q[1]
     spu_mactl_manp_va_vld_g2 <= mactl_va_vld_g2_ff_q[2]
@@ -1141,7 +1144,9 @@ class SpuMactl < RHDL::Sim::Component
     spu_mactl_mpa_va_vld_g2 <= mactl_va_vld_g2_ff_q[4]
     spu_mactl_masync_va_vld_g2 <= mactl_va_vld_g2_ff_q[5]
     mactl_va_vld_g2_ff_si <= lit(0, width: 6)
-    ifu_spu_pipe_ff_din <= cat(ifu_lsu_ld_inst_e, ifu_lsu_st_inst_e, ifu_lsu_alt_space_e, ifu_tlu_thrid_e, exu_lsu_ldst_va_e)
+    ifu_spu_pipe_ff_din <= cat(
+      ifu_lsu_ld_inst_e, ifu_lsu_st_inst_e, ifu_lsu_alt_space_e, ifu_tlu_thrid_e, exu_lsu_ldst_va_e
+    )
     spu_ldst_va_m <= ifu_spu_pipe_ff_q[7..0]
     spu_thrid_m <= ifu_spu_pipe_ff_q[9..8]
     spu_alt_space_m <= ifu_spu_pipe_ff_q[10]
@@ -1218,18 +1223,26 @@ class SpuMactl < RHDL::Sim::Component
     spu_mactl_ldxa_data_g2_sel_1_1 <= ((~spu_mactl_mpa_ldxa_g2) & spu_mactl_maaddr_ldxa_g2)
     spu_mactl_ldxa_data_g2_sel_2_2 <= (((~spu_mactl_mpa_ldxa_g2) & (~spu_mactl_maaddr_ldxa_g2)) & spu_mactl_manp_ldxa_g2)
     spu_mactl_ldxa_data_g2_sel_3_3 <= (((~spu_mactl_mpa_ldxa_g2) & (~spu_mactl_maaddr_ldxa_g2)) & (~spu_mactl_manp_ldxa_g2))
-    spu_mactl_ldxa_data_g2_sel <= cat(spu_mactl_ldxa_data_g2_sel_3_3, spu_mactl_ldxa_data_g2_sel_2_2, spu_mactl_ldxa_data_g2_sel_1_1, spu_mactl_mpa_ldxa_g2)
+    spu_mactl_ldxa_data_g2_sel <= cat(
+      spu_mactl_ldxa_data_g2_sel_3_3, spu_mactl_ldxa_data_g2_sel_2_2, spu_mactl_ldxa_data_g2_sel_1_1,
+      spu_mactl_mpa_ldxa_g2
+    )
     spu_mactl_ldxa_data_w_sel_s_0_0 <= (spu_mactl_ldxa_data_w_sel[0] | mux_drive_disable)
     spu_mactl_ldxa_data_w_sel_s_1_1 <= (spu_mactl_ldxa_data_w_sel[1] & (~mux_drive_disable))
     spu_mactl_ldxa_data_w_sel_s_2_2 <= (spu_mactl_ldxa_data_w_sel[2] & (~mux_drive_disable))
     spu_mactl_ldxa_data_w_sel_s_3_3 <= (spu_mactl_ldxa_data_w_sel[3] & (~mux_drive_disable))
-    spu_mactl_ldxa_data_w_sel_s <= cat(spu_mactl_ldxa_data_w_sel_s_3_3, spu_mactl_ldxa_data_w_sel_s_2_2, spu_mactl_ldxa_data_w_sel_s_1_1, spu_mactl_ldxa_data_w_sel_s_0_0)
+    spu_mactl_ldxa_data_w_sel_s <= cat(
+      spu_mactl_ldxa_data_w_sel_s_3_3, spu_mactl_ldxa_data_w_sel_s_2_2,
+      spu_mactl_ldxa_data_w_sel_s_1_1, spu_mactl_ldxa_data_w_sel_s_0_0
+    )
     spu_mactl_memmxsel_0_0 <= (spu_mactl_ldop_pre & (~mem_swap))
     spu_mactl_memmxsel_1_1 <= (spu_mactl_ldop_pre & mem_swap)
     spu_mactl_memmxsel_2_2 <= (~spu_mactl_ldop_pre)
     spu_mactl_memmxsel <= cat(spu_mactl_memmxsel_2_2, spu_mactl_memmxsel_1_1, spu_mactl_memmxsel_0_0)
     spu_mactl_mactl_reg_9_6 <= mactl_reg_ff_q[3..0]
     spu_mactl_mactl_reg_13_11 <= mactl_reg_ff_q[6..4]
-    spu_mactl_mactl_reg <= cat(spu_mactl_mactl_reg_13_11, ctl_reg_busybit_ff_q, spu_mactl_mactl_reg_9_6, mactl_reg_len_ff_q)
+    spu_mactl_mactl_reg <= cat(
+      spu_mactl_mactl_reg_13_11, ctl_reg_busybit_ff_q, spu_mactl_mactl_reg_9_6, mactl_reg_len_ff_q
+    )
   end
 end

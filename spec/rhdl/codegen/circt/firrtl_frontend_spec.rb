@@ -224,6 +224,22 @@ RSpec.describe 'FIRRTL compiler boundary' do
     expect(ir.references_signal?(expression, 'data')).to be(true)
   end
 
+  it 'keeps source locations on the two connects when both use the same node' do
+    ir = core::IR
+    ports = %w[a y z].map do |name|
+      ir::Port.new(name: name, direction: name == 'a' ? :in : :out, width: name == 'a' ? 1 : 2)
+    end
+    bit = ir::Signal.new(name: 'a', width: 1)
+    both = ir::Concat.new(parts: [bit, bit], width: 2)
+    assigns = %w[y z].each_with_index.map do |name, index|
+      ir::Assign.new(target: name, expr: both, origin: ['same.rb', 11 + index])
+    end
+    mod = ir::ModuleOp.new(name: 'Shared', ports: ports, nets: [], regs: [], assigns: assigns, processes: [])
+    fir = core::FIRRTL.generate(mod)
+    expect(fir.lines.grep(/node /).map(&:strip)).to eq(['node _expr = cat(a, a)'])
+    expect(fir).to include('connect y, _expr @[same.rb 11:1]', 'connect z, _expr @[same.rb 12:1]')
+  end
+
   it 'rejects ambiguous FIRRTL port names before wiring up an instance' do
     ir = core::IR
     ports = %w[a-b a_b].map { |name| ir::Port.new(name: name, direction: :in, width: 1) }
@@ -254,6 +270,72 @@ RSpec.describe 'FIRRTL compiler boundary' do
     valid = circuit.sub('connect child.d, child.y', 'connect child.d, q')
     unit = CIRCT.compile(valid, frontend: :firrtl, allow_latches: true)
     expect(unit.hierarchy.keys).to contain_exactly('Top', 'Inv')
+  end
+
+  it 'proves disjoint lanes across repeated instances without flattening a latched hierarchy' do
+    circuit = <<~FIR
+      FIRRTL version 5.1.0
+      circuit Top:
+        public module Slice:
+          input d: UInt<2>
+          output y: UInt<1>
+          connect y, bits(d, 0, 0)
+        public module Top:
+          input en: UInt<1>
+          input d: UInt<1>
+          output q: UInt<1>
+          output z: UInt<1>
+          inst a of Slice
+          inst b of Slice
+          connect q, mux(en, d, q)
+          connect a.d, cat(not(b.y), q)
+          connect b.d, cat(d, a.y)
+          connect z, b.y
+    FIR
+    tools = []
+    allow(core::FIRRTL::Lowering).to receive(:run).and_wrap_original do |original, tool, flags, source|
+      tools.concat(flags)
+      original.call(tool, flags, source)
+    end
+    unit = CIRCT.compile(circuit, frontend: :firrtl, allow_latches: true)
+    expect(unit.hierarchy.keys).to contain_exactly('Top', 'Slice')
+    expect(tools.grep(/hw-flatten/)).to be_empty
+    unstable = circuit.sub('cat(not(b.y), q)', 'cat(q, not(b.y))')
+    expect { CIRCT.compile(unstable, frontend: :firrtl, allow_latches: true) }
+      .to raise_error(core::TypedView::Unsupported, /combinational cycle/)
+  end
+
+  it 'breaks a feedback path at a synchronous read port and rejects the asynchronous version' do
+    memory = <<~FIR
+      FIRRTL version 5.1.0
+      circuit Top:
+        public module Words:
+          input clk: Clock
+          input a: UInt<1>
+          input d: UInt<1>
+          output y: UInt<1>
+          smem data: UInt<1>[2]
+          read mport r = data[a], clk
+          write mport w = data[UInt<1>(0)], clk
+          connect w, d
+          connect y, r
+        public module Top:
+          input en: UInt<1>
+          input clk: Clock
+          input d: UInt<1>
+          output q: UInt<1>
+          output y: UInt<1>
+          inst words of Words
+          connect q, mux(en, d, q)
+          connect words.clk, clk
+          connect words.a, not(words.y)
+          connect words.d, q
+          connect y, words.y
+    FIR
+    design = CIRCT.compile(memory, frontend: :firrtl, allow_latches: true)
+    expect(core::FIRRTL::Feedback.independent?(design.hierarchy)).to be(true)
+    expect { CIRCT.compile(memory.sub('smem data', 'cmem data'), frontend: :firrtl, allow_latches: true) }
+      .to raise_error(core::TypedView::Unsupported, /combinational cycle/)
   end
 
   it 'rejects public names that would disagree with the verified symbols' do

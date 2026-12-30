@@ -57,6 +57,7 @@ class SimpleMult < RHDL::Sim::SequentialComponent
 
   behavior do
     out <= out_1
-    mult_out <= (a_reg.resize(param(:widthp), signed: true) * b_reg.resize(param(:widthp), signed: true)).resize(param(:widthp))
+    _width_1 = [param(:widtha), param(:widthb), param(:widthp)].max
+    mult_out <= (a_reg.resize(_width_1, signed: true) * b_reg.resize(_width_1, signed: true)).resize(_width_1).resize(param(:widthp), signed: true)
   end
 end

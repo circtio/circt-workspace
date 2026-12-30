@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Private Linux build, no system installation. Requires a GNU compiler, Make,
+# curl, libgmp-dev, libelf-dev, flex, bison, libbit-vector-perl and
+# binutils-sparc64-linux-gnu. Set M4_ARCHIVE for a pinned offline tarball.
+set -euo pipefail
+[[ $# == 1 && -n "$1" && "$1" != -* ]] || { echo "Usage: $0 NEW_PREFIX" >&2; exit 2; }
+prefix=$(realpath -m "$1")
+project=$(cd "$(dirname "$0")/../.." && pwd -P)
+[[ ! -e $prefix && ! -L $1 && $prefix/ != "$project/reference/"* ]] || {
+  echo 'Select a new tools directory outside reference' >&2; exit 2;
+}
+for command in curl cc make flex bison sparc64-linux-gnu-as sparc64-linux-gnu-ld; do
+  command -v "$command" >/dev/null || { echo "Missing $command" >&2; exit 1; }
+done
+perl -MBit::Vector -e 1
+
+ruby -r "$project/utilities/source" -e '
+  root = SparcT1::Source::ROOT
+  SparcT1::Source.verify_files!(root, Dir.glob("tools/src/goldfinger/*", base: root) + ["tools/env/Makefile.system"])
+'
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+mkdir "$work/m4"
+# Sun config.m4 uses mpeval for 64-bit addresses. GNU M4 1.4o includes
+# this GMP extension. The normal system m4 does not.
+revision=9a929c868ac6fbc6afa159b42096248f25de38b5
+if [[ -n ${M4_ARCHIVE:-} ]]; then
+  cp "$M4_ARCHIVE" "$work/m4.tar.gz"
+else
+  curl --fail --location --retry 3 -o "$work/m4.tar.gz" "https://codeload.github.com/autotools-mirror/m4/tar.gz/$revision"
+fi
+(
+  cd "$work"
+  echo 'c12cc95add4ce26b0ce29d624a2faa386b2e90d8f5648a9d01e9bd98009ccda1  m4.tar.gz' | sha256sum -c -
+  tar xzf m4.tar.gz --strip-components=1 -C m4
+  cd m4
+  # The old autoconf template expects these files even without NLS.
+  mkdir -p intl
+  touch intl/{po2tbl.sed.in,Makefile.in,libgettext.h}
+  # Its config.sub predates x86-64. The compiler probes the actual host.
+  CFLAGS='-std=gnu89 -O2 -fcommon' sh configure --host=i686-pc-linux-gnu --no-recursion \
+    --with-gmp --disable-nls --without-modules
+  make -j1 -C lib
+  make -j1 -C src m4_DEPENDENCIES=../lib/libm4.a m4_LDADD=../lib/libm4.a LINK='$(CC) -o $@'
+  [[ $(echo 'mpeval(0x1130000000+1,16)' | src/m4) == 1130000001 ]]
+)
+
+# The upstream Makefile targets Solaris. Build unmodified sources with
+# host flags and the original 1.11 version, entirely outside the checkout.
+export DV_ROOT="$project/reference/OpenSPARCT1.1.7"
+cp -R "$DV_ROOT/tools/src/goldfinger" "$work/goldfinger"
+make -j1 -C "$work/goldfinger" CC=cc LD=cc LIBS=-l:libelf.so.1 \
+  OPT='-O2 -std=gnu99 -fcommon -fno-builtin-log2 -include string.h -Wno-error=implicit-function-declaration'
+[[ $("$work/goldfinger/goldfinger" -version) == 1.11 ]]
+mkdir -p "$(dirname "$prefix")"
+mkdir "$prefix" "$prefix/bin"
+install -m 755 "$work/m4/src/m4" "$prefix/bin/m4-gmp"
+install -m 755 "$work/goldfinger/goldfinger" "$prefix/bin/goldfinger"
+printf 'export CIRCT_T1_TOOLS=%q\n' "$prefix"

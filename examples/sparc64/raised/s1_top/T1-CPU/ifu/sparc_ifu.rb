@@ -2244,7 +2244,11 @@ class SparcIfu < RHDL::Sim::Component
     itlb_rd_tte_data <= itlb_tlb_rd_tte_data
     itlb_ifq_paddr_s <= itlb_tlb_pgnum
     itlb_wsel_waysel_s1 <= itlb_cache_way_hit
-    itlb_tlb_cam_key <= cat(fdp_icd_vaddr_bf[45..26], lit(1, width: 1), fdp_icd_vaddr_bf[25..20], lit(1, width: 1), fdp_icd_vaddr_bf[19..14], lit(1, width: 1), fdp_icd_vaddr_bf[13..11], lit(1, width: 1), fcl_itlb_cam_real_bf, fcl_itlb_cam_real_bf)
+    itlb_tlb_cam_key <= cat(
+      fdp_icd_vaddr_bf[45..26], lit(1, width: 1), fdp_icd_vaddr_bf[25..20], lit(1, width: 1),
+      fdp_icd_vaddr_bf[19..14], lit(1, width: 1), fdp_icd_vaddr_bf[13..11], lit(1, width: 1),
+      fcl_itlb_cam_real_bf, fcl_itlb_cam_real_bf
+    )
     itlb_cache_ptag_w0 <= cat(ict_itlb_tag0_f[27..0], fdp_erb_pc_f[11..10])
     itlb_cache_ptag_w1 <= cat(ict_itlb_tag1_f[27..0], fdp_erb_pc_f[11..10])
     itlb_cache_ptag_w2 <= cat(ict_itlb_tag2_f[27..0], fdp_erb_pc_f[11..10])
@@ -2332,7 +2336,9 @@ class SparcIfu < RHDL::Sim::Component
     erd_erc_tagpe_s1 <= errdp_erd_erc_tagpe_s1
     erd_erc_tte_pgsz <= errdp_erd_erc_tte_pgsz
     errdp_wsel_erb_asidata_s <= cat(wsel_mbist_icache_data[65..64], wsel_mbist_icache_data[31..0])
-    errdp_ict_itlb_tags_f <= cat(ict_itlb_tag3_f[28..0], ict_itlb_tag2_f[28..0], ict_itlb_tag1_f[28..0], ict_itlb_tag0_f[28..0])
+    errdp_ict_itlb_tags_f <= cat(
+      ict_itlb_tag3_f[28..0], ict_itlb_tag2_f[28..0], ict_itlb_tag1_f[28..0], ict_itlb_tag0_f[28..0]
+    )
     errdp_ifq_erb_wrtag_f <= ifq_ict_wrtag_f[27..0]
     ifu_lsu_ldxa_tid_w2 <= errctl_ifu_lsu_ldxa_tid_w2
     ifu_lsu_error_inj <= errctl_ifu_lsu_error_inj

@@ -802,14 +802,25 @@ class TluMmuDp < RHDL::Sim::Component
 
   behavior do
     clk <= rclk
-    dmp_key <= cat(dmp_va_d1[34..15], dmp_key_vld_d1[5], dmp_va_d1[14..9], dmp_key_vld_d1[4], dmp_va_d1[8..3], dmp_key_vld_d1[3], dmp_va_d1[2..0], dmp_key_vld_d1[2], dmp_key_vld_d1[1], dmp_key_vld_d1[0])
+    dmp_key <= cat(
+      dmp_va_d1[34..15], dmp_key_vld_d1[5], dmp_va_d1[14..9], dmp_key_vld_d1[4], dmp_va_d1[8..3],
+      dmp_key_vld_d1[3], dmp_va_d1[2..0], dmp_key_vld_d1[2], dmp_key_vld_d1[1], dmp_key_vld_d1[0]
+    )
     tlu_idtlb_dmp_key_g <= idtlb_dmp_key_pend
     ldst_va_masked_g <= (ldst_va_g[47..32] & (~tlu_addr_msk_g).replicate(16))
     tlu_tag_access_ctxt_g <= tag_access_ctxt_g
-    mra_wdata <= cat(lsu_tlu_st_rs3_data_b47t0_g[47..12], lit(0, width: 8), lsu_tlu_st_rs3_data_b47t0_g[3..0], lsu_tlu_st_rs3_data_b47t0_g[47..12], lit(0, width: 8), lsu_tlu_st_rs3_data_b47t0_g[3..0], tag_access_wdata, lsu_tlu_st_rs3_data_b47t0_g[10..8], lsu_tlu_st_rs3_data_b47t0_g[2..0], lit(0, width: 6))
+    mra_wdata <= cat(
+      lsu_tlu_st_rs3_data_b47t0_g[47..12], lit(0, width: 8), lsu_tlu_st_rs3_data_b47t0_g[3..0],
+      lsu_tlu_st_rs3_data_b47t0_g[47..12], lit(0, width: 8), lsu_tlu_st_rs3_data_b47t0_g[3..0],
+      tag_access_wdata, lsu_tlu_st_rs3_data_b47t0_g[10..8], lsu_tlu_st_rs3_data_b47t0_g[2..0],
+      lit(0, width: 6)
+    )
     dtag_access_w2 <= mra_rdata[53..19]
     tlu_dtag_access_w2 <= dtag_access_w2
-    tag_target <= cat(lit(0, width: 3), ldxa_l1mx1_dout_m[12..0], lit(0, width: 6), ldxa_l1mx1_dout_m[47].replicate(16), ldxa_l1mx1_dout_m[47..22])
+    tag_target <= cat(
+      lit(0, width: 3), ldxa_l1mx1_dout_m[12..0], lit(0, width: 6),
+      ldxa_l1mx1_dout_m[47].replicate(16), ldxa_l1mx1_dout_m[47..22]
+    )
     tsb_ps0 <= mra_rdata[149..102]
     tsb_ps1 <= mra_rdata[101..54]
     tlu_dtsb_split_w2 <= tsb_ps0[12]
@@ -824,16 +835,35 @@ class TluMmuDp < RHDL::Sim::Component
     tag_access_w2 <= mra_rdata[53..6]
     idtte_tag_vld_g <= st_rs3_data_b63t59_g[4]
     idtte_tag_lock_g <= mux(tlu_sun4r_tte_g, st_rs3_data_b6t1_g[5], st_rs3_data_b63t59_g[2])
-    idtte_tag_b53t0_g <= cat(tag_access_w2[47..22], tlu_tte_tag_d1[2], idtte_tag_vld_d1, idtte_tag_lock_d1, lit(1, width: 1), tag_access_w2[21..16], tlu_tte_tag_d1[1], tag_access_w2[15..13], tlu_tte_tag_d1[0], tag_access_w2[12..0])
+    idtte_tag_b53t0_g <= cat(
+      tag_access_w2[47..22], tlu_tte_tag_d1[2], idtte_tag_vld_d1, idtte_tag_lock_d1, lit(1, width: 1),
+      tag_access_w2[21..16], tlu_tte_tag_d1[1], tag_access_w2[15..13], tlu_tte_tag_d1[0],
+      tag_access_w2[12..0]
+    )
     idtte_tag_b58t55_g <= cat(tlu_tte_wr_pid_d1, tlu_tte_real_d1)
-    idtte_data_sun4r_g <= cat(st_rs3_data_b39t8_g[31..14], (~tlu_tte_tag_g[2]), st_rs3_data_b39t8_g[13..8], (~tlu_tte_tag_g[1]), st_rs3_data_b39t8_g[7..5], (~tlu_tte_tag_g[0]), st_rs3_data_b63t59_g[4], st_rs3_data_b63t59_g[1], st_rs3_data_b63t59_g[0], st_rs3_data_b6t1_g[5], st_rs3_data_b6t1_g[4..3], st_rs3_data_b6t1_g[2], st_rs3_data_b6t1_g[1], st_rs3_data_b6t1_g[0], lit(0, width: 3))
-    idtte_data_sun4v_g <= cat(st_rs3_data_b39t8_g[31..14], (~tlu_tte_tag_g[2]), st_rs3_data_b39t8_g[13..8], (~tlu_tte_tag_g[1]), st_rs3_data_b39t8_g[7..5], (~tlu_tte_tag_g[0]), st_rs3_data_b63t59_g[4], st_rs3_data_b63t59_g[3], st_rs3_data_b39t8_g[4], st_rs3_data_b63t59_g[2], st_rs3_data_b39t8_g[2..1], st_rs3_data_b39t8_g[3], st_rs3_data_b39t8_g[0], st_rs3_data_b6t1_g[5], lit(0, width: 3))
+    idtte_data_sun4r_g <= cat(
+      st_rs3_data_b39t8_g[31..14], (~tlu_tte_tag_g[2]), st_rs3_data_b39t8_g[13..8],
+      (~tlu_tte_tag_g[1]), st_rs3_data_b39t8_g[7..5], (~tlu_tte_tag_g[0]), st_rs3_data_b63t59_g[4],
+      st_rs3_data_b63t59_g[1], st_rs3_data_b63t59_g[0], st_rs3_data_b6t1_g[5],
+      st_rs3_data_b6t1_g[4..3], st_rs3_data_b6t1_g[2], st_rs3_data_b6t1_g[1], st_rs3_data_b6t1_g[0],
+      lit(0, width: 3)
+    )
+    idtte_data_sun4v_g <= cat(
+      st_rs3_data_b39t8_g[31..14], (~tlu_tte_tag_g[2]), st_rs3_data_b39t8_g[13..8],
+      (~tlu_tte_tag_g[1]), st_rs3_data_b39t8_g[7..5], (~tlu_tte_tag_g[0]), st_rs3_data_b63t59_g[4],
+      st_rs3_data_b63t59_g[3], st_rs3_data_b39t8_g[4], st_rs3_data_b63t59_g[2],
+      st_rs3_data_b39t8_g[2..1], st_rs3_data_b39t8_g[3], st_rs3_data_b39t8_g[0],
+      st_rs3_data_b6t1_g[5], lit(0, width: 3)
+    )
     idtte_data_g <= mux(tlu_sun4r_tte_g, idtte_data_sun4r_g, idtte_data_sun4v_g)
     tlu_dtlb_tte_tag_w2 <= cat(idtte_tag_b58t55_w2, parity_tag_d1, idtte_tag_b53t0_w2)
     tlu_itlb_tte_tag_w2 <= cat(idtte_tag_b58t55_w2, parity_tag_d1, idtte_tag_b53t0_w2)
     tlu_dtlb_tte_data_w2 <= cat(parity_data_d1, idtte_data_w2)
     tlu_itlb_tte_data_w2 <= cat(parity_data_d1, idtte_data_w2)
-    _parity_tag_1 = cat(idtte_tag_b58t55_w2, idtte_tag_b53t0_w2[53..27], idtte_tag_b53t0_w2[25], idtte_tag_b53t0_w2[23..0])
+    _parity_tag_1 = cat(
+      idtte_tag_b58t55_w2, idtte_tag_b53t0_w2[53..27], idtte_tag_b53t0_w2[25],
+      idtte_tag_b53t0_w2[23..0]
+    )
     parity_tag <= (tlu_tlb_tag_invrt_parity_d2 ^ reduce_xor(_parity_tag_1))
     parity_data <= (tlu_tlb_data_invrt_parity_d1 ^ reduce_xor(idtte_data_w2))
     dsfar_din <= dsfar_wdata
@@ -887,7 +917,10 @@ class TluMmuDp < RHDL::Sim::Component
     tlu_tsb_base_w2_d1 <= tsbbase_stgm_q
     tsbbase_stgm_se <= lit(0, width: 1)
     tsbbase_stgm_si <= lit(0, width: 35)
-    stgd1_idttetg_din <= cat(idtte_tag_vld_g, idtte_tag_lock_g, tlu_tte_tag_g, tlu_tte_wr_pid_g, tlu_tte_real_g, tlu_tlb_tag_invrt_parity)
+    stgd1_idttetg_din <= cat(
+      idtte_tag_vld_g, idtte_tag_lock_g, tlu_tte_tag_g, tlu_tte_wr_pid_g, tlu_tte_real_g,
+      tlu_tlb_tag_invrt_parity
+    )
     stgd1_idttetg_en <= (~tlu_lng_ltncy_en_l)
     tlu_tlb_tag_invrt_parity_d1 <= stgd1_idttetg_q[0]
     tlu_tte_real_d1 <= stgd1_idttetg_q[1]

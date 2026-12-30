@@ -454,7 +454,18 @@ class LsuDcdp < RHDL::Sim::Component
     ldst_size_stgg_si <= lit(0, width: 3)
     morphed_addr_g <= stgg_morphadd_q
     stgg_morphadd_si <= lit(0, width: 8)
-    stgg_mergesel_din <= cat(merge7_sel_byte0_m, merge7_sel_byte7_m, merge6_sel_byte1_m, merge6_sel_byte6_m, merge5_sel_byte2_m, merge5_sel_byte5_m, merge4_sel_byte3_m, merge4_sel_byte4_m, merge3_sel_byte0_m, merge3_sel_byte3_m, merge3_sel_byte4_m, merge3_sel_byte7_default_m, merge3_sel_byte_m, merge2_sel_byte1_m, merge2_sel_byte2_m, merge2_sel_byte5_m, merge2_sel_byte6_default_m, merge2_sel_byte_m, merge0_sel_byte0_m, merge0_sel_byte1_m, merge0_sel_byte2_m, merge0_sel_byte3_default_m, merge0_sel_byte4_m, merge0_sel_byte5_m, merge0_sel_byte6_m, merge0_sel_byte7_default_m, merge1_sel_byte0_m, merge1_sel_byte1_m, merge1_sel_byte2_m, merge1_sel_byte3_default_m, merge1_sel_byte4_m, merge1_sel_byte5_m, merge1_sel_byte6_m, merge1_sel_byte7_default_m, merge0_sel_byte_1h_m, merge1_sel_byte_1h_m, merge1_sel_byte_2h_m)
+    stgg_mergesel_din <= cat(
+      merge7_sel_byte0_m, merge7_sel_byte7_m, merge6_sel_byte1_m, merge6_sel_byte6_m,
+      merge5_sel_byte2_m, merge5_sel_byte5_m, merge4_sel_byte3_m, merge4_sel_byte4_m,
+      merge3_sel_byte0_m, merge3_sel_byte3_m, merge3_sel_byte4_m, merge3_sel_byte7_default_m,
+      merge3_sel_byte_m, merge2_sel_byte1_m, merge2_sel_byte2_m, merge2_sel_byte5_m,
+      merge2_sel_byte6_default_m, merge2_sel_byte_m, merge0_sel_byte0_m, merge0_sel_byte1_m,
+      merge0_sel_byte2_m, merge0_sel_byte3_default_m, merge0_sel_byte4_m, merge0_sel_byte5_m,
+      merge0_sel_byte6_m, merge0_sel_byte7_default_m, merge1_sel_byte0_m, merge1_sel_byte1_m,
+      merge1_sel_byte2_m, merge1_sel_byte3_default_m, merge1_sel_byte4_m, merge1_sel_byte5_m,
+      merge1_sel_byte6_m, merge1_sel_byte7_default_m, merge0_sel_byte_1h_m, merge1_sel_byte_1h_m,
+      merge1_sel_byte_2h_m
+    )
     merge1_sel_byte_2h <= stgg_mergesel_q[0]
     merge1_sel_byte_1h <= stgg_mergesel_q[1]
     merge0_sel_byte_1h <= stgg_mergesel_q[2]
@@ -506,7 +517,10 @@ class LsuDcdp < RHDL::Sim::Component
     align_byte_55_48 <= (_align_byte_55_48_18 | mux(merge6_sel_byte6, byte6, lit(0, width: 8)))
     _align_byte_63_56_19 = (mux(sign_extend_g[6], lit(255, width: 8), lit(0, width: 8)) | mux(merge7_sel_byte0, byte0, lit(0, width: 8)))
     align_byte_63_56 <= (_align_byte_63_56_19 | mux(merge7_sel_byte7, byte7, lit(0, width: 8)))
-    align_byte <= cat(align_byte_63_56, align_byte_55_48, align_byte_47_40, align_byte_39_32, align_byte_31_24, align_byte_23_16, align_byte_15_8, align_byte_7_0)
+    align_byte <= cat(
+      align_byte_63_56, align_byte_55_48, align_byte_47_40, align_byte_39_32, align_byte_31_24,
+      align_byte_23_16, align_byte_15_8, align_byte_7_0
+    )
     lsu_byp_byte_sign_extend_w0_0_0 <= (signed_ldst_byte_g & sign_bit_w0_g)
     lsu_byp_byte_sign_extend_w0_1_1 <= (signed_ldst_hw_g & sign_bit_w0_g)
     lsu_byp_byte_sign_extend_w0_2_2 <= lsu_byp_byte_sign_extend_w0_1_1
@@ -514,7 +528,12 @@ class LsuDcdp < RHDL::Sim::Component
     lsu_byp_byte_sign_extend_w0_4_4 <= lsu_byp_byte_sign_extend_w0_3_3
     lsu_byp_byte_sign_extend_w0_5_5 <= lsu_byp_byte_sign_extend_w0_3_3
     lsu_byp_byte_sign_extend_w0_6_6 <= lsu_byp_byte_sign_extend_w0_3_3
-    lsu_byp_byte_sign_extend_w0 <= cat(lsu_byp_byte_sign_extend_w0_6_6, lsu_byp_byte_sign_extend_w0_5_5, lsu_byp_byte_sign_extend_w0_4_4, lsu_byp_byte_sign_extend_w0_3_3, lsu_byp_byte_sign_extend_w0_2_2, lsu_byp_byte_sign_extend_w0_1_1, lsu_byp_byte_sign_extend_w0_0_0)
+    lsu_byp_byte_sign_extend_w0 <= cat(
+      lsu_byp_byte_sign_extend_w0_6_6, lsu_byp_byte_sign_extend_w0_5_5,
+      lsu_byp_byte_sign_extend_w0_4_4, lsu_byp_byte_sign_extend_w0_3_3,
+      lsu_byp_byte_sign_extend_w0_2_2, lsu_byp_byte_sign_extend_w0_1_1,
+      lsu_byp_byte_sign_extend_w0_0_0
+    )
     lsu_byp_byte_sign_extend_w1_0_0 <= (signed_ldst_byte_g & sign_bit_w1_g)
     lsu_byp_byte_sign_extend_w1_1_1 <= (signed_ldst_hw_g & sign_bit_w1_g)
     lsu_byp_byte_sign_extend_w1_2_2 <= lsu_byp_byte_sign_extend_w1_1_1
@@ -522,7 +541,12 @@ class LsuDcdp < RHDL::Sim::Component
     lsu_byp_byte_sign_extend_w1_4_4 <= lsu_byp_byte_sign_extend_w1_3_3
     lsu_byp_byte_sign_extend_w1_5_5 <= lsu_byp_byte_sign_extend_w1_3_3
     lsu_byp_byte_sign_extend_w1_6_6 <= lsu_byp_byte_sign_extend_w1_3_3
-    lsu_byp_byte_sign_extend_w1 <= cat(lsu_byp_byte_sign_extend_w1_6_6, lsu_byp_byte_sign_extend_w1_5_5, lsu_byp_byte_sign_extend_w1_4_4, lsu_byp_byte_sign_extend_w1_3_3, lsu_byp_byte_sign_extend_w1_2_2, lsu_byp_byte_sign_extend_w1_1_1, lsu_byp_byte_sign_extend_w1_0_0)
+    lsu_byp_byte_sign_extend_w1 <= cat(
+      lsu_byp_byte_sign_extend_w1_6_6, lsu_byp_byte_sign_extend_w1_5_5,
+      lsu_byp_byte_sign_extend_w1_4_4, lsu_byp_byte_sign_extend_w1_3_3,
+      lsu_byp_byte_sign_extend_w1_2_2, lsu_byp_byte_sign_extend_w1_1_1,
+      lsu_byp_byte_sign_extend_w1_0_0
+    )
     lsu_byp_byte_sign_extend_w2_0_0 <= (signed_ldst_byte_g & sign_bit_w2_g)
     lsu_byp_byte_sign_extend_w2_1_1 <= (signed_ldst_hw_g & sign_bit_w2_g)
     lsu_byp_byte_sign_extend_w2_2_2 <= lsu_byp_byte_sign_extend_w2_1_1
@@ -530,7 +554,12 @@ class LsuDcdp < RHDL::Sim::Component
     lsu_byp_byte_sign_extend_w2_4_4 <= lsu_byp_byte_sign_extend_w2_3_3
     lsu_byp_byte_sign_extend_w2_5_5 <= lsu_byp_byte_sign_extend_w2_3_3
     lsu_byp_byte_sign_extend_w2_6_6 <= lsu_byp_byte_sign_extend_w2_3_3
-    lsu_byp_byte_sign_extend_w2 <= cat(lsu_byp_byte_sign_extend_w2_6_6, lsu_byp_byte_sign_extend_w2_5_5, lsu_byp_byte_sign_extend_w2_4_4, lsu_byp_byte_sign_extend_w2_3_3, lsu_byp_byte_sign_extend_w2_2_2, lsu_byp_byte_sign_extend_w2_1_1, lsu_byp_byte_sign_extend_w2_0_0)
+    lsu_byp_byte_sign_extend_w2 <= cat(
+      lsu_byp_byte_sign_extend_w2_6_6, lsu_byp_byte_sign_extend_w2_5_5,
+      lsu_byp_byte_sign_extend_w2_4_4, lsu_byp_byte_sign_extend_w2_3_3,
+      lsu_byp_byte_sign_extend_w2_2_2, lsu_byp_byte_sign_extend_w2_1_1,
+      lsu_byp_byte_sign_extend_w2_0_0
+    )
     lsu_byp_byte_sign_extend_w3_0_0 <= (signed_ldst_byte_g & sign_bit_w3_g)
     lsu_byp_byte_sign_extend_w3_1_1 <= (signed_ldst_hw_g & sign_bit_w3_g)
     lsu_byp_byte_sign_extend_w3_2_2 <= lsu_byp_byte_sign_extend_w3_1_1
@@ -538,7 +567,12 @@ class LsuDcdp < RHDL::Sim::Component
     lsu_byp_byte_sign_extend_w3_4_4 <= lsu_byp_byte_sign_extend_w3_3_3
     lsu_byp_byte_sign_extend_w3_5_5 <= lsu_byp_byte_sign_extend_w3_3_3
     lsu_byp_byte_sign_extend_w3_6_6 <= lsu_byp_byte_sign_extend_w3_3_3
-    lsu_byp_byte_sign_extend_w3 <= cat(lsu_byp_byte_sign_extend_w3_6_6, lsu_byp_byte_sign_extend_w3_5_5, lsu_byp_byte_sign_extend_w3_4_4, lsu_byp_byte_sign_extend_w3_3_3, lsu_byp_byte_sign_extend_w3_2_2, lsu_byp_byte_sign_extend_w3_1_1, lsu_byp_byte_sign_extend_w3_0_0)
+    lsu_byp_byte_sign_extend_w3 <= cat(
+      lsu_byp_byte_sign_extend_w3_6_6, lsu_byp_byte_sign_extend_w3_5_5,
+      lsu_byp_byte_sign_extend_w3_4_4, lsu_byp_byte_sign_extend_w3_3_3,
+      lsu_byp_byte_sign_extend_w3_2_2, lsu_byp_byte_sign_extend_w3_1_1,
+      lsu_byp_byte_sign_extend_w3_0_0
+    )
     so <= lit(0, width: 1)
   end
 end

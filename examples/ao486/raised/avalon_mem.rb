@@ -164,7 +164,10 @@ class AvalonMem < RHDL::Sim::SequentialComponent
       3 => lit(56, width: 7)
     }, default: lit(120, width: 7), width: 7)
     read_burst_byteenable <= (len_be >> (lit(2, width: 2) - (readburst_address[1..0] + lit(3, width: 2)).resize(2)))[3..0]
-    readburst_data <= cat(avm_readdata, mux((~reduce_and(save_readburst)), avm_readdata, bus_0), mux((~save_readburst[1]), avm_readdata, bus_1))
+    readburst_data <= cat(
+      avm_readdata, mux((~reduce_and(save_readburst)), avm_readdata, bus_0),
+      mux((~save_readburst[1]), avm_readdata, bus_1)
+    )
     readcode_partial <= avm_readdata
     _writeburst_dword_length_21 = mux(((writeburst_length == lit(4, width: 3)) & (writeburst_address[1..0] != lit(0, width: 2))), lit(2, width: 2), lit(1, width: 2))
     _writeburst_dword_length_22 = mux(((writeburst_length == lit(3, width: 3)) & (writeburst_address[1] == lit(1, width: 1))), lit(2, width: 2), _writeburst_dword_length_21)

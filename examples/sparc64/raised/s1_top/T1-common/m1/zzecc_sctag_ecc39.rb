@@ -127,6 +127,14 @@ class ZzeccSctagEcc39 < RHDL::Sim::Component
     err_bit_pos_29_29 <= ((((((~c0) & (~c1)) & c2) & (~c3)) & (~c4)) & c5)
     err_bit_pos_30_30 <= (((((c0 & (~c1)) & c2) & (~c3)) & (~c4)) & c5)
     err_bit_pos_31_31 <= ((((((~c0) & c1) & c2) & (~c3)) & (~c4)) & c5)
-    err_bit_pos <= cat(err_bit_pos_31_31, err_bit_pos_30_30, err_bit_pos_29_29, err_bit_pos_28_28, err_bit_pos_27_27, err_bit_pos_26_26, err_bit_pos_25_25, err_bit_pos_24_24, err_bit_pos_23_23, err_bit_pos_22_22, err_bit_pos_21_21, err_bit_pos_20_20, err_bit_pos_19_19, err_bit_pos_18_18, err_bit_pos_17_17, err_bit_pos_16_16, err_bit_pos_15_15, err_bit_pos_14_14, err_bit_pos_13_13, err_bit_pos_12_12, err_bit_pos_11_11, err_bit_pos_10_10, err_bit_pos_9_9, err_bit_pos_8_8, err_bit_pos_7_7, err_bit_pos_6_6, err_bit_pos_5_5, err_bit_pos_4_4, err_bit_pos_3_3, err_bit_pos_2_2, err_bit_pos_1_1, err_bit_pos_0_0)
+    err_bit_pos <= cat(
+      err_bit_pos_31_31, err_bit_pos_30_30, err_bit_pos_29_29, err_bit_pos_28_28, err_bit_pos_27_27,
+      err_bit_pos_26_26, err_bit_pos_25_25, err_bit_pos_24_24, err_bit_pos_23_23, err_bit_pos_22_22,
+      err_bit_pos_21_21, err_bit_pos_20_20, err_bit_pos_19_19, err_bit_pos_18_18, err_bit_pos_17_17,
+      err_bit_pos_16_16, err_bit_pos_15_15, err_bit_pos_14_14, err_bit_pos_13_13, err_bit_pos_12_12,
+      err_bit_pos_11_11, err_bit_pos_10_10, err_bit_pos_9_9, err_bit_pos_8_8, err_bit_pos_7_7,
+      err_bit_pos_6_6, err_bit_pos_5_5, err_bit_pos_4_4, err_bit_pos_3_3, err_bit_pos_2_2,
+      err_bit_pos_1_1, err_bit_pos_0_0
+    )
   end
 end

@@ -143,7 +143,10 @@ class BwRFrf < RHDL::Sim::SequentialComponent
     regfile_index_high <= cat(addr_d1, lit(1, width: 1))
     sehold_write_data <= mux(sehold, write_data_d1, dp_frf_data)
     sehold_cntl_data <= mux(sehold, cat(addr_d1, wen_d1, ren_d1), cat(ctl_frf_addr, ctl_frf_wen, ctl_frf_ren))
-    _read_data_1 = cat(mem_read_expr(:regfile_high, regfile_index_high[7..1], width: 39), mem_read_expr(:regfile_low, regfile_index_low[7..1], width: 39))
+    _read_data_1 = cat(
+      mem_read_expr(:regfile_high, regfile_index_high[7..1], width: 39),
+      mem_read_expr(:regfile_low, regfile_index_low[7..1], width: 39)
+    )
     read_data <= mux((~ren_d1), lit(0, width: 78), mux((wen_d1[1] | wen_d1[0]), lit(0, width: 78), _read_data_1))
     so <= read_scan_data_hi[38]
     regfile_low_write_en <= ((wen_d1[0] & (~ren_d1)) & (~rst_tri_en_negedge))

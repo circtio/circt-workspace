@@ -454,7 +454,10 @@ class WbConbusTop < RHDL::Sim::Component
     i_gnt_arb_5_5 <= (gnt == lit(5, width: 3))
     i_gnt_arb_6_6 <= (gnt == lit(6, width: 3))
     i_gnt_arb_7_7 <= (gnt == lit(7, width: 3))
-    i_gnt_arb <= cat(i_gnt_arb_7_7, i_gnt_arb_6_6, i_gnt_arb_5_5, i_gnt_arb_4_4, i_gnt_arb_3_3, i_gnt_arb_2_2, i_gnt_arb_1_1, i_gnt_arb_0_0)
+    i_gnt_arb <= cat(
+      i_gnt_arb_7_7, i_gnt_arb_6_6, i_gnt_arb_5_5, i_gnt_arb_4_4, i_gnt_arb_3_3, i_gnt_arb_2_2,
+      i_gnt_arb_1_1, i_gnt_arb_0_0
+    )
     m0_ssel_dec_0_0 <= (m0_adr_i[63] == lit(0, width: 1))
     m0_ssel_dec_1_1 <= (m0_adr_i[63..23] == lit(0x1000001ffe0, width: 41))
     m0_ssel_dec_2_2 <= (m0_adr_i[63..8] == lit(0x800000fff0c2c1, width: 56))
@@ -463,7 +466,10 @@ class WbConbusTop < RHDL::Sim::Component
     m0_ssel_dec_5_5 <= (m0_adr_i[63..4] == lit(0x400000f00000000, width: 60))
     m0_ssel_dec_6_6 <= (m0_adr_i[63..4] == lit(0x500000f00000000, width: 60))
     m0_ssel_dec_7_7 <= (m0_adr_i[63..4] == lit(0x600000f00000000, width: 60))
-    m0_ssel_dec <= cat(m0_ssel_dec_7_7, m0_ssel_dec_6_6, m0_ssel_dec_5_5, m0_ssel_dec_4_4, m0_ssel_dec_3_3, m0_ssel_dec_2_2, m0_ssel_dec_1_1, m0_ssel_dec_0_0)
+    m0_ssel_dec <= cat(
+      m0_ssel_dec_7_7, m0_ssel_dec_6_6, m0_ssel_dec_5_5, m0_ssel_dec_4_4, m0_ssel_dec_3_3,
+      m0_ssel_dec_2_2, m0_ssel_dec_1_1, m0_ssel_dec_0_0
+    )
     m1_ssel_dec_0_0 <= (m1_adr_i[63] == lit(0, width: 1))
     m1_ssel_dec_1_1 <= (m1_adr_i[63..23] == lit(0x1000001ffe0, width: 41))
     m1_ssel_dec_2_2 <= (m1_adr_i[63..8] == lit(0x800000fff0c2c1, width: 56))
@@ -472,7 +478,10 @@ class WbConbusTop < RHDL::Sim::Component
     m1_ssel_dec_5_5 <= (m1_adr_i[63..4] == lit(0x400000f00000000, width: 60))
     m1_ssel_dec_6_6 <= (m1_adr_i[63..4] == lit(0x500000f00000000, width: 60))
     m1_ssel_dec_7_7 <= (m1_adr_i[63..4] == lit(0x600000f00000000, width: 60))
-    m1_ssel_dec <= cat(m1_ssel_dec_7_7, m1_ssel_dec_6_6, m1_ssel_dec_5_5, m1_ssel_dec_4_4, m1_ssel_dec_3_3, m1_ssel_dec_2_2, m1_ssel_dec_1_1, m1_ssel_dec_0_0)
+    m1_ssel_dec <= cat(
+      m1_ssel_dec_7_7, m1_ssel_dec_6_6, m1_ssel_dec_5_5, m1_ssel_dec_4_4, m1_ssel_dec_3_3,
+      m1_ssel_dec_2_2, m1_ssel_dec_1_1, m1_ssel_dec_0_0
+    )
     m2_ssel_dec_0_0 <= (m2_adr_i[63] == lit(0, width: 1))
     m2_ssel_dec_1_1 <= (m2_adr_i[63..23] == lit(0x1000001ffe0, width: 41))
     m2_ssel_dec_2_2 <= (m2_adr_i[63..8] == lit(0x800000fff0c2c1, width: 56))
@@ -481,7 +490,10 @@ class WbConbusTop < RHDL::Sim::Component
     m2_ssel_dec_5_5 <= (m2_adr_i[63..4] == lit(0x400000f00000000, width: 60))
     m2_ssel_dec_6_6 <= (m2_adr_i[63..4] == lit(0x500000f00000000, width: 60))
     m2_ssel_dec_7_7 <= (m2_adr_i[63..4] == lit(0x600000f00000000, width: 60))
-    m2_ssel_dec <= cat(m2_ssel_dec_7_7, m2_ssel_dec_6_6, m2_ssel_dec_5_5, m2_ssel_dec_4_4, m2_ssel_dec_3_3, m2_ssel_dec_2_2, m2_ssel_dec_1_1, m2_ssel_dec_0_0)
+    m2_ssel_dec <= cat(
+      m2_ssel_dec_7_7, m2_ssel_dec_6_6, m2_ssel_dec_5_5, m2_ssel_dec_4_4, m2_ssel_dec_3_3,
+      m2_ssel_dec_2_2, m2_ssel_dec_1_1, m2_ssel_dec_0_0
+    )
     m3_ssel_dec_0_0 <= (m3_adr_i[63] == lit(0, width: 1))
     m3_ssel_dec_1_1 <= (m3_adr_i[63..23] == lit(0x1000001ffe0, width: 41))
     m3_ssel_dec_2_2 <= (m3_adr_i[63..8] == lit(0x800000fff0c2c1, width: 56))
@@ -490,7 +502,10 @@ class WbConbusTop < RHDL::Sim::Component
     m3_ssel_dec_5_5 <= (m3_adr_i[63..4] == lit(0x400000f00000000, width: 60))
     m3_ssel_dec_6_6 <= (m3_adr_i[63..4] == lit(0x500000f00000000, width: 60))
     m3_ssel_dec_7_7 <= (m3_adr_i[63..4] == lit(0x600000f00000000, width: 60))
-    m3_ssel_dec <= cat(m3_ssel_dec_7_7, m3_ssel_dec_6_6, m3_ssel_dec_5_5, m3_ssel_dec_4_4, m3_ssel_dec_3_3, m3_ssel_dec_2_2, m3_ssel_dec_1_1, m3_ssel_dec_0_0)
+    m3_ssel_dec <= cat(
+      m3_ssel_dec_7_7, m3_ssel_dec_6_6, m3_ssel_dec_5_5, m3_ssel_dec_4_4, m3_ssel_dec_3_3,
+      m3_ssel_dec_2_2, m3_ssel_dec_1_1, m3_ssel_dec_0_0
+    )
     m4_ssel_dec_0_0 <= (m4_adr_i[63] == lit(0, width: 1))
     m4_ssel_dec_1_1 <= (m4_adr_i[63..23] == lit(0x1000001ffe0, width: 41))
     m4_ssel_dec_2_2 <= (m4_adr_i[63..8] == lit(0x800000fff0c2c1, width: 56))
@@ -499,7 +514,10 @@ class WbConbusTop < RHDL::Sim::Component
     m4_ssel_dec_5_5 <= (m4_adr_i[63..4] == lit(0x400000f00000000, width: 60))
     m4_ssel_dec_6_6 <= (m4_adr_i[63..4] == lit(0x500000f00000000, width: 60))
     m4_ssel_dec_7_7 <= (m4_adr_i[63..4] == lit(0x600000f00000000, width: 60))
-    m4_ssel_dec <= cat(m4_ssel_dec_7_7, m4_ssel_dec_6_6, m4_ssel_dec_5_5, m4_ssel_dec_4_4, m4_ssel_dec_3_3, m4_ssel_dec_2_2, m4_ssel_dec_1_1, m4_ssel_dec_0_0)
+    m4_ssel_dec <= cat(
+      m4_ssel_dec_7_7, m4_ssel_dec_6_6, m4_ssel_dec_5_5, m4_ssel_dec_4_4, m4_ssel_dec_3_3,
+      m4_ssel_dec_2_2, m4_ssel_dec_1_1, m4_ssel_dec_0_0
+    )
     m5_ssel_dec_0_0 <= (m5_adr_i[63] == lit(0, width: 1))
     m5_ssel_dec_1_1 <= (m5_adr_i[63..23] == lit(0x1000001ffe0, width: 41))
     m5_ssel_dec_2_2 <= (m5_adr_i[63..8] == lit(0x800000fff0c2c1, width: 56))
@@ -508,7 +526,10 @@ class WbConbusTop < RHDL::Sim::Component
     m5_ssel_dec_5_5 <= (m5_adr_i[63..4] == lit(0x400000f00000000, width: 60))
     m5_ssel_dec_6_6 <= (m5_adr_i[63..4] == lit(0x500000f00000000, width: 60))
     m5_ssel_dec_7_7 <= (m5_adr_i[63..4] == lit(0x600000f00000000, width: 60))
-    m5_ssel_dec <= cat(m5_ssel_dec_7_7, m5_ssel_dec_6_6, m5_ssel_dec_5_5, m5_ssel_dec_4_4, m5_ssel_dec_3_3, m5_ssel_dec_2_2, m5_ssel_dec_1_1, m5_ssel_dec_0_0)
+    m5_ssel_dec <= cat(
+      m5_ssel_dec_7_7, m5_ssel_dec_6_6, m5_ssel_dec_5_5, m5_ssel_dec_4_4, m5_ssel_dec_3_3,
+      m5_ssel_dec_2_2, m5_ssel_dec_1_1, m5_ssel_dec_0_0
+    )
     m6_ssel_dec_0_0 <= (m6_adr_i[63] == lit(0, width: 1))
     m6_ssel_dec_1_1 <= (m6_adr_i[63..23] == lit(0x1000001ffe0, width: 41))
     m6_ssel_dec_2_2 <= (m6_adr_i[63..8] == lit(0x800000fff0c2c1, width: 56))
@@ -517,7 +538,10 @@ class WbConbusTop < RHDL::Sim::Component
     m6_ssel_dec_5_5 <= (m6_adr_i[63..4] == lit(0x400000f00000000, width: 60))
     m6_ssel_dec_6_6 <= (m6_adr_i[63..4] == lit(0x500000f00000000, width: 60))
     m6_ssel_dec_7_7 <= (m6_adr_i[63..4] == lit(0x600000f00000000, width: 60))
-    m6_ssel_dec <= cat(m6_ssel_dec_7_7, m6_ssel_dec_6_6, m6_ssel_dec_5_5, m6_ssel_dec_4_4, m6_ssel_dec_3_3, m6_ssel_dec_2_2, m6_ssel_dec_1_1, m6_ssel_dec_0_0)
+    m6_ssel_dec <= cat(
+      m6_ssel_dec_7_7, m6_ssel_dec_6_6, m6_ssel_dec_5_5, m6_ssel_dec_4_4, m6_ssel_dec_3_3,
+      m6_ssel_dec_2_2, m6_ssel_dec_1_1, m6_ssel_dec_0_0
+    )
     m7_ssel_dec_0_0 <= (m7_adr_i[63] == lit(0, width: 1))
     m7_ssel_dec_1_1 <= (m7_adr_i[63..23] == lit(0x1000001ffe0, width: 41))
     m7_ssel_dec_2_2 <= (m7_adr_i[63..8] == lit(0x800000fff0c2c1, width: 56))
@@ -526,6 +550,9 @@ class WbConbusTop < RHDL::Sim::Component
     m7_ssel_dec_5_5 <= (m7_adr_i[63..4] == lit(0x400000f00000000, width: 60))
     m7_ssel_dec_6_6 <= (m7_adr_i[63..4] == lit(0x500000f00000000, width: 60))
     m7_ssel_dec_7_7 <= (m7_adr_i[63..4] == lit(0x600000f00000000, width: 60))
-    m7_ssel_dec <= cat(m7_ssel_dec_7_7, m7_ssel_dec_6_6, m7_ssel_dec_5_5, m7_ssel_dec_4_4, m7_ssel_dec_3_3, m7_ssel_dec_2_2, m7_ssel_dec_1_1, m7_ssel_dec_0_0)
+    m7_ssel_dec <= cat(
+      m7_ssel_dec_7_7, m7_ssel_dec_6_6, m7_ssel_dec_5_5, m7_ssel_dec_4_4, m7_ssel_dec_3_3,
+      m7_ssel_dec_2_2, m7_ssel_dec_1_1, m7_ssel_dec_0_0
+    )
   end
 end

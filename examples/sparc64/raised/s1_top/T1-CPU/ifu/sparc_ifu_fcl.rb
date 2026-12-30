@@ -2878,6 +2878,9 @@ class SparcIfuFcl < RHDL::Sim::Component
     next_thr_bf_l <= cat(self.UZfix_nthr_mx3_z, self.UZfix_nthr_mx2_z, self.UZfix_nthr_mx1_z, self.UZfix_nthr_mx0_z)
     nextthr_bf_buf <= cat(self.UZsize_ntbf3_z, self.UZsize_ntbf2_z, self.UZsize_ntbf1_z, self.UZsize_ntbf0_z)
     nextthr_final_bf_l <= cat(self.UZfix_ntfmux3_z, self.UZfix_ntfmux2_z, self.UZfix_ntfmux1_z, self.UZfix_ntfmux0_z)
-    nextthr_final_bf <= cat(self.UZsize_ntfin_buf3_z, self.UZsize_ntfin_buf2_z, self.UZsize_ntfin_buf1_z, self.UZsize_ntfin_buf0_z)
+    nextthr_final_bf <= cat(
+      self.UZsize_ntfin_buf3_z, self.UZsize_ntfin_buf2_z, self.UZsize_ntfin_buf1_z,
+      self.UZsize_ntfin_buf0_z
+    )
   end
 end

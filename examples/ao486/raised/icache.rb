@@ -137,8 +137,14 @@ class Icache < RHDL::Sim::SequentialComponent
       1 => lit(0x923, width: 12),
       2 => lit(0x922, width: 12)
     }, default: lit(0x921, width: 12), width: 12)
-    _prefetchfifo_write_data_11 = cat(mux((length > lit(2, width: 5)), lit(2, width: 4), length[3..0]), lit(0, width: 16), readcode_cache_data[31..16])
-    _prefetchfifo_write_data_12 = cat(mux((length > lit(3, width: 5)), lit(3, width: 4), length[3..0]), lit(0, width: 8), readcode_cache_data[31..8])
+    _prefetchfifo_write_data_11 = cat(
+      mux((length > lit(2, width: 5)), lit(2, width: 4), length[3..0]), lit(0, width: 16),
+      readcode_cache_data[31..16]
+    )
+    _prefetchfifo_write_data_12 = cat(
+      mux((length > lit(3, width: 5)), lit(3, width: 4), length[3..0]), lit(0, width: 8),
+      readcode_cache_data[31..8]
+    )
     prefetchfifo_write_data <= case_expr(partial_length[2..0], {
       1 => cat(lit(1, width: 4), lit(0, width: 24), readcode_cache_data[31..24]),
       2 => _prefetchfifo_write_data_11,

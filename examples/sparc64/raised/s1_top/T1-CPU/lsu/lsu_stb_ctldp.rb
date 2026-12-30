@@ -212,7 +212,10 @@ class LsuStbCtldp < RHDL::Sim::Component
     stb_state_rmo_5_5 <= ff_spec_write_5_q[0]
     stb_state_rmo_6_6 <= ff_spec_write_6_q[0]
     stb_state_rmo_7_7 <= ff_spec_write_7_q[0]
-    stb_state_rmo <= cat(stb_state_rmo_7_7, stb_state_rmo_6_6, stb_state_rmo_5_5, stb_state_rmo_4_4, stb_state_rmo_3_3, stb_state_rmo_2_2, stb_state_rmo_1_1, stb_state_rmo_0_0)
+    stb_state_rmo <= cat(
+      stb_state_rmo_7_7, stb_state_rmo_6_6, stb_state_rmo_5_5, stb_state_rmo_4_4, stb_state_rmo_3_3,
+      stb_state_rmo_2_2, stb_state_rmo_1_1, stb_state_rmo_0_0
+    )
     so <= lit(0, width: 1)
   end
 end

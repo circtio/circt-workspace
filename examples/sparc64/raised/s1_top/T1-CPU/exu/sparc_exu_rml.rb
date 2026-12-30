@@ -866,8 +866,15 @@ class SparcExuRml < RHDL::Sim::SequentialComponent
   port :dff_agp_thr3_si => [:dff_agp_thr3, :si]
 
   sequential clock: :clk do
-    _current_cwp_1 = cat(cat(current_cwp[11..3], mux((cwp_wen_m & ecl_rml_thr_m[0]), next_cwp_m, next_cwp[2..0]))[11..6], mux((cwp_wen_m & ecl_rml_thr_m[1]), next_cwp_m, next_cwp[5..3]), cat(current_cwp[11..3], mux((cwp_wen_m & ecl_rml_thr_m[0]), next_cwp_m, next_cwp[2..0]))[2..0])
-    _current_cwp_2 = cat(_current_cwp_1[11..9], mux((cwp_wen_m & ecl_rml_thr_m[2]), next_cwp_m, next_cwp[8..6]), _current_cwp_1[5..0])
+    _current_cwp_1 = cat(
+      cat(current_cwp[11..3], mux((cwp_wen_m & ecl_rml_thr_m[0]), next_cwp_m, next_cwp[2..0]))[11..6],
+      mux((cwp_wen_m & ecl_rml_thr_m[1]), next_cwp_m, next_cwp[5..3]),
+      cat(current_cwp[11..3], mux((cwp_wen_m & ecl_rml_thr_m[0]), next_cwp_m, next_cwp[2..0]))[2..0]
+    )
+    _current_cwp_2 = cat(
+      _current_cwp_1[11..9], mux((cwp_wen_m & ecl_rml_thr_m[2]), next_cwp_m, next_cwp[8..6]),
+      _current_cwp_1[5..0]
+    )
     current_cwp <= cat(mux((cwp_wen_m & ecl_rml_thr_m[3]), next_cwp_m, next_cwp[11..9]), _current_cwp_2[8..0])
   end
 

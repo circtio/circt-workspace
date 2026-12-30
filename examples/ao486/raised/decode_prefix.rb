@@ -134,7 +134,10 @@ class DecodePrefix < RHDL::Sim::SequentialComponent
     _modregrm_ss_selected_35 = (((_modregrm_ss_selected_30 | _modregrm_ss_selected_31) | _modregrm_ss_selected_32) | _modregrm_ss_selected_34)
     modregrm_ss_selected <= ((dec_is_modregrm & (~self.CRx_DRx_condition)) & _modregrm_ss_selected_35)
     dec_prefix_group_2_seg <= mux(((prefix_group_2 == lit(7, width: 3)) & modregrm_ss_selected), lit(2, width: 3), mux((prefix_group_2 == lit(7, width: 3)), lit(3, width: 3), prefix_group_2))
-    __unused_ok_36 = cat(lit(0, width: 1), cs_cache[63..55], cs_cache[53..0], decoder[95..19], decoder[13..11], lit(0, width: 1))
+    __unused_ok_36 = cat(
+      lit(0, width: 1), cs_cache[63..55], cs_cache[53..0], decoder[95..19], decoder[13..11],
+      lit(0, width: 1)
+    )
     _unused_ok <= reduce_and(__unused_ok_36)
   end
 end

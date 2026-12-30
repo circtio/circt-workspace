@@ -980,7 +980,11 @@ class SparcIfuDec < RHDL::Sim::Component
     op3_lo_13_13 <= (((op3[3] & op3[2]) & (~op3[1])) & op3[0])
     op3_lo_14_14 <= (((op3[3] & op3[2]) & op3[1]) & (~op3[0]))
     op3_lo_15_15 <= (((op3[3] & op3[2]) & op3[1]) & op3[0])
-    op3_lo <= cat(op3_lo_15_15, op3_lo_14_14, op3_lo_13_13, op3_lo_12_12, op3_lo_11_11, op3_lo_10_10, op3_lo_9_9, op3_lo_8_8, op3_lo_7_7, op3_lo_6_6, op3_lo_5_5, op3_lo_4_4, op3_lo_3_3, op3_lo_2_2, op3_lo_1_1, op3_lo_0_0)
+    op3_lo <= cat(
+      op3_lo_15_15, op3_lo_14_14, op3_lo_13_13, op3_lo_12_12, op3_lo_11_11, op3_lo_10_10, op3_lo_9_9,
+      op3_lo_8_8, op3_lo_7_7, op3_lo_6_6, op3_lo_5_5, op3_lo_4_4, op3_lo_3_3, op3_lo_2_2, op3_lo_1_1,
+      op3_lo_0_0
+    )
     _ifu_exu_aluop_d_0_0_56 = (((op3_hi_3_3 & ((op3_lo_0_0 | op3_lo_2_2) | op3_lo_3_3)) | ((~op3[5]) & op3[0])) | (op3_hi_2_2 & op3_lo_15_15))
     ifu_exu_aluop_d_0_0 <= (arith_inst & _ifu_exu_aluop_d_0_0_56)
     ifu_exu_aluop_d_1_1 <= (arith_inst & ((op3_hi_3_3 & ((op3_lo_0_0 | op3_lo_2_2) | op3_lo_3_3)) | ((~op3[5]) & op3[1])))
@@ -995,7 +999,10 @@ class SparcIfuDec < RHDL::Sim::Component
     ifu_exu_muldivop_d_2_2 <= (~op3[1])
     ifu_exu_muldivop_d_3_3 <= (((dec_swl_div_inst_d & (~swl_dec_divbusy_e)) & op3[3]) & fcl_dtu_ely_inst_vld_d)
     ifu_exu_muldivop_d_4_4 <= ((dec_swl_mul_inst_d & (~swl_dec_mulbusy_e)) & fcl_dtu_ely_inst_vld_d)
-    ifu_exu_muldivop_d <= cat(ifu_exu_muldivop_d_4_4, ifu_exu_muldivop_d_3_3, ifu_exu_muldivop_d_2_2, ifu_exu_muldivop_d_1_1, ifu_exu_muldivop_d_0_0)
+    ifu_exu_muldivop_d <= cat(
+      ifu_exu_muldivop_d_4_4, ifu_exu_muldivop_d_3_3, ifu_exu_muldivop_d_2_2, ifu_exu_muldivop_d_1_1,
+      ifu_exu_muldivop_d_0_0
+    )
     _lstype_d_0_0_57 = ((((mem_inst & (~prefetch)) & fcl_dtu_inst_vld_d) & ((~op3[2]) | op3[3])) & ((~op3_lo_14_14) | op3[5]))
     lstype_d_0_0 <= (_lstype_d_0_0_57 & (~quad_ffuop_d))
     lstype_d_1_1 <= ((((mem_inst & op3[2]) & (~prefetch)) & fcl_dtu_inst_vld_d) & (~quad_ffuop_d))

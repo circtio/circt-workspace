@@ -66,3 +66,7 @@
 [submodule "packages/circt-web"]
 	path = packages/circt-web
 	url = https://github.com/circtio/circt-web.git
+[submodule "examples/sparc_t1/reference"]
+	path = examples/sparc_t1/reference
+	url = https://github.com/changeyourname/OpenSPARC_T1.git
+	shallow = true

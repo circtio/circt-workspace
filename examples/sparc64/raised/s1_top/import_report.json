@@ -1313,6 +1313,12 @@
         "column": 8,
         "definition": "fpu_div_ctl",
         "configuration": "fixed",
+        "fixed_reason": {
+          "code": "child_instance",
+          "source": "T1-FPU/fpu_div_ctl.v",
+          "line": 495,
+          "column": 19
+        },
         "parameters": {
           "FDIVS": 77,
           "FDIVD": 78
@@ -3053,6 +3059,12 @@
         "column": 8,
         "definition": "fpu_mul_ctl",
         "configuration": "fixed",
+        "fixed_reason": {
+          "code": "child_instance",
+          "source": "T1-FPU/fpu_mul_ctl.v",
+          "line": 460,
+          "column": 19
+        },
         "parameters": {
           "FMULS": 73,
           "FMULD": 74,
@@ -5244,7 +5256,7 @@
             ],
             [
               63,
-              1
+              4
             ]
           ]
         },
@@ -5739,6 +5751,12 @@
         "column": 8,
         "definition": "fpu_add_ctl",
         "configuration": "fixed",
+        "fixed_reason": {
+          "code": "child_instance",
+          "source": "T1-FPU/fpu_add_ctl.v",
+          "line": 680,
+          "column": 19
+        },
         "parameters": {
           "FADDS": 65,
           "FADDD": 66,
@@ -19020,6 +19038,12 @@
         "column": 8,
         "definition": "tlu_addern_32",
         "configuration": "fixed",
+        "fixed_reason": {
+          "code": "nondecimal_default",
+          "source": "T1-CPU/tlu/tlu_addern_32.v",
+          "line": 40,
+          "column": 11
+        },
         "parameters": {
           "ADDER_DATA_WIDTH": 33,
           "INCR_DATA_WIDTH": 1,
@@ -19070,6 +19094,12 @@
         "column": 8,
         "definition": "tlu_addern_32",
         "configuration": "fixed",
+        "fixed_reason": {
+          "code": "nondecimal_default",
+          "source": "T1-CPU/tlu/tlu_addern_32.v",
+          "line": 40,
+          "column": 11
+        },
         "parameters": {
           "ADDER_DATA_WIDTH": 33,
           "INCR_DATA_WIDTH": 3,
@@ -19092,6 +19122,12 @@
         "column": 8,
         "definition": "tlu_addern_32",
         "configuration": "fixed",
+        "fixed_reason": {
+          "code": "nondecimal_default",
+          "source": "T1-CPU/tlu/tlu_addern_32.v",
+          "line": 40,
+          "column": 11
+        },
         "parameters": {
           "ADDER_DATA_WIDTH": 3,
           "INCR_DATA_WIDTH": 1,
@@ -32135,6 +32171,12 @@
         "column": 8,
         "definition": "sparc_exu_reg",
         "configuration": "fixed",
+        "fixed_reason": {
+          "code": "child_instance",
+          "source": "T1-CPU/exu/sparc_exu_reg.v",
+          "line": 69,
+          "column": 19
+        },
         "parameters": {
           "SIZE": 3
         },
@@ -39828,6 +39870,12 @@
         "column": 8,
         "definition": "bw_r_rf32x152b",
         "configuration": "fixed",
+        "fixed_reason": {
+          "code": "unpacked_array",
+          "source": "T1-common/srams/bw_r_rf32x152b.v",
+          "line": 66,
+          "column": 15
+        },
         "parameters": {
           "NUMENTRIES": 32
         },
@@ -39919,6 +39967,12 @@
         "column": 8,
         "definition": "lsu_dc_parity_gen",
         "configuration": "fixed",
+        "fixed_reason": {
+          "code": "derived_dimension",
+          "source": "T1-CPU/lsu/lsu_dc_parity_gen.v",
+          "line": 32,
+          "column": 29
+        },
         "parameters": {
           "WIDTH": 8,
           "NUM": 16
@@ -42502,6 +42556,12 @@
         "column": 8,
         "definition": "bw_r_rf32x80",
         "configuration": "fixed",
+        "fixed_reason": {
+          "code": "child_instance",
+          "source": "T1-common/srams/bw_r_rf32x80.v",
+          "line": 114,
+          "column": 16
+        },
         "parameters": {
           "NUM_TPL": 6,
           "NUM_ENTRIES": 32
@@ -42641,6 +42701,12 @@
         "column": 8,
         "definition": "bw_r_scm",
         "configuration": "fixed",
+        "fixed_reason": {
+          "code": "unpacked_array",
+          "source": "T1-common/srams/bw_r_scm.v",
+          "line": 101,
+          "column": 13
+        },
         "parameters": {
           "NUMENTRIES": 32
         },
@@ -54146,6 +54212,12 @@
         "column": 8,
         "definition": "lsu_dc_parity_gen",
         "configuration": "fixed",
+        "fixed_reason": {
+          "code": "derived_dimension",
+          "source": "T1-CPU/lsu/lsu_dc_parity_gen.v",
+          "line": 32,
+          "column": 29
+        },
         "parameters": {
           "WIDTH": 8,
           "NUM": 8
@@ -67480,6 +67552,8 @@
           "demap_other_tmp",
           "rd_data",
           "rd_tag",
+          "rst_tri_en_hi",
+          "rst_tri_en_lo",
           "rw_index",
           "rw_index_vld",
           "tlb_entry_replace",
@@ -67609,10 +67683,20 @@
             "line": 341,
             "column": 1
           },
-          "rst_tri_en_lat": {
+          "rst_tri_en_hi": {
+            "source": "T1-common/srams/bw_r_tlb_fpga.v",
+            "line": 376,
+            "column": 1
+          },
+          "rst_tri_en_lo": {
             "source": "T1-common/srams/bw_r_tlb_fpga.v",
             "line": 377,
-            "column": 2
+            "column": 1
+          },
+          "rst_tri_en_lat": {
+            "source": "T1-common/srams/bw_r_tlb_fpga.v",
+            "line": 378,
+            "column": 6
           },
           "cam_vld": {
             "source": "T1-common/srams/bw_r_tlb_fpga.v",
@@ -79008,11 +79092,27 @@
       },
       "T1-common/srams/bw_r_tlb_fpga.v": {
         "source_sha256": "ae75f52a11cb8afeed39a5e5f7da3c11c68e6bb273d2a87d852d267710c638cd",
-        "staged_sha256": "9ee513b7c345e490e83d69909366b546887da5c328d1d80d4a16ec49a5353cc9",
+        "staged_sha256": "f78d42deb36d4d9e654609d7cad9f7d79bb6d7adc0a67e8c3028265cc858c5d2",
         "line_map": [
           [
             1,
             1
+          ],
+          [
+            375,
+            null
+          ],
+          [
+            379,
+            379
+          ],
+          [
+            829,
+            null
+          ],
+          [
+            831,
+            831
           ],
           [
             924,
@@ -81921,6 +82021,24 @@
         ]
       }
     },
+    "event_controls": [
+      {
+        "file": "T1-common/srams/bw_r_tlb_fpga.v",
+        "lines": [
+          375,
+          378
+        ],
+        "reason": "Hold the CAM inhibit sampled at each clock transition"
+      },
+      {
+        "file": "T1-common/srams/bw_r_tlb_fpga.v",
+        "lines": [
+          829,
+          830
+        ],
+        "reason": "Include tte_tag_ram2 in the asynchronous CAM lookup"
+      }
+    ],
     "cycle_delays": [
       {
         "file": "T1-common/common/cluster_header.v",

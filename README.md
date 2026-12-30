@@ -175,7 +175,8 @@ To prepare the reference hardware and xv6 used by CI, run
 ```sh
 git submodule update --init --recursive -- \
   examples/apple2/reference examples/ao486/reference examples/gameboy/reference \
-  examples/sparc64/reference examples/riscv_mini/reference examples/riscv/software/xv6
+  examples/sparc64/reference examples/sparc_t1/reference \
+  examples/riscv_mini/reference examples/riscv/software/xv6
 ```
 
 The Linux source tree is only needed to rebuild the Linux kernel.
@@ -189,12 +190,16 @@ the [SPARC64 register cell](examples/sparc64/raised/s1_top/T1-common/common/dff_
 or [riscv-mini's register file](examples/riscv_mini/hardware/area/reg_file.rb).
 The simulators compile the checked-in Ruby. Change it directly to experiment.
 Each import records source locations, configuration and startup state.
+For a Verilog module with fixed parameters, look up the module's
+`fixed_reason` in `import_report.json` to see which statement prevented
+the importer from recovering a reusable generator.
 Use the original design as an independent reference when checking a change.
 
 | Project | Input | Comparison |
 | --- | --- | --- |
 | [ao486](examples/ao486/README.md) | Verilog CPU and RAM models | Both clock phases, fetches, stores and DOS keyboard input |
 | [SPARC64](examples/sparc64/README.md) | OpenSPARC cores, bridge and W1 interconnect | Wishbone transfers, single-worker programs and both hardware strands |
+| [OpenSPARC T1](examples/sparc_t1/README.md) | Sun chip8 with eight cores and 32 strands | Per-strand writebacks, traps and L2 data on Sun's reset and false-sharing tests, plus an optional TLB test |
 | [riscv-mini](examples/riscv_mini/README.md) | Two elaborated Berkeley Chisel cores | Cycle-by-cycle comparison across the RV32I suite |
 
 Regeneration reads Verilog with Moore and Slang, or Chisel output through
@@ -208,8 +213,14 @@ python3 -m venv .venv
 .venv/bin/python -m pip install pyslang==10.0.0
 export CIRCT_SLANG_PYTHON="$PWD/.venv/bin/python"
 bundle exec ruby packages/circt-workspace/verify_imports.rb
-bundle exec examples/riscv_mini/bin/riscv-mini check
+bundle exec ruby exe/rhdl examples riscv-mini check
 ```
+
+To check only the eight-core system, run
+`bundle exec ruby exe/rhdl examples sparc-t1 verify`.
+See the [OpenSPARC T1 guide](examples/sparc_t1/README.md) for the two
+native builds and the original assembly targets. The two-core W1 board
+and the chip8 project use separate source trees and simulation harnesses.
 
 ## Rake tasks
 

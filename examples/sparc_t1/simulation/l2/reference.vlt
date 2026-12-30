@@ -1,0 +1,6 @@
+`verilator_config
+public_flat_rw -module "bw_r_l2d_32k" -var "way0_decc"
+public_flat_rw -module "bw_r_l2d_32k" -var "way1_decc"
+public_flat_rw -module "bw_r_rf32x108" -var "inq_ary"
+public_flat_rw -module "bw_r_l2t_subbank" -var "way0"
+public_flat_rw -module "bw_r_l2t_subbank" -var "way1"

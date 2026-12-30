@@ -1232,7 +1232,10 @@ class Write < RHDL::Sim::SequentialComponent
     io_write_length <= mux(wr_is_8bit, lit(1, width: 3), mux(wr_operand_16bit, lit(2, width: 3), lit(4, width: 3)))
     io_write_data <= result_push
     write_io_for_wr_ready <= io_write_done
-    __unused_ok_17 = cat(lit(0, width: 1), glob_descriptor_2[63..47], glob_descriptor_2[44..0], exe_decoder[39..16], lit(0, width: 1))
+    __unused_ok_17 = cat(
+      lit(0, width: 1), glob_descriptor_2[63..47], glob_descriptor_2[44..0], exe_decoder[39..16],
+      lit(0, width: 1)
+    )
     _unused_ok <= reduce_and(__unused_ok_17)
     trace_wr_finished <= wr_finished
     trace_wr_ready <= wr_ready

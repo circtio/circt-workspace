@@ -430,7 +430,10 @@ class Spu < RHDL::Sim::Component
     spu_ifu_ttype_tid_w2 <= spu_lsurpt1_spu_ifu_ttype_tid_w2
     spu_ifu_err_addr_w2 <= spu_lsurpt1_spu_ifu_err_addr_w2
     spu_lsu_stxa_ack_tid <= spu_lsurpt1_spu_lsu_stxa_ack_tid
-    spu_lsurpt1_spu_ldstreq_pcx <= cat(spu_wen_pckt_req, lit(0, width: 1), spu_madp_mpa_addr_out, lit(0, width: 3), spu_madp_store_data)
+    spu_lsurpt1_spu_ldstreq_pcx <= cat(
+      spu_wen_pckt_req, lit(0, width: 1), spu_madp_mpa_addr_out, lit(0, width: 3),
+      spu_madp_store_data
+    )
     spu_mamem_index1_x <= lit(0, width: 7)
     spu_mamem_index_sel_x <= lit(0, width: 1)
     spu_mamem_dec_wrway_x <= cat(spu_mactl_memeve_wen, spu_mactl_memeve_wen, spu_mactl_memodd_wen, spu_mactl_memodd_wen)
@@ -468,11 +471,17 @@ class Spu < RHDL::Sim::Component
     spu_mamem_rd_odd_data_63_32 <= spu_mamem_rdtag_w1_y[31..0]
     spu_mamem_rd_odd_data_64_64 <= spu_mamem_rdtag_w0_y[32]
     spu_mamem_rd_odd_data_65_65 <= spu_mamem_rdtag_w1_y[32]
-    spu_mamem_rd_odd_data <= cat(spu_mamem_rd_odd_data_65_65, spu_mamem_rd_odd_data_64_64, spu_mamem_rd_odd_data_63_32, spu_mamem_rd_odd_data_31_0)
+    spu_mamem_rd_odd_data <= cat(
+      spu_mamem_rd_odd_data_65_65, spu_mamem_rd_odd_data_64_64, spu_mamem_rd_odd_data_63_32,
+      spu_mamem_rd_odd_data_31_0
+    )
     spu_mamem_rd_eve_data_31_0 <= spu_mamem_rdtag_w2_y[31..0]
     spu_mamem_rd_eve_data_63_32 <= spu_mamem_rdtag_w3_y[31..0]
     spu_mamem_rd_eve_data_64_64 <= spu_mamem_rdtag_w2_y[32]
     spu_mamem_rd_eve_data_65_65 <= spu_mamem_rdtag_w3_y[32]
-    spu_mamem_rd_eve_data <= cat(spu_mamem_rd_eve_data_65_65, spu_mamem_rd_eve_data_64_64, spu_mamem_rd_eve_data_63_32, spu_mamem_rd_eve_data_31_0)
+    spu_mamem_rd_eve_data <= cat(
+      spu_mamem_rd_eve_data_65_65, spu_mamem_rd_eve_data_64_64, spu_mamem_rd_eve_data_63_32,
+      spu_mamem_rd_eve_data_31_0
+    )
   end
 end

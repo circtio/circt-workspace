@@ -106,9 +106,14 @@ class FpuOutDp < RHDL::Sim::Component
     div_out <= ((d8stg_fdivd.replicate(64) & cat(div_sign_out, div_exp_out, div_frac_out)) | _div_out_4)
     fp_cpx_data_ca_84_77_in <= (reduce_or(dest_rdy).replicate(8) & cat(lit(1, width: 1), lit(8, width: 4), lit(0, width: 1), req_thread))
     _fp_cpx_data_ca_76_0_in_5 = ((dest_rdy[2].replicate(77) & cat(div_exc_out, lit(0, width: 8), div_out)) | (dest_rdy[1].replicate(77) & cat(mul_exc_out, lit(0, width: 8), mul_out)))
-    _fp_cpx_data_ca_76_0_in_6 = cat(add_exc_out, lit(0, width: 2), a6stg_fcmpop, add_cc_out, add_fcc_out, lit(0, width: 1), add_out)
+    _fp_cpx_data_ca_76_0_in_6 = cat(
+      add_exc_out, lit(0, width: 2), a6stg_fcmpop, add_cc_out, add_fcc_out, lit(0, width: 1), add_out
+    )
     fp_cpx_data_ca_76_0_in <= (_fp_cpx_data_ca_76_0_in_5 | (dest_rdy[0].replicate(77) & _fp_cpx_data_ca_76_0_in_6))
-    fp_cpx_data_ca <= cat(fp_cpx_data_ca_84_77[7..3], lit(0, width: 3), fp_cpx_data_ca_84_77[2..0], lit(0, width: 57), fp_cpx_data_ca_76_0)
+    fp_cpx_data_ca <= cat(
+      fp_cpx_data_ca_84_77[7..3], lit(0, width: 3), fp_cpx_data_ca_84_77[2..0], lit(0, width: 57),
+      fp_cpx_data_ca_76_0
+    )
     ckbuf_out_dp_enb_l <= lit(0, width: 1)
     fp_cpx_data_ca_84_77 <= i_fp_cpx_data_ca_84_77_q
     i_fp_cpx_data_ca_84_77_si <= lit(0, width: 8)

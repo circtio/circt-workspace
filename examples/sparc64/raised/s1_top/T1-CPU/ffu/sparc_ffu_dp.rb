@@ -490,17 +490,44 @@ class SparcFfuDp < RHDL::Sim::Component
     clk <= rclk
     dp_ctl_ld_fcc <= cat(lsu_ffu_ld_data_d1[37..32], lsu_ffu_ld_data_d1[11..10])
     dp_ctl_rs2_sign <= cat(shifted_frf_data[63], (shifted_frf_data[31] & (~ctl_dp_zero_low32_frf)))
-    rs2_data_changed <= cat(ctl_dp_sign[1], shifted_frf_data[62..32], ctl_dp_sign[0], (shifted_frf_data[30..0] & (~ctl_dp_zero_low32_frf).replicate(31)))
+    rs2_data_changed <= cat(
+      ctl_dp_sign[1], shifted_frf_data[62..32], ctl_dp_sign[0],
+      (shifted_frf_data[30..0] & (~ctl_dp_zero_low32_frf).replicate(31))
+    )
     dp_vis_rs2_data <= rs2_rd_data
     dp_vis_rs1_data <= rs1_data
-    t0_ldfsr_data <= cat(ctl_dp_fcc_w2[7..2], lsu_ffu_ld_data_d1[31..30], lsu_ffu_ld_data_d1[27..23], t0_fsr[14..12], lsu_ffu_ld_data_d1[11..0])
-    t0_fpufsr_data <= cat(ctl_dp_fcc_w2[7..2], t0_fsr[21..20], t0_fsr[19..15], ctl_dp_ftt_w2, ctl_dp_fcc_w2[1..0], ctl_dp_exc_w2)
-    t1_ldfsr_data <= cat(ctl_dp_fcc_w2[7..2], lsu_ffu_ld_data_d1[31..30], lsu_ffu_ld_data_d1[27..23], t1_fsr[14..12], lsu_ffu_ld_data_d1[11..0])
-    t1_fpufsr_data <= cat(ctl_dp_fcc_w2[7..2], t1_fsr[21..20], t1_fsr[19..15], ctl_dp_ftt_w2, ctl_dp_fcc_w2[1..0], ctl_dp_exc_w2)
-    t2_ldfsr_data <= cat(ctl_dp_fcc_w2[7..2], lsu_ffu_ld_data_d1[31..30], lsu_ffu_ld_data_d1[27..23], t2_fsr[14..12], lsu_ffu_ld_data_d1[11..0])
-    t2_fpufsr_data <= cat(ctl_dp_fcc_w2[7..2], t2_fsr[21..20], t2_fsr[19..15], ctl_dp_ftt_w2, ctl_dp_fcc_w2[1..0], ctl_dp_exc_w2)
-    t3_ldfsr_data <= cat(ctl_dp_fcc_w2[7..2], lsu_ffu_ld_data_d1[31..30], lsu_ffu_ld_data_d1[27..23], t3_fsr[14..12], lsu_ffu_ld_data_d1[11..0])
-    t3_fpufsr_data <= cat(ctl_dp_fcc_w2[7..2], t3_fsr[21..20], t3_fsr[19..15], ctl_dp_ftt_w2, ctl_dp_fcc_w2[1..0], ctl_dp_exc_w2)
+    t0_ldfsr_data <= cat(
+      ctl_dp_fcc_w2[7..2], lsu_ffu_ld_data_d1[31..30], lsu_ffu_ld_data_d1[27..23], t0_fsr[14..12],
+      lsu_ffu_ld_data_d1[11..0]
+    )
+    t0_fpufsr_data <= cat(
+      ctl_dp_fcc_w2[7..2], t0_fsr[21..20], t0_fsr[19..15], ctl_dp_ftt_w2, ctl_dp_fcc_w2[1..0],
+      ctl_dp_exc_w2
+    )
+    t1_ldfsr_data <= cat(
+      ctl_dp_fcc_w2[7..2], lsu_ffu_ld_data_d1[31..30], lsu_ffu_ld_data_d1[27..23], t1_fsr[14..12],
+      lsu_ffu_ld_data_d1[11..0]
+    )
+    t1_fpufsr_data <= cat(
+      ctl_dp_fcc_w2[7..2], t1_fsr[21..20], t1_fsr[19..15], ctl_dp_ftt_w2, ctl_dp_fcc_w2[1..0],
+      ctl_dp_exc_w2
+    )
+    t2_ldfsr_data <= cat(
+      ctl_dp_fcc_w2[7..2], lsu_ffu_ld_data_d1[31..30], lsu_ffu_ld_data_d1[27..23], t2_fsr[14..12],
+      lsu_ffu_ld_data_d1[11..0]
+    )
+    t2_fpufsr_data <= cat(
+      ctl_dp_fcc_w2[7..2], t2_fsr[21..20], t2_fsr[19..15], ctl_dp_ftt_w2, ctl_dp_fcc_w2[1..0],
+      ctl_dp_exc_w2
+    )
+    t3_ldfsr_data <= cat(
+      ctl_dp_fcc_w2[7..2], lsu_ffu_ld_data_d1[31..30], lsu_ffu_ld_data_d1[27..23], t3_fsr[14..12],
+      lsu_ffu_ld_data_d1[11..0]
+    )
+    t3_fpufsr_data <= cat(
+      ctl_dp_fcc_w2[7..2], t3_fsr[21..20], t3_fsr[19..15], ctl_dp_ftt_w2, ctl_dp_fcc_w2[1..0],
+      ctl_dp_exc_w2
+    )
     dp_ctl_fsr_fcc <= cat(current_fsr[27..22], current_fsr[11..10])
     dp_ctl_fsr_rnd <= current_fsr[21..20]
     dp_ctl_fsr_tem <= current_fsr[19..15]
@@ -522,7 +549,10 @@ class SparcFfuDp < RHDL::Sim::Component
     lsu_fpu_input_mux_in3 <= cat(lit(0, width: 32), fpu_ffu_data[63..32])
     dp_frf_data <= frf_out_buf_dout
     ffu_lsu_data <= output_mux_dout
-    output_mux_in3 <= cat(lit(0, width: 26), current_fsr[27..20], lit(0, width: 2), current_fsr[19..15], lit(0, width: 6), current_fsr[14..12], lit(0, width: 2), current_fsr[11..0])
+    output_mux_in3 <= cat(
+      lit(0, width: 26), current_fsr[27..20], lit(0, width: 2), current_fsr[19..15], lit(0, width: 6),
+      current_fsr[14..12], lit(0, width: 2), current_fsr[11..0]
+    )
     local_rd_data <= local_rd_mux_dout
     rs2_rd_data_next <= rs2_rd_mux_dout
     rs2_rd_data <= rs2_rd_dff_q

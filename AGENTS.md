@@ -126,14 +126,18 @@ Top-level commands (`rhdl --help`):
 - `apple2`
 - `gameboy`
 - `riscv`
+- `riscv-mini`
 - `ao486`
 - `sparc64`
+- `sparc-t1`
 
 Notes:
 - `rhdl examples apple2` defaults to Ruby. Use `--mode ir --sim compile` for native execution.
 - `rhdl examples gameboy import` and `rhdl examples ao486 import` require `--out DIR`.
 - `rhdl examples sparc64 import` defaults to `s1_top`. Use `--top W1` for the Wishbone interconnect.
-- Regenerate the AO486 and SPARC64 trees in a scratch directory with `bundle exec ruby packages/circt-workspace/verify_imports.rb`.
+- `rhdl examples sparc-t1` targets Sun's eight-core OpenSPARC chip8 system.
+  See [the example](examples/sparc_t1/README.md) for the submodule, tool setup and diagnostics.
+- Regenerate the AO486, SPARC64 and OpenSPARC T1 trees in a scratch directory with `bundle exec ruby packages/circt-workspace/verify_imports.rb`.
   These imports require a Python environment with `pyslang==10.0.0` selected via `CIRCT_SLANG_PYTHON`.
 - `bundle exec examples/riscv_mini/bin/riscv-mini check` verifies the two Chisel Core configurations.
 - `rhdl examples gameboy` execs `examples/gameboy/bin/gameboy`.

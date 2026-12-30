@@ -397,8 +397,16 @@ class FpuMul < RHDL::Sim::Component
     m3stg_ld0_inv <= fpu_mul_frac_dp_m3stg_ld0_inv
     m5stg_frac_32_0 <= fpu_mul_frac_dp_m5stg_frac_32_0
     mul_frac_out <= fpu_mul_frac_dp_mul_frac_out
-    i_m4stg_frac_rs1_l <= cat(lit(1, width: 1), lit(1, width: 1), lit(1, width: 1), lit(1, width: 1), lit(1, width: 1), lit(1, width: 1), lit(1, width: 1), lit(1, width: 1), lit(1, width: 1), lit(1, width: 1), lit(1, width: 1), m2stg_frac1_array_in)
-    i_m4stg_frac_rs2 <= cat(lit(0, width: 1), lit(0, width: 1), lit(0, width: 1), lit(0, width: 1), lit(0, width: 1), lit(0, width: 1), lit(0, width: 1), lit(0, width: 1), lit(0, width: 1), lit(0, width: 1), lit(0, width: 1), m2stg_frac2_array_in)
+    i_m4stg_frac_rs1_l <= cat(
+      lit(1, width: 1), lit(1, width: 1), lit(1, width: 1), lit(1, width: 1), lit(1, width: 1),
+      lit(1, width: 1), lit(1, width: 1), lit(1, width: 1), lit(1, width: 1), lit(1, width: 1),
+      lit(1, width: 1), m2stg_frac1_array_in
+    )
+    i_m4stg_frac_rs2 <= cat(
+      lit(0, width: 1), lit(0, width: 1), lit(0, width: 1), lit(0, width: 1), lit(0, width: 1),
+      lit(0, width: 1), lit(0, width: 1), lit(0, width: 1), lit(0, width: 1), lit(0, width: 1),
+      lit(0, width: 1), m2stg_frac2_array_in
+    )
     i_m4stg_frac_areg <= lit(0, width: 97)
     i_m4stg_frac_accreg <= lit(0, width: 7)
     i_m4stg_frac_x2 <= lit(0, width: 1)

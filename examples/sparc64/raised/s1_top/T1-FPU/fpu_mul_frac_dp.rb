@@ -209,13 +209,19 @@ class FpuMulFracDp < RHDL::Sim::Component
     se_l <= (~se)
     _m2stg_frac1_in_1 = (m2stg_frac1_dbl_norm.replicate(53) & cat(lit(1, width: 1), (mul_frac_in1[51] | m1stg_snan_dbl_in1), mul_frac_in1[50..0]))
     _m2stg_frac1_in_2 = (_m2stg_frac1_in_1 | (m2stg_frac1_dbl_dnrm.replicate(53) & cat(mul_frac_in1[51..0], lit(0, width: 1))))
-    _m2stg_frac1_in_3 = cat(lit(1, width: 1), (mul_frac_in1[54] | m1stg_snan_sng_in1), mul_frac_in1[53..32], lit(0, width: 29))
+    _m2stg_frac1_in_3 = cat(
+      lit(1, width: 1), (mul_frac_in1[54] | m1stg_snan_sng_in1), mul_frac_in1[53..32],
+      lit(0, width: 29)
+    )
     _m2stg_frac1_in_4 = ((_m2stg_frac1_in_2 | (m2stg_frac1_sng_norm.replicate(53) & _m2stg_frac1_in_3)) | (m2stg_frac1_sng_dnrm.replicate(53) & cat(mul_frac_in1[54..32], lit(0, width: 30))))
     m2stg_frac1_in <= (_m2stg_frac1_in_4 | (m2stg_frac1_inf.replicate(53) & lit(0x10000000000000, width: 53)))
     m2stg_frac1_array_in <= (~m2stg_frac1_in)
     _m2stg_frac2_in_5 = (m2stg_frac2_dbl_norm.replicate(53) & cat(lit(1, width: 1), (mul_frac_in2[51] | m1stg_snan_dbl_in2), mul_frac_in2[50..0]))
     _m2stg_frac2_in_6 = (_m2stg_frac2_in_5 | (m2stg_frac2_dbl_dnrm.replicate(53) & cat(mul_frac_in2[51..0], lit(0, width: 1))))
-    _m2stg_frac2_in_7 = cat(lit(1, width: 1), (mul_frac_in2[54] | m1stg_snan_sng_in2), mul_frac_in2[53..32], lit(0, width: 29))
+    _m2stg_frac2_in_7 = cat(
+      lit(1, width: 1), (mul_frac_in2[54] | m1stg_snan_sng_in2), mul_frac_in2[53..32],
+      lit(0, width: 29)
+    )
     _m2stg_frac2_in_8 = ((_m2stg_frac2_in_6 | (m2stg_frac2_sng_norm.replicate(53) & _m2stg_frac2_in_7)) | (m2stg_frac2_sng_dnrm.replicate(53) & cat(mul_frac_in2[54..32], lit(0, width: 30))))
     _m2stg_frac2_in_9 = (m2stg_frac2_inf.replicate(53) & cat(lit(1, width: 1), m1stg_inf_zero_in.replicate(23), m1stg_inf_zero_in_dbl.replicate(29)))
     m2stg_frac2_in <= (_m2stg_frac2_in_8 | _m2stg_frac2_in_9)
@@ -254,7 +260,10 @@ class FpuMulFracDp < RHDL::Sim::Component
     i_mul_frac_in2_si <= lit(0, width: 55)
     m1stg_ld0_1 <= i_m1stg_ld0_1_lead0
     m1stg_ld0_2 <= i_m1stg_ld0_2_lead0
-    i_mstg_xtra_regs_din <= cat(m4stg_sh_cnt_in[5].replicate(6), m4stg_sh_cnt_in[4].replicate(6), m4stg_sh_cnt_in, m3bstg_ld0_inv, lit(0, width: 31))
+    i_mstg_xtra_regs_din <= cat(
+      m4stg_sh_cnt_in[5].replicate(6), m4stg_sh_cnt_in[4].replicate(6), m4stg_sh_cnt_in,
+      m3bstg_ld0_inv, lit(0, width: 31)
+    )
     mstg_xtra_regs <= i_mstg_xtra_regs_q[30..0]
     m3stg_ld0_inv <= i_mstg_xtra_regs_q[37..31]
     m4stg_sh_cnt <= i_mstg_xtra_regs_q[43..38]

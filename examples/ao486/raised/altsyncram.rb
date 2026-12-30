@@ -64,7 +64,10 @@ class Altsyncram < RHDL::Sim::SequentialComponent
   behavior do
     write_a <= ((clocken0 & (~addressstall_a)) & wren_a)
     prior_word_a <= mux(((cleared >> address_a)[0] == lit(1, width: 1)), lit(0, width: 32), mem_read_expr(:mem, address_a, width: 32))
-    _next_word_a_1 = cat(mux(byteena_a[0], cat(prior_word_a[31..8], data_a[7..0]), prior_word_a)[31..16], data_a[15..8], mux(byteena_a[0], cat(prior_word_a[31..8], data_a[7..0]), prior_word_a)[7..0])
+    _next_word_a_1 = cat(
+      mux(byteena_a[0], cat(prior_word_a[31..8], data_a[7..0]), prior_word_a)[31..16], data_a[15..8],
+      mux(byteena_a[0], cat(prior_word_a[31..8], data_a[7..0]), prior_word_a)[7..0]
+    )
     _next_word_a_2 = mux(byteena_a[1], _next_word_a_1, mux(byteena_a[0], cat(prior_word_a[31..8], data_a[7..0]), prior_word_a))
     _next_word_a_3 = mux(byteena_a[2], cat(_next_word_a_2[31..24], data_a[23..16], _next_word_a_2[15..0]), _next_word_a_2)
     next_word_a <= mux(byteena_a[3], cat(data_a[31..24], _next_word_a_3[23..0]), _next_word_a_3)

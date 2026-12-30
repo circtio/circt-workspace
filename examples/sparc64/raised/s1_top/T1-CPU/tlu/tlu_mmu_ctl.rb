@@ -1893,7 +1893,13 @@ class TluMmuCtl < RHDL::Sim::Component
     stgd1_mref_si <= lit(0, width: 6)
     stgm_mref_se <= lit(0, width: 1)
     stgm_mref_si <= lit(0, width: 1)
-    fastasi_m_din <= cat(dmmu_8k_ptr_e, dmmu_64k_ptr_e, dmmu_direct_ptr_e, dmmu_decode_asi58_e, immu_decode_asi50_e, dmmu_zctxt_ps0_tsb_e, dmmu_zctxt_ps1_tsb_e, dmmu_nzctxt_ps0_tsb_e, dmmu_nzctxt_ps1_tsb_e, dmmu_zctxt_cfg_e, dmmu_nzctxt_cfg_e, immu_zctxt_ps0_tsb_e, immu_zctxt_ps1_tsb_e, immu_nzctxt_ps0_tsb_e, immu_nzctxt_ps1_tsb_e, immu_zctxt_cfg_e, immu_nzctxt_cfg_e, immu_8k_ptr_e, immu_64k_ptr_e)
+    fastasi_m_din <= cat(
+      dmmu_8k_ptr_e, dmmu_64k_ptr_e, dmmu_direct_ptr_e, dmmu_decode_asi58_e, immu_decode_asi50_e,
+      dmmu_zctxt_ps0_tsb_e, dmmu_zctxt_ps1_tsb_e, dmmu_nzctxt_ps0_tsb_e, dmmu_nzctxt_ps1_tsb_e,
+      dmmu_zctxt_cfg_e, dmmu_nzctxt_cfg_e, immu_zctxt_ps0_tsb_e, immu_zctxt_ps1_tsb_e,
+      immu_nzctxt_ps0_tsb_e, immu_nzctxt_ps1_tsb_e, immu_zctxt_cfg_e, immu_nzctxt_cfg_e,
+      immu_8k_ptr_e, immu_64k_ptr_e
+    )
     immu_64k_ptr_m <= fastasi_m_q[0]
     immu_8k_ptr_m <= fastasi_m_q[1]
     immu_nzctxt_cfg_m <= fastasi_m_q[2]
@@ -1924,7 +1930,13 @@ class TluMmuCtl < RHDL::Sim::Component
     immu_sync_illgl_va_g <= stgg_illgl_q[1]
     stgg_illgl_se <= lit(0, width: 1)
     stgg_illgl_si <= lit(0, width: 2)
-    fastasi_g_din <= cat(dmmu_tag_access_en_m, dmmu_sync_fsr_en_m, dmmu_sync_far_en_m, dmmu_zctxt_ps0_tsb_en_m, dmmu_zctxt_ps1_tsb_en_m, dmmu_nzctxt_ps0_tsb_en_m, dmmu_nzctxt_ps1_tsb_en_m, dmmu_zctxt_cfg_en_m, dmmu_nzctxt_cfg_en_m, immu_tag_access_en_m, immu_sync_fsr_en_m, immu_zctxt_ps0_tsb_en_m, immu_zctxt_ps1_tsb_en_m, immu_nzctxt_ps0_tsb_en_m, immu_nzctxt_ps1_tsb_en_m, immu_zctxt_cfg_en_m, immu_nzctxt_cfg_en_m)
+    fastasi_g_din <= cat(
+      dmmu_tag_access_en_m, dmmu_sync_fsr_en_m, dmmu_sync_far_en_m, dmmu_zctxt_ps0_tsb_en_m,
+      dmmu_zctxt_ps1_tsb_en_m, dmmu_nzctxt_ps0_tsb_en_m, dmmu_nzctxt_ps1_tsb_en_m,
+      dmmu_zctxt_cfg_en_m, dmmu_nzctxt_cfg_en_m, immu_tag_access_en_m, immu_sync_fsr_en_m,
+      immu_zctxt_ps0_tsb_en_m, immu_zctxt_ps1_tsb_en_m, immu_nzctxt_ps0_tsb_en_m,
+      immu_nzctxt_ps1_tsb_en_m, immu_zctxt_cfg_en_m, immu_nzctxt_cfg_en_m
+    )
     immu_nzctxt_cfg_en <= fastasi_g_q[0]
     immu_zctxt_cfg_en <= fastasi_g_q[1]
     immu_nzctxt_ps1_tsb_en <= fastasi_g_q[2]
@@ -1951,7 +1963,10 @@ class TluMmuCtl < RHDL::Sim::Component
     tlb_ldst_va_g <= dtlbacc_stgg_q[9..2]
     dtlbacc_stgg_se <= lit(0, width: 1)
     dtlbacc_stgg_si <= lit(0, width: 10)
-    dtlbaccr_stgg_din <= cat(dmmu_data_in_en_m, dmmu_data_access_en_m, dmmu_tag_read_en_m, dmmu_demap_en_m, dmmu_invalidate_all_en_m, lsu_tlu_tlb_ld_inst_m, lsu_tlu_tlb_st_inst_m)
+    dtlbaccr_stgg_din <= cat(
+      dmmu_data_in_en_m, dmmu_data_access_en_m, dmmu_tag_read_en_m, dmmu_demap_en_m,
+      dmmu_invalidate_all_en_m, lsu_tlu_tlb_ld_inst_m, lsu_tlu_tlb_st_inst_m
+    )
     tlb_st_inst_unflushed <= dtlbaccr_stgg_q[0]
     tlb_ld_inst_unflushed <= dtlbaccr_stgg_q[1]
     dmmu_invalidate_all_en <= dtlbaccr_stgg_q[2]
@@ -1986,7 +2001,10 @@ class TluMmuCtl < RHDL::Sim::Component
     tlu_lsu_ldxa_tid_w2 <= stg_w2_q[3..2]
     stg_w2_se <= lit(0, width: 1)
     stg_w2_si <= lit(0, width: 4)
-    dmp_stgd1_din <= cat(pre_dtlb_dmp_all, pre_dtlb_dmp_pctxt, pre_dtlb_dmp_sctxt, pre_dtlb_dmp_nctxt, pre_dtlb_dmp_actxt)
+    dmp_stgd1_din <= cat(
+      pre_dtlb_dmp_all, pre_dtlb_dmp_pctxt, pre_dtlb_dmp_sctxt, pre_dtlb_dmp_nctxt,
+      pre_dtlb_dmp_actxt
+    )
     tlu_dtlb_dmp_actxt_g <= dmp_stgd1_q[0]
     tlu_dtlb_dmp_nctxt_g <= dmp_stgd1_q[1]
     tlu_dtlb_dmp_sctxt_g <= dmp_stgd1_q[2]
@@ -1994,7 +2012,10 @@ class TluMmuCtl < RHDL::Sim::Component
     tlu_dtlb_dmp_all_g <= dmp_stgd1_q[4]
     dmp_stgd1_se <= lit(0, width: 1)
     dmp_stgd1_si <= lit(0, width: 5)
-    itlbacc_stgg_din <= cat(immu_data_in_en_m, immu_data_access_en_m, immu_tag_read_en_m, immu_demap_en_m, immu_invalidate_all_en_m)
+    itlbacc_stgg_din <= cat(
+      immu_data_in_en_m, immu_data_access_en_m, immu_tag_read_en_m, immu_demap_en_m,
+      immu_invalidate_all_en_m
+    )
     immu_invalidate_all_en <= itlbacc_stgg_q[0]
     immu_demap_en <= itlbacc_stgg_q[1]
     immu_tag_read_en <= itlbacc_stgg_q[2]
@@ -2014,7 +2035,10 @@ class TluMmuCtl < RHDL::Sim::Component
     preidmp_d1_si <= lit(0, width: 1)
     stgd1_tlbacc_se <= lit(0, width: 1)
     stgd1_tlbacc_si <= lit(0, width: 1)
-    tlb_access_din <= cat(itlb_wr_vld_g, immu_data_access_rd_en, itlb_tag_rd_en, dtlb_wr_vld_g, dmmu_data_access_rd_en, dtlb_tag_rd_en, idemap_vld, ddemap_vld)
+    tlb_access_din <= cat(
+      itlb_wr_vld_g, immu_data_access_rd_en, itlb_tag_rd_en, dtlb_wr_vld_g, dmmu_data_access_rd_en,
+      dtlb_tag_rd_en, idemap_vld, ddemap_vld
+    )
     ddemap_pend <= tlb_access_q[0]
     idemap_pend <= tlb_access_q[1]
     dtlb_tag_rd_pend <= tlb_access_q[2]
@@ -2127,14 +2151,19 @@ class TluMmuCtl < RHDL::Sim::Component
     _tlu_ldxa_l1mx1_sel_2_2_45 = (((dmmu_zctxt_ps1_tsb_e | dmmu_nzctxt_ps1_tsb_e) | immu_zctxt_ps1_tsb_e) | immu_nzctxt_ps1_tsb_e)
     tlu_ldxa_l1mx1_sel_2_2 <= (((_tlu_ldxa_l1mx1_sel_2_2_45 & (~sehold_d1)) & (~rst_tri_en)) | (ldxa_l1mx1_sel_d1_2_2 & sehold_d1))
     tlu_ldxa_l1mx1_sel_3_3 <= (~reduce_or(cat(tlu_ldxa_l1mx1_sel_2_2, tlu_ldxa_l1mx1_sel_1_1)))
-    tlu_ldxa_l1mx1_sel <= cat(tlu_ldxa_l1mx1_sel_3_3, tlu_ldxa_l1mx1_sel_2_2, tlu_ldxa_l1mx1_sel_1_1, tlu_ldxa_l1mx1_sel_0_0)
+    tlu_ldxa_l1mx1_sel <= cat(
+      tlu_ldxa_l1mx1_sel_3_3, tlu_ldxa_l1mx1_sel_2_2, tlu_ldxa_l1mx1_sel_1_1, tlu_ldxa_l1mx1_sel_0_0
+    )
     ldxa_l1mx1_sel_d1_0_0 <= ldxa_l1mx1_sel_out[0]
     ldxa_l1mx1_sel_d1_1_1 <= (ldxa_l1mx1_sel_out[1] & (~rst_tri_en))
     ldxa_l1mx1_sel_d1_2_2 <= (ldxa_l1mx1_sel_out[2] & (~rst_tri_en))
     ldxa_l1mx1_sel_d1 <= cat(ldxa_l1mx1_sel_d1_2_2, ldxa_l1mx1_sel_d1_1_1, ldxa_l1mx1_sel_d1_0_0)
     tlu_ldxa_l1mx2_sel_3_3 <= (~reduce_or(cat(immu_sync_fsr_m_sel, dmmu_sync_far_m_sel, dmmu_sync_fsr_m_sel)))
     tlu_ldxa_l1mx2_sel <= cat(tlu_ldxa_l1mx2_sel_3_3, immu_sync_fsr_m_sel, dmmu_sync_far_m_sel, dmmu_sync_fsr_m_sel)
-    _tlu_ldxa_l2mx1_sel_0_0_46 = cat(ldxa_l1mx1_sel3, cat(ldxa_l1mx1_sel_d1_2_2, ldxa_l1mx1_sel_d1_1_1), (tlu_ldxa_l1mx1_sel_0_0 & (~rst_tri_en)))
+    _tlu_ldxa_l2mx1_sel_0_0_46 = cat(
+      ldxa_l1mx1_sel3, cat(ldxa_l1mx1_sel_d1_2_2, ldxa_l1mx1_sel_d1_1_1),
+      (tlu_ldxa_l1mx1_sel_0_0 & (~rst_tri_en))
+    )
     tlu_ldxa_l2mx1_sel_0_0 <= reduce_or(_tlu_ldxa_l2mx1_sel_0_0_46)
     tlu_ldxa_l2mx1_sel_1_1 <= reduce_or(cat(ldxa_l1mx2_sel3, cat(immu_sync_fsr_m_sel, dmmu_sync_far_m_sel, dmmu_sync_fsr_m_sel)))
     tlu_ldxa_l2mx1_sel_2_2 <= (~reduce_or(cat(tlu_ldxa_l2mx1_sel_1_1, tlu_ldxa_l2mx1_sel_0_0)))
@@ -2203,7 +2232,10 @@ class TluMmuCtl < RHDL::Sim::Component
     ptr_13_13 <= mux(tsb_size_d1.uge(lit(14, width: 4)), va_d1[22], mux(((tsb_size_d1 == lit(13, width: 4)) & tsb_split_d1), ps1_d1, tsb_base_d1[13]))
     ptr_14_14 <= mux((tsb_size_d1 == lit(15, width: 4)), va_d1[23], mux(((tsb_size_d1 == lit(14, width: 4)) & tsb_split_d1), ps1_d1, tsb_base_d1[14]))
     ptr_15_15 <= mux(((tsb_size_d1 == lit(15, width: 4)) & tsb_split_d1), ps1_d1, tsb_base_d1[15])
-    ptr <= cat(ptr_15_15, ptr_14_14, ptr_13_13, ptr_12_12, ptr_11_11, ptr_10_10, ptr_9_9, ptr_8_8, ptr_7_7, ptr_6_6, ptr_5_5, ptr_4_4, ptr_3_3, ptr_2_2, ptr_1_1, ptr_0_0)
+    ptr <= cat(
+      ptr_15_15, ptr_14_14, ptr_13_13, ptr_12_12, ptr_11_11, ptr_10_10, ptr_9_9, ptr_8_8, ptr_7_7,
+      ptr_6_6, ptr_5_5, ptr_4_4, ptr_3_3, ptr_2_2, ptr_1_1, ptr_0_0
+    )
     dzctxt_cfg_wr_en_0_0 <= ((dmmu_zctxt_cfg_en & st_inst_g) & thread0_sel_g)
     dzctxt_cfg_wr_en_1_1 <= ((dmmu_zctxt_cfg_en & st_inst_g) & thread1_sel_g)
     dzctxt_cfg_wr_en_2_2 <= ((dmmu_zctxt_cfg_en & st_inst_g) & thread2_sel_g)
@@ -2217,7 +2249,9 @@ class TluMmuCtl < RHDL::Sim::Component
     tlu_tag_access_ctxt_sel_m_0_0 <= (iside_trap & thread_tl_zero_m)
     tlu_tag_access_ctxt_sel_m_1_1 <= (iside_trap & (~thread_tl_zero_m))
     tlu_tag_access_ctxt_sel_m_2_2 <= (~iside_trap)
-    tlu_tag_access_ctxt_sel_m <= cat(tlu_tag_access_ctxt_sel_m_2_2, tlu_tag_access_ctxt_sel_m_1_1, tlu_tag_access_ctxt_sel_m_0_0)
+    tlu_tag_access_ctxt_sel_m <= cat(
+      tlu_tag_access_ctxt_sel_m_2_2, tlu_tag_access_ctxt_sel_m_1_1, tlu_tag_access_ctxt_sel_m_0_0
+    )
     err_inj_ack_0_0 <= (tlb_wr_vld & d_tag_invrt_par)
     err_inj_ack_1_1 <= (tlb_wr_vld & d_data_invrt_par)
     err_inj_ack_2_2 <= (tlb_wr_vld & i_tag_invrt_par)

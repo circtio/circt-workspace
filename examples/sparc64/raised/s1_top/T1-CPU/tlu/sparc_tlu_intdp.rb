@@ -533,7 +533,10 @@ class SparcTluIntdp < RHDL::Sim::Component
     t2_inrr_arw_i1 <= (t2_inrr_aw_i2 & (~t2_pe_ivec_i3))
     t3_inrr_arw_i1 <= (t3_inrr_aw_i2 & (~t3_pe_ivec_i3))
     indr_wr_pkt <= cat(lsu_tlu_st_rs3_data_g[12..8], lsu_tlu_st_rs3_data_g[5..0])
-    tlu_lsu_pcxpkt <= cat(inc_indr_req_valid, lit(9, width: 5), inc_indr_req_thrid, lit(0, width: 2), lit(0, width: 3), indr_pcxpkt[10..6], lit(0, width: 2), indr_pcxpkt[5..0])
+    tlu_lsu_pcxpkt <= cat(
+      inc_indr_req_valid, lit(9, width: 5), inc_indr_req_thrid, lit(0, width: 2), lit(0, width: 3),
+      indr_pcxpkt[10..6], lit(0, width: 2), indr_pcxpkt[5..0]
+    )
     next_t0_rstid_i1 <= rid_mux0_dout
     rid_mux0_sel <= inc_ind_rstthr_i1[0]
     next_t1_rstid_i1 <= rid_mux1_dout

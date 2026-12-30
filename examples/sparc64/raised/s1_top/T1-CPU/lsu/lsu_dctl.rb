@@ -4633,7 +4633,10 @@ class LsuDctl < RHDL::Sim::Component
     ldxa_tlbrd1_w2 <= (tlu_stxa_thread1_w2 & lsu_local_ldxa_tlbrd_sel_g)
     ldxa_tlbrd0_w2 <= (tlu_stxa_thread0_w2 & lsu_local_ldxa_tlbrd_sel_g)
     lsu_asi_illgl_va <= (((lsuctl_illgl_va | pscxt_ldxa_illgl_va) | mrgnctl_illgl_va) | asi42_illgl_va)
-    dtag_rsel_dcd <= cat((lsu_ldst_va_b12_b11_m == lit(3, width: 2)), (lsu_ldst_va_b12_b11_m == lit(2, width: 2)), (lsu_ldst_va_b12_b11_m == lit(1, width: 2)), (lsu_ldst_va_b12_b11_m == lit(0, width: 2)))
+    dtag_rsel_dcd <= cat(
+      (lsu_ldst_va_b12_b11_m == lit(3, width: 2)), (lsu_ldst_va_b12_b11_m == lit(2, width: 2)),
+      (lsu_ldst_va_b12_b11_m == lit(1, width: 2)), (lsu_ldst_va_b12_b11_m == lit(0, width: 2))
+    )
     lsu_dtag_rsel_m <= mux(sehold, dtag_rsel_hold, dtag_rsel_dcd)
     va_vld <= (ldst_va_g == lit(56, width: 8))
     va_wtchpt_en <= ((((lsu_asi_state == lit(88, width: 8)) & va_vld) & lsu_alt_space_g) & lsu_inst_vld_w)
@@ -5064,7 +5067,11 @@ class LsuDctl < RHDL::Sim::Component
     _ncache_pcx_rq_g_70 = (((((quad_asi_g | binit_quad_asi_g) | blk_asi_g) & lsu_alt_space_g) & ldst_dbl_g) & ld_inst_vld_unflushed)
     ncache_pcx_rq_g <= ((_ncache_pcx_rq_g_69 | _ncache_pcx_rq_g_70) | pref_inst_g)
     dbl_data_return <= (ldst_dbl_g & (~(fp_ldst_g & (~(blk_asi_g & lsu_alt_space_g)))))
-    ld_pcx_pkt_g <= cat(lmq_pkt_vld_g, lit(0, width: 1), pref_inst_g, fp_ld_inst_g, l1hit_sign_extend_g, bendian_g, ld_rd_g, dbl_data_return, cat(ld_rd_g[4..1], (~ld_rd_g[0])), ld_rq_type, ncache_pcx_rq_g, lit(0, width: 2), ldst_sz_g[1], ldst_sz_b0_g)
+    ld_pcx_pkt_g <= cat(
+      lmq_pkt_vld_g, lit(0, width: 1), pref_inst_g, fp_ld_inst_g, l1hit_sign_extend_g, bendian_g,
+      ld_rd_g, dbl_data_return, cat(ld_rd_g[4..1], (~ld_rd_g[0])), ld_rq_type, ncache_pcx_rq_g,
+      lit(0, width: 2), ldst_sz_g[1], ldst_sz_b0_g
+    )
     lsu_memref_m <= memref_m
     rwaddr_enc <= mux(memref_m, lsu_ldst_va_b7_b0_m[2..0], dc_waddr_m)
     wr_size <= dcache_wr_size_e
@@ -5311,7 +5318,10 @@ class LsuDctl < RHDL::Sim::Component
     pstate_am_mux_in2 <= (~pstate_am[2])
     pstate_am_mux_in3 <= (~pstate_am[3])
     twr_stgd1_si <= lit(0, width: 1)
-    tlbop_stgd1_din <= cat(local_dtlb_wr_vld_g, tlu_dtlb_tag_rd_g, tlu_dtlb_data_rd_g, tlu_dtlb_dmp_vld_g, tlu_dtlb_invalidate_all_g)
+    tlbop_stgd1_din <= cat(
+      local_dtlb_wr_vld_g, tlu_dtlb_tag_rd_g, tlu_dtlb_data_rd_g, tlu_dtlb_dmp_vld_g,
+      tlu_dtlb_invalidate_all_g
+    )
     dtlb_inv_all_d1 <= tlbop_stgd1_q[0]
     dtlb_dmp_vld_d1 <= tlbop_stgd1_q[1]
     dtlb_data_rd_d1 <= tlbop_stgd1_q[2]
@@ -5389,7 +5399,10 @@ class LsuDctl < RHDL::Sim::Component
     bstrw_stge_si <= lit(0, width: 1)
     mrgn_tap_wr_en <= mrgnrw_stge_q
     mrgnrw_stge_si <= lit(0, width: 1)
-    dftrw_stge_din <= cat(dfture_tap_rd_default, cat(dfture_tap_rd_2_2, dfture_tap_rd_1_1, dfture_tap_rd_0_0), dfture_tap_wr)
+    dftrw_stge_din <= cat(
+      dfture_tap_rd_default, cat(dfture_tap_rd_2_2, dfture_tap_rd_1_1, dfture_tap_rd_0_0),
+      dfture_tap_wr
+    )
     dfture_tap_wr_en <= dftrw_stge_q[3..0]
     dfture_tap_rd_d1 <= dftrw_stge_q[7..4]
     dftrw_stge_si <= lit(0, width: 8)
@@ -5719,7 +5732,10 @@ class LsuDctl < RHDL::Sim::Component
     spubyp0_trap <= ldbyp0_other_ff_q[7]
     ldbyp0_fpld <= ldbyp0_other_ff_q[8]
     ldbyp0_other_ff_si <= lit(0, width: 9)
-    ldbyp0_err_ff_din <= cat(tte_data_perror_unc_w2, atm_ld_w_uerr, asi_tte_data_perror_w2, asi_tte_tag_perror_w2, ifu_lsu_asi_rd_unc)
+    ldbyp0_err_ff_din <= cat(
+      tte_data_perror_unc_w2, atm_ld_w_uerr, asi_tte_data_perror_w2, asi_tte_tag_perror_w2,
+      ifu_lsu_asi_rd_unc
+    )
     ldbyp0_err_ff_en <= ((ldbyp0_vld_en & (~spu_trap0)) & (~lmq_byp_ldxa_sel0_1_1))
     ifu_unc_err0 <= ldbyp0_err_ff_q[0]
     asi_tag_perr0 <= ldbyp0_err_ff_q[1]
@@ -5732,7 +5748,10 @@ class LsuDctl < RHDL::Sim::Component
     spubyp1_trap <= ldbyp1_other_ff_q[7]
     ldbyp1_fpld <= ldbyp1_other_ff_q[8]
     ldbyp1_other_ff_si <= lit(0, width: 9)
-    ldbyp1_err_ff_din <= cat(tte_data_perror_unc_w2, atm_ld_w_uerr, asi_tte_data_perror_w2, asi_tte_tag_perror_w2, ifu_lsu_asi_rd_unc)
+    ldbyp1_err_ff_din <= cat(
+      tte_data_perror_unc_w2, atm_ld_w_uerr, asi_tte_data_perror_w2, asi_tte_tag_perror_w2,
+      ifu_lsu_asi_rd_unc
+    )
     ldbyp1_err_ff_en <= ((ldbyp1_vld_en & (~spu_trap1)) & (~lmq_byp_ldxa_sel1_1_1))
     ifu_unc_err1 <= ldbyp1_err_ff_q[0]
     asi_tag_perr1 <= ldbyp1_err_ff_q[1]
@@ -5745,7 +5764,10 @@ class LsuDctl < RHDL::Sim::Component
     spubyp2_trap <= ldbyp2_other_ff_q[7]
     ldbyp2_fpld <= ldbyp2_other_ff_q[8]
     ldbyp2_other_ff_si <= lit(0, width: 9)
-    ldbyp2_err_ff_din <= cat(tte_data_perror_unc_w2, atm_ld_w_uerr, asi_tte_data_perror_w2, asi_tte_tag_perror_w2, ifu_lsu_asi_rd_unc)
+    ldbyp2_err_ff_din <= cat(
+      tte_data_perror_unc_w2, atm_ld_w_uerr, asi_tte_data_perror_w2, asi_tte_tag_perror_w2,
+      ifu_lsu_asi_rd_unc
+    )
     ldbyp2_err_ff_en <= ((ldbyp2_vld_en & (~spu_trap2)) & (~lmq_byp_ldxa_sel2_1_1))
     ifu_unc_err2 <= ldbyp2_err_ff_q[0]
     asi_tag_perr2 <= ldbyp2_err_ff_q[1]
@@ -5758,7 +5780,10 @@ class LsuDctl < RHDL::Sim::Component
     spubyp3_trap <= ldbyp3_other_ff_q[7]
     ldbyp3_fpld <= ldbyp3_other_ff_q[8]
     ldbyp3_other_ff_si <= lit(0, width: 9)
-    ldbyp3_err_ff_din <= cat(tte_data_perror_unc_w2, atm_ld_w_uerr, asi_tte_data_perror_w2, asi_tte_tag_perror_w2, ifu_lsu_asi_rd_unc)
+    ldbyp3_err_ff_din <= cat(
+      tte_data_perror_unc_w2, atm_ld_w_uerr, asi_tte_data_perror_w2, asi_tte_tag_perror_w2,
+      ifu_lsu_asi_rd_unc
+    )
     ldbyp3_err_ff_en <= ((ldbyp3_vld_en & (~spu_trap3)) & (~lmq_byp_ldxa_sel3_1_1))
     ifu_unc_err3 <= ldbyp3_err_ff_q[0]
     asi_tag_perr3 <= ldbyp3_err_ff_q[1]
@@ -5902,7 +5927,14 @@ class LsuDctl < RHDL::Sim::Component
     stgg_msb_si <= lit(0, width: 1)
     byp_word_g <= bypsz_stgg_q
     bypsz_stgg_si <= lit(0, width: 1)
-    asidcd_stge_din <= cat(asi_internal_d, primary_asi_d, secondary_asi_d, nucleus_asi_d, lendian_asi_d, tlb_byp_asi_d, dcache_byp_asi_d, nofault_asi_d, tlb_lng_ltncy_asi_d, as_if_user_asi_d, atomic_asi_d, blk_asi_d, dc_diagnstc_asi_d, dtagv_diagnstc_asi_d, wr_only_asi_d, rd_only_asi_d, mmu_rd_only_asi_d, unimp_asi_d, dmmu_asi58_d, immu_asi50_d, quad_asi_d, binit_quad_asi_d, ifu_nontlb_asi_d, recognized_asi_d, ifill_tlb_asi_d, dfill_tlb_asi_d, rd_only_ltlb_asi_d, wr_only_ltlb_asi_d, phy_use_ec_asi_d, phy_byp_ec_asi_d, intrpt_disp_asi_d)
+    asidcd_stge_din <= cat(
+      asi_internal_d, primary_asi_d, secondary_asi_d, nucleus_asi_d, lendian_asi_d, tlb_byp_asi_d,
+      dcache_byp_asi_d, nofault_asi_d, tlb_lng_ltncy_asi_d, as_if_user_asi_d, atomic_asi_d, blk_asi_d,
+      dc_diagnstc_asi_d, dtagv_diagnstc_asi_d, wr_only_asi_d, rd_only_asi_d, mmu_rd_only_asi_d,
+      unimp_asi_d, dmmu_asi58_d, immu_asi50_d, quad_asi_d, binit_quad_asi_d, ifu_nontlb_asi_d,
+      recognized_asi_d, ifill_tlb_asi_d, dfill_tlb_asi_d, rd_only_ltlb_asi_d, wr_only_ltlb_asi_d,
+      phy_use_ec_asi_d, phy_byp_ec_asi_d, intrpt_disp_asi_d
+    )
     intrpt_disp_asi_e <= asidcd_stge_q[0]
     phy_byp_ec_asi_e <= asidcd_stge_q[1]
     phy_use_ec_asi_e <= asidcd_stge_q[2]
@@ -5935,7 +5967,13 @@ class LsuDctl < RHDL::Sim::Component
     primary_asi_e <= asidcd_stge_q[29]
     asi_internal_e <= asidcd_stge_q[30]
     asidcd_stge_si <= lit(0, width: 31)
-    asidcd_stgm_din <= cat(asi_internal_e, dcache_byp_asi_e, nofault_asi_e, lendian_asi_e, tlb_lng_ltncy_asi_e, as_if_user_asi_e, atomic_asi_e, blk_asi_e, dc_diagnstc_asi_e, dtagv_diagnstc_asi_e, wr_only_asi_e, rd_only_asi_e, mmu_rd_only_asi_e, unimp_asi_e, dmmu_asi58_e, immu_asi50_e, quad_asi_e, binit_quad_asi_e, recognized_asi_e, ifu_nontlb_asi_e, phy_use_ec_asi_e, phy_byp_ec_asi_e, intrpt_disp_asi_e)
+    asidcd_stgm_din <= cat(
+      asi_internal_e, dcache_byp_asi_e, nofault_asi_e, lendian_asi_e, tlb_lng_ltncy_asi_e,
+      as_if_user_asi_e, atomic_asi_e, blk_asi_e, dc_diagnstc_asi_e, dtagv_diagnstc_asi_e,
+      wr_only_asi_e, rd_only_asi_e, mmu_rd_only_asi_e, unimp_asi_e, dmmu_asi58_e, immu_asi50_e,
+      quad_asi_e, binit_quad_asi_e, recognized_asi_e, ifu_nontlb_asi_e, phy_use_ec_asi_e,
+      phy_byp_ec_asi_e, intrpt_disp_asi_e
+    )
     intrpt_disp_asi_m <= asidcd_stgm_q[0]
     phy_byp_ec_asi_m <= asidcd_stgm_q[1]
     phy_use_ec_asi_m <= asidcd_stgm_q[2]
@@ -5960,7 +5998,11 @@ class LsuDctl < RHDL::Sim::Component
     dcache_byp_asi_m <= asidcd_stgm_q[21]
     asi_internal_m <= asidcd_stgm_q[22]
     asidcd_stgm_si <= lit(0, width: 23)
-    asidcd_stgg_din <= cat(asi_internal_m, dcache_byp_asi_m, lendian_asi_m, tlb_lng_ltncy_asi_m, blk_asi_m, dc_diagnstc_asi_m, dtagv_diagnstc_asi_m, quad_asi_m, binit_quad_asi_m, recognized_asi_m, ifu_nontlb_asi_m, intrpt_disp_asi_m)
+    asidcd_stgg_din <= cat(
+      asi_internal_m, dcache_byp_asi_m, lendian_asi_m, tlb_lng_ltncy_asi_m, blk_asi_m,
+      dc_diagnstc_asi_m, dtagv_diagnstc_asi_m, quad_asi_m, binit_quad_asi_m, recognized_asi_m,
+      ifu_nontlb_asi_m, intrpt_disp_asi_m
+    )
     intrpt_disp_asi_g <= asidcd_stgg_q[0]
     ifu_nontlb_asi_g <= asidcd_stgg_q[1]
     recognized_asi_g <= asidcd_stgg_q[2]
@@ -5983,7 +6025,10 @@ class LsuDctl < RHDL::Sim::Component
     stgm_bst_si <= lit(0, width: 1)
     stgg_bst_si <= lit(0, width: 1)
     stgg_snap_si <= lit(0, width: 1)
-    bst_state_g_din <= cat(lsu_swap_sel_default_g, lsu_swap_sel_default_byte_7_2_g, lsu_st_hw_le_g, lsu_st_w_or_dbl_le_g, lsu_st_x_le_g)
+    bst_state_g_din <= cat(
+      lsu_swap_sel_default_g, lsu_swap_sel_default_byte_7_2_g, lsu_st_hw_le_g, lsu_st_w_or_dbl_le_g,
+      lsu_st_x_le_g
+    )
     bst_st_x_le_g <= bst_state_g_q[0]
     bst_st_w_or_dbl_le_g <= bst_state_g_q[1]
     bst_st_hw_le_g <= bst_state_g_q[2]
@@ -6100,17 +6145,26 @@ class LsuDctl < RHDL::Sim::Component
     pctxt_state_wr_thrd_1_1 <= ((pctxt_state_en & asi_st_vld_g) & thread1_g)
     pctxt_state_wr_thrd_2_2 <= ((pctxt_state_en & asi_st_vld_g) & thread2_g)
     pctxt_state_wr_thrd_3_3 <= ((pctxt_state_en & asi_st_vld_g) & thread3_g)
-    pctxt_state_wr_thrd <= cat(pctxt_state_wr_thrd_3_3, pctxt_state_wr_thrd_2_2, pctxt_state_wr_thrd_1_1, pctxt_state_wr_thrd_0_0)
+    pctxt_state_wr_thrd <= cat(
+      pctxt_state_wr_thrd_3_3, pctxt_state_wr_thrd_2_2, pctxt_state_wr_thrd_1_1,
+      pctxt_state_wr_thrd_0_0
+    )
     sctxt_state_wr_thrd_0_0 <= ((sctxt_state_en & asi_st_vld_g) & thread0_g)
     sctxt_state_wr_thrd_1_1 <= ((sctxt_state_en & asi_st_vld_g) & thread1_g)
     sctxt_state_wr_thrd_2_2 <= ((sctxt_state_en & asi_st_vld_g) & thread2_g)
     sctxt_state_wr_thrd_3_3 <= ((sctxt_state_en & asi_st_vld_g) & thread3_g)
-    sctxt_state_wr_thrd <= cat(sctxt_state_wr_thrd_3_3, sctxt_state_wr_thrd_2_2, sctxt_state_wr_thrd_1_1, sctxt_state_wr_thrd_0_0)
+    sctxt_state_wr_thrd <= cat(
+      sctxt_state_wr_thrd_3_3, sctxt_state_wr_thrd_2_2, sctxt_state_wr_thrd_1_1,
+      sctxt_state_wr_thrd_0_0
+    )
     lsu_ctl_state_wr_en_0_0 <= (((lsu_ctl_state_en & asi_st_vld_g) & thread0_g) | lctl_rst_0_0)
     lsu_ctl_state_wr_en_1_1 <= (((lsu_ctl_state_en & asi_st_vld_g) & thread1_g) | lctl_rst_1_1)
     lsu_ctl_state_wr_en_2_2 <= (((lsu_ctl_state_en & asi_st_vld_g) & thread2_g) | lctl_rst_2_2)
     lsu_ctl_state_wr_en_3_3 <= (((lsu_ctl_state_en & asi_st_vld_g) & thread3_g) | lctl_rst_3_3)
-    lsu_ctl_state_wr_en <= cat(lsu_ctl_state_wr_en_3_3, lsu_ctl_state_wr_en_2_2, lsu_ctl_state_wr_en_1_1, lsu_ctl_state_wr_en_0_0)
+    lsu_ctl_state_wr_en <= cat(
+      lsu_ctl_state_wr_en_3_3, lsu_ctl_state_wr_en_2_2, lsu_ctl_state_wr_en_1_1,
+      lsu_ctl_state_wr_en_0_0
+    )
     lctl_rst_0_0 <= (redmode_rst[0] | reset)
     lctl_rst_1_1 <= (redmode_rst[1] | reset)
     lctl_rst_2_2 <= (redmode_rst[2] | reset)
@@ -6120,7 +6174,10 @@ class LsuDctl < RHDL::Sim::Component
     lsuctl_ctlbits_wr_en_1_1 <= ((lsu_ctl_state_wr_en_1_1 | dfture_tap_wr_en[1]) | lctl_rst_1_1)
     lsuctl_ctlbits_wr_en_2_2 <= ((lsu_ctl_state_wr_en_2_2 | dfture_tap_wr_en[2]) | lctl_rst_2_2)
     lsuctl_ctlbits_wr_en_3_3 <= ((lsu_ctl_state_wr_en_3_3 | dfture_tap_wr_en[3]) | lctl_rst_3_3)
-    lsuctl_ctlbits_wr_en <= cat(lsuctl_ctlbits_wr_en_3_3, lsuctl_ctlbits_wr_en_2_2, lsuctl_ctlbits_wr_en_1_1, lsuctl_ctlbits_wr_en_0_0)
+    lsuctl_ctlbits_wr_en <= cat(
+      lsuctl_ctlbits_wr_en_3_3, lsuctl_ctlbits_wr_en_2_2, lsuctl_ctlbits_wr_en_1_1,
+      lsuctl_ctlbits_wr_en_0_0
+    )
     tap_thread_0_0 <= ((~lsu_iobrdge_tap_rq_type_b1_b0[1]) & (~lsu_iobrdge_tap_rq_type_b1_b0[0]))
     tap_thread_1_1 <= ((~lsu_iobrdge_tap_rq_type_b1_b0[1]) & lsu_iobrdge_tap_rq_type_b1_b0[0])
     tap_thread_2_2 <= (lsu_iobrdge_tap_rq_type_b1_b0[1] & (~lsu_iobrdge_tap_rq_type_b1_b0[0]))
@@ -6163,7 +6220,10 @@ class LsuDctl < RHDL::Sim::Component
     lsu_asi_illgl_va_cmplt_1_1 <= ((lsu_asi_illgl_va & ld_inst_vld_g) & thread1_g)
     lsu_asi_illgl_va_cmplt_2_2 <= ((lsu_asi_illgl_va & ld_inst_vld_g) & thread2_g)
     lsu_asi_illgl_va_cmplt_3_3 <= ((lsu_asi_illgl_va & ld_inst_vld_g) & thread3_g)
-    lsu_asi_illgl_va_cmplt <= cat(lsu_asi_illgl_va_cmplt_3_3, lsu_asi_illgl_va_cmplt_2_2, lsu_asi_illgl_va_cmplt_1_1, lsu_asi_illgl_va_cmplt_0_0)
+    lsu_asi_illgl_va_cmplt <= cat(
+      lsu_asi_illgl_va_cmplt_3_3, lsu_asi_illgl_va_cmplt_2_2, lsu_asi_illgl_va_cmplt_1_1,
+      lsu_asi_illgl_va_cmplt_0_0
+    )
     lsu_way_hit_0_0 <= (cache_way_hit_buf1[0] & dcache_enable_g)
     lsu_way_hit_1_1 <= (cache_way_hit_buf1[1] & dcache_enable_g)
     lsu_way_hit_2_2 <= (cache_way_hit_buf1[2] & dcache_enable_g)
@@ -6188,12 +6248,21 @@ class LsuDctl < RHDL::Sim::Component
     dva_fill_bit_wr_en_e_13_13 <= ((dcache_fill_addr_e[5] & dcache_fill_addr_e[4]) & lsu_dcache_fill_way_e_1_1)
     dva_fill_bit_wr_en_e_14_14 <= ((dcache_fill_addr_e[5] & dcache_fill_addr_e[4]) & lsu_dcache_fill_way_e_2_2)
     dva_fill_bit_wr_en_e_15_15 <= ((dcache_fill_addr_e[5] & dcache_fill_addr_e[4]) & lsu_dcache_fill_way_e_3_3)
-    dva_fill_bit_wr_en_e <= cat(dva_fill_bit_wr_en_e_15_15, dva_fill_bit_wr_en_e_14_14, dva_fill_bit_wr_en_e_13_13, dva_fill_bit_wr_en_e_12_12, dva_fill_bit_wr_en_e_11_11, dva_fill_bit_wr_en_e_10_10, dva_fill_bit_wr_en_e_9_9, dva_fill_bit_wr_en_e_8_8, dva_fill_bit_wr_en_e_7_7, dva_fill_bit_wr_en_e_6_6, dva_fill_bit_wr_en_e_5_5, dva_fill_bit_wr_en_e_4_4, dva_fill_bit_wr_en_e_3_3, dva_fill_bit_wr_en_e_2_2, dva_fill_bit_wr_en_e_1_1, dva_fill_bit_wr_en_e_0_0)
+    dva_fill_bit_wr_en_e <= cat(
+      dva_fill_bit_wr_en_e_15_15, dva_fill_bit_wr_en_e_14_14, dva_fill_bit_wr_en_e_13_13,
+      dva_fill_bit_wr_en_e_12_12, dva_fill_bit_wr_en_e_11_11, dva_fill_bit_wr_en_e_10_10,
+      dva_fill_bit_wr_en_e_9_9, dva_fill_bit_wr_en_e_8_8, dva_fill_bit_wr_en_e_7_7,
+      dva_fill_bit_wr_en_e_6_6, dva_fill_bit_wr_en_e_5_5, dva_fill_bit_wr_en_e_4_4,
+      dva_fill_bit_wr_en_e_3_3, dva_fill_bit_wr_en_e_2_2, dva_fill_bit_wr_en_e_1_1,
+      dva_fill_bit_wr_en_e_0_0
+    )
     pref_tlbmiss_cmplt_0_0 <= (pref_tlbmiss_g & thread0_g)
     pref_tlbmiss_cmplt_1_1 <= (pref_tlbmiss_g & thread1_g)
     pref_tlbmiss_cmplt_2_2 <= (pref_tlbmiss_g & thread2_g)
     pref_tlbmiss_cmplt_3_3 <= (pref_tlbmiss_g & thread3_g)
-    pref_tlbmiss_cmplt <= cat(pref_tlbmiss_cmplt_3_3, pref_tlbmiss_cmplt_2_2, pref_tlbmiss_cmplt_1_1, pref_tlbmiss_cmplt_0_0)
+    pref_tlbmiss_cmplt <= cat(
+      pref_tlbmiss_cmplt_3_3, pref_tlbmiss_cmplt_2_2, pref_tlbmiss_cmplt_1_1, pref_tlbmiss_cmplt_0_0
+    )
     _lsu_ifu_ldst_cmplt_0_0_92 = ((((l2fill_vld_e & (~ignore_fill)) & (~l2fill_fpld_e)) & (~lsu_cpx_pkt_atm_st_cmplt)) & (~(lsu_cpx_pkt_ld_err[1] & lsu_nceen_d1[0])))
     _lsu_ifu_ldst_cmplt_0_0_93 = (((stxa_internal_d2 & thread0_w3) | stxa_stall_wr_cmplt0_d1) | (_lsu_ifu_ldst_cmplt_0_0_92 & dfill_thread0))
     lsu_ifu_ldst_cmplt_0_0 <= ((_lsu_ifu_ldst_cmplt_0_0_93 | intld_byp_cmplt_0_0) | ldst_cmplt_late_0_d1)
@@ -6206,7 +6275,9 @@ class LsuDctl < RHDL::Sim::Component
     _lsu_ifu_ldst_cmplt_3_3_98 = ((((l2fill_vld_e & (~ignore_fill)) & (~l2fill_fpld_e)) & (~lsu_cpx_pkt_atm_st_cmplt)) & (~(lsu_cpx_pkt_ld_err[1] & lsu_nceen_d1[3])))
     _lsu_ifu_ldst_cmplt_3_3_99 = (((stxa_internal_d2 & thread3_w3) | stxa_stall_wr_cmplt3_d1) | (_lsu_ifu_ldst_cmplt_3_3_98 & dfill_thread3))
     lsu_ifu_ldst_cmplt_3_3 <= ((_lsu_ifu_ldst_cmplt_3_3_99 | intld_byp_cmplt_3_3) | ldst_cmplt_late_3_d1)
-    lsu_ifu_ldst_cmplt <= cat(lsu_ifu_ldst_cmplt_3_3, lsu_ifu_ldst_cmplt_2_2, lsu_ifu_ldst_cmplt_1_1, lsu_ifu_ldst_cmplt_0_0)
+    lsu_ifu_ldst_cmplt <= cat(
+      lsu_ifu_ldst_cmplt_3_3, lsu_ifu_ldst_cmplt_2_2, lsu_ifu_ldst_cmplt_1_1, lsu_ifu_ldst_cmplt_0_0
+    )
     fifo_top_0_0 <= (~asi_fifo0_vld)
     fifo_top_1_1 <= ((~asi_fifo1_vld) & asi_fifo0_vld)
     fifo_top_2_2 <= (((~asi_fifo2_vld) & asi_fifo1_vld) & asi_fifo0_vld)
@@ -6244,7 +6315,10 @@ class LsuDctl < RHDL::Sim::Component
     lsu_outstanding_rmo_st_max_1_1 <= ackcnt1[3]
     lsu_outstanding_rmo_st_max_2_2 <= ackcnt2[3]
     lsu_outstanding_rmo_st_max_3_3 <= ackcnt3[3]
-    lsu_outstanding_rmo_st_max <= cat(lsu_outstanding_rmo_st_max_3_3, lsu_outstanding_rmo_st_max_2_2, lsu_outstanding_rmo_st_max_1_1, lsu_outstanding_rmo_st_max_0_0)
+    lsu_outstanding_rmo_st_max <= cat(
+      lsu_outstanding_rmo_st_max_3_3, lsu_outstanding_rmo_st_max_2_2, lsu_outstanding_rmo_st_max_1_1,
+      lsu_outstanding_rmo_st_max_0_0
+    )
     ctxt_sel_e_2_2 <= (thread_nctxt | ((~(thread_pctxt | thread_sctxt)) & (~(alt_space_e & (asi_internal_e | (~recognized_asi_e))))))
     ctxt_sel_e <= cat(ctxt_sel_e_2_2, thread_sctxt, thread_pctxt)
     dtag_parity_error_0_0 <= ((lsu_rd_dtag_parity_g[0] & dva_vld_g[0]) & dtag_perr_en)
@@ -6266,12 +6340,17 @@ class LsuDctl < RHDL::Sim::Component
     lmq_byp_data_fmx_sel_1_1 <= (int_ldxa_vld & thread1_w2)
     lmq_byp_data_fmx_sel_2_2 <= (int_ldxa_vld & thread2_w2)
     lmq_byp_data_fmx_sel_3_3 <= (int_ldxa_vld & thread3_w2)
-    lmq_byp_data_fmx_sel <= cat(lmq_byp_data_fmx_sel_3_3, lmq_byp_data_fmx_sel_2_2, lmq_byp_data_fmx_sel_1_1, lmq_byp_data_fmx_sel_0_0)
+    lmq_byp_data_fmx_sel <= cat(
+      lmq_byp_data_fmx_sel_3_3, lmq_byp_data_fmx_sel_2_2, lmq_byp_data_fmx_sel_1_1,
+      lmq_byp_data_fmx_sel_0_0
+    )
     lmq_byp_data_en_w2_0_0 <= (reduce_or(lmq_byp_data_sel0) | lmq_byp_data_fmx_sel_0_0)
     lmq_byp_data_en_w2_1_1 <= (reduce_or(lmq_byp_data_sel1) | lmq_byp_data_fmx_sel_1_1)
     lmq_byp_data_en_w2_2_2 <= (reduce_or(lmq_byp_data_sel2) | lmq_byp_data_fmx_sel_2_2)
     lmq_byp_data_en_w2_3_3 <= (reduce_or(lmq_byp_data_sel3) | lmq_byp_data_fmx_sel_3_3)
-    lmq_byp_data_en_w2 <= cat(lmq_byp_data_en_w2_3_3, lmq_byp_data_en_w2_2_2, lmq_byp_data_en_w2_1_1, lmq_byp_data_en_w2_0_0)
+    lmq_byp_data_en_w2 <= cat(
+      lmq_byp_data_en_w2_3_3, lmq_byp_data_en_w2_2_2, lmq_byp_data_en_w2_1_1, lmq_byp_data_en_w2_0_0
+    )
     _ldxa_illgl_va_cmplt_0_0_100 = (((ifu_lsu_ldxa_data_vld_w2 & ifu_lsu_ldxa_illgl_va_w2) & ifu_ldxa_thread0_w2) | ((spu_lsu_ldxa_data_vld_w2 & spu_lsu_ldxa_illgl_va_w2) & spu_ldxa_thread0_w2))
     ldxa_illgl_va_cmplt_0_0 <= ((_ldxa_illgl_va_cmplt_0_0_100 | (int_ldxa_ivld & thread0_w2)) | lsu_asi_illgl_va_cmplt_w2[0])
     _ldxa_illgl_va_cmplt_1_1_101 = (((ifu_lsu_ldxa_data_vld_w2 & ifu_lsu_ldxa_illgl_va_w2) & ifu_ldxa_thread1_w2) | ((spu_lsu_ldxa_data_vld_w2 & spu_lsu_ldxa_illgl_va_w2) & spu_ldxa_thread1_w2))
@@ -6280,7 +6359,10 @@ class LsuDctl < RHDL::Sim::Component
     ldxa_illgl_va_cmplt_2_2 <= ((_ldxa_illgl_va_cmplt_2_2_102 | (int_ldxa_ivld & thread2_w2)) | lsu_asi_illgl_va_cmplt_w2[2])
     _ldxa_illgl_va_cmplt_3_3_103 = (((ifu_lsu_ldxa_data_vld_w2 & ifu_lsu_ldxa_illgl_va_w2) & ifu_ldxa_thread3_w2) | ((spu_lsu_ldxa_data_vld_w2 & spu_lsu_ldxa_illgl_va_w2) & spu_ldxa_thread3_w2))
     ldxa_illgl_va_cmplt_3_3 <= ((_ldxa_illgl_va_cmplt_3_3_103 | (int_ldxa_ivld & thread3_w2)) | lsu_asi_illgl_va_cmplt_w2[3])
-    ldxa_illgl_va_cmplt <= cat(ldxa_illgl_va_cmplt_3_3, ldxa_illgl_va_cmplt_2_2, ldxa_illgl_va_cmplt_1_1, ldxa_illgl_va_cmplt_0_0)
+    ldxa_illgl_va_cmplt <= cat(
+      ldxa_illgl_va_cmplt_3_3, ldxa_illgl_va_cmplt_2_2, ldxa_illgl_va_cmplt_1_1,
+      ldxa_illgl_va_cmplt_0_0
+    )
     lmq_byp_ldxa_sel0_0_0 <= (ifu_ldxa_vld & ifu_ldxa_thread0_w2)
     lmq_byp_ldxa_sel0_1_1 <= (spu_ldxa_vld & spu_ldxa_thread0_w2)
     lmq_byp_ldxa_sel0_2_2 <= ((lsu_asi_rd_en_w2 & thread0_w2) | ldxa_tlbrd0_w3)
@@ -6337,7 +6419,10 @@ class LsuDctl < RHDL::Sim::Component
     ld_thrd_byp_mxsel_m_1_1 <= (ld_thrd_byp_sel_m[1] & (~rst_tri_en))
     ld_thrd_byp_mxsel_m_2_2 <= (ld_thrd_byp_sel_m[2] & (~rst_tri_en))
     ld_thrd_byp_mxsel_m_3_3 <= ((~reduce_or(ld_thrd_byp_sel_m[2..0])) | rst_tri_en)
-    ld_thrd_byp_mxsel_m <= cat(ld_thrd_byp_mxsel_m_3_3, ld_thrd_byp_mxsel_m_2_2, ld_thrd_byp_mxsel_m_1_1, ld_thrd_byp_mxsel_m_0_0)
+    ld_thrd_byp_mxsel_m <= cat(
+      ld_thrd_byp_mxsel_m_3_3, ld_thrd_byp_mxsel_m_2_2, ld_thrd_byp_mxsel_m_1_1,
+      ld_thrd_byp_mxsel_m_0_0
+    )
     lmq_byp_ldxa_mxsel0_1_0 <= cat(lmq_byp_ldxa_sel0_1_1, lmq_byp_ldxa_sel0_0_0)
     lmq_byp_ldxa_mxsel0_2_2 <= (~reduce_or(cat(lmq_byp_ldxa_sel0_1_1, lmq_byp_ldxa_sel0_0_0)))
     lmq_byp_ldxa_mxsel0 <= cat(lmq_byp_ldxa_mxsel0_2_2, lmq_byp_ldxa_mxsel0_1_0)
@@ -6355,25 +6440,37 @@ class LsuDctl < RHDL::Sim::Component
     lmq_byp_data_mxsel0_2_2 <= ((lmq_byp_data_sel0_2_2 & (~rst_tri_en)) & (~sehold))
     _lmq_byp_data_mxsel0_3_3_110 = ((~reduce_or(cat(lmq_byp_data_sel0_2_2, lmq_byp_data_sel0_1_1, lmq_byp_data_sel0_0_0))) | rst_tri_en)
     lmq_byp_data_mxsel0_3_3 <= (_lmq_byp_data_mxsel0_3_3_110 & (~sehold))
-    lmq_byp_data_mxsel0 <= cat(lmq_byp_data_mxsel0_3_3, lmq_byp_data_mxsel0_2_2, lmq_byp_data_mxsel0_1_1, lmq_byp_data_mxsel0_0_0)
+    lmq_byp_data_mxsel0 <= cat(
+      lmq_byp_data_mxsel0_3_3, lmq_byp_data_mxsel0_2_2, lmq_byp_data_mxsel0_1_1,
+      lmq_byp_data_mxsel0_0_0
+    )
     lmq_byp_data_mxsel1_0_0 <= ((lmq_byp_data_sel1_0_0 & (~rst_tri_en)) | sehold)
     lmq_byp_data_mxsel1_1_1 <= ((lmq_byp_data_sel1_1_1 & (~rst_tri_en)) & (~sehold))
     lmq_byp_data_mxsel1_2_2 <= ((lmq_byp_data_sel1_2_2 & (~rst_tri_en)) & (~sehold))
     _lmq_byp_data_mxsel1_3_3_111 = ((~reduce_or(cat(lmq_byp_data_sel1_2_2, lmq_byp_data_sel1_1_1, lmq_byp_data_sel1_0_0))) | rst_tri_en)
     lmq_byp_data_mxsel1_3_3 <= (_lmq_byp_data_mxsel1_3_3_111 & (~sehold))
-    lmq_byp_data_mxsel1 <= cat(lmq_byp_data_mxsel1_3_3, lmq_byp_data_mxsel1_2_2, lmq_byp_data_mxsel1_1_1, lmq_byp_data_mxsel1_0_0)
+    lmq_byp_data_mxsel1 <= cat(
+      lmq_byp_data_mxsel1_3_3, lmq_byp_data_mxsel1_2_2, lmq_byp_data_mxsel1_1_1,
+      lmq_byp_data_mxsel1_0_0
+    )
     lmq_byp_data_mxsel2_0_0 <= ((lmq_byp_data_sel2_0_0 & (~rst_tri_en)) | sehold)
     lmq_byp_data_mxsel2_1_1 <= ((lmq_byp_data_sel2_1_1 & (~rst_tri_en)) & (~sehold))
     lmq_byp_data_mxsel2_2_2 <= ((lmq_byp_data_sel2_2_2 & (~rst_tri_en)) & (~sehold))
     _lmq_byp_data_mxsel2_3_3_112 = ((~reduce_or(cat(lmq_byp_data_sel2_2_2, lmq_byp_data_sel2_1_1, lmq_byp_data_sel2_0_0))) | rst_tri_en)
     lmq_byp_data_mxsel2_3_3 <= (_lmq_byp_data_mxsel2_3_3_112 & (~sehold))
-    lmq_byp_data_mxsel2 <= cat(lmq_byp_data_mxsel2_3_3, lmq_byp_data_mxsel2_2_2, lmq_byp_data_mxsel2_1_1, lmq_byp_data_mxsel2_0_0)
+    lmq_byp_data_mxsel2 <= cat(
+      lmq_byp_data_mxsel2_3_3, lmq_byp_data_mxsel2_2_2, lmq_byp_data_mxsel2_1_1,
+      lmq_byp_data_mxsel2_0_0
+    )
     lmq_byp_data_mxsel3_0_0 <= ((lmq_byp_data_sel3_0_0 & (~rst_tri_en)) | sehold)
     lmq_byp_data_mxsel3_1_1 <= ((lmq_byp_data_sel3_1_1 & (~rst_tri_en)) & (~sehold))
     lmq_byp_data_mxsel3_2_2 <= ((lmq_byp_data_sel3_2_2 & (~rst_tri_en)) & (~sehold))
     _lmq_byp_data_mxsel3_3_3_113 = ((~reduce_or(cat(lmq_byp_data_sel3_2_2, lmq_byp_data_sel3_1_1, lmq_byp_data_sel3_0_0))) | rst_tri_en)
     lmq_byp_data_mxsel3_3_3 <= (_lmq_byp_data_mxsel3_3_3_113 & (~sehold))
-    lmq_byp_data_mxsel3 <= cat(lmq_byp_data_mxsel3_3_3, lmq_byp_data_mxsel3_2_2, lmq_byp_data_mxsel3_1_1, lmq_byp_data_mxsel3_0_0)
+    lmq_byp_data_mxsel3 <= cat(
+      lmq_byp_data_mxsel3_3_3, lmq_byp_data_mxsel3_2_2, lmq_byp_data_mxsel3_1_1,
+      lmq_byp_data_mxsel3_0_0
+    )
     _squash_byp_cmplt_0_0_114 = (((((cam_perr_unc0 | asi_data_perr0) | asi_tag_perr0) | ifu_unc_err0) & lsu_nceen_d1[0]) | pend_atm_ld_ue_0_0)
     squash_byp_cmplt_0_0 <= (_squash_byp_cmplt_0_0_114 | spubyp0_trap)
     _squash_byp_cmplt_1_1_115 = (((((cam_perr_unc1 | asi_data_perr1) | asi_tag_perr1) | ifu_unc_err1) & lsu_nceen_d1[1]) | pend_atm_ld_ue_1_1)
@@ -6401,7 +6498,10 @@ class LsuDctl < RHDL::Sim::Component
     rwaddr_dcd_part_5_5 <= ((rwaddr_enc[2] & (~rwaddr_enc[1])) & rwaddr_enc[0])
     rwaddr_dcd_part_6_6 <= ((rwaddr_enc[2] & rwaddr_enc[1]) & (~rwaddr_enc[0]))
     rwaddr_dcd_part_7_7 <= ((rwaddr_enc[2] & rwaddr_enc[1]) & rwaddr_enc[0])
-    rwaddr_dcd_part <= cat(rwaddr_dcd_part_7_7, rwaddr_dcd_part_6_6, rwaddr_dcd_part_5_5, rwaddr_dcd_part_4_4, rwaddr_dcd_part_3_3, rwaddr_dcd_part_2_2, rwaddr_dcd_part_1_1, rwaddr_dcd_part_0_0)
+    rwaddr_dcd_part <= cat(
+      rwaddr_dcd_part_7_7, rwaddr_dcd_part_6_6, rwaddr_dcd_part_5_5, rwaddr_dcd_part_4_4,
+      rwaddr_dcd_part_3_3, rwaddr_dcd_part_2_2, rwaddr_dcd_part_1_1, rwaddr_dcd_part_0_0
+    )
     waddr_dcd_part_0_0 <= (((~waddr_enc[2]) & (~waddr_enc[1])) & (~waddr_enc[0]))
     waddr_dcd_part_1_1 <= (((~waddr_enc[2]) & (~waddr_enc[1])) & waddr_enc[0])
     waddr_dcd_part_2_2 <= (((~waddr_enc[2]) & waddr_enc[1]) & (~waddr_enc[0]))
@@ -6410,7 +6510,10 @@ class LsuDctl < RHDL::Sim::Component
     waddr_dcd_part_5_5 <= ((waddr_enc[2] & (~waddr_enc[1])) & waddr_enc[0])
     waddr_dcd_part_6_6 <= ((waddr_enc[2] & waddr_enc[1]) & (~waddr_enc[0]))
     waddr_dcd_part_7_7 <= ((waddr_enc[2] & waddr_enc[1]) & waddr_enc[0])
-    waddr_dcd_part <= cat(waddr_dcd_part_7_7, waddr_dcd_part_6_6, waddr_dcd_part_5_5, waddr_dcd_part_4_4, waddr_dcd_part_3_3, waddr_dcd_part_2_2, waddr_dcd_part_1_1, waddr_dcd_part_0_0)
+    waddr_dcd_part <= cat(
+      waddr_dcd_part_7_7, waddr_dcd_part_6_6, waddr_dcd_part_5_5, waddr_dcd_part_4_4,
+      waddr_dcd_part_3_3, waddr_dcd_part_2_2, waddr_dcd_part_1_1, waddr_dcd_part_0_0
+    )
     waddr_dcd_0_0 <= ((~waddr_enc[3]) & waddr_dcd_part_0_0)
     waddr_dcd_1_1 <= ((~waddr_enc[3]) & waddr_dcd_part_1_1)
     waddr_dcd_2_2 <= ((~waddr_enc[3]) & waddr_dcd_part_2_2)
@@ -6427,7 +6530,11 @@ class LsuDctl < RHDL::Sim::Component
     waddr_dcd_13_13 <= (waddr_enc[3] & waddr_dcd_part_5_5)
     waddr_dcd_14_14 <= (waddr_enc[3] & waddr_dcd_part_6_6)
     waddr_dcd_15_15 <= (waddr_enc[3] & waddr_dcd_part_7_7)
-    waddr_dcd <= cat(waddr_dcd_15_15, waddr_dcd_14_14, waddr_dcd_13_13, waddr_dcd_12_12, waddr_dcd_11_11, waddr_dcd_10_10, waddr_dcd_9_9, waddr_dcd_8_8, waddr_dcd_7_7, waddr_dcd_6_6, waddr_dcd_5_5, waddr_dcd_4_4, waddr_dcd_3_3, waddr_dcd_2_2, waddr_dcd_1_1, waddr_dcd_0_0)
+    waddr_dcd <= cat(
+      waddr_dcd_15_15, waddr_dcd_14_14, waddr_dcd_13_13, waddr_dcd_12_12, waddr_dcd_11_11,
+      waddr_dcd_10_10, waddr_dcd_9_9, waddr_dcd_8_8, waddr_dcd_7_7, waddr_dcd_6_6, waddr_dcd_5_5,
+      waddr_dcd_4_4, waddr_dcd_3_3, waddr_dcd_2_2, waddr_dcd_1_1, waddr_dcd_0_0
+    )
     _byte_wr_enable_0_0_118 = (((write_16byte_e | waddr_dcd_15_15) | (wr_hword & waddr_dcd_14_14)) | (wr_word & waddr_dcd_12_12))
     byte_wr_enable_0_0 <= (_byte_wr_enable_0_0_118 | (wr_dword & waddr_dcd_8_8))
     byte_wr_enable_1_1 <= (((write_16byte_e | waddr_dcd_14_14) | (wr_word & waddr_dcd_12_12)) | (wr_dword & waddr_dcd_8_8))
@@ -6447,7 +6554,12 @@ class LsuDctl < RHDL::Sim::Component
     byte_wr_enable_13_13 <= (((write_16byte_e | waddr_dcd_2_2) | (wr_word & waddr_dcd_0_0)) | (wr_dword & waddr_dcd_0_0))
     byte_wr_enable_14_14 <= ((((write_16byte_e | waddr_dcd_1_1) | (wr_hword & waddr_dcd_0_0)) | (wr_word & waddr_dcd_0_0)) | (wr_dword & waddr_dcd_0_0))
     byte_wr_enable_15_15 <= (write_16byte_e | waddr_dcd_0_0)
-    byte_wr_enable <= cat(byte_wr_enable_15_15, byte_wr_enable_14_14, byte_wr_enable_13_13, byte_wr_enable_12_12, byte_wr_enable_11_11, byte_wr_enable_10_10, byte_wr_enable_9_9, byte_wr_enable_8_8, byte_wr_enable_7_7, byte_wr_enable_6_6, byte_wr_enable_5_5, byte_wr_enable_4_4, byte_wr_enable_3_3, byte_wr_enable_2_2, byte_wr_enable_1_1, byte_wr_enable_0_0)
+    byte_wr_enable <= cat(
+      byte_wr_enable_15_15, byte_wr_enable_14_14, byte_wr_enable_13_13, byte_wr_enable_12_12,
+      byte_wr_enable_11_11, byte_wr_enable_10_10, byte_wr_enable_9_9, byte_wr_enable_8_8,
+      byte_wr_enable_7_7, byte_wr_enable_6_6, byte_wr_enable_5_5, byte_wr_enable_4_4,
+      byte_wr_enable_3_3, byte_wr_enable_2_2, byte_wr_enable_1_1, byte_wr_enable_0_0
+    )
     misc_baddr_m_0_0 <= (((~misc_waddr_m[2]) & (~misc_waddr_m[1])) & (~misc_waddr_m[0]))
     misc_baddr_m_1_1 <= (((~misc_waddr_m[2]) & (~misc_waddr_m[1])) & misc_waddr_m[0])
     misc_baddr_m_2_2 <= (((~misc_waddr_m[2]) & misc_waddr_m[1]) & (~misc_waddr_m[0]))
@@ -6456,7 +6568,10 @@ class LsuDctl < RHDL::Sim::Component
     misc_baddr_m_5_5 <= ((misc_waddr_m[2] & (~misc_waddr_m[1])) & misc_waddr_m[0])
     misc_baddr_m_6_6 <= ((misc_waddr_m[2] & misc_waddr_m[1]) & (~misc_waddr_m[0]))
     misc_baddr_m_7_7 <= ((misc_waddr_m[2] & misc_waddr_m[1]) & misc_waddr_m[0])
-    misc_baddr_m <= cat(misc_baddr_m_7_7, misc_baddr_m_6_6, misc_baddr_m_5_5, misc_baddr_m_4_4, misc_baddr_m_3_3, misc_baddr_m_2_2, misc_baddr_m_1_1, misc_baddr_m_0_0)
+    misc_baddr_m <= cat(
+      misc_baddr_m_7_7, misc_baddr_m_6_6, misc_baddr_m_5_5, misc_baddr_m_4_4, misc_baddr_m_3_3,
+      misc_baddr_m_2_2, misc_baddr_m_1_1, misc_baddr_m_0_0
+    )
     morphed_addr_m_0_0 <= (merged_addr_m[0] & (~((~bendian_pred_m) & (~byp_byte_m))))
     morphed_addr_m_1_1 <= (merged_addr_m[1] | ((merged_addr_m[0] & (~bendian_pred_m)) & byp_hword_m))
     morphed_addr_m_2_2 <= (merged_addr_m[2] & (~((~bendian_pred_m) & byp_hword_m)))
@@ -6466,7 +6581,10 @@ class LsuDctl < RHDL::Sim::Component
     morphed_addr_m_6_6 <= (merged_addr_m[6] & (~((~bendian_pred_m) & byp_hword_m)))
     _morphed_addr_m_7_7_121 = (merged_addr_m[7] | ((merged_addr_m[0] & (~bendian_pred_m)) & (~((byp_byte_m | byp_hword_m) | byp_word_m))))
     morphed_addr_m_7_7 <= ((_morphed_addr_m_7_7_121 | ((merged_addr_m[4] & (~bendian_pred_m)) & byp_word_m)) | ((merged_addr_m[6] & (~bendian_pred_m)) & byp_hword_m))
-    morphed_addr_m <= cat(morphed_addr_m_7_7, morphed_addr_m_6_6, morphed_addr_m_5_5, morphed_addr_m_4_4, morphed_addr_m_3_3, morphed_addr_m_2_2, morphed_addr_m_1_1, morphed_addr_m_0_0)
+    morphed_addr_m <= cat(
+      morphed_addr_m_7_7, morphed_addr_m_6_6, morphed_addr_m_5_5, morphed_addr_m_4_4,
+      morphed_addr_m_3_3, morphed_addr_m_2_2, morphed_addr_m_1_1, morphed_addr_m_0_0
+    )
     lsu_atomic_pkt2_bsel_g_0_0 <= (((casa_dwd_g & (~bendian_g)) | ((casa_wd_g & (~bendian_g)) & (~ldst_va_g[2]))) & (~rst_tri_en))
     lsu_atomic_pkt2_bsel_g_1_1 <= ((((casa_wd_g & bendian_g) & (~ldst_va_g[2])) | ((casa_wd_g & (~bendian_g)) & ldst_va_g[2])) & (~rst_tri_en))
     lsu_atomic_pkt2_bsel_g_2_2 <= ((~reduce_or(cat(lsu_atomic_pkt2_bsel_g_1_1, lsu_atomic_pkt2_bsel_g_0_0))) | rst_tri_en)
@@ -6475,7 +6593,9 @@ class LsuDctl < RHDL::Sim::Component
     lsu_pcx_pref_issue_1_1 <= ((lsu_pref_pcx_req_d1 & lsu_ld_pcx_rq_sel_d2[1]) & (~lsu_pcx_req_squash_d1))
     lsu_pcx_pref_issue_2_2 <= ((lsu_pref_pcx_req_d1 & lsu_ld_pcx_rq_sel_d2[2]) & (~lsu_pcx_req_squash_d1))
     lsu_pcx_pref_issue_3_3 <= ((lsu_pref_pcx_req_d1 & lsu_ld_pcx_rq_sel_d2[3]) & (~lsu_pcx_req_squash_d1))
-    lsu_pcx_pref_issue <= cat(lsu_pcx_pref_issue_3_3, lsu_pcx_pref_issue_2_2, lsu_pcx_pref_issue_1_1, lsu_pcx_pref_issue_0_0)
+    lsu_pcx_pref_issue <= cat(
+      lsu_pcx_pref_issue_3_3, lsu_pcx_pref_issue_2_2, lsu_pcx_pref_issue_1_1, lsu_pcx_pref_issue_0_0
+    )
     lsu_cpx_pref_ack_0_0 <= ((dfq_thread0 & dcfill_active_e) & lsu_cpx_pkt_prefetch2)
     lsu_cpx_pref_ack_1_1 <= ((dfq_thread1 & dcfill_active_e) & lsu_cpx_pkt_prefetch2)
     lsu_cpx_pref_ack_2_2 <= ((dfq_thread2 & dcfill_active_e) & lsu_cpx_pkt_prefetch2)
@@ -6506,7 +6626,10 @@ class LsuDctl < RHDL::Sim::Component
     lsu_dcache_fill_way_e_1_1 <= ((~dcache_fill_way_enc_e[1]) & dcache_fill_way_enc_e[0])
     lsu_dcache_fill_way_e_2_2 <= (dcache_fill_way_enc_e[1] & (~dcache_fill_way_enc_e[0]))
     lsu_dcache_fill_way_e_3_3 <= (dcache_fill_way_enc_e[1] & dcache_fill_way_enc_e[0])
-    lsu_dcache_fill_way_e <= cat(lsu_dcache_fill_way_e_3_3, lsu_dcache_fill_way_e_2_2, lsu_dcache_fill_way_e_1_1, lsu_dcache_fill_way_e_0_0)
+    lsu_dcache_fill_way_e <= cat(
+      lsu_dcache_fill_way_e_3_3, lsu_dcache_fill_way_e_2_2, lsu_dcache_fill_way_e_1_1,
+      lsu_dcache_fill_way_e_0_0
+    )
     dfq_thread_e_0_0 <= ((~lsu_dfill_tid_e[1]) & (~lsu_dfill_tid_e[0]))
     dfq_thread_e_1_1 <= ((~lsu_dfill_tid_e[1]) & lsu_dfill_tid_e[0])
     dfq_thread_e_2_2 <= (lsu_dfill_tid_e[1] & (~lsu_dfill_tid_e[0]))
@@ -6521,17 +6644,52 @@ class LsuDctl < RHDL::Sim::Component
     lmq_byp_misc_sel_e_1_1 <= (ld_thrd_byp_sel_e_1_1 | dfq_byp_sel_e_1_1)
     lmq_byp_misc_sel_e_2_2 <= (ld_thrd_byp_sel_e_2_2 | dfq_byp_sel_e_2_2)
     lmq_byp_misc_sel_e_3_3 <= (ld_thrd_byp_sel_e_3_3 | dfq_byp_sel_e_3_3)
-    lmq_byp_misc_sel_e <= cat(lmq_byp_misc_sel_e_3_3, lmq_byp_misc_sel_e_2_2, lmq_byp_misc_sel_e_1_1, lmq_byp_misc_sel_e_0_0)
-    dva_snp_addr_e_bf <= cat(self.UZsize_dva_snp_addr_e_bf_b4_z, self.UZsize_dva_snp_addr_e_bf_b3_z, self.UZsize_dva_snp_addr_e_bf_b2_z, self.UZsize_dva_snp_addr_e_bf_b1_z, self.UZsize_dva_snp_addr_e_bf_b0_z)
+    lmq_byp_misc_sel_e <= cat(
+      lmq_byp_misc_sel_e_3_3, lmq_byp_misc_sel_e_2_2, lmq_byp_misc_sel_e_1_1, lmq_byp_misc_sel_e_0_0
+    )
+    dva_snp_addr_e_bf <= cat(
+      self.UZsize_dva_snp_addr_e_bf_b4_z, self.UZsize_dva_snp_addr_e_bf_b3_z,
+      self.UZsize_dva_snp_addr_e_bf_b2_z, self.UZsize_dva_snp_addr_e_bf_b1_z,
+      self.UZsize_dva_snp_addr_e_bf_b0_z
+    )
     pend_atm_ld_ue_0_0 <= ldbyp0_err_ff_q[3]
     pend_atm_ld_ue_1_1 <= ldbyp1_err_ff_q[3]
     pend_atm_ld_ue_2_2 <= ldbyp2_err_ff_q[3]
     pend_atm_ld_ue_3_3 <= ldbyp3_err_ff_q[3]
     pend_atm_ld_ue <= cat(pend_atm_ld_ue_3_3, pend_atm_ld_ue_2_2, pend_atm_ld_ue_1_1, pend_atm_ld_ue_0_0)
-    lsu_ld_thrd_byp_sel_e <= cat(self.UZsize_lsu_ld_thrd_byp_sel_e_b2_z, self.UZsize_lsu_ld_thrd_byp_sel_e_b1_z, self.UZsize_lsu_ld_thrd_byp_sel_e_b0_z)
-    lsu_blkst_pgnum_m <= cat(self.UZfix_lsu_blkst_pgnum_m_b39_z, self.UZfix_lsu_blkst_pgnum_m_b38_z, self.UZfix_lsu_blkst_pgnum_m_b37_z, self.UZfix_lsu_blkst_pgnum_m_b36_z, self.UZfix_lsu_blkst_pgnum_m_b35_z, self.UZfix_lsu_blkst_pgnum_m_b34_z, self.UZfix_lsu_blkst_pgnum_m_b33_z, self.UZfix_lsu_blkst_pgnum_m_b32_z, self.UZfix_lsu_blkst_pgnum_m_b31_z, self.UZfix_lsu_blkst_pgnum_m_b30_z, self.UZfix_lsu_blkst_pgnum_m_b29_z, self.UZfix_lsu_blkst_pgnum_m_b28_z, self.UZfix_lsu_blkst_pgnum_m_b27_z, self.UZfix_lsu_blkst_pgnum_m_b26_z, self.UZfix_lsu_blkst_pgnum_m_b25_z, self.UZfix_lsu_blkst_pgnum_m_b24_z, self.UZfix_lsu_blkst_pgnum_m_b23_z, self.UZfix_lsu_blkst_pgnum_m_b22_z, self.UZfix_lsu_blkst_pgnum_m_b21_z, self.UZfix_lsu_blkst_pgnum_m_b20_z, self.UZfix_lsu_blkst_pgnum_m_b19_z, self.UZfix_lsu_blkst_pgnum_m_b18_z, self.UZfix_lsu_blkst_pgnum_m_b17_z, self.UZfix_lsu_blkst_pgnum_m_b16_z, self.UZfix_lsu_blkst_pgnum_m_b15_z, self.UZfix_lsu_blkst_pgnum_m_b14_z, self.UZfix_lsu_blkst_pgnum_m_b13_z, self.UZfix_lsu_blkst_pgnum_m_b12_z, self.UZfix_lsu_blkst_pgnum_m_b11_z, self.UZfix_lsu_blkst_pgnum_m_b10_z)
-    lmq_pcx_pkt_addr_minbf <= cat(self.UZfix_lmq_pcx_pkt_addr_minbf_b10_z, self.UZfix_lmq_pcx_pkt_addr_minbf_b9_z, self.UZfix_lmq_pcx_pkt_addr_minbf_b8_z, self.UZfix_lmq_pcx_pkt_addr_minbf_b7_z, self.UZfix_lmq_pcx_pkt_addr_minbf_b6_z, self.UZfix_lmq_pcx_pkt_addr_minbf_b5_z, self.UZfix_lmq_pcx_pkt_addr_minbf_b4_z)
-    lsu_dcache_fill_addr_e_err <= cat(self.UZfix_lsu_dcache_fill_addr_e_err_b10_z, self.UZfix_lsu_dcache_fill_addr_e_err_b9_z, self.UZfix_lsu_dcache_fill_addr_e_err_b8_z, self.UZfix_lsu_dcache_fill_addr_e_err_b7_z, self.UZfix_lsu_dcache_fill_addr_e_err_b6_z, self.UZfix_lsu_dcache_fill_addr_e_err_b5_z, self.UZfix_lsu_dcache_fill_addr_e_err_b4_z)
+    lsu_ld_thrd_byp_sel_e <= cat(
+      self.UZsize_lsu_ld_thrd_byp_sel_e_b2_z, self.UZsize_lsu_ld_thrd_byp_sel_e_b1_z,
+      self.UZsize_lsu_ld_thrd_byp_sel_e_b0_z
+    )
+    lsu_blkst_pgnum_m <= cat(
+      self.UZfix_lsu_blkst_pgnum_m_b39_z, self.UZfix_lsu_blkst_pgnum_m_b38_z,
+      self.UZfix_lsu_blkst_pgnum_m_b37_z, self.UZfix_lsu_blkst_pgnum_m_b36_z,
+      self.UZfix_lsu_blkst_pgnum_m_b35_z, self.UZfix_lsu_blkst_pgnum_m_b34_z,
+      self.UZfix_lsu_blkst_pgnum_m_b33_z, self.UZfix_lsu_blkst_pgnum_m_b32_z,
+      self.UZfix_lsu_blkst_pgnum_m_b31_z, self.UZfix_lsu_blkst_pgnum_m_b30_z,
+      self.UZfix_lsu_blkst_pgnum_m_b29_z, self.UZfix_lsu_blkst_pgnum_m_b28_z,
+      self.UZfix_lsu_blkst_pgnum_m_b27_z, self.UZfix_lsu_blkst_pgnum_m_b26_z,
+      self.UZfix_lsu_blkst_pgnum_m_b25_z, self.UZfix_lsu_blkst_pgnum_m_b24_z,
+      self.UZfix_lsu_blkst_pgnum_m_b23_z, self.UZfix_lsu_blkst_pgnum_m_b22_z,
+      self.UZfix_lsu_blkst_pgnum_m_b21_z, self.UZfix_lsu_blkst_pgnum_m_b20_z,
+      self.UZfix_lsu_blkst_pgnum_m_b19_z, self.UZfix_lsu_blkst_pgnum_m_b18_z,
+      self.UZfix_lsu_blkst_pgnum_m_b17_z, self.UZfix_lsu_blkst_pgnum_m_b16_z,
+      self.UZfix_lsu_blkst_pgnum_m_b15_z, self.UZfix_lsu_blkst_pgnum_m_b14_z,
+      self.UZfix_lsu_blkst_pgnum_m_b13_z, self.UZfix_lsu_blkst_pgnum_m_b12_z,
+      self.UZfix_lsu_blkst_pgnum_m_b11_z, self.UZfix_lsu_blkst_pgnum_m_b10_z
+    )
+    lmq_pcx_pkt_addr_minbf <= cat(
+      self.UZfix_lmq_pcx_pkt_addr_minbf_b10_z, self.UZfix_lmq_pcx_pkt_addr_minbf_b9_z,
+      self.UZfix_lmq_pcx_pkt_addr_minbf_b8_z, self.UZfix_lmq_pcx_pkt_addr_minbf_b7_z,
+      self.UZfix_lmq_pcx_pkt_addr_minbf_b6_z, self.UZfix_lmq_pcx_pkt_addr_minbf_b5_z,
+      self.UZfix_lmq_pcx_pkt_addr_minbf_b4_z
+    )
+    lsu_dcache_fill_addr_e_err <= cat(
+      self.UZfix_lsu_dcache_fill_addr_e_err_b10_z, self.UZfix_lsu_dcache_fill_addr_e_err_b9_z,
+      self.UZfix_lsu_dcache_fill_addr_e_err_b8_z, self.UZfix_lsu_dcache_fill_addr_e_err_b7_z,
+      self.UZfix_lsu_dcache_fill_addr_e_err_b6_z, self.UZfix_lsu_dcache_fill_addr_e_err_b5_z,
+      self.UZfix_lsu_dcache_fill_addr_e_err_b4_z
+    )
     so <= lit(0, width: 1)
   end
 end

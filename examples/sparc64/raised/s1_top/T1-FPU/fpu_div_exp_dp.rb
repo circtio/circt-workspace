@@ -143,7 +143,10 @@ class FpuDivExpDp < RHDL::Sim::Component
     _div_exp1_in_5 = ((div_exp1_expadd1.replicate(13) & div_expadd1) | (div_exp1_0835.replicate(13) & lit(0x835, width: 13)))
     div_exp1_in <= ((_div_exp1_in_5 | (div_exp1_0118.replicate(13) & lit(0x118, width: 13))) | (div_exp1_zero.replicate(13) & lit(0, width: 13)))
     div_expadd2_in1 <= ((div_expadd2_in1_exp_out.replicate(13) & div_exp_out) | (d5stg_fdiva.replicate(13) & div_exp1))
-    _div_expadd2_in2_6 = cat(lit(127, width: 7), d5stg_fdivs, lit(0, width: 1), d5stg_fdivd, d5stg_fdivs, lit(1, width: 1), d5stg_fdivs)
+    _div_expadd2_in2_6 = cat(
+      lit(127, width: 7), d5stg_fdivs, lit(0, width: 1), d5stg_fdivd, d5stg_fdivs, lit(1, width: 1),
+      d5stg_fdivs
+    )
     _div_expadd2_in2_7 = ((d5stg_fdiva.replicate(13) & _div_expadd2_in2_6) | (d6stg_fdiv.replicate(13) & div_expadd2_no_decr_inv.replicate(13)))
     div_expadd2_in2 <= (_div_expadd2_in2_7 | (d7stg_fdiv.replicate(13) & lit(0, width: 13)))
     div_expadd2 <= ((div_expadd2_in1 + div_expadd2_in2).resize(13) + cat(lit(0, width: 12), div_expadd2_cin)).resize(13)

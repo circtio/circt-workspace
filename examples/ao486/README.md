@@ -9,7 +9,7 @@ instructions and does not reproduce every chip on the MiSTer board.
 ## Boot the PC
 
 Run these commands from the workspace root after installing the
-[pinned CIRCT tools](https://github.com/circtio/circt-docs/blob/main/docs/circt.md#install-the-compiler)
+[pinned CIRCT tools](https://github.com/circtio/circt-docs/blob/main/docs/public/installation/dev-environment.md#install-the-pinned-compiler)
 and native simulators.
 
 ```sh
@@ -47,9 +47,30 @@ the multiplier captures its inputs on the first rising edge. Its output
 is unknown until the second. The [arithmetic tests](../../spec/examples/ao486/import/editable_arithmetic_spec.rb)
 check that startup window in the original RTL and compare every valid product.
 
-Edit the Ruby files directly or copy `examples/ao486/raised` and set
-`AO486_RUBY_DIR` to the copy. The runtime hashes the report and every
-Ruby source, so edits to nested components invalidate compiled models.
+The multiplier defaults to the CPU's 33-bit inputs and 66-bit output.
+The upstream declaration defaults to 1, 1 and 2 bits, recorded under
+`declared_defaults`. Try a smaller instance from the workspace with
+`bundle exec ruby`. This example runs in the Ruby interpreter.
+
+```ruby
+require 'circt/dsl'
+require File.expand_path('examples/ao486/raised/simple_mult')
+
+mult = SimpleMult.new('product', widtha: 3, widthb: 5, widthp: 8)
+mult.set_input(:a, 0b110) # -2 as a three-bit signed input
+mult.set_input(:b, 7)
+[0, 1, 0, 1].each do |level|
+  mult.set_input(:clk, level)
+  mult.propagate
+end
+puts mult.get_output(:out).to_s(16) # f2, or -14 in eight bits
+```
+
+For a whole-CPU edit, change the Ruby files directly or copy
+`examples/ao486/raised` and set `AO486_RUBY_DIR` to the copy. Keep
+`import_report.json` alongside the components. The runtime hashes the
+report and each Ruby module it lists, so edits to nested components
+invalidate compiled models.
 [The whole-CPU edit test](../../spec/examples/ao486/import/roundtrip_spec.rb)
 changes the multiplier in a temporary package and checks the changed
 value stored by a guest `IMUL` instruction.

@@ -511,7 +511,10 @@ class L1Icache < RHDL::Sim::SequentialComponent
     mainfsm_match <= mux(self.RESET, mainfsm_match, _mainfsm_match_1)
     _memory_we_2 = mux((~tags_dirty_out[0]), mux((tags_read_0 == read_addr[29..10]), lit(8, width: 4), lit(0, width: 4)), lit(0, width: 4))
     _memory_we_3 = mux((tags_read_1 == read_addr[29..10]), cat(_memory_we_2[3], lit(1, width: 1), _memory_we_2[1..0]), _memory_we_2)
-    _memory_we_4 = cat(mux((~tags_dirty_out[1]), _memory_we_3, _memory_we_2)[3..2], lit(1, width: 1), mux((~tags_dirty_out[1]), _memory_we_3, _memory_we_2)[0])
+    _memory_we_4 = cat(
+      mux((~tags_dirty_out[1]), _memory_we_3, _memory_we_2)[3..2], lit(1, width: 1),
+      mux((~tags_dirty_out[1]), _memory_we_3, _memory_we_2)[0]
+    )
     _memory_we_5 = mux((tags_read_2 == read_addr[29..10]), _memory_we_4, mux((~tags_dirty_out[1]), _memory_we_3, _memory_we_2))
     _memory_we_6 = mux((~tags_dirty_out[2]), _memory_we_5, mux((~tags_dirty_out[1]), _memory_we_3, _memory_we_2))[3..1]
     _memory_we_7 = mux((tags_read_3 == read_addr[29..10]), cat(_memory_we_6, lit(1, width: 1)), mux((~tags_dirty_out[2]), _memory_we_5, mux((~tags_dirty_out[1]), _memory_we_3, _memory_we_2)))

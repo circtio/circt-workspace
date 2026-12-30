@@ -127,14 +127,42 @@ class BwRRf16x32 < RHDL::Sim::SequentialComponent
     clk <= rclk
     rst_all <= (rst_tri_en | (~reset_l))
     rd_index <= mux(rd_adr1_sel, rd_adr1, rd_adr2)
-    _vbit_17 = cat(cat(lit(0, width: 3), (idcv_ary_0000 >> rd_index_d1[6..2])[0])[3..2], (idcv_ary_0001 >> rd_index_d1[6..2])[0], cat(lit(0, width: 3), (idcv_ary_0000 >> rd_index_d1[6..2])[0])[0])
-    _vbit_18 = cat((idcv_ary_0011 >> rd_index_d1[6..2])[0], cat(_vbit_17[3], (idcv_ary_0010 >> rd_index_d1[6..2])[0], _vbit_17[1..0])[2..0])
-    _vbit_19 = cat(cat(lit(0, width: 3), (idcv_ary_0100 >> rd_index_d1[6..2])[0])[3..2], (idcv_ary_0101 >> rd_index_d1[6..2])[0], cat(lit(0, width: 3), (idcv_ary_0100 >> rd_index_d1[6..2])[0])[0])
-    _vbit_20 = cat((idcv_ary_0111 >> rd_index_d1[6..2])[0], cat(_vbit_19[3], (idcv_ary_0110 >> rd_index_d1[6..2])[0], _vbit_19[1..0])[2..0])
-    _vbit_21 = cat(cat(lit(0, width: 3), (idcv_ary_1000 >> rd_index_d1[6..2])[0])[3..2], (idcv_ary_1001 >> rd_index_d1[6..2])[0], cat(lit(0, width: 3), (idcv_ary_1000 >> rd_index_d1[6..2])[0])[0])
-    _vbit_22 = cat((idcv_ary_1011 >> rd_index_d1[6..2])[0], cat(_vbit_21[3], (idcv_ary_1010 >> rd_index_d1[6..2])[0], _vbit_21[1..0])[2..0])
-    _vbit_23 = cat(cat(lit(0, width: 3), (idcv_ary_1100 >> rd_index_d1[6..2])[0])[3..2], (idcv_ary_1101 >> rd_index_d1[6..2])[0], cat(lit(0, width: 3), (idcv_ary_1100 >> rd_index_d1[6..2])[0])[0])
-    _vbit_24 = cat((idcv_ary_1111 >> rd_index_d1[6..2])[0], cat(_vbit_23[3], (idcv_ary_1110 >> rd_index_d1[6..2])[0], _vbit_23[1..0])[2..0])
+    _vbit_17 = cat(
+      cat(lit(0, width: 3), (idcv_ary_0000 >> rd_index_d1[6..2])[0])[3..2],
+      (idcv_ary_0001 >> rd_index_d1[6..2])[0],
+      cat(lit(0, width: 3), (idcv_ary_0000 >> rd_index_d1[6..2])[0])[0]
+    )
+    _vbit_18 = cat(
+      (idcv_ary_0011 >> rd_index_d1[6..2])[0],
+      cat(_vbit_17[3], (idcv_ary_0010 >> rd_index_d1[6..2])[0], _vbit_17[1..0])[2..0]
+    )
+    _vbit_19 = cat(
+      cat(lit(0, width: 3), (idcv_ary_0100 >> rd_index_d1[6..2])[0])[3..2],
+      (idcv_ary_0101 >> rd_index_d1[6..2])[0],
+      cat(lit(0, width: 3), (idcv_ary_0100 >> rd_index_d1[6..2])[0])[0]
+    )
+    _vbit_20 = cat(
+      (idcv_ary_0111 >> rd_index_d1[6..2])[0],
+      cat(_vbit_19[3], (idcv_ary_0110 >> rd_index_d1[6..2])[0], _vbit_19[1..0])[2..0]
+    )
+    _vbit_21 = cat(
+      cat(lit(0, width: 3), (idcv_ary_1000 >> rd_index_d1[6..2])[0])[3..2],
+      (idcv_ary_1001 >> rd_index_d1[6..2])[0],
+      cat(lit(0, width: 3), (idcv_ary_1000 >> rd_index_d1[6..2])[0])[0]
+    )
+    _vbit_22 = cat(
+      (idcv_ary_1011 >> rd_index_d1[6..2])[0],
+      cat(_vbit_21[3], (idcv_ary_1010 >> rd_index_d1[6..2])[0], _vbit_21[1..0])[2..0]
+    )
+    _vbit_23 = cat(
+      cat(lit(0, width: 3), (idcv_ary_1100 >> rd_index_d1[6..2])[0])[3..2],
+      (idcv_ary_1101 >> rd_index_d1[6..2])[0],
+      cat(lit(0, width: 3), (idcv_ary_1100 >> rd_index_d1[6..2])[0])[0]
+    )
+    _vbit_24 = cat(
+      (idcv_ary_1111 >> rd_index_d1[6..2])[0],
+      cat(_vbit_23[3], (idcv_ary_1110 >> rd_index_d1[6..2])[0], _vbit_23[1..0])[2..0]
+    )
     _vbit_25 = case_expr(rd_index_d1[1..0], {
       0 => _vbit_18,
       1 => _vbit_20,

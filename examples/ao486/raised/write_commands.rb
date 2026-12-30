@@ -674,7 +674,14 @@ class WriteCommands < RHDL::Sim::SequentialComponent
     task_gs <= mux(glob_descriptor[43..40].ule(lit(3, width: 4)), lit(0, width: 16), exe_buffer_shifted[31..16])
     task_ldtr <= mux(glob_descriptor[43..40].ule(lit(3, width: 4)), exe_buffer_shifted[47..32], exe_buffer_shifted[15..0])
     task_trap <= exe_buffer[15..0]
-    __unused_ok_14 = cat(lit(0, width: 1), glob_param_1[31..21], glob_param_5[31..22], glob_param_5[20..19], glob_param_5[17], glob_param_5[15], glob_param_5[5], glob_param_5[3], glob_param_5[1], wr_decoder[7..6], wr_decoder[2..0], wr_src[30..17], wr_src[14..9], wr_src[6..5], wr_src[3..0], wr_dst[30..17], wr_dst[14..9], wr_dst[6..5], wr_dst[3..0], exe_buffer_shifted[431..400], task_eflags[31..22], task_eflags[20..19], task_eflags[15], task_eflags[5], task_eflags[3], task_eflags[1], task_trap[15..1], lit(0, width: 1))
+    __unused_ok_14 = cat(
+      lit(0, width: 1), glob_param_1[31..21], glob_param_5[31..22], glob_param_5[20..19],
+      glob_param_5[17], glob_param_5[15], glob_param_5[5], glob_param_5[3], glob_param_5[1],
+      wr_decoder[7..6], wr_decoder[2..0], wr_src[30..17], wr_src[14..9], wr_src[6..5], wr_src[3..0],
+      wr_dst[30..17], wr_dst[14..9], wr_dst[6..5], wr_dst[3..0], exe_buffer_shifted[431..400],
+      task_eflags[31..22], task_eflags[20..19], task_eflags[15], task_eflags[5], task_eflags[3],
+      task_eflags[1], task_trap[15..1], lit(0, width: 1)
+    )
     _unused_ok <= reduce_and(__unused_ok_14)
     wr_IRET_to_v86_es <= exe_buffer_shifted[79..64]
     wr_IRET_to_v86_cs <= glob_param_1[15..0]
@@ -989,8 +996,14 @@ class WriteCommands < RHDL::Sim::SequentialComponent
     cr0_nw_to_reg <= mux((cond_113 & cond_114), result2[29], cr0_nw)
     ss_rpl_to_reg <= mux(cond_87, lit(3, width: 2), mux(cond_240, task_ss[1..0], ss_rpl))
     cr0_cd_to_reg <= mux((cond_113 & cond_114), result2[30], cr0_cd)
-    _cs_cache_to_reg_38 = cat(lit(0, width: 24), lit(0, width: 4), wr_IRET_to_v86_cs[15..12], wr_IRET_to_v86_cs[11..0], lit(0, width: 4), lit(0xffff, width: 16))
-    _cs_cache_to_reg_39 = cat(cs_cache[63..48], lit(1, width: 1), cs_cache[46..45], lit(1, width: 1), lit(3, width: 4), cs_cache[39..0])
+    _cs_cache_to_reg_38 = cat(
+      lit(0, width: 24), lit(0, width: 4), wr_IRET_to_v86_cs[15..12], wr_IRET_to_v86_cs[11..0],
+      lit(0, width: 4), lit(0xffff, width: 16)
+    )
+    _cs_cache_to_reg_39 = cat(
+      cs_cache[63..48], lit(1, width: 1), cs_cache[46..45], lit(1, width: 1), lit(3, width: 4),
+      cs_cache[39..0]
+    )
     cs_cache_to_reg <= mux(cond_87, (lit(0xf30000000000, width: 64) | _cs_cache_to_reg_38), mux(((cond_113 & cond_114) & cond_116), _cs_cache_to_reg_39, cs_cache))
     tr_cache_to_reg <= mux(cond_240, (glob_descriptor | lit(0x20000000000, width: 64)), tr_cache)
     fs_cache_valid_to_reg <= mux((cond_63 & cond_64), lit(0, width: 1), mux(cond_87, lit(1, width: 1), mux(cond_240, lit(0, width: 1), fs_cache_valid)))
@@ -1023,12 +1036,17 @@ class WriteCommands < RHDL::Sim::SequentialComponent
     _esp_to_reg_62 = mux((cond_11 & cond_10), wr_stack_esp, mux((cond_14 & cond_15), wr_new_stack_esp, _esp_to_reg_61))
     esp_to_reg <= mux((cond_8 & cond_10), wr_stack_esp, _esp_to_reg_62)
     _ebp_to_reg_63 = mux(glob_descriptor[43..40].ule(lit(3, width: 4)), cat(lit(0xffff, width: 16), exe_buffer_shifted[191..176]), exe_buffer_shifted[207..176])
-    _ebp_to_reg_64 = cat(mux(wr_operand_16bit, ebp[31..16], exe_buffer_shifted[159..144]), exe_buffer_shifted[143..128])
+    _ebp_to_reg_64 = cat(
+      mux(wr_operand_16bit, ebp[31..16], exe_buffer_shifted[159..144]), exe_buffer_shifted[143..128]
+    )
     _ebp_to_reg_65 = mux(cond_135, cat(mux(wr_operand_16bit, ebp[31..16], result_push[31..16]), result_push[15..0]), mux(cond_240, _ebp_to_reg_63, mux((cond_263 & cond_264), _ebp_to_reg_64, ebp)))
     ebp_to_reg <= mux(cond_131, cat(mux(wr_operand_16bit, ebp[31..16], exe_buffer[31..16]), exe_buffer[15..0]), _ebp_to_reg_65)
     tr_rpl_to_reg <= mux(cond_240, glob_param_1[1..0], tr_rpl)
     fs_to_reg <= mux((cond_63 & cond_64), lit(0, width: 16), mux(cond_87, wr_IRET_to_v86_fs, mux(cond_240, task_fs, fs)))
-    _gs_cache_to_reg_66 = cat(lit(0, width: 24), lit(0, width: 4), wr_IRET_to_v86_gs[15..12], wr_IRET_to_v86_gs[11..0], lit(0, width: 4), lit(0xffff, width: 16))
+    _gs_cache_to_reg_66 = cat(
+      lit(0, width: 24), lit(0, width: 4), wr_IRET_to_v86_gs[15..12], wr_IRET_to_v86_gs[11..0],
+      lit(0, width: 4), lit(0xffff, width: 16)
+    )
     gs_cache_to_reg <= mux(cond_87, (lit(0xf30000000000, width: 64) | _gs_cache_to_reg_66), gs_cache)
     _oflag_to_reg_67 = mux(cond_272, oflag_arith, mux(cond_273, oflag_arith, mux((cond_274 & (~cond_5)), oflag_arith, oflag)))
     _oflag_to_reg_68 = mux(cond_145, oflag_arith, mux(cond_216, result2[11], mux(cond_240, task_eflags[11], _oflag_to_reg_67)))
@@ -1067,14 +1085,20 @@ class WriteCommands < RHDL::Sim::SequentialComponent
     gdtr_base_to_reg <= mux(((cond_119 & cond_121) & (~cond_120)), mux(wr_operand_32bit, result2, cat(lit(0, width: 8), result2[23..0])), gdtr_base)
     cr0_ne_to_reg <= mux((cond_113 & cond_114), result2[5], cr0_ne)
     cr0_em_to_reg <= mux(cond_110, result2[2], mux((cond_113 & cond_114), result2[2], cr0_em))
-    _fs_cache_to_reg_81 = cat(lit(0, width: 24), lit(0, width: 4), wr_IRET_to_v86_fs[15..12], wr_IRET_to_v86_fs[11..0], lit(0, width: 4), lit(0xffff, width: 16))
+    _fs_cache_to_reg_81 = cat(
+      lit(0, width: 24), lit(0, width: 4), wr_IRET_to_v86_fs[15..12], wr_IRET_to_v86_fs[11..0],
+      lit(0, width: 4), lit(0xffff, width: 16)
+    )
     fs_cache_to_reg <= mux(cond_87, (lit(0xf30000000000, width: 64) | _fs_cache_to_reg_81), fs_cache)
     dr6_bd_to_reg <= mux((cond_266 & cond_268), result2[13], dr6_bd)
     idtr_base_to_reg <= mux(((cond_119 & cond_122) & (~cond_120)), mux(wr_operand_32bit, result2, cat(lit(0, width: 8), result2[23..0])), idtr_base)
     gs_to_reg <= mux((cond_63 & cond_64), lit(0, width: 16), mux(cond_87, wr_IRET_to_v86_gs, mux(cond_240, task_gs, gs)))
     ldtr_cache_to_reg <= mux((cond_242 & cond_243), glob_descriptor, ldtr_cache)
     _eax_to_reg_82 = mux(wr_is_8bit, cat(eax[31..8], result2[7..0]), mux(wr_operand_16bit, cat(eax[31..16], result2[15..0]), result2))
-    _eax_to_reg_83 = cat(eax[31..16], sflag, zflag, lit(0, width: 1), aflag, lit(0, width: 1), pflag, lit(1, width: 1), cflag, eax[7..0])
+    _eax_to_reg_83 = cat(
+      eax[31..16], sflag, zflag, lit(0, width: 1), aflag, lit(0, width: 1), pflag, lit(1, width: 1),
+      cflag, eax[7..0]
+    )
     _eax_to_reg_84 = mux(glob_descriptor[43..40].ule(lit(3, width: 4)), cat(lit(0xffff, width: 16), exe_buffer_shifted[351..336]), exe_buffer_shifted[367..336])
     _eax_to_reg_85 = mux(cond_272, cat(eax[31..16], result[15..0]), mux(cond_273, cat(eax[31..16], result[15..0]), eax))
     _eax_to_reg_86 = mux((cond_263 & cond_264), cat(mux(wr_operand_16bit, eax[31..16], exe_buffer[31..16]), exe_buffer[15..0]), _eax_to_reg_85)
@@ -1090,7 +1114,9 @@ class WriteCommands < RHDL::Sim::SequentialComponent
     eax_to_reg <= mux(cond_66, cat(eax[31..16], result[15..0]), _eax_to_reg_95)
     dr6_bs_to_reg <= mux((cond_266 & cond_268), result2[14], dr6_bs)
     _edi_to_reg_96 = mux(glob_descriptor[43..40].ule(lit(3, width: 4)), cat(lit(0xffff, width: 16), exe_buffer_shifted[127..112]), exe_buffer_shifted[143..112])
-    _edi_to_reg_97 = cat(mux(wr_operand_16bit, edi[31..16], exe_buffer_shifted[223..208]), exe_buffer_shifted[207..192])
+    _edi_to_reg_97 = cat(
+      mux(wr_operand_16bit, edi[31..16], exe_buffer_shifted[223..208]), exe_buffer_shifted[207..192]
+    )
     _edi_to_reg_98 = mux(((cond_261 & cond_33) & (~cond_9)), wr_edi_final, mux((cond_263 & cond_264), _edi_to_reg_97, edi))
     _edi_to_reg_99 = mux((((cond_196 & (~cond_197)) & cond_33) & (~cond_9)), wr_edi_final, mux(cond_240, _edi_to_reg_96, _edi_to_reg_98))
     _edi_to_reg_100 = mux((cond_107 & cond_33), wr_edi_final, mux(((cond_192 & cond_33) & (~cond_9)), wr_edi_final, _edi_to_reg_99))
@@ -1103,7 +1129,10 @@ class WriteCommands < RHDL::Sim::SequentialComponent
     ldtr_rpl_to_reg <= mux(cond_240, task_ldtr[1..0], ldtr_rpl)
     es_rpl_to_reg <= mux(cond_87, lit(3, width: 2), mux(cond_240, task_es[1..0], es_rpl))
     ldtr_cache_valid_to_reg <= mux(cond_240, lit(0, width: 1), mux((cond_242 & cond_243), lit(1, width: 1), ldtr_cache_valid))
-    _es_cache_to_reg_103 = cat(lit(0, width: 24), lit(0, width: 4), wr_IRET_to_v86_es[15..12], wr_IRET_to_v86_es[11..0], lit(0, width: 4), lit(0xffff, width: 16))
+    _es_cache_to_reg_103 = cat(
+      lit(0, width: 24), lit(0, width: 4), wr_IRET_to_v86_es[15..12], wr_IRET_to_v86_es[11..0],
+      lit(0, width: 4), lit(0xffff, width: 16)
+    )
     es_cache_to_reg <= mux(cond_87, (lit(0xf30000000000, width: 64) | _es_cache_to_reg_103), es_cache)
     _iflag_to_reg_104 = mux(cond_219, lit(0, width: 1), mux(cond_220, lit(1, width: 1), mux(cond_240, task_eflags[9], iflag)))
     _iflag_to_reg_105 = mux((cond_93 & cond_94), glob_param_5[9], mux((cond_216 & cond_218), result2[9], _iflag_to_reg_104))
@@ -1132,17 +1161,25 @@ class WriteCommands < RHDL::Sim::SequentialComponent
     vmflag_to_reg <= mux(cond_62, lit(0, width: 1), _vmflag_to_reg_124)
     gs_rpl_to_reg <= mux(cond_87, lit(3, width: 2), mux(cond_240, task_gs[1..0], gs_rpl))
     ds_to_reg <= mux((cond_63 & cond_64), lit(0, width: 16), mux(cond_87, wr_IRET_to_v86_ds, mux(cond_240, task_ds, ds)))
-    _ds_cache_to_reg_125 = cat(lit(0, width: 24), lit(0, width: 4), wr_IRET_to_v86_ds[15..12], wr_IRET_to_v86_ds[11..0], lit(0, width: 4), lit(0xffff, width: 16))
+    _ds_cache_to_reg_125 = cat(
+      lit(0, width: 24), lit(0, width: 4), wr_IRET_to_v86_ds[15..12], wr_IRET_to_v86_ds[11..0],
+      lit(0, width: 4), lit(0xffff, width: 16)
+    )
     ds_cache_to_reg <= mux(cond_87, (lit(0xf30000000000, width: 64) | _ds_cache_to_reg_125), ds_cache)
     _rflag_to_reg_126 = mux((cond_93 & cond_83), glob_param_5[16], mux((cond_216 & cond_83), result2[16], mux(cond_240, task_eflags[16], rflag)))
     _rflag_to_reg_127 = mux((cond_82 & cond_83), glob_param_3[16], mux(cond_87, glob_param_3[16], mux((cond_89 & cond_83), glob_param_3[16], _rflag_to_reg_126)))
     rflag_to_reg <= mux(cond_60, lit(0, width: 1), mux(cond_62, lit(0, width: 1), mux(cond_63, lit(0, width: 1), _rflag_to_reg_127)))
     _esi_to_reg_128 = mux(glob_descriptor[43..40].ule(lit(3, width: 4)), cat(lit(0xffff, width: 16), exe_buffer_shifted[159..144]), exe_buffer_shifted[175..144])
-    _esi_to_reg_129 = cat(mux(wr_operand_16bit, esi[31..16], exe_buffer_shifted[191..176]), exe_buffer_shifted[175..160])
+    _esi_to_reg_129 = cat(
+      mux(wr_operand_16bit, esi[31..16], exe_buffer_shifted[191..176]), exe_buffer_shifted[175..160]
+    )
     _esi_to_reg_130 = mux(((cond_261 & cond_33) & (~cond_9)), wr_esi_final, mux((cond_263 & cond_264), _esi_to_reg_129, esi))
     _esi_to_reg_131 = mux((((cond_199 & (~cond_200)) & cond_33) & (~cond_201)), wr_esi_final, mux(cond_240, _esi_to_reg_128, _esi_to_reg_130))
     esi_to_reg <= mux((cond_107 & cond_33), wr_esi_final, mux((cond_152 & cond_33), wr_esi_final, _esi_to_reg_131))
-    _ss_cache_to_reg_132 = cat(lit(0, width: 24), lit(0, width: 4), wr_IRET_to_v86_ss[15..12], wr_IRET_to_v86_ss[11..0], lit(0, width: 4), lit(0xffff, width: 16))
+    _ss_cache_to_reg_132 = cat(
+      lit(0, width: 24), lit(0, width: 4), wr_IRET_to_v86_ss[15..12], wr_IRET_to_v86_ss[11..0],
+      lit(0, width: 4), lit(0xffff, width: 16)
+    )
     ss_cache_to_reg <= mux(cond_87, (lit(0xf30000000000, width: 64) | _ss_cache_to_reg_132), ss_cache)
     gs_cache_valid_to_reg <= mux((cond_63 & cond_64), lit(0, width: 1), mux(cond_87, lit(1, width: 1), mux(cond_240, lit(0, width: 1), gs_cache_valid)))
     es_cache_valid_to_reg <= mux((cond_63 & cond_64), lit(0, width: 1), mux(cond_87, lit(1, width: 1), mux(cond_240, lit(0, width: 1), es_cache_valid)))

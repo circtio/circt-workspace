@@ -117,6 +117,13 @@ and after staging, line mappings, model hashes and reviewed bindings.
 A null origin marks a generated or changed line. Simulation needs neither
 JSON file.
 
+To use a single register, load the [base definition](raised/s1_top/T1-common/common/dff_s.rb)
+before any numbered specialization. For example,
+[`DffS237`](raised/s1_top/T1-common/common/dff_s_237.rb) inherits the
+logic from `DffS`. Its Ruby default of 77 bits reproduces that instance in
+the CPU. The declaration in Verilog defaults to one bit. Both classes take
+`SIZE:` for a different width.
+
 The `startup_unknown` list in each module records registers whose initial
 hardware value is unspecified. A zero at the start of two-state simulation
 does not establish a reset value. Clear the PCX FIFO before checking its
@@ -144,6 +151,10 @@ to regenerate with original reset timing and a separate `--out`.
   selects. Their two-state value is zero, matching Verilator’s
   `--x-assign 0`. The profile checks hashes before making those edits.
   This model cannot establish correctness of X-dependent logic.
+* The TLB samples its lookup inhibit on both clock edges and holds it
+  between edges. The staged CAM lookup includes the tag array in its
+  sensitivity list. The original FPGA source and line numbers appear
+  under `event_controls` in the manifest.
 * The FPGA fill queue uses a blocking write and an independent read on
   the same edge. The [forwarding patch](patches/source/dfq_forwarding.patch)
   makes Verilator’s write-first result explicit using a nonblocking write

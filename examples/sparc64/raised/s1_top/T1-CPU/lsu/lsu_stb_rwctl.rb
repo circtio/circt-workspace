@@ -641,7 +641,10 @@ class LsuStbRwctl < RHDL::Sim::Component
     stb_rdata_ramc_b8t0_so <= scmscan_ff_q
     scmscan_ff_si <= lit(0, width: 9)
     stgw_ivld_si <= lit(0, width: 1)
-    stgm_vld_din <= cat(ld_inst_vld_e, st_inst_vld_e, ldst_sz_e, ifu_lsu_swap_e, ifu_lsu_ldstub_e, ifu_lsu_casa_e, ifu_lsu_ldst_dbl_e, ifu_tlu_thrid_e, ifu_lsu_ldst_fp_e, lsu_quad_asi_e, ifu_tlu_flsh_inst_e)
+    stgm_vld_din <= cat(
+      ld_inst_vld_e, st_inst_vld_e, ldst_sz_e, ifu_lsu_swap_e, ifu_lsu_ldstub_e, ifu_lsu_casa_e,
+      ifu_lsu_ldst_dbl_e, ifu_tlu_thrid_e, ifu_lsu_ldst_fp_e, lsu_quad_asi_e, ifu_tlu_flsh_inst_e
+    )
     flsh_inst_m <= stgm_vld_q[0]
     quad_asi_m <= stgm_vld_q[1]
     ldst_fp_m <= stgm_vld_q[2]
@@ -722,7 +725,10 @@ class LsuStbRwctl < RHDL::Sim::Component
     lsu_stb_data_early_sel_e_1_1 <= (casa_e & (~rst_tri_en))
     lsu_stb_data_early_sel_e_2_2 <= ((~((ldstub_e | casa_e) | stdbl_e)) | rst_tri_en)
     lsu_stb_data_early_sel_e_3_3 <= (stdbl_e & (~rst_tri_en))
-    lsu_stb_data_early_sel_e <= cat(lsu_stb_data_early_sel_e_3_3, lsu_stb_data_early_sel_e_2_2, lsu_stb_data_early_sel_e_1_1, lsu_stb_data_early_sel_e_0_0)
+    lsu_stb_data_early_sel_e <= cat(
+      lsu_stb_data_early_sel_e_3_3, lsu_stb_data_early_sel_e_2_2, lsu_stb_data_early_sel_e_1_1,
+      lsu_stb_data_early_sel_e_0_0
+    )
     stb_thrd_en_g <= cat(thread3_g, thread2_g, thread1_g, thread0_g)
     stb_cam_wvld_m_0_0 <= (stb_cam_wptr_vld & thread0_m)
     stb_cam_wvld_m_1_1 <= (stb_cam_wptr_vld & thread1_m)
@@ -746,7 +752,10 @@ class LsuStbRwctl < RHDL::Sim::Component
     _ldst_byte_mask_6_6_10 = ((((~ldst_va_m[2]) & (~ldst_va_m[1])) & (~ldst_va_m[0])) & ((ldst_dwrd | ldst_word) | ldst_hwrd))
     ldst_byte_mask_6_6 <= ((((~ldst_va_m[2]) & (~ldst_va_m[1])) & ldst_va_m[0]) | _ldst_byte_mask_6_6_10)
     ldst_byte_mask_7_7 <= (((~ldst_va_m[2]) & (~ldst_va_m[1])) & (~ldst_va_m[0]))
-    ldst_byte_mask <= cat(ldst_byte_mask_7_7, ldst_byte_mask_6_6, ldst_byte_mask_5_5, ldst_byte_mask_4_4, ldst_byte_mask_3_3, ldst_byte_mask_2_2, ldst_byte_mask_1_1, ldst_byte_mask_0_0)
+    ldst_byte_mask <= cat(
+      ldst_byte_mask_7_7, ldst_byte_mask_6_6, ldst_byte_mask_5_5, ldst_byte_mask_4_4,
+      ldst_byte_mask_3_3, ldst_byte_mask_2_2, ldst_byte_mask_1_1, ldst_byte_mask_0_0
+    )
     wptr_dcd_0_0 <= (((~wptr_prev[2]) & (~wptr_prev[1])) & (~wptr_prev[0]))
     wptr_dcd_1_1 <= (((~wptr_prev[2]) & (~wptr_prev[1])) & wptr_prev[0])
     wptr_dcd_2_2 <= (((~wptr_prev[2]) & wptr_prev[1]) & (~wptr_prev[0]))
@@ -755,7 +764,10 @@ class LsuStbRwctl < RHDL::Sim::Component
     wptr_dcd_5_5 <= ((wptr_prev[2] & (~wptr_prev[1])) & wptr_prev[0])
     wptr_dcd_6_6 <= ((wptr_prev[2] & wptr_prev[1]) & (~wptr_prev[0]))
     wptr_dcd_7_7 <= ((wptr_prev[2] & wptr_prev[1]) & wptr_prev[0])
-    wptr_dcd <= cat(wptr_dcd_7_7, wptr_dcd_6_6, wptr_dcd_5_5, wptr_dcd_4_4, wptr_dcd_3_3, wptr_dcd_2_2, wptr_dcd_1_1, wptr_dcd_0_0)
+    wptr_dcd <= cat(
+      wptr_dcd_7_7, wptr_dcd_6_6, wptr_dcd_5_5, wptr_dcd_4_4, wptr_dcd_3_3, wptr_dcd_2_2,
+      wptr_dcd_1_1, wptr_dcd_0_0
+    )
     ld_rawp_stb_id_0_0 <= stb_cam_hit_ptr[0]
     ld_rawp_stb_id_1_1 <= stb_cam_hit_ptr[1]
     ld_rawp_stb_id_2_2 <= stb_cam_hit_ptr[2]
@@ -765,8 +777,17 @@ class LsuStbRwctl < RHDL::Sim::Component
     pipe_thread_g_2_2 <= (thrid_g[1] & (~thrid_g[0]))
     pipe_thread_g_3_3 <= (thrid_g[1] & thrid_g[0])
     pipe_thread_g <= cat(pipe_thread_g_3_3, pipe_thread_g_2_2, pipe_thread_g_1_1, pipe_thread_g_0_0)
-    stb_cam_rw_ptr <= cat(self.UZsize_stb_cam_rw_ptr_b4_mux_z, self.UZsize_stb_cam_rw_ptr_b3_mux_z, self.UZsize_stb_cam_rw_ptr_b2_mux_z, self.UZsize_stb_cam_rw_ptr_b1_mux_z, self.UZsize_stb_cam_rw_ptr_b0_mux_z)
-    stb_ldst_byte_msk_min <= cat(self.UZfix_stb_ldst_byte_msk_min_b7_z, self.UZfix_stb_ldst_byte_msk_min_b6_z, self.UZfix_stb_ldst_byte_msk_min_b5_z, self.UZfix_stb_ldst_byte_msk_min_b4_z, self.UZfix_stb_ldst_byte_msk_min_b3_z, self.UZfix_stb_ldst_byte_msk_min_b2_z, self.UZfix_stb_ldst_byte_msk_min_b1_z, self.UZfix_stb_ldst_byte_msk_min_b0_z)
+    stb_cam_rw_ptr <= cat(
+      self.UZsize_stb_cam_rw_ptr_b4_mux_z, self.UZsize_stb_cam_rw_ptr_b3_mux_z,
+      self.UZsize_stb_cam_rw_ptr_b2_mux_z, self.UZsize_stb_cam_rw_ptr_b1_mux_z,
+      self.UZsize_stb_cam_rw_ptr_b0_mux_z
+    )
+    stb_ldst_byte_msk_min <= cat(
+      self.UZfix_stb_ldst_byte_msk_min_b7_z, self.UZfix_stb_ldst_byte_msk_min_b6_z,
+      self.UZfix_stb_ldst_byte_msk_min_b5_z, self.UZfix_stb_ldst_byte_msk_min_b4_z,
+      self.UZfix_stb_ldst_byte_msk_min_b3_z, self.UZfix_stb_ldst_byte_msk_min_b2_z,
+      self.UZfix_stb_ldst_byte_msk_min_b1_z, self.UZfix_stb_ldst_byte_msk_min_b0_z
+    )
     bst_va_m_2_0 <= bst_state_m_q[2..0]
     bst_va_m_9_6 <= bst_state_m_q[6..3]
     bst_va_m <= cat(bst_va_m_9_6, bsva_stgm_q, bst_va_m_2_0)

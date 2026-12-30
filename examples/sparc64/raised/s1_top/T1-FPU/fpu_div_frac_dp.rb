@@ -221,11 +221,17 @@ class FpuDivFracDp < RHDL::Sim::Component
     se_l <= (~se)
     _div_norm_inv_in_1 = (div_norm_frac_in1_dbl_norm.replicate(53) & cat(lit(1, width: 1), (div_frac_in1[51] | d1stg_snan_dbl_in1), div_frac_in1[50..0]))
     _div_norm_inv_in_2 = (_div_norm_inv_in_1 | (div_norm_frac_in1_dbl_dnrm.replicate(53) & cat(div_frac_in1[51..0], lit(0, width: 1))))
-    _div_norm_inv_in_3 = cat(lit(1, width: 1), (div_frac_in1[54] | d1stg_snan_sng_in1), div_frac_in1[53..32], lit(0, width: 29))
+    _div_norm_inv_in_3 = cat(
+      lit(1, width: 1), (div_frac_in1[54] | d1stg_snan_sng_in1), div_frac_in1[53..32],
+      lit(0, width: 29)
+    )
     _div_norm_inv_in_4 = ((_div_norm_inv_in_2 | (div_norm_frac_in1_sng_norm.replicate(53) & _div_norm_inv_in_3)) | (div_norm_frac_in1_sng_dnrm.replicate(53) & cat(div_frac_in1[54..32], lit(0, width: 30))))
     _div_norm_inv_in_5 = (div_norm_frac_in2_dbl_norm.replicate(53) & cat(lit(1, width: 1), (div_frac_in2[51] | d1stg_snan_dbl_in2), div_frac_in2[50..0]))
     _div_norm_inv_in_6 = ((_div_norm_inv_in_4 | _div_norm_inv_in_5) | (div_norm_frac_in2_dbl_dnrm.replicate(53) & cat(div_frac_in2[51..0], lit(0, width: 1))))
-    _div_norm_inv_in_7 = cat(lit(1, width: 1), (div_frac_in2[54] | d1stg_snan_sng_in2), div_frac_in2[53..32], lit(0, width: 29))
+    _div_norm_inv_in_7 = cat(
+      lit(1, width: 1), (div_frac_in2[54] | d1stg_snan_sng_in2), div_frac_in2[53..32],
+      lit(0, width: 29)
+    )
     _div_norm_inv_in_8 = ((_div_norm_inv_in_6 | (div_norm_frac_in2_sng_norm.replicate(53) & _div_norm_inv_in_7)) | (div_norm_frac_in2_sng_dnrm.replicate(53) & cat(div_frac_in2[54..32], lit(0, width: 30))))
     _div_norm_inv_in_9 = ((_div_norm_inv_in_8 | (div_norm_inf.replicate(53) & lit(0x10000000000000, width: 53))) | (div_norm_qnan.replicate(53) & cat(lit(0xffffff, width: 24), d1stg_dblop.replicate(29))))
     div_norm_inv_in <= (~(_div_norm_inv_in_9 | (div_norm_zero.replicate(53) & lit(0, width: 53))))

@@ -123,7 +123,11 @@ class ReadMutex < RHDL::Sim::Component
     _rd_mutex_next_30 = ((rd_decoder[2..0] == lit(0, width: 3)) | ((rd_decoder[2..0] == lit(4, width: 3)) & rd_is_8bit))
     _rd_mutex_next_31 = ((((_rd_mutex_next_28 | _rd_mutex_next_29) | rd_req_eax) | rd_req_edx_eax) | (rd_req_implicit_reg & _rd_mutex_next_30))
     _rd_mutex_next_32 = ((_rd_mutex_next_31 | rd_req_all) | (rd_req_reg_not_8bit & (rd_modregrm_reg == lit(0, width: 3))))
-    rd_mutex_next <= cat(lit(1, width: 1), rd_req_memory, rd_req_eflags, _rd_mutex_next_3, _rd_mutex_next_6, _rd_mutex_next_9, _rd_mutex_next_12, _rd_mutex_next_17, _rd_mutex_next_22, _rd_mutex_next_27, _rd_mutex_next_32)
+    rd_mutex_next <= cat(
+      lit(1, width: 1), rd_req_memory, rd_req_eflags, _rd_mutex_next_3, _rd_mutex_next_6,
+      _rd_mutex_next_9, _rd_mutex_next_12, _rd_mutex_next_17, _rd_mutex_next_22, _rd_mutex_next_27,
+      _rd_mutex_next_32
+    )
     rd_mutex_current <= (exe_mutex | wr_mutex)
     rd_mutex_busy_active <= rd_mutex_current[10]
     rd_mutex_busy_memory <= rd_mutex_current[9]

@@ -1314,7 +1314,11 @@ class SparcIfuSwl < RHDL::Sim::Component
     use_spec <= (~(((rdy_3_3 | rdy_2_2) | rdy_1_1) | rdy_0_0))
     sched_reset <= (dtu_reset | (~gdbginit_l))
     rd_thract_d <= ((((thr0_state[0] & thr_d[0]) | (thr1_state[0] & thr_d[1])) | (thr2_state[0] & thr_d[2])) | (thr3_state[0] & thr_d[3]))
-    fmt_thrconf_e <= cat(wm_stbwait, wm_other, wm_imiss, lit(0, width: 4), thr0_state, thr1_state, thr2_state, thr3_state, lit(0, width: 2), const_cpuid, rd_tid_spec_e[2..1], lit(0, width: 5), rd_tid_spec_e[0], lit(0, width: 1), rd_thract_e)
+    fmt_thrconf_e <= cat(
+      wm_stbwait, wm_other, wm_imiss, lit(0, width: 4), thr0_state, thr1_state, thr2_state,
+      thr3_state, lit(0, width: 2), const_cpuid, rd_tid_spec_e[2..1], lit(0, width: 5),
+      rd_tid_spec_e[0], lit(0, width: 1), rd_thract_e
+    )
     thrconf_out_e <= mux(rdsr_sel_thr_e, fmt_thrconf_adj, cat(lit(0, width: 49), fprs_e))
     dtu_fdp_thrconf_e <= cat(thrconf_out_e[51..40], thrconf_out_e[35..16], thrconf_out_e[13..8], thrconf_out_e[2..0])
     wrt_spec_w <= ((dec_swl_wrt_tcr_w & ifu_tlu_inst_vld_w) & (~flush_all_w))
@@ -1498,10 +1502,18 @@ class SparcIfuSwl < RHDL::Sim::Component
     hpe_ff_si <= lit(0, width: 1)
     rdthre_ff_si <= lit(0, width: 1)
     swl_sscan_thrstate <= sscan_mx_dout
-    sscan_mx_in0 <= cat(thr0_state, wm_imiss[0], wm_other[0], wm_stbwait[0], mul_busy_e[0], div_busy_e[0], fp_busy_e[0])
-    sscan_mx_in1 <= cat(thr1_state, wm_imiss[1], wm_other[1], wm_stbwait[1], mul_busy_e[1], div_busy_e[1], fp_busy_e[1])
-    sscan_mx_in2 <= cat(thr2_state, wm_imiss[2], wm_other[2], wm_stbwait[2], mul_busy_e[2], div_busy_e[2], fp_busy_e[2])
-    sscan_mx_in3 <= cat(thr3_state, wm_imiss[3], wm_other[3], wm_stbwait[3], mul_busy_e[3], div_busy_e[3], fp_busy_e[3])
+    sscan_mx_in0 <= cat(
+      thr0_state, wm_imiss[0], wm_other[0], wm_stbwait[0], mul_busy_e[0], div_busy_e[0], fp_busy_e[0]
+    )
+    sscan_mx_in1 <= cat(
+      thr1_state, wm_imiss[1], wm_other[1], wm_stbwait[1], mul_busy_e[1], div_busy_e[1], fp_busy_e[1]
+    )
+    sscan_mx_in2 <= cat(
+      thr2_state, wm_imiss[2], wm_other[2], wm_stbwait[2], mul_busy_e[2], div_busy_e[2], fp_busy_e[2]
+    )
+    sscan_mx_in3 <= cat(
+      thr3_state, wm_imiss[3], wm_other[3], wm_stbwait[3], mul_busy_e[3], div_busy_e[3], fp_busy_e[3]
+    )
     sscan_mx_sel0 <= ctu_sscan_tid[0]
     sscan_mx_sel1 <= ctu_sscan_tid[1]
     sscan_mx_sel2 <= ctu_sscan_tid[2]
@@ -1600,7 +1612,9 @@ class SparcIfuSwl < RHDL::Sim::Component
     dtu_fcl_thr_active_1_1 <= thr1_state[0]
     dtu_fcl_thr_active_2_2 <= thr2_state[0]
     dtu_fcl_thr_active_3_3 <= thr3_state[0]
-    dtu_fcl_thr_active <= cat(dtu_fcl_thr_active_3_3, dtu_fcl_thr_active_2_2, dtu_fcl_thr_active_1_1, dtu_fcl_thr_active_0_0)
+    dtu_fcl_thr_active <= cat(
+      dtu_fcl_thr_active_3_3, dtu_fcl_thr_active_2_2, dtu_fcl_thr_active_1_1, dtu_fcl_thr_active_0_0
+    )
     rdy_0_0 <= thr0_state[3]
     rdy_1_1 <= thr1_state[3]
     rdy_2_2 <= thr2_state[3]

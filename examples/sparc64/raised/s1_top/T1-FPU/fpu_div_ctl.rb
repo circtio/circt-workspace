@@ -1102,7 +1102,12 @@ class FpuDivCtl < RHDL::Sim::Component
     _d1stg_sign_4 = ((d1stg_sign2 & (~(d2stg_snan_in1 & (~d2stg_snan_in2)))) & (~(d2stg_qnan_in1 & (~d2stg_nan_in2))))
     d1stg_sign <= ((((d1stg_sign1 & (~d2stg_snan_in2)) & (~(d2stg_qnan_in2 & (~d2stg_snan_in1)))) ^ _d1stg_sign_4) & (~(d2stg_2inf_in | d2stg_2zero_in)))
     div_bkend_step <= ((d5stg_fdiv & (div_cnt == lit(0, width: 6))) & d8stg_step)
-    _div_id_out_in_5 = cat((d1stg_id[4..2] == lit(7, width: 3)), (d1stg_id[4..2] == lit(6, width: 3)), (d1stg_id[4..2] == lit(5, width: 3)), (d1stg_id[4..2] == lit(4, width: 3)), (d1stg_id[4..2] == lit(3, width: 3)), (d1stg_id[4..2] == lit(2, width: 3)), (d1stg_id[4..2] == lit(1, width: 3)), (d1stg_id[4..2] == lit(0, width: 3)), d1stg_id[1..0])
+    _div_id_out_in_5 = cat(
+      (d1stg_id[4..2] == lit(7, width: 3)), (d1stg_id[4..2] == lit(6, width: 3)),
+      (d1stg_id[4..2] == lit(5, width: 3)), (d1stg_id[4..2] == lit(4, width: 3)),
+      (d1stg_id[4..2] == lit(3, width: 3)), (d1stg_id[4..2] == lit(2, width: 3)),
+      (d1stg_id[4..2] == lit(1, width: 3)), (d1stg_id[4..2] == lit(0, width: 3)), d1stg_id[1..0]
+    )
     div_id_out_in <= ((div_bkend_step.replicate(10) & _div_id_out_in_5) | ((~div_bkend_step).replicate(10) & div_id_out))
     div_cnt_plus1 <= (div_cnt + lit(1, width: 6)).resize(6)
     div_cnt_in <= (((d5stg_fdiv & d8stg_step).replicate(6) & div_cnt_plus1) | (d4stg_fdiv.replicate(6) & lit(0, width: 6)))

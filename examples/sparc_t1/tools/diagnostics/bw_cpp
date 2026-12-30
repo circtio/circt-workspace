@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# GNU path of Sun's csh bw_cpp. -B is a Solaris cpp option.
+set -euo pipefail
+[[ $1 == -B ]] && shift
+cpp -traditional-cpp "$@" | sed 's|//.*||'

@@ -460,7 +460,10 @@ class SparcIfuMbist < RHDL::Sim::Component
     march_element <= control_out[14..12]
     array_address <= mux(loop_on_address, cat(lit(63, width: 6), control_out[5..2]), mux((dcache_sel & (~bisi)), cat(lit(1, width: 1), control_out[10..2]), control_out[11..2]))
     read_write_control <= control_out[1..0]
-    qual_control_out <= cat(msb, array_sel, data_control, address_mix, mbist_word_sel, march_element, array_address, read_write_control)
+    qual_control_out <= cat(
+      msb, array_sel, data_control, address_mix, mbist_word_sel, march_element, array_address,
+      read_write_control
+    )
     add_data_int <= mux(four_cycle_march, lit(1, width: 2), lit(2, width: 2))
     add_data <= (qual_control_out + cat(lit(0, width: 19), add_data_int)).resize(21)
     control_in <= ((((~run) & (~reset_engine)).replicate(21) & qual_control_out) | ((run & (~reset_engine)).replicate(21) & add_data))
@@ -521,7 +524,12 @@ class SparcIfuMbist < RHDL::Sim::Component
     qual_icache_fail <= (((~stop_on_next_fail) | (stop_on_next_fail & beyond_last_fail)) & icache_fail)
     dcache_fail <= (dcache_piped_read & mismatch)
     icache_fail <= (icache_piped_read & mismatch)
-    expect_data <= cat((dcache_piped_read.replicate(4) & data_pipe_out4[7..4]), mux(icache_piped_read, data_pipe_out4[1..0].replicate(2), data_pipe_out4[3..0]), data_pipe_out4.replicate(7), mux(icache_piped_read, data_pipe_out4[7..4], data_pipe_out4[3..0]), data_pipe_out4[3..0])
+    expect_data <= cat(
+      (dcache_piped_read.replicate(4) & data_pipe_out4[7..4]),
+      mux(icache_piped_read, data_pipe_out4[1..0].replicate(2), data_pipe_out4[3..0]),
+      data_pipe_out4.replicate(7), mux(icache_piped_read, data_pipe_out4[7..4], data_pipe_out4[3..0]),
+      data_pipe_out4[3..0]
+    )
     compare_data_bf <= mux(dcache_data_sel, mbist_dcache_data_in, cat(lit(0, width: 4), mbist_icache_data_in))
     mismatch <= (expect_data != compare_data)
     mbist_dcache_fail <= fail_reg_out[1]
@@ -589,7 +597,10 @@ class SparcIfuMbist < RHDL::Sim::Component
     config_in_5_5 <= mux(start_transition, mbist_stop_on_fail, config_out[5])
     config_in_6_6 <= mux(start_transition, mbist_stop_on_next_fail, config_out[6])
     config_in_7_7 <= mux(start_transition, mbist_loop_on_address, config_out[7])
-    config_in <= cat(config_in_7_7, config_in_6_6, config_in_5_5, config_in_4_4, config_in_3_3, config_in_2_2, config_in_1_1, mbist_start)
+    config_in <= cat(
+      config_in_7_7, config_in_6_6, config_in_5_5, config_in_4_4, config_in_3_3, config_in_2_2,
+      config_in_1_1, mbist_start
+    )
     mbist_so <= lit(0, width: 1)
   end
 end

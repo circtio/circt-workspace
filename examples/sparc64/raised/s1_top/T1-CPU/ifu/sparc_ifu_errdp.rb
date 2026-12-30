@@ -618,8 +618,21 @@ class SparcIfuErrdp < RHDL::Sim::Component
   behavior do
     clk <= rclk
     erd_erc_tte_pgsz <= cat(itlb_rd_tte_data[23], itlb_rd_tte_data[16], itlb_rd_tte_data[12])
-    formatted_tte_tag <= cat(itlb_rd_tte_tag[58..55], itlb_rd_tte_tag[54], itlb_rd_tte_tag[27], itlb_rd_tte_tag[17], itlb_rd_tte_tag[13], itlb_rd_tte_tag[53].replicate(8), itlb_rd_tte_tag[53..34], itlb_rd_tte_tag[33..28], itlb_rd_tte_tag[23..18], itlb_rd_tte_tag[16..14], itlb_rd_tte_tag[12..0])
-    formatted_tte_data <= cat(itlb_rd_tte_tag[26], erc_erd_pgsz_b1, erc_erd_pgsz_b0, itlb_rd_tte_data[10], itlb_rd_tte_data[9], lit(0, width: 10), itlb_rd_tte_data[23], itlb_rd_tte_tag[24], itlb_rd_tte_data[42], itlb_rd_tte_data[23], itlb_rd_tte_data[16], itlb_rd_tte_data[12], lit(0, width: 2), lit(0, width: 1), itlb_rd_tte_data[41..30], itlb_rd_tte_data[29..24], itlb_rd_tte_data[22..17], itlb_rd_tte_data[15..13], lit(0, width: 6), itlb_rd_tte_data[8], itlb_rd_tte_data[7], itlb_rd_tte_data[6], itlb_rd_tte_data[5], itlb_rd_tte_data[4], itlb_rd_tte_data[3], lit(0, width: 1))
+    formatted_tte_tag <= cat(
+      itlb_rd_tte_tag[58..55], itlb_rd_tte_tag[54], itlb_rd_tte_tag[27], itlb_rd_tte_tag[17],
+      itlb_rd_tte_tag[13], itlb_rd_tte_tag[53].replicate(8), itlb_rd_tte_tag[53..34],
+      itlb_rd_tte_tag[33..28], itlb_rd_tte_tag[23..18], itlb_rd_tte_tag[16..14],
+      itlb_rd_tte_tag[12..0]
+    )
+    formatted_tte_data <= cat(
+      itlb_rd_tte_tag[26], erc_erd_pgsz_b1, erc_erd_pgsz_b0, itlb_rd_tte_data[10],
+      itlb_rd_tte_data[9], lit(0, width: 10), itlb_rd_tte_data[23], itlb_rd_tte_tag[24],
+      itlb_rd_tte_data[42], itlb_rd_tte_data[23], itlb_rd_tte_data[16], itlb_rd_tte_data[12],
+      lit(0, width: 2), lit(0, width: 1), itlb_rd_tte_data[41..30], itlb_rd_tte_data[29..24],
+      itlb_rd_tte_data[22..17], itlb_rd_tte_data[15..13], lit(0, width: 6), itlb_rd_tte_data[8],
+      itlb_rd_tte_data[7], itlb_rd_tte_data[6], itlb_rd_tte_data[5], itlb_rd_tte_data[4],
+      itlb_rd_tte_data[3], lit(0, width: 1)
+    )
     ifu_lsu_ldxa_data_w2 <= ldxa_data_d
     ifet_addr_f <= cat(ifq_erb_wrtag_f, ifq_erb_wrindex_f)
     tags_reg_si <= lit(0, width: 116)
@@ -668,7 +681,10 @@ class SparcIfuErrdp < RHDL::Sim::Component
     lsadr_reg_si <= lit(0, width: 44)
     t0_eadr_mx0_in0 <= cat(lit(0, width: 24), irfsynd_w, lit(0, width: 4), irfaddr_w)
     t0_eadr_mx0_in1 <= cat(lit(0, width: 38), itlb_asi_index)
-    t0_eadr_mx0_in2 <= cat(lit(0, width: 17), ffu_ifu_err_synd_w2[13..7], lit(0, width: 1), ffu_ifu_err_synd_w2[6..0], lit(0, width: 6), ffu_ifu_err_reg_w2)
+    t0_eadr_mx0_in2 <= cat(
+      lit(0, width: 17), ffu_ifu_err_synd_w2[13..7], lit(0, width: 1), ffu_ifu_err_synd_w2[6..0],
+      lit(0, width: 6), ffu_ifu_err_reg_w2
+    )
     t0_eadr_mx0_sel0_l <= erc_erd_eadr0_sel_irf_l[0]
     t0_eadr_mx0_sel1_l <= erc_erd_eadr0_sel_itlb_l[0]
     t0_eadr_mx0_sel2_l <= erc_erd_eadr0_sel_frf_l[0]
@@ -688,7 +704,10 @@ class SparcIfuErrdp < RHDL::Sim::Component
     t0_eadr_reg_si <= lit(0, width: 44)
     t1_eadr_mx0_in0 <= cat(lit(0, width: 24), irfsynd_w, lit(0, width: 4), irfaddr_w)
     t1_eadr_mx0_in1 <= cat(lit(0, width: 38), itlb_asi_index)
-    t1_eadr_mx0_in2 <= cat(lit(0, width: 17), ffu_ifu_err_synd_w2[13..7], lit(0, width: 1), ffu_ifu_err_synd_w2[6..0], lit(0, width: 6), ffu_ifu_err_reg_w2)
+    t1_eadr_mx0_in2 <= cat(
+      lit(0, width: 17), ffu_ifu_err_synd_w2[13..7], lit(0, width: 1), ffu_ifu_err_synd_w2[6..0],
+      lit(0, width: 6), ffu_ifu_err_reg_w2
+    )
     t1_eadr_mx0_sel0_l <= erc_erd_eadr0_sel_irf_l[1]
     t1_eadr_mx0_sel1_l <= erc_erd_eadr0_sel_itlb_l[1]
     t1_eadr_mx0_sel2_l <= erc_erd_eadr0_sel_frf_l[1]
@@ -708,7 +727,10 @@ class SparcIfuErrdp < RHDL::Sim::Component
     t1_eadr_reg_si <= lit(0, width: 44)
     t2_eadr_mx0_in0 <= cat(lit(0, width: 24), irfsynd_w, lit(0, width: 4), irfaddr_w)
     t2_eadr_mx0_in1 <= cat(lit(0, width: 38), itlb_asi_index)
-    t2_eadr_mx0_in2 <= cat(lit(0, width: 17), ffu_ifu_err_synd_w2[13..7], lit(0, width: 1), ffu_ifu_err_synd_w2[6..0], lit(0, width: 6), ffu_ifu_err_reg_w2)
+    t2_eadr_mx0_in2 <= cat(
+      lit(0, width: 17), ffu_ifu_err_synd_w2[13..7], lit(0, width: 1), ffu_ifu_err_synd_w2[6..0],
+      lit(0, width: 6), ffu_ifu_err_reg_w2
+    )
     t2_eadr_mx0_sel0_l <= erc_erd_eadr0_sel_irf_l[2]
     t2_eadr_mx0_sel1_l <= erc_erd_eadr0_sel_itlb_l[2]
     t2_eadr_mx0_sel2_l <= erc_erd_eadr0_sel_frf_l[2]
@@ -728,7 +750,10 @@ class SparcIfuErrdp < RHDL::Sim::Component
     t2_eadr_reg_si <= lit(0, width: 44)
     t3_eadr_mx0_in0 <= cat(lit(0, width: 24), irfsynd_w, lit(0, width: 4), irfaddr_w)
     t3_eadr_mx0_in1 <= cat(lit(0, width: 38), itlb_asi_index)
-    t3_eadr_mx0_in2 <= cat(lit(0, width: 17), ffu_ifu_err_synd_w2[13..7], lit(0, width: 1), ffu_ifu_err_synd_w2[6..0], lit(0, width: 6), ffu_ifu_err_reg_w2)
+    t3_eadr_mx0_in2 <= cat(
+      lit(0, width: 17), ffu_ifu_err_synd_w2[13..7], lit(0, width: 1), ffu_ifu_err_synd_w2[6..0],
+      lit(0, width: 6), ffu_ifu_err_reg_w2
+    )
     t3_eadr_mx0_sel0_l <= erc_erd_eadr0_sel_irf_l[3]
     t3_eadr_mx0_sel1_l <= erc_erd_eadr0_sel_itlb_l[3]
     t3_eadr_mx0_sel2_l <= erc_erd_eadr0_sel_frf_l[3]

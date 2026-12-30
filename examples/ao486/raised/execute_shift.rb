@@ -93,13 +93,19 @@ class ExecuteShift < RHDL::Sim::Component
     e_shift_SHLD <= (exe_prefix_2byte & (~exe_cmd[0]))
     e_shift_SHRD <= (exe_prefix_2byte & exe_cmd[0])
     e_shift_SHxD <= exe_prefix_2byte
-    _e_shift_left_input_1 = cat(dst[7..0], cflag, dst[7..0], cflag, dst[7..2], dst[7..0], cflag, dst[7..0], cflag, dst[7..0], cflag, dst[7..0], cflag, dst[7..4])
+    _e_shift_left_input_1 = cat(
+      dst[7..0], cflag, dst[7..0], cflag, dst[7..2], dst[7..0], cflag, dst[7..0], cflag, dst[7..0],
+      cflag, dst[7..0], cflag, dst[7..4]
+    )
     _e_shift_left_input_2 = mux((e_shift_SHLD & exe_operand_16bit), cat(e_shift_dst_wire, src[15..0], dst[15..0]), cat(e_shift_dst_wire, src))
     _e_shift_left_input_3 = mux((e_shift_RCL & exe_operand_32bit), cat(e_shift_dst_wire, cflag, dst[31..1]), _e_shift_left_input_2)
     _e_shift_left_input_4 = mux((e_shift_RCL & exe_operand_16bit), cat(e_shift_dst_wire, cflag, dst[15..0], cflag, dst[15..2]), _e_shift_left_input_3)
     _e_shift_left_input_5 = mux(e_shift_ROL, cat(e_shift_dst_wire, e_shift_dst_wire), mux((e_shift_RCL & exe_is_8bit), _e_shift_left_input_1, _e_shift_left_input_4))
     e_shift_left_input <= mux(e_shift_SHL, cat(e_shift_dst_wire, lit(0, width: 32)), _e_shift_left_input_5)
-    _e_shift_right_input_6 = cat(dst[0], cflag, dst[7..0], cflag, dst[7..0], cflag, dst[7..0], cflag, dst[7..0], cflag, dst[7..0], cflag, dst[7..0], cflag, dst[7..0])
+    _e_shift_right_input_6 = cat(
+      dst[0], cflag, dst[7..0], cflag, dst[7..0], cflag, dst[7..0], cflag, dst[7..0], cflag,
+      dst[7..0], cflag, dst[7..0], cflag, dst[7..0]
+    )
     _e_shift_right_input_7 = mux((e_shift_SHRD & exe_operand_16bit), cat(e_shift_dst_wire, src[15..0], dst[15..0]), cat(src, dst))
     _e_shift_right_input_8 = mux((e_shift_RCR & exe_operand_16bit), cat(dst[12..0], cflag, dst[15..0], cflag, dst[15..0], cflag, dst[15..0]), mux((e_shift_RCR & exe_operand_32bit), cat(dst[30..0], cflag, dst), _e_shift_right_input_7))
     _e_shift_right_input_9 = mux(e_shift_ROR, cat(e_shift_dst_wire, e_shift_dst_wire), mux((e_shift_RCR & exe_is_8bit), _e_shift_right_input_6, _e_shift_right_input_8))
@@ -217,7 +223,9 @@ class ExecuteShift < RHDL::Sim::Component
     _e_shift_oflag_52 = mux(((e_shift_RCL | e_shift_SHL) | e_shift_SHLD), (e_shift_result[31] ^ e_shift_cflag), lit(0, width: 1))
     _e_shift_oflag_53 = mux((((e_shift_ROR | e_shift_RCR) | e_shift_SHR) | e_shift_SHRD), (e_shift_result[31] ^ e_shift_result[30]), _e_shift_oflag_52)
     e_shift_oflag <= mux(e_shift_ROL, (e_shift_result[31] ^ e_shift_result[0]), _e_shift_oflag_53)
-    _e_shift_result_54 = cat(e_shift_right_result[16], e_shift_right_result[15].replicate(15), e_shift_right_result[16..1])
+    _e_shift_result_54 = cat(
+      e_shift_right_result[16], e_shift_right_result[15].replicate(15), e_shift_right_result[16..1]
+    )
     _e_shift_result_55 = mux(exe_is_8bit, cat(e_shift_right_result[8], e_shift_right_result[7].replicate(23), e_shift_right_result[8..1]), mux(exe_operand_16bit, _e_shift_result_54, e_shift_right_result[32..1]))
     _e_shift_result_56 = mux(((((e_shift_SHL | e_shift_ROL) | e_shift_RCL) | e_shift_SHLD) & exe_operand_32bit), e_shift_left_result[31..0], _e_shift_result_55)
     _e_shift_result_57 = mux(((((e_shift_SHL | e_shift_ROL) | e_shift_RCL) | e_shift_SHLD) & exe_operand_16bit), cat(e_shift_left_result[15].replicate(16), e_shift_left_result[15..0]), _e_shift_result_56)
@@ -239,7 +247,11 @@ class ExecuteShift < RHDL::Sim::Component
     _e_shift_no_write_64 = ((_e_shift_no_write_62 | _e_shift_no_write_63) | ((exe_is_8bit & e_shift_cmd_carry) & (~e_shift_cf_of_rotate_carry_8bit)))
     _e_shift_no_write_65 = ((((~exe_is_8bit) & exe_operand_16bit) & e_shift_cmd_carry) & (~e_shift_cf_of_rotate_carry_16bit))
     e_shift_no_write <= ((_e_shift_no_write_64 | _e_shift_no_write_65) | (((~exe_is_8bit) & exe_operand_32bit) & (e_shift_count == lit(0, width: 5))))
-    __unused_ok_66 = cat(lit(0, width: 1), exe_cmd[6..1], exe_decoder[39..14], exe_decoder[10..0], exe_modregrm_imm[7..5], ecx[31..5], e_shift_left_input[0], e_shift_right_input[63], lit(0, width: 1))
+    __unused_ok_66 = cat(
+      lit(0, width: 1), exe_cmd[6..1], exe_decoder[39..14], exe_decoder[10..0],
+      exe_modregrm_imm[7..5], ecx[31..5], e_shift_left_input[0], e_shift_right_input[63],
+      lit(0, width: 1)
+    )
     _unused_ok <= reduce_and(__unused_ok_66)
   end
 end

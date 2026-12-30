@@ -401,7 +401,11 @@ class BwRScm < RHDL::Sim::SequentialComponent
     _ptag_hit_6 = ((mem_read_expr(:stb_ramc_d, lit(0, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_5)
     _ptag_hit_7 = (((mem_read_expr(:stb_ramc_d, lit(1, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_8 = ((mem_read_expr(:stb_ramc_d, lit(1, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_7)
-    _ptag_hit_9 = cat(cat(lit(0, width: 31), ((_ptag_hit_6 & stb_cam_vld_d) & (~scan_ena_d)))[31..2], ((_ptag_hit_8 & stb_cam_vld_d) & (~scan_ena_d)), cat(lit(0, width: 31), ((_ptag_hit_6 & stb_cam_vld_d) & (~scan_ena_d)))[0])
+    _ptag_hit_9 = cat(
+      cat(lit(0, width: 31), ((_ptag_hit_6 & stb_cam_vld_d) & (~scan_ena_d)))[31..2],
+      ((_ptag_hit_8 & stb_cam_vld_d) & (~scan_ena_d)),
+      cat(lit(0, width: 31), ((_ptag_hit_6 & stb_cam_vld_d) & (~scan_ena_d)))[0]
+    )
     _ptag_hit_10 = (((mem_read_expr(:stb_ramc_d, lit(2, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_11 = ((mem_read_expr(:stb_ramc_d, lit(2, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_10)
     _ptag_hit_12 = cat(_ptag_hit_9[31..3], ((_ptag_hit_11 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_9[1..0])[31..4]
@@ -410,7 +414,11 @@ class BwRScm < RHDL::Sim::SequentialComponent
     _ptag_hit_15 = cat(_ptag_hit_9[31..3], ((_ptag_hit_11 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_9[1..0])[2..0]
     _ptag_hit_16 = (((mem_read_expr(:stb_ramc_d, lit(4, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_17 = ((mem_read_expr(:stb_ramc_d, lit(4, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_16)
-    _ptag_hit_18 = cat(cat(_ptag_hit_12, ((_ptag_hit_14 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_15)[31..5], ((_ptag_hit_17 & stb_cam_vld_d) & (~scan_ena_d)), cat(_ptag_hit_12, ((_ptag_hit_14 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_15)[3..0])
+    _ptag_hit_18 = cat(
+      cat(_ptag_hit_12, ((_ptag_hit_14 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_15)[31..5],
+      ((_ptag_hit_17 & stb_cam_vld_d) & (~scan_ena_d)),
+      cat(_ptag_hit_12, ((_ptag_hit_14 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_15)[3..0]
+    )
     _ptag_hit_19 = (((mem_read_expr(:stb_ramc_d, lit(5, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_20 = ((mem_read_expr(:stb_ramc_d, lit(5, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_19)
     _ptag_hit_21 = cat(_ptag_hit_18[31..6], ((_ptag_hit_20 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_18[4..0])[31..7]
@@ -419,7 +427,11 @@ class BwRScm < RHDL::Sim::SequentialComponent
     _ptag_hit_24 = cat(_ptag_hit_18[31..6], ((_ptag_hit_20 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_18[4..0])[5..0]
     _ptag_hit_25 = (((mem_read_expr(:stb_ramc_d, lit(7, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_26 = ((mem_read_expr(:stb_ramc_d, lit(7, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_25)
-    _ptag_hit_27 = cat(cat(_ptag_hit_21, ((_ptag_hit_23 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_24)[31..8], ((_ptag_hit_26 & stb_cam_vld_d) & (~scan_ena_d)), cat(_ptag_hit_21, ((_ptag_hit_23 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_24)[6..0])
+    _ptag_hit_27 = cat(
+      cat(_ptag_hit_21, ((_ptag_hit_23 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_24)[31..8],
+      ((_ptag_hit_26 & stb_cam_vld_d) & (~scan_ena_d)),
+      cat(_ptag_hit_21, ((_ptag_hit_23 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_24)[6..0]
+    )
     _ptag_hit_28 = (((mem_read_expr(:stb_ramc_d, lit(8, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_29 = ((mem_read_expr(:stb_ramc_d, lit(8, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_28)
     _ptag_hit_30 = cat(_ptag_hit_27[31..9], ((_ptag_hit_29 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_27[7..0])[31..10]
@@ -428,64 +440,106 @@ class BwRScm < RHDL::Sim::SequentialComponent
     _ptag_hit_33 = cat(_ptag_hit_27[31..9], ((_ptag_hit_29 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_27[7..0])[8..0]
     _ptag_hit_34 = (((mem_read_expr(:stb_ramc_d, lit(10, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_35 = ((mem_read_expr(:stb_ramc_d, lit(10, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_34)
-    _ptag_hit_36 = cat(cat(_ptag_hit_30, ((_ptag_hit_32 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_33)[31..11], ((_ptag_hit_35 & stb_cam_vld_d) & (~scan_ena_d)), cat(_ptag_hit_30, ((_ptag_hit_32 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_33)[9..0])
+    _ptag_hit_36 = cat(
+      cat(_ptag_hit_30, ((_ptag_hit_32 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_33)[31..11],
+      ((_ptag_hit_35 & stb_cam_vld_d) & (~scan_ena_d)),
+      cat(_ptag_hit_30, ((_ptag_hit_32 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_33)[9..0]
+    )
     _ptag_hit_37 = (((mem_read_expr(:stb_ramc_d, lit(11, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_38 = ((mem_read_expr(:stb_ramc_d, lit(11, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_37)
-    _ptag_hit_39 = cat(_ptag_hit_36[31..12], ((_ptag_hit_38 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_36[10..0])
+    _ptag_hit_39 = cat(
+      _ptag_hit_36[31..12], ((_ptag_hit_38 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_36[10..0]
+    )
     _ptag_hit_40 = (((mem_read_expr(:stb_ramc_d, lit(12, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_41 = ((mem_read_expr(:stb_ramc_d, lit(12, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_40)
-    _ptag_hit_42 = cat(_ptag_hit_39[31..13], ((_ptag_hit_41 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_39[11..0])
+    _ptag_hit_42 = cat(
+      _ptag_hit_39[31..13], ((_ptag_hit_41 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_39[11..0]
+    )
     _ptag_hit_43 = (((mem_read_expr(:stb_ramc_d, lit(13, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_44 = ((mem_read_expr(:stb_ramc_d, lit(13, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_43)
-    _ptag_hit_45 = cat(_ptag_hit_42[31..14], ((_ptag_hit_44 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_42[12..0])
+    _ptag_hit_45 = cat(
+      _ptag_hit_42[31..14], ((_ptag_hit_44 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_42[12..0]
+    )
     _ptag_hit_46 = (((mem_read_expr(:stb_ramc_d, lit(14, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_47 = ((mem_read_expr(:stb_ramc_d, lit(14, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_46)
-    _ptag_hit_48 = cat(_ptag_hit_45[31..15], ((_ptag_hit_47 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_45[13..0])
+    _ptag_hit_48 = cat(
+      _ptag_hit_45[31..15], ((_ptag_hit_47 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_45[13..0]
+    )
     _ptag_hit_49 = (((mem_read_expr(:stb_ramc_d, lit(15, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_50 = ((mem_read_expr(:stb_ramc_d, lit(15, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_49)
-    _ptag_hit_51 = cat(_ptag_hit_48[31..16], ((_ptag_hit_50 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_48[14..0])
+    _ptag_hit_51 = cat(
+      _ptag_hit_48[31..16], ((_ptag_hit_50 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_48[14..0]
+    )
     _ptag_hit_52 = (((mem_read_expr(:stb_ramc_d, lit(16, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_53 = ((mem_read_expr(:stb_ramc_d, lit(16, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_52)
-    _ptag_hit_54 = cat(_ptag_hit_51[31..17], ((_ptag_hit_53 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_51[15..0])
+    _ptag_hit_54 = cat(
+      _ptag_hit_51[31..17], ((_ptag_hit_53 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_51[15..0]
+    )
     _ptag_hit_55 = (((mem_read_expr(:stb_ramc_d, lit(17, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_56 = ((mem_read_expr(:stb_ramc_d, lit(17, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_55)
-    _ptag_hit_57 = cat(_ptag_hit_54[31..18], ((_ptag_hit_56 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_54[16..0])
+    _ptag_hit_57 = cat(
+      _ptag_hit_54[31..18], ((_ptag_hit_56 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_54[16..0]
+    )
     _ptag_hit_58 = (((mem_read_expr(:stb_ramc_d, lit(18, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_59 = ((mem_read_expr(:stb_ramc_d, lit(18, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_58)
-    _ptag_hit_60 = cat(_ptag_hit_57[31..19], ((_ptag_hit_59 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_57[17..0])
+    _ptag_hit_60 = cat(
+      _ptag_hit_57[31..19], ((_ptag_hit_59 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_57[17..0]
+    )
     _ptag_hit_61 = (((mem_read_expr(:stb_ramc_d, lit(19, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_62 = ((mem_read_expr(:stb_ramc_d, lit(19, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_61)
-    _ptag_hit_63 = cat(_ptag_hit_60[31..20], ((_ptag_hit_62 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_60[18..0])
+    _ptag_hit_63 = cat(
+      _ptag_hit_60[31..20], ((_ptag_hit_62 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_60[18..0]
+    )
     _ptag_hit_64 = (((mem_read_expr(:stb_ramc_d, lit(20, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_65 = ((mem_read_expr(:stb_ramc_d, lit(20, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_64)
-    _ptag_hit_66 = cat(_ptag_hit_63[31..21], ((_ptag_hit_65 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_63[19..0])
+    _ptag_hit_66 = cat(
+      _ptag_hit_63[31..21], ((_ptag_hit_65 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_63[19..0]
+    )
     _ptag_hit_67 = (((mem_read_expr(:stb_ramc_d, lit(21, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_68 = ((mem_read_expr(:stb_ramc_d, lit(21, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_67)
-    _ptag_hit_69 = cat(_ptag_hit_66[31..22], ((_ptag_hit_68 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_66[20..0])
+    _ptag_hit_69 = cat(
+      _ptag_hit_66[31..22], ((_ptag_hit_68 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_66[20..0]
+    )
     _ptag_hit_70 = (((mem_read_expr(:stb_ramc_d, lit(22, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_71 = ((mem_read_expr(:stb_ramc_d, lit(22, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_70)
-    _ptag_hit_72 = cat(_ptag_hit_69[31..23], ((_ptag_hit_71 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_69[21..0])
+    _ptag_hit_72 = cat(
+      _ptag_hit_69[31..23], ((_ptag_hit_71 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_69[21..0]
+    )
     _ptag_hit_73 = (((mem_read_expr(:stb_ramc_d, lit(23, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_74 = ((mem_read_expr(:stb_ramc_d, lit(23, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_73)
-    _ptag_hit_75 = cat(_ptag_hit_72[31..24], ((_ptag_hit_74 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_72[22..0])
+    _ptag_hit_75 = cat(
+      _ptag_hit_72[31..24], ((_ptag_hit_74 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_72[22..0]
+    )
     _ptag_hit_76 = (((mem_read_expr(:stb_ramc_d, lit(24, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_77 = ((mem_read_expr(:stb_ramc_d, lit(24, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_76)
-    _ptag_hit_78 = cat(_ptag_hit_75[31..25], ((_ptag_hit_77 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_75[23..0])
+    _ptag_hit_78 = cat(
+      _ptag_hit_75[31..25], ((_ptag_hit_77 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_75[23..0]
+    )
     _ptag_hit_79 = (((mem_read_expr(:stb_ramc_d, lit(25, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_80 = ((mem_read_expr(:stb_ramc_d, lit(25, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_79)
-    _ptag_hit_81 = cat(_ptag_hit_78[31..26], ((_ptag_hit_80 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_78[24..0])
+    _ptag_hit_81 = cat(
+      _ptag_hit_78[31..26], ((_ptag_hit_80 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_78[24..0]
+    )
     _ptag_hit_82 = (((mem_read_expr(:stb_ramc_d, lit(26, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_83 = ((mem_read_expr(:stb_ramc_d, lit(26, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_82)
-    _ptag_hit_84 = cat(_ptag_hit_81[31..27], ((_ptag_hit_83 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_81[25..0])
+    _ptag_hit_84 = cat(
+      _ptag_hit_81[31..27], ((_ptag_hit_83 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_81[25..0]
+    )
     _ptag_hit_85 = (((mem_read_expr(:stb_ramc_d, lit(27, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_86 = ((mem_read_expr(:stb_ramc_d, lit(27, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_85)
-    _ptag_hit_87 = cat(_ptag_hit_84[31..28], ((_ptag_hit_86 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_84[26..0])
+    _ptag_hit_87 = cat(
+      _ptag_hit_84[31..28], ((_ptag_hit_86 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_84[26..0]
+    )
     _ptag_hit_88 = (((mem_read_expr(:stb_ramc_d, lit(28, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_89 = ((mem_read_expr(:stb_ramc_d, lit(28, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_88)
-    _ptag_hit_90 = cat(_ptag_hit_87[31..29], ((_ptag_hit_89 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_87[27..0])
+    _ptag_hit_90 = cat(
+      _ptag_hit_87[31..29], ((_ptag_hit_89 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_87[27..0]
+    )
     _ptag_hit_91 = (((mem_read_expr(:stb_ramc_d, lit(29, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_92 = ((mem_read_expr(:stb_ramc_d, lit(29, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_91)
-    _ptag_hit_93 = cat(_ptag_hit_90[31..30], ((_ptag_hit_92 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_90[28..0])
+    _ptag_hit_93 = cat(
+      _ptag_hit_90[31..30], ((_ptag_hit_92 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_90[28..0]
+    )
     _ptag_hit_94 = (((mem_read_expr(:stb_ramc_d, lit(30, width: 32), width: 45)[8] == cam_data[8]) & (~ldq_d)) | ldq_d)
     _ptag_hit_95 = ((mem_read_expr(:stb_ramc_d, lit(30, width: 32), width: 45)[44..9] == cam_data[44..9]) & _ptag_hit_94)
     _ptag_hit_96 = cat(_ptag_hit_93[31], ((_ptag_hit_95 & stb_cam_vld_d) & (~scan_ena_d)), _ptag_hit_93[29..0])[30..0]
@@ -493,113 +547,251 @@ class BwRScm < RHDL::Sim::SequentialComponent
     _byte_match_97 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(31, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
     _byte_match_98 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(0, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
     _byte_match_99 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(1, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
-    _byte_match_100 = cat(cat(lit(0, width: 31), (_byte_match_98 & (~scan_ena_d)))[31..2], (_byte_match_99 & (~scan_ena_d)), cat(lit(0, width: 31), (_byte_match_98 & (~scan_ena_d)))[0])
+    _byte_match_100 = cat(
+      cat(lit(0, width: 31), (_byte_match_98 & (~scan_ena_d)))[31..2],
+      (_byte_match_99 & (~scan_ena_d)), cat(lit(0, width: 31), (_byte_match_98 & (~scan_ena_d)))[0]
+    )
     _byte_match_101 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(2, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
     _byte_match_102 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(3, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
-    _byte_match_103 = cat(cat(_byte_match_100[31..3], (_byte_match_101 & (~scan_ena_d)), _byte_match_100[1..0])[31..4], (_byte_match_102 & (~scan_ena_d)), cat(_byte_match_100[31..3], (_byte_match_101 & (~scan_ena_d)), _byte_match_100[1..0])[2..0])
+    _byte_match_103 = cat(
+      cat(_byte_match_100[31..3], (_byte_match_101 & (~scan_ena_d)), _byte_match_100[1..0])[31..4],
+      (_byte_match_102 & (~scan_ena_d)),
+      cat(_byte_match_100[31..3], (_byte_match_101 & (~scan_ena_d)), _byte_match_100[1..0])[2..0]
+    )
     _byte_match_104 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(4, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
     _byte_match_105 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(5, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
-    _byte_match_106 = cat(cat(_byte_match_103[31..5], (_byte_match_104 & (~scan_ena_d)), _byte_match_103[3..0])[31..6], (_byte_match_105 & (~scan_ena_d)), cat(_byte_match_103[31..5], (_byte_match_104 & (~scan_ena_d)), _byte_match_103[3..0])[4..0])
+    _byte_match_106 = cat(
+      cat(_byte_match_103[31..5], (_byte_match_104 & (~scan_ena_d)), _byte_match_103[3..0])[31..6],
+      (_byte_match_105 & (~scan_ena_d)),
+      cat(_byte_match_103[31..5], (_byte_match_104 & (~scan_ena_d)), _byte_match_103[3..0])[4..0]
+    )
     _byte_match_107 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(6, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
     _byte_match_108 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(7, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
-    _byte_match_109 = cat(cat(_byte_match_106[31..7], (_byte_match_107 & (~scan_ena_d)), _byte_match_106[5..0])[31..8], (_byte_match_108 & (~scan_ena_d)), cat(_byte_match_106[31..7], (_byte_match_107 & (~scan_ena_d)), _byte_match_106[5..0])[6..0])
+    _byte_match_109 = cat(
+      cat(_byte_match_106[31..7], (_byte_match_107 & (~scan_ena_d)), _byte_match_106[5..0])[31..8],
+      (_byte_match_108 & (~scan_ena_d)),
+      cat(_byte_match_106[31..7], (_byte_match_107 & (~scan_ena_d)), _byte_match_106[5..0])[6..0]
+    )
     _byte_match_110 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(8, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
     _byte_match_111 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(9, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
-    _byte_match_112 = cat(cat(_byte_match_109[31..9], (_byte_match_110 & (~scan_ena_d)), _byte_match_109[7..0])[31..10], (_byte_match_111 & (~scan_ena_d)), cat(_byte_match_109[31..9], (_byte_match_110 & (~scan_ena_d)), _byte_match_109[7..0])[8..0])
+    _byte_match_112 = cat(
+      cat(_byte_match_109[31..9], (_byte_match_110 & (~scan_ena_d)), _byte_match_109[7..0])[31..10],
+      (_byte_match_111 & (~scan_ena_d)),
+      cat(_byte_match_109[31..9], (_byte_match_110 & (~scan_ena_d)), _byte_match_109[7..0])[8..0]
+    )
     _byte_match_113 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(10, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
     _byte_match_114 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(11, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
-    _byte_match_115 = cat(cat(_byte_match_112[31..11], (_byte_match_113 & (~scan_ena_d)), _byte_match_112[9..0])[31..12], (_byte_match_114 & (~scan_ena_d)), cat(_byte_match_112[31..11], (_byte_match_113 & (~scan_ena_d)), _byte_match_112[9..0])[10..0])
+    _byte_match_115 = cat(
+      cat(_byte_match_112[31..11], (_byte_match_113 & (~scan_ena_d)), _byte_match_112[9..0])[31..12],
+      (_byte_match_114 & (~scan_ena_d)),
+      cat(_byte_match_112[31..11], (_byte_match_113 & (~scan_ena_d)), _byte_match_112[9..0])[10..0]
+    )
     _byte_match_116 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(12, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
     _byte_match_117 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(13, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
-    _byte_match_118 = cat(cat(_byte_match_115[31..13], (_byte_match_116 & (~scan_ena_d)), _byte_match_115[11..0])[31..14], (_byte_match_117 & (~scan_ena_d)), cat(_byte_match_115[31..13], (_byte_match_116 & (~scan_ena_d)), _byte_match_115[11..0])[12..0])
+    _byte_match_118 = cat(
+      cat(_byte_match_115[31..13], (_byte_match_116 & (~scan_ena_d)), _byte_match_115[11..0])[31..14],
+      (_byte_match_117 & (~scan_ena_d)),
+      cat(_byte_match_115[31..13], (_byte_match_116 & (~scan_ena_d)), _byte_match_115[11..0])[12..0]
+    )
     _byte_match_119 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(14, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
     _byte_match_120 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(15, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
-    _byte_match_121 = cat(cat(_byte_match_118[31..15], (_byte_match_119 & (~scan_ena_d)), _byte_match_118[13..0])[31..16], (_byte_match_120 & (~scan_ena_d)), cat(_byte_match_118[31..15], (_byte_match_119 & (~scan_ena_d)), _byte_match_118[13..0])[14..0])
+    _byte_match_121 = cat(
+      cat(_byte_match_118[31..15], (_byte_match_119 & (~scan_ena_d)), _byte_match_118[13..0])[31..16],
+      (_byte_match_120 & (~scan_ena_d)),
+      cat(_byte_match_118[31..15], (_byte_match_119 & (~scan_ena_d)), _byte_match_118[13..0])[14..0]
+    )
     _byte_match_122 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(16, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
     _byte_match_123 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(17, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
-    _byte_match_124 = cat(cat(_byte_match_121[31..17], (_byte_match_122 & (~scan_ena_d)), _byte_match_121[15..0])[31..18], (_byte_match_123 & (~scan_ena_d)), cat(_byte_match_121[31..17], (_byte_match_122 & (~scan_ena_d)), _byte_match_121[15..0])[16..0])
+    _byte_match_124 = cat(
+      cat(_byte_match_121[31..17], (_byte_match_122 & (~scan_ena_d)), _byte_match_121[15..0])[31..18],
+      (_byte_match_123 & (~scan_ena_d)),
+      cat(_byte_match_121[31..17], (_byte_match_122 & (~scan_ena_d)), _byte_match_121[15..0])[16..0]
+    )
     _byte_match_125 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(18, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
     _byte_match_126 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(19, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
-    _byte_match_127 = cat(cat(_byte_match_124[31..19], (_byte_match_125 & (~scan_ena_d)), _byte_match_124[17..0])[31..20], (_byte_match_126 & (~scan_ena_d)), cat(_byte_match_124[31..19], (_byte_match_125 & (~scan_ena_d)), _byte_match_124[17..0])[18..0])
+    _byte_match_127 = cat(
+      cat(_byte_match_124[31..19], (_byte_match_125 & (~scan_ena_d)), _byte_match_124[17..0])[31..20],
+      (_byte_match_126 & (~scan_ena_d)),
+      cat(_byte_match_124[31..19], (_byte_match_125 & (~scan_ena_d)), _byte_match_124[17..0])[18..0]
+    )
     _byte_match_128 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(20, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
     _byte_match_129 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(21, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
-    _byte_match_130 = cat(cat(_byte_match_127[31..21], (_byte_match_128 & (~scan_ena_d)), _byte_match_127[19..0])[31..22], (_byte_match_129 & (~scan_ena_d)), cat(_byte_match_127[31..21], (_byte_match_128 & (~scan_ena_d)), _byte_match_127[19..0])[20..0])
+    _byte_match_130 = cat(
+      cat(_byte_match_127[31..21], (_byte_match_128 & (~scan_ena_d)), _byte_match_127[19..0])[31..22],
+      (_byte_match_129 & (~scan_ena_d)),
+      cat(_byte_match_127[31..21], (_byte_match_128 & (~scan_ena_d)), _byte_match_127[19..0])[20..0]
+    )
     _byte_match_131 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(22, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
     _byte_match_132 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(23, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
-    _byte_match_133 = cat(cat(_byte_match_130[31..23], (_byte_match_131 & (~scan_ena_d)), _byte_match_130[21..0])[31..24], (_byte_match_132 & (~scan_ena_d)), cat(_byte_match_130[31..23], (_byte_match_131 & (~scan_ena_d)), _byte_match_130[21..0])[22..0])
+    _byte_match_133 = cat(
+      cat(_byte_match_130[31..23], (_byte_match_131 & (~scan_ena_d)), _byte_match_130[21..0])[31..24],
+      (_byte_match_132 & (~scan_ena_d)),
+      cat(_byte_match_130[31..23], (_byte_match_131 & (~scan_ena_d)), _byte_match_130[21..0])[22..0]
+    )
     _byte_match_134 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(24, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
     _byte_match_135 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(25, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
-    _byte_match_136 = cat(cat(_byte_match_133[31..25], (_byte_match_134 & (~scan_ena_d)), _byte_match_133[23..0])[31..26], (_byte_match_135 & (~scan_ena_d)), cat(_byte_match_133[31..25], (_byte_match_134 & (~scan_ena_d)), _byte_match_133[23..0])[24..0])
+    _byte_match_136 = cat(
+      cat(_byte_match_133[31..25], (_byte_match_134 & (~scan_ena_d)), _byte_match_133[23..0])[31..26],
+      (_byte_match_135 & (~scan_ena_d)),
+      cat(_byte_match_133[31..25], (_byte_match_134 & (~scan_ena_d)), _byte_match_133[23..0])[24..0]
+    )
     _byte_match_137 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(26, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
     _byte_match_138 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(27, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
-    _byte_match_139 = cat(cat(_byte_match_136[31..27], (_byte_match_137 & (~scan_ena_d)), _byte_match_136[25..0])[31..28], (_byte_match_138 & (~scan_ena_d)), cat(_byte_match_136[31..27], (_byte_match_137 & (~scan_ena_d)), _byte_match_136[25..0])[26..0])
+    _byte_match_139 = cat(
+      cat(_byte_match_136[31..27], (_byte_match_137 & (~scan_ena_d)), _byte_match_136[25..0])[31..28],
+      (_byte_match_138 & (~scan_ena_d)),
+      cat(_byte_match_136[31..27], (_byte_match_137 & (~scan_ena_d)), _byte_match_136[25..0])[26..0]
+    )
     _byte_match_140 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(28, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
     _byte_match_141 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(29, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
-    _byte_match_142 = cat(cat(_byte_match_139[31..29], (_byte_match_140 & (~scan_ena_d)), _byte_match_139[27..0])[31..30], (_byte_match_141 & (~scan_ena_d)), cat(_byte_match_139[31..29], (_byte_match_140 & (~scan_ena_d)), _byte_match_139[27..0])[28..0])
+    _byte_match_142 = cat(
+      cat(_byte_match_139[31..29], (_byte_match_140 & (~scan_ena_d)), _byte_match_139[27..0])[31..30],
+      (_byte_match_141 & (~scan_ena_d)),
+      cat(_byte_match_139[31..29], (_byte_match_140 & (~scan_ena_d)), _byte_match_139[27..0])[28..0]
+    )
     _byte_match_143 = (reduce_or((mem_read_expr(:stb_ramc_d, lit(30, width: 32), width: 45)[7..0] & cam_data[7..0])) & stb_cam_vld_d)
-    byte_match <= cat((_byte_match_97 & (~scan_ena_d)), cat(_byte_match_142[31], (_byte_match_143 & (~scan_ena_d)), _byte_match_142[29..0])[30..0])
+    byte_match <= cat(
+      (_byte_match_97 & (~scan_ena_d)),
+      cat(_byte_match_142[31], (_byte_match_143 & (~scan_ena_d)), _byte_match_142[29..0])[30..0]
+    )
     _byte_overlap_144 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(31, width: 32), width: 45)[7..0]) & cam_data[7..0]))
     _byte_overlap_145 = (reduce_or(((~mem_read_expr(:stb_ramc_d, lit(0, width: 32), width: 45)[7..0]) & cam_data[7..0])) & stb_cam_vld_d)
     _byte_overlap_146 = (reduce_or(((~mem_read_expr(:stb_ramc_d, lit(1, width: 32), width: 45)[7..0]) & cam_data[7..0])) & stb_cam_vld_d)
-    _byte_overlap_147 = cat(cat(lit(0, width: 31), (_byte_overlap_145 & (~scan_ena_d)))[31..2], (_byte_overlap_146 & (~scan_ena_d)), cat(lit(0, width: 31), (_byte_overlap_145 & (~scan_ena_d)))[0])
+    _byte_overlap_147 = cat(
+      cat(lit(0, width: 31), (_byte_overlap_145 & (~scan_ena_d)))[31..2],
+      (_byte_overlap_146 & (~scan_ena_d)),
+      cat(lit(0, width: 31), (_byte_overlap_145 & (~scan_ena_d)))[0]
+    )
     _byte_overlap_148 = (reduce_or(((~mem_read_expr(:stb_ramc_d, lit(2, width: 32), width: 45)[7..0]) & cam_data[7..0])) & stb_cam_vld_d)
     _byte_overlap_149 = cat(_byte_overlap_147[31..3], (_byte_overlap_148 & (~scan_ena_d)), _byte_overlap_147[1..0])[31..4]
     _byte_overlap_150 = (reduce_or(((~mem_read_expr(:stb_ramc_d, lit(3, width: 32), width: 45)[7..0]) & cam_data[7..0])) & stb_cam_vld_d)
     _byte_overlap_151 = cat(_byte_overlap_147[31..3], (_byte_overlap_148 & (~scan_ena_d)), _byte_overlap_147[1..0])[2..0]
     _byte_overlap_152 = (reduce_or(((~mem_read_expr(:stb_ramc_d, lit(4, width: 32), width: 45)[7..0]) & cam_data[7..0])) & stb_cam_vld_d)
-    _byte_overlap_153 = cat(cat(_byte_overlap_149, (_byte_overlap_150 & (~scan_ena_d)), _byte_overlap_151)[31..5], (_byte_overlap_152 & (~scan_ena_d)), cat(_byte_overlap_149, (_byte_overlap_150 & (~scan_ena_d)), _byte_overlap_151)[3..0])
+    _byte_overlap_153 = cat(
+      cat(_byte_overlap_149, (_byte_overlap_150 & (~scan_ena_d)), _byte_overlap_151)[31..5],
+      (_byte_overlap_152 & (~scan_ena_d)),
+      cat(_byte_overlap_149, (_byte_overlap_150 & (~scan_ena_d)), _byte_overlap_151)[3..0]
+    )
     _byte_overlap_154 = (reduce_or(((~mem_read_expr(:stb_ramc_d, lit(5, width: 32), width: 45)[7..0]) & cam_data[7..0])) & stb_cam_vld_d)
     _byte_overlap_155 = cat(_byte_overlap_153[31..6], (_byte_overlap_154 & (~scan_ena_d)), _byte_overlap_153[4..0])[31..7]
     _byte_overlap_156 = (reduce_or(((~mem_read_expr(:stb_ramc_d, lit(6, width: 32), width: 45)[7..0]) & cam_data[7..0])) & stb_cam_vld_d)
     _byte_overlap_157 = cat(_byte_overlap_153[31..6], (_byte_overlap_154 & (~scan_ena_d)), _byte_overlap_153[4..0])[5..0]
     _byte_overlap_158 = (reduce_or(((~mem_read_expr(:stb_ramc_d, lit(7, width: 32), width: 45)[7..0]) & cam_data[7..0])) & stb_cam_vld_d)
-    _byte_overlap_159 = cat(cat(_byte_overlap_155, (_byte_overlap_156 & (~scan_ena_d)), _byte_overlap_157)[31..8], (_byte_overlap_158 & (~scan_ena_d)), cat(_byte_overlap_155, (_byte_overlap_156 & (~scan_ena_d)), _byte_overlap_157)[6..0])
+    _byte_overlap_159 = cat(
+      cat(_byte_overlap_155, (_byte_overlap_156 & (~scan_ena_d)), _byte_overlap_157)[31..8],
+      (_byte_overlap_158 & (~scan_ena_d)),
+      cat(_byte_overlap_155, (_byte_overlap_156 & (~scan_ena_d)), _byte_overlap_157)[6..0]
+    )
     _byte_overlap_160 = (reduce_or(((~mem_read_expr(:stb_ramc_d, lit(8, width: 32), width: 45)[7..0]) & cam_data[7..0])) & stb_cam_vld_d)
     _byte_overlap_161 = cat(_byte_overlap_159[31..9], (_byte_overlap_160 & (~scan_ena_d)), _byte_overlap_159[7..0])[31..10]
     _byte_overlap_162 = (reduce_or(((~mem_read_expr(:stb_ramc_d, lit(9, width: 32), width: 45)[7..0]) & cam_data[7..0])) & stb_cam_vld_d)
     _byte_overlap_163 = cat(_byte_overlap_159[31..9], (_byte_overlap_160 & (~scan_ena_d)), _byte_overlap_159[7..0])[8..0]
     _byte_overlap_164 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(10, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_165 = cat(cat(_byte_overlap_161, (_byte_overlap_162 & (~scan_ena_d)), _byte_overlap_163)[31..11], ((_byte_overlap_164 & stb_cam_vld_d) & (~scan_ena_d)), cat(_byte_overlap_161, (_byte_overlap_162 & (~scan_ena_d)), _byte_overlap_163)[9..0])
+    _byte_overlap_165 = cat(
+      cat(_byte_overlap_161, (_byte_overlap_162 & (~scan_ena_d)), _byte_overlap_163)[31..11],
+      ((_byte_overlap_164 & stb_cam_vld_d) & (~scan_ena_d)),
+      cat(_byte_overlap_161, (_byte_overlap_162 & (~scan_ena_d)), _byte_overlap_163)[9..0]
+    )
     _byte_overlap_166 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(11, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_167 = cat(_byte_overlap_165[31..12], ((_byte_overlap_166 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_165[10..0])
+    _byte_overlap_167 = cat(
+      _byte_overlap_165[31..12], ((_byte_overlap_166 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_165[10..0]
+    )
     _byte_overlap_168 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(12, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_169 = cat(_byte_overlap_167[31..13], ((_byte_overlap_168 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_167[11..0])
+    _byte_overlap_169 = cat(
+      _byte_overlap_167[31..13], ((_byte_overlap_168 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_167[11..0]
+    )
     _byte_overlap_170 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(13, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_171 = cat(_byte_overlap_169[31..14], ((_byte_overlap_170 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_169[12..0])
+    _byte_overlap_171 = cat(
+      _byte_overlap_169[31..14], ((_byte_overlap_170 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_169[12..0]
+    )
     _byte_overlap_172 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(14, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_173 = cat(_byte_overlap_171[31..15], ((_byte_overlap_172 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_171[13..0])
+    _byte_overlap_173 = cat(
+      _byte_overlap_171[31..15], ((_byte_overlap_172 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_171[13..0]
+    )
     _byte_overlap_174 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(15, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_175 = cat(_byte_overlap_173[31..16], ((_byte_overlap_174 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_173[14..0])
+    _byte_overlap_175 = cat(
+      _byte_overlap_173[31..16], ((_byte_overlap_174 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_173[14..0]
+    )
     _byte_overlap_176 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(16, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_177 = cat(_byte_overlap_175[31..17], ((_byte_overlap_176 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_175[15..0])
+    _byte_overlap_177 = cat(
+      _byte_overlap_175[31..17], ((_byte_overlap_176 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_175[15..0]
+    )
     _byte_overlap_178 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(17, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_179 = cat(_byte_overlap_177[31..18], ((_byte_overlap_178 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_177[16..0])
+    _byte_overlap_179 = cat(
+      _byte_overlap_177[31..18], ((_byte_overlap_178 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_177[16..0]
+    )
     _byte_overlap_180 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(18, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_181 = cat(_byte_overlap_179[31..19], ((_byte_overlap_180 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_179[17..0])
+    _byte_overlap_181 = cat(
+      _byte_overlap_179[31..19], ((_byte_overlap_180 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_179[17..0]
+    )
     _byte_overlap_182 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(19, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_183 = cat(_byte_overlap_181[31..20], ((_byte_overlap_182 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_181[18..0])
+    _byte_overlap_183 = cat(
+      _byte_overlap_181[31..20], ((_byte_overlap_182 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_181[18..0]
+    )
     _byte_overlap_184 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(20, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_185 = cat(_byte_overlap_183[31..21], ((_byte_overlap_184 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_183[19..0])
+    _byte_overlap_185 = cat(
+      _byte_overlap_183[31..21], ((_byte_overlap_184 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_183[19..0]
+    )
     _byte_overlap_186 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(21, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_187 = cat(_byte_overlap_185[31..22], ((_byte_overlap_186 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_185[20..0])
+    _byte_overlap_187 = cat(
+      _byte_overlap_185[31..22], ((_byte_overlap_186 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_185[20..0]
+    )
     _byte_overlap_188 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(22, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_189 = cat(_byte_overlap_187[31..23], ((_byte_overlap_188 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_187[21..0])
+    _byte_overlap_189 = cat(
+      _byte_overlap_187[31..23], ((_byte_overlap_188 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_187[21..0]
+    )
     _byte_overlap_190 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(23, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_191 = cat(_byte_overlap_189[31..24], ((_byte_overlap_190 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_189[22..0])
+    _byte_overlap_191 = cat(
+      _byte_overlap_189[31..24], ((_byte_overlap_190 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_189[22..0]
+    )
     _byte_overlap_192 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(24, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_193 = cat(_byte_overlap_191[31..25], ((_byte_overlap_192 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_191[23..0])
+    _byte_overlap_193 = cat(
+      _byte_overlap_191[31..25], ((_byte_overlap_192 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_191[23..0]
+    )
     _byte_overlap_194 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(25, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_195 = cat(_byte_overlap_193[31..26], ((_byte_overlap_194 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_193[24..0])
+    _byte_overlap_195 = cat(
+      _byte_overlap_193[31..26], ((_byte_overlap_194 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_193[24..0]
+    )
     _byte_overlap_196 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(26, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_197 = cat(_byte_overlap_195[31..27], ((_byte_overlap_196 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_195[25..0])
+    _byte_overlap_197 = cat(
+      _byte_overlap_195[31..27], ((_byte_overlap_196 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_195[25..0]
+    )
     _byte_overlap_198 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(27, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_199 = cat(_byte_overlap_197[31..28], ((_byte_overlap_198 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_197[26..0])
+    _byte_overlap_199 = cat(
+      _byte_overlap_197[31..28], ((_byte_overlap_198 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_197[26..0]
+    )
     _byte_overlap_200 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(28, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_201 = cat(_byte_overlap_199[31..29], ((_byte_overlap_200 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_199[27..0])
+    _byte_overlap_201 = cat(
+      _byte_overlap_199[31..29], ((_byte_overlap_200 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_199[27..0]
+    )
     _byte_overlap_202 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(29, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_203 = cat(_byte_overlap_201[31..30], ((_byte_overlap_202 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_201[28..0])
+    _byte_overlap_203 = cat(
+      _byte_overlap_201[31..30], ((_byte_overlap_202 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_201[28..0]
+    )
     _byte_overlap_204 = reduce_or(((~mem_read_expr(:stb_ramc_d, lit(30, width: 32), width: 45)[7..0]) & cam_data[7..0]))
-    _byte_overlap_205 = cat(_byte_overlap_203[31], ((_byte_overlap_204 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_203[29..0])
+    _byte_overlap_205 = cat(
+      _byte_overlap_203[31], ((_byte_overlap_204 & stb_cam_vld_d) & (~scan_ena_d)),
+      _byte_overlap_203[29..0]
+    )
     byte_overlap <= cat(((_byte_overlap_144 & stb_cam_vld_d) & (~scan_ena_d)), _byte_overlap_205[30..0])
     byte_overlap_mx <= case_expr(cam_tid, {
       0 => byte_overlap[7..0],

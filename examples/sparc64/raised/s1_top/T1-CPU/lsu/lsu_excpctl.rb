@@ -946,7 +946,10 @@ class LsuExcpctl < RHDL::Sim::Component
     dsfsr_pe_ftype_g <= mux(dsfsr_ftype_zero, lit(0, width: 7), dsfsr_ftype_g)
     _dsfsr_ctxt_g_27 = mux(dsfsr_ctxt_sel[1], lit(1, width: 2), mux(dsfsr_ctxt_sel[2], lit(2, width: 2), lit(3, width: 2)))
     dsfsr_ctxt_g <= mux(dsfsr_ctxt_sel[0], lit(0, width: 2), _dsfsr_ctxt_g_27)
-    lsu_dsfsr_din_g <= cat(dsfsr_asi_g, lit(0, width: 2), dsfsr_pe_ftype_g, dsfsr_side_effect_g, dsfsr_ctxt_g, lit(0, width: 1), dsfsr_wr_op_g, dsfsr_flt_vld_g, lit(1, width: 1))
+    lsu_dsfsr_din_g <= cat(
+      dsfsr_asi_g, lit(0, width: 2), dsfsr_pe_ftype_g, dsfsr_side_effect_g, dsfsr_ctxt_g,
+      lit(0, width: 1), dsfsr_wr_op_g, dsfsr_flt_vld_g, lit(1, width: 1)
+    )
     dsfsr_trp_wr_pre_m <= (((spv_use_hpv_m | priv_action_m) | exu_tlu_misalign_addr_jmpl_rtn_m) | lsu_tlu_misalign_addr_ldst_atm_m)
     _dsfsr_trp_wr_g_28 = (((lsu_tlu_priv_violtn_g | lsu_tlu_spec_access_epage_g) | lsu_tlu_uncache_atomic_g) | lsu_tlu_illegal_asi_action_g)
     _dsfsr_trp_wr_g_29 = ((((_dsfsr_trp_wr_g_28 | lsu_tlu_flt_ld_nfo_pg_g) | dmmu_va_oor_g) | daccess_prot) | lsu_tlu_wtchpt_trp_g)
@@ -1044,7 +1047,11 @@ class LsuExcpctl < RHDL::Sim::Component
     asistate_stgg_si <= lit(0, width: 8)
     dsfsr_flt_vld <= fltvld_stgd1_q
     fltvld_stgd1_si <= lit(0, width: 4)
-    dsfsr_stgg_din <= cat(dsfsr_asi_sel_m, dmmu_va_oor_m, lsu_tlu_xslating_ldst_m, lsu_flsh_inst_m, lsu_tlu_ctxt_sel_m, dsfsr_flt_vld_m, lsu_tlu_write_op_m, exu_tlu_misalign_addr_jmpl_rtn_m, lsu_tlu_misalign_addr_ldst_atm_m)
+    dsfsr_stgg_din <= cat(
+      dsfsr_asi_sel_m, dmmu_va_oor_m, lsu_tlu_xslating_ldst_m, lsu_flsh_inst_m, lsu_tlu_ctxt_sel_m,
+      dsfsr_flt_vld_m, lsu_tlu_write_op_m, exu_tlu_misalign_addr_jmpl_rtn_m,
+      lsu_tlu_misalign_addr_ldst_atm_m
+    )
     misalign_addr_ldst_atm_g <= dsfsr_stgg_q[0]
     misalign_addr_jmpl_rtn_g <= dsfsr_stgg_q[1]
     dsfsr_wr_op_g <= dsfsr_stgg_q[2]
@@ -1063,7 +1070,9 @@ class LsuExcpctl < RHDL::Sim::Component
     lsu_st_dtlb_perr_g_1_1 <= (st_dtlb_perr_en & thread1_g)
     lsu_st_dtlb_perr_g_2_2 <= (st_dtlb_perr_en & thread2_g)
     lsu_st_dtlb_perr_g_3_3 <= (st_dtlb_perr_en & thread3_g)
-    lsu_st_dtlb_perr_g <= cat(lsu_st_dtlb_perr_g_3_3, lsu_st_dtlb_perr_g_2_2, lsu_st_dtlb_perr_g_1_1, lsu_st_dtlb_perr_g_0_0)
+    lsu_st_dtlb_perr_g <= cat(
+      lsu_st_dtlb_perr_g_3_3, lsu_st_dtlb_perr_g_2_2, lsu_st_dtlb_perr_g_1_1, lsu_st_dtlb_perr_g_0_0
+    )
     dsfsr_asi_sel_m_0_0 <= (prim_asi_sel & (~pstate_cle_m))
     dsfsr_asi_sel_m_1_1 <= (prim_asi_sel & pstate_cle_m)
     dsfsr_asi_sel_m_2_2 <= (lsu_nonalt_nucl_access_m & (~pstate_cle_m))
@@ -1072,12 +1081,18 @@ class LsuExcpctl < RHDL::Sim::Component
     dsfsr_ftype_g_2_2 <= (lsu_tlu_uncache_atomic_g & (~atm_access_unsup_asi))
     dsfsr_ftype_g_3_3 <= (lsu_tlu_illegal_asi_action_g | tlu_priv_trap_g)
     dsfsr_ftype_g_5_5 <= (dmmu_va_oor_g | lsu_tlu_wtchpt_trp_g)
-    dsfsr_ftype_g <= cat(lit(0, width: 1), dsfsr_ftype_g_5_5, lsu_tlu_flt_ld_nfo_pg_g, dsfsr_ftype_g_3_3, dsfsr_ftype_g_2_2, lsu_tlu_spec_access_epage_g, lsu_tlu_priv_violtn_g)
+    dsfsr_ftype_g <= cat(
+      lit(0, width: 1), dsfsr_ftype_g_5_5, lsu_tlu_flt_ld_nfo_pg_g, dsfsr_ftype_g_3_3,
+      dsfsr_ftype_g_2_2, lsu_tlu_spec_access_epage_g, lsu_tlu_priv_violtn_g
+    )
     lsu_dmmu_sfsr_trp_wr_0_0 <= (dsfsr_trp_wr_g & thread0_g)
     lsu_dmmu_sfsr_trp_wr_1_1 <= (dsfsr_trp_wr_g & thread1_g)
     lsu_dmmu_sfsr_trp_wr_2_2 <= (dsfsr_trp_wr_g & thread2_g)
     lsu_dmmu_sfsr_trp_wr_3_3 <= (dsfsr_trp_wr_g & thread3_g)
-    lsu_dmmu_sfsr_trp_wr <= cat(lsu_dmmu_sfsr_trp_wr_3_3, lsu_dmmu_sfsr_trp_wr_2_2, lsu_dmmu_sfsr_trp_wr_1_1, lsu_dmmu_sfsr_trp_wr_0_0)
+    lsu_dmmu_sfsr_trp_wr <= cat(
+      lsu_dmmu_sfsr_trp_wr_3_3, lsu_dmmu_sfsr_trp_wr_2_2, lsu_dmmu_sfsr_trp_wr_1_1,
+      lsu_dmmu_sfsr_trp_wr_0_0
+    )
     so <= lit(0, width: 1)
   end
 end

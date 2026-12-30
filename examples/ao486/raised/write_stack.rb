@@ -82,7 +82,10 @@ class WriteStack < RHDL::Sim::Component
     _w_push_limit_overflow_3 = (((~ss_cache[43]) & ss_cache[42]) & (wr_stack_offset.ule(ss_limit) | (wr_stack_offset > w_upper_limit)))
     w_push_limit_overflow <= (((ss_cache[43] | (~ss_cache[42])) & (wr_stack_offset > ss_limit)) | _w_push_limit_overflow_3)
     wr_push_ss_fault <= (wr_push_ss_fault_check & (w_push_not_fit | w_push_limit_overflow))
-    __unused_ok_4 = cat(lit(0, width: 1), glob_descriptor[63..55], glob_descriptor[53..44], glob_descriptor[40..0], esp[15..0], ss_cache[63..55], ss_cache[53..44], ss_cache[41..0], lit(0, width: 1))
+    __unused_ok_4 = cat(
+      lit(0, width: 1), glob_descriptor[63..55], glob_descriptor[53..44], glob_descriptor[40..0],
+      esp[15..0], ss_cache[63..55], ss_cache[53..44], ss_cache[41..0], lit(0, width: 1)
+    )
     _unused_ok <= reduce_and(__unused_ok_4)
   end
 end

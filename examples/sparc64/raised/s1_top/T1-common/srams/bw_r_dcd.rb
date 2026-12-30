@@ -236,12 +236,28 @@ class BwRDcd < RHDL::Sim::SequentialComponent
     dcache_rdata_w1_m <= mux((~dcache_rwaddr_m[0]), temp_w1a[143..80], temp_w1a[79..16])
     dcache_rdata_w2_m <= mux((~dcache_rwaddr_m[0]), temp_w2a[143..80], temp_w2a[79..16])
     dcache_rdata_w3_m <= mux((~dcache_rwaddr_m[0]), temp_w3a[143..80], temp_w3a[79..16])
-    dcache_msb_w0_m <= cat(dcache_rdata_w0_m[63], dcache_rdata_w0_m[55], dcache_rdata_w0_m[47], dcache_rdata_w0_m[39], dcache_rdata_w0_m[31], dcache_rdata_w0_m[23], dcache_rdata_w0_m[15], dcache_rdata_w0_m[7])
-    dcache_alt_data_w0_msb_m <= cat(dcache_alt_data_w0_m[63], dcache_alt_data_w0_m[55], dcache_alt_data_w0_m[47], dcache_alt_data_w0_m[39], dcache_alt_data_w0_m[31], dcache_alt_data_w0_m[23], dcache_alt_data_w0_m[15], dcache_alt_data_w0_m[7])
+    dcache_msb_w0_m <= cat(
+      dcache_rdata_w0_m[63], dcache_rdata_w0_m[55], dcache_rdata_w0_m[47], dcache_rdata_w0_m[39],
+      dcache_rdata_w0_m[31], dcache_rdata_w0_m[23], dcache_rdata_w0_m[15], dcache_rdata_w0_m[7]
+    )
+    dcache_alt_data_w0_msb_m <= cat(
+      dcache_alt_data_w0_m[63], dcache_alt_data_w0_m[55], dcache_alt_data_w0_m[47],
+      dcache_alt_data_w0_m[39], dcache_alt_data_w0_m[31], dcache_alt_data_w0_m[23],
+      dcache_alt_data_w0_m[15], dcache_alt_data_w0_m[7]
+    )
     dcache_rdata_msb_w0_m <= mux(dcache_arry_data_sel_m, dcache_msb_w0_m, dcache_alt_data_w0_msb_m)
-    dcache_rdata_msb_w1_m <= cat(dcache_rdata_w1_m[63], dcache_rdata_w1_m[55], dcache_rdata_w1_m[47], dcache_rdata_w1_m[39], dcache_rdata_w1_m[31], dcache_rdata_w1_m[23], dcache_rdata_w1_m[15], dcache_rdata_w1_m[7])
-    dcache_rdata_msb_w2_m <= cat(dcache_rdata_w2_m[63], dcache_rdata_w2_m[55], dcache_rdata_w2_m[47], dcache_rdata_w2_m[39], dcache_rdata_w2_m[31], dcache_rdata_w2_m[23], dcache_rdata_w2_m[15], dcache_rdata_w2_m[7])
-    dcache_rdata_msb_w3_m <= cat(dcache_rdata_w3_m[63], dcache_rdata_w3_m[55], dcache_rdata_w3_m[47], dcache_rdata_w3_m[39], dcache_rdata_w3_m[31], dcache_rdata_w3_m[23], dcache_rdata_w3_m[15], dcache_rdata_w3_m[7])
+    dcache_rdata_msb_w1_m <= cat(
+      dcache_rdata_w1_m[63], dcache_rdata_w1_m[55], dcache_rdata_w1_m[47], dcache_rdata_w1_m[39],
+      dcache_rdata_w1_m[31], dcache_rdata_w1_m[23], dcache_rdata_w1_m[15], dcache_rdata_w1_m[7]
+    )
+    dcache_rdata_msb_w2_m <= cat(
+      dcache_rdata_w2_m[63], dcache_rdata_w2_m[55], dcache_rdata_w2_m[47], dcache_rdata_w2_m[39],
+      dcache_rdata_w2_m[31], dcache_rdata_w2_m[23], dcache_rdata_w2_m[15], dcache_rdata_w2_m[7]
+    )
+    dcache_rdata_msb_w3_m <= cat(
+      dcache_rdata_w3_m[63], dcache_rdata_w3_m[55], dcache_rdata_w3_m[47], dcache_rdata_w3_m[39],
+      dcache_rdata_w3_m[31], dcache_rdata_w3_m[23], dcache_rdata_w3_m[15], dcache_rdata_w3_m[7]
+    )
     rdata_w0_m <= mux(dcache_arry_data_sel_m, dcache_rdata_w0_m, dcache_alt_data_w0_m)
     rdata_w1_m <= dcache_rdata_w1_m
     rdata_w2_m <= dcache_rdata_w2_m
@@ -265,7 +281,15 @@ class BwRDcd < RHDL::Sim::SequentialComponent
     dcache_rparity_err_wb <= (_dcache_rparity_err_wb_2 | (rd_parity_err_w0 & dcache_rd_sel_way_wb[0]))
     _dcache_rparity_wb_3 = (mux(dcache_rd_sel_way_wb[0], dcache_rparity_w0_wb, lit(0, width: 8)) | mux(dcache_rd_sel_way_wb[1], dcache_rparity_w1_wb, lit(0, width: 8)))
     dcache_rparity_wb <= ((_dcache_rparity_wb_3 | mux(dcache_rd_sel_way_wb[2], dcache_rparity_w2_wb, lit(0, width: 8))) | mux(dcache_rd_sel_way_wb[3], dcache_rparity_w3_wb, lit(0, width: 8)))
-    way_mask <= cat(byte_wr_enable[15].replicate(8), byte_wr_enable[14].replicate(8), byte_wr_enable[13].replicate(8), byte_wr_enable[12].replicate(8), byte_wr_enable[11].replicate(8), byte_wr_enable[10].replicate(8), byte_wr_enable[9].replicate(8), byte_wr_enable[8].replicate(8), byte_wr_enable[7].replicate(8), byte_wr_enable[6].replicate(8), byte_wr_enable[5].replicate(8), byte_wr_enable[4].replicate(8), byte_wr_enable[3].replicate(8), byte_wr_enable[2].replicate(8), byte_wr_enable[1].replicate(8), byte_wr_enable[0].replicate(8), byte_wr_enable)
+    way_mask <= cat(
+      byte_wr_enable[15].replicate(8), byte_wr_enable[14].replicate(8),
+      byte_wr_enable[13].replicate(8), byte_wr_enable[12].replicate(8),
+      byte_wr_enable[11].replicate(8), byte_wr_enable[10].replicate(8),
+      byte_wr_enable[9].replicate(8), byte_wr_enable[8].replicate(8), byte_wr_enable[7].replicate(8),
+      byte_wr_enable[6].replicate(8), byte_wr_enable[5].replicate(8), byte_wr_enable[4].replicate(8),
+      byte_wr_enable[3].replicate(8), byte_wr_enable[2].replicate(8), byte_wr_enable[1].replicate(8),
+      byte_wr_enable[0].replicate(8), byte_wr_enable
+    )
     way_mask_inv <= (~way_mask)
     clk_n <= (~clk)
     w0_write_en <= (dcache_wvld_m & dcache_wr_rway_m[0])

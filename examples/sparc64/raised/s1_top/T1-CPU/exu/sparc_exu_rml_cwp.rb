@@ -640,8 +640,14 @@ class SparcExuRmlCwp < RHDL::Sim::Component
     cwp_wen_l <= (~_cwp_wen_l_1)
     oddwin_w <= cat(cwp_thr3_next[0], cwp_thr2_next[0], cwp_thr1_next[0], cwp_thr0_next[0])
     next_cwp <= cat(cwp_thr3_next, cwp_thr2_next, cwp_thr1_next, cwp_thr0_next)
-    swap_input_data <= cat(lit(0, width: 1), rml_ecl_wtype_e, rml_ecl_other_e, lit(0, width: 1), exu_tlu_spill_e, next_cwp_e, rml_ecl_cwp_e)
-    tlu_swap_data <= cat(tlu_exu_cwp_retry_w, lit(0, width: 4), lit(1, width: 1), lit(0, width: 1), tlu_exu_cwp_w, old_cwp_w)
+    swap_input_data <= cat(
+      lit(0, width: 1), rml_ecl_wtype_e, rml_ecl_other_e, lit(0, width: 1), exu_tlu_spill_e,
+      next_cwp_e, rml_ecl_cwp_e
+    )
+    tlu_swap_data <= cat(
+      tlu_exu_cwp_retry_w, lit(0, width: 4), lit(1, width: 1), lit(0, width: 1), tlu_exu_cwp_w,
+      old_cwp_w
+    )
     swap_sel_input <= (thr_e & full_swap_e.replicate(4))
     swap_sel_tlu <= ((ecl_rml_thr_w & cwpccr_update_w.replicate(4)) & (~swap_sel_input))
     swap_keep_value <= (~(swap_sel_tlu | swap_sel_input))
@@ -833,6 +839,9 @@ class SparcExuRmlCwp < RHDL::Sim::Component
     swap_done_next_cycle_1_1 <= ((((swap_outs & (~swap_data[6])) & (~swap_data[7])) & (~swap_tid_1_1)) & swap_tid_0_0)
     swap_done_next_cycle_2_2 <= ((((swap_outs & (~swap_data[6])) & (~swap_data[7])) & swap_tid_1_1) & (~swap_tid_0_0))
     swap_done_next_cycle_3_3 <= ((((swap_outs & (~swap_data[6])) & (~swap_data[7])) & swap_tid_1_1) & swap_tid_0_0)
-    swap_done_next_cycle <= cat(swap_done_next_cycle_3_3, swap_done_next_cycle_2_2, swap_done_next_cycle_1_1, swap_done_next_cycle_0_0)
+    swap_done_next_cycle <= cat(
+      swap_done_next_cycle_3_3, swap_done_next_cycle_2_2, swap_done_next_cycle_1_1,
+      swap_done_next_cycle_0_0
+    )
   end
 end

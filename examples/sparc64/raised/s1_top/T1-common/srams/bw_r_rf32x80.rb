@@ -144,8 +144,27 @@ class BwRRf32x80 < RHDL::Sim::SequentialComponent
     clk <= rclk
     wr_vld <= (sehold_wr_en & (~rst_tri_en))
     wr_vld_d1 <= (wr_en_d1 & (~rst_tri_en))
-    write_mask <= cat(sehold_nib_wr_en[19].replicate(4), sehold_nib_wr_en[18].replicate(4), sehold_nib_wr_en[17].replicate(4), sehold_nib_wr_en[16].replicate(4), sehold_nib_wr_en[15].replicate(4), sehold_nib_wr_en[14].replicate(4), sehold_nib_wr_en[13].replicate(4), sehold_nib_wr_en[12].replicate(4), sehold_nib_wr_en[11].replicate(4), sehold_nib_wr_en[10].replicate(4), sehold_nib_wr_en[9].replicate(4), sehold_nib_wr_en[8].replicate(4), sehold_nib_wr_en[7].replicate(4), sehold_nib_wr_en[6].replicate(4), sehold_nib_wr_en[5].replicate(4), sehold_nib_wr_en[4].replicate(4), sehold_nib_wr_en[3].replicate(4), sehold_nib_wr_en[2].replicate(4), sehold_nib_wr_en[1].replicate(4), sehold_nib_wr_en[0].replicate(4))
-    write_mask_d1 <= cat(nib_wr_en_d1[19].replicate(4), nib_wr_en_d1[18].replicate(4), nib_wr_en_d1[17].replicate(4), nib_wr_en_d1[16].replicate(4), nib_wr_en_d1[15].replicate(4), nib_wr_en_d1[14].replicate(4), nib_wr_en_d1[13].replicate(4), nib_wr_en_d1[12].replicate(4), nib_wr_en_d1[11].replicate(4), nib_wr_en_d1[10].replicate(4), nib_wr_en_d1[9].replicate(4), nib_wr_en_d1[8].replicate(4), nib_wr_en_d1[7].replicate(4), nib_wr_en_d1[6].replicate(4), nib_wr_en_d1[5].replicate(4), nib_wr_en_d1[4].replicate(4), nib_wr_en_d1[3].replicate(4), nib_wr_en_d1[2].replicate(4), nib_wr_en_d1[1].replicate(4), nib_wr_en_d1[0].replicate(4))
+    write_mask <= cat(
+      sehold_nib_wr_en[19].replicate(4), sehold_nib_wr_en[18].replicate(4),
+      sehold_nib_wr_en[17].replicate(4), sehold_nib_wr_en[16].replicate(4),
+      sehold_nib_wr_en[15].replicate(4), sehold_nib_wr_en[14].replicate(4),
+      sehold_nib_wr_en[13].replicate(4), sehold_nib_wr_en[12].replicate(4),
+      sehold_nib_wr_en[11].replicate(4), sehold_nib_wr_en[10].replicate(4),
+      sehold_nib_wr_en[9].replicate(4), sehold_nib_wr_en[8].replicate(4),
+      sehold_nib_wr_en[7].replicate(4), sehold_nib_wr_en[6].replicate(4),
+      sehold_nib_wr_en[5].replicate(4), sehold_nib_wr_en[4].replicate(4),
+      sehold_nib_wr_en[3].replicate(4), sehold_nib_wr_en[2].replicate(4),
+      sehold_nib_wr_en[1].replicate(4), sehold_nib_wr_en[0].replicate(4)
+    )
+    write_mask_d1 <= cat(
+      nib_wr_en_d1[19].replicate(4), nib_wr_en_d1[18].replicate(4), nib_wr_en_d1[17].replicate(4),
+      nib_wr_en_d1[16].replicate(4), nib_wr_en_d1[15].replicate(4), nib_wr_en_d1[14].replicate(4),
+      nib_wr_en_d1[13].replicate(4), nib_wr_en_d1[12].replicate(4), nib_wr_en_d1[11].replicate(4),
+      nib_wr_en_d1[10].replicate(4), nib_wr_en_d1[9].replicate(4), nib_wr_en_d1[8].replicate(4),
+      nib_wr_en_d1[7].replicate(4), nib_wr_en_d1[6].replicate(4), nib_wr_en_d1[5].replicate(4),
+      nib_wr_en_d1[4].replicate(4), nib_wr_en_d1[3].replicate(4), nib_wr_en_d1[2].replicate(4),
+      nib_wr_en_d1[1].replicate(4), nib_wr_en_d1[0].replicate(4)
+    )
     sehold_wr_adr <= mux(sehold, wr_adr_d1, wr_adr)
     sehold_rd_adr <= mux(sehold, rd_adr_d1, rd_adr)
     temp_tlvl2 <= mem_read_expr(:tsa_mem, sehold_rd_adr, width: 80)

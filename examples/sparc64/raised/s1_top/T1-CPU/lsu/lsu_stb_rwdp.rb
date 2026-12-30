@@ -301,7 +301,10 @@ class LsuStbRwdp < RHDL::Sim::Component
     stgm_rs2_si <= lit(0, width: 64)
     stb_st_data_g <= stgg_rs2_q
     stgg_rs2_si <= lit(0, width: 64)
-    stgm_sel_din <= cat(lsu_st_sz_bhww_m, lsu_st_sz_dw_m, lsu_st_sz_bhw_m, lsu_st_sz_wdw_m, lsu_st_sz_b_m, lsu_st_sz_w_m, lsu_st_sz_hw_m, lsu_st_sz_hww_m)
+    stgm_sel_din <= cat(
+      lsu_st_sz_bhww_m, lsu_st_sz_dw_m, lsu_st_sz_bhw_m, lsu_st_sz_wdw_m, lsu_st_sz_b_m,
+      lsu_st_sz_w_m, lsu_st_sz_hw_m, lsu_st_sz_hww_m
+    )
     st_sz_hww_g <= stgm_sel_q[0]
     st_sz_hw_g <= stgm_sel_q[1]
     st_sz_w_g <= stgm_sel_q[2]
@@ -322,7 +325,10 @@ class LsuStbRwdp < RHDL::Sim::Component
     lsu_stb_st_data_g_15_8 <= mux(st_sz_b_g, swap_byte0, swap_byte1)
     lsu_stb_st_data_g_23_16 <= mux(st_sz_bhw_g, swap_byte0, swap_byte2)
     lsu_stb_st_data_g_39_32 <= mux(st_sz_bhww_g, swap_byte0, swap_byte4)
-    lsu_stb_st_data_g <= cat(rpl_byte7_mx_dout, rpl_byte6_mx_dout, rpl_byte5_mx_dout, lsu_stb_st_data_g_39_32, rpl_byte3_mx_dout, lsu_stb_st_data_g_23_16, lsu_stb_st_data_g_15_8, swap_byte0)
+    lsu_stb_st_data_g <= cat(
+      rpl_byte7_mx_dout, rpl_byte6_mx_dout, rpl_byte5_mx_dout, lsu_stb_st_data_g_39_32,
+      rpl_byte3_mx_dout, lsu_stb_st_data_g_23_16, lsu_stb_st_data_g_15_8, swap_byte0
+    )
     so <= lit(0, width: 1)
   end
 end

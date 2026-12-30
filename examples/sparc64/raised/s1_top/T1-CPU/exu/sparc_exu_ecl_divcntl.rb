@@ -360,7 +360,10 @@ class SparcExuEclDivcntl < RHDL::Sim::Component
     zero_rem_dff_si <= lit(0, width: 1)
     last_cin_dff_si <= lit(0, width: 1)
     inputs_neg_dff_si <= lit(0, width: 1)
-    cc_sig_dff_din <= cat(div_ecl_upper32_equal, div_ecl_gencc_in_msb_l, div_ecl_gencc_in_31, ecl_div_sel_div, div_ecl_low32_nonzero)
+    cc_sig_dff_din <= cat(
+      div_ecl_upper32_equal, div_ecl_gencc_in_msb_l, div_ecl_gencc_in_31, ecl_div_sel_div,
+      div_ecl_low32_nonzero
+    )
     low32_nonzero_d1 <= cc_sig_dff_q[0]
     sel_div_d1 <= cc_sig_dff_q[1]
     gencc_in_31_d1 <= cc_sig_dff_q[2]
@@ -380,7 +383,9 @@ class SparcExuEclDivcntl < RHDL::Sim::Component
     next_state_3_3 <= ((go_chk_ovfl & (~mdqctl_divcntl_reset_div)) & (~reset))
     next_state_4_4 <= ((go_fix_ovfl & (~mdqctl_divcntl_reset_div)) & (~reset))
     next_state_5_5 <= (((go_done | stay_done) & (~mdqctl_divcntl_reset_div)) & (~reset))
-    next_state <= cat(next_state_5_5, next_state_4_4, next_state_3_3, next_state_2_2, next_state_1_1, next_state_0_0)
+    next_state <= cat(
+      next_state_5_5, next_state_4_4, next_state_3_3, next_state_2_2, next_state_1_1, next_state_0_0
+    )
     xcc_2_2 <= ((upper32_equal_d1 & gencc_in_msb_l_d1) & (~low32_nonzero_d1))
     xcc_3_3 <= (((~gencc_in_msb_l_d1) & (~unsign_ovfl)) & (~pos_ovfl))
     xcc <= cat(xcc_3_3, xcc_2_2, lit(0, width: 1), lit(0, width: 1))

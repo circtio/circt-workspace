@@ -121,7 +121,10 @@ class LsuRrobinPicker2 < RHDL::Sim::Component
     pick_thread_force_1hot_1_1 <= (thread_force_pe_mask[1] & (~thread_force_pe_mask[0]))
     pick_thread_force_1hot_2_2 <= (thread_force_pe_mask[2] & (~reduce_or(thread_force_pe_mask[1..0])))
     pick_thread_force_1hot_3_3 <= (thread_force_pe_mask[3] & (~reduce_or(thread_force_pe_mask[2..0])))
-    pick_thread_force_1hot <= cat(pick_thread_force_1hot_3_3, pick_thread_force_1hot_2_2, pick_thread_force_1hot_1_1, pick_thread_force_1hot_0_0)
+    pick_thread_force_1hot <= cat(
+      pick_thread_force_1hot_3_3, pick_thread_force_1hot_2_2, pick_thread_force_1hot_1_1,
+      pick_thread_force_1hot_0_0
+    )
     pick_rrobin_1hot_0_0 <= ((~events_pick_dir_d1) & pick_rrobin_events[0])
     pick_rrobin_1hot_1_1 <= (((~events_pick_dir_d1) & pick_rrobin_events[1]) & (~pick_rrobin_events[0]))
     pick_rrobin_1hot_2_2 <= (((~events_pick_dir_d1) & pick_rrobin_events[2]) & (~reduce_or(pick_rrobin_events[1..0])))
@@ -131,7 +134,10 @@ class LsuRrobinPicker2 < RHDL::Sim::Component
     pick_rev_rrobin_1hot_1_1 <= ((events_pick_dir_d1 & pick_rrobin_events[1]) & (~reduce_or(pick_rrobin_events[3..2])))
     pick_rev_rrobin_1hot_2_2 <= ((events_pick_dir_d1 & pick_rrobin_events[2]) & (~reduce_or(pick_rrobin_events[3])))
     pick_rev_rrobin_1hot_3_3 <= (events_pick_dir_d1 & pick_rrobin_events[3])
-    pick_rev_rrobin_1hot <= cat(pick_rev_rrobin_1hot_3_3, pick_rev_rrobin_1hot_2_2, pick_rev_rrobin_1hot_1_1, pick_rev_rrobin_1hot_0_0)
+    pick_rev_rrobin_1hot <= cat(
+      pick_rev_rrobin_1hot_3_3, pick_rev_rrobin_1hot_2_2, pick_rev_rrobin_1hot_1_1,
+      pick_rev_rrobin_1hot_0_0
+    )
     so <= lit(0, width: 1)
   end
 end

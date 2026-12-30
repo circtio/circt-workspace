@@ -1,0 +1,4 @@
+`verilator_config
+public_flat_rw -module "way*_1024x28*" -var "Memory"
+public_flat_rw -module "way*_1024x156*" -var "Memory"
+public_flat_rw -module "inq_ary*_32x108*" -var "Memory"

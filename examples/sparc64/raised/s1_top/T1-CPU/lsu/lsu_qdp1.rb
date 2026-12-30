@@ -1183,7 +1183,10 @@ class LsuQdp1 < RHDL::Sim::Component
     lmq_dthrd_sel2_sel1 <= lmq_byp_misc_sel[1]
     lmq_dthrd_sel2_sel2 <= lmq_byp_misc_sel[2]
     lmq_dthrd_sel2_sel3 <= lmq_byp_misc_sel[3]
-    tag_parity_m_din <= cat(dtag_wr_parity_7_0_din, dtag_wr_parity_15_8_din, dtag_wr_parity_23_16_din, dtag_wr_parity_28_24_din, lsu_dfq_ld_vld, dtag_wr_parity_28_24_with_invrt)
+    tag_parity_m_din <= cat(
+      dtag_wr_parity_7_0_din, dtag_wr_parity_15_8_din, dtag_wr_parity_23_16_din,
+      dtag_wr_parity_28_24_din, lsu_dfq_ld_vld, dtag_wr_parity_28_24_with_invrt
+    )
     dtag_wr_parity_28_24_with_invrt_m <= tag_parity_m_q[0]
     lsu_dfq_ld_vld_m <= tag_parity_m_q[1]
     dtag_wr_parity_28_24_m <= tag_parity_m_q[2]
@@ -1333,8 +1336,17 @@ class LsuQdp1 < RHDL::Sim::Component
     mux_fwd_int_fp_pcx_pkt_sel1 <= fwd_int_fp_pcx_mx_sel[1]
     mux_fwd_int_fp_pcx_pkt_sel2 <= fwd_int_fp_pcx_mx_sel[2]
     pcx_pkt_data <= pcx_pkt_src_dout
-    pcx_pkt_src_in0 <= cat(lmq_pthrd_sel_dout[64], lit(0, width: 2), lmq_pthrd_sel_dout[47..45], lmq_pthrd_sel_dout[44], const_cpuid, ld_pcx_thrd, lsu_pcx_ld_dtag_perror_w2, lmq_pthrd_sel_dout[62], lmq_pthrd_sel_dout[63], lmq_pthrd_sel_dout[43..42], lsu_pcx_rq_sz_b3, lmq_pthrd_sel_dout[41..6], bld_addr_b54, lmq_pthrd_sel_dout[3..0], cas_pkt2_data)
-    pcx_pkt_src_in1 <= cat(store_pcx_pkt[114], lit(0, width: 1), store_pcx_pkt[107], store_pcx_pkt[113..111], store_pcx_pkt[110], const_cpuid, store_pcx_pkt[109..108], lit(0, width: 1), stb_rdata_ramd[70], stb_rdata_ramd[75], lit(0, width: 2), lit(0, width: 1), store_pcx_pkt[105..0])
+    pcx_pkt_src_in0 <= cat(
+      lmq_pthrd_sel_dout[64], lit(0, width: 2), lmq_pthrd_sel_dout[47..45], lmq_pthrd_sel_dout[44],
+      const_cpuid, ld_pcx_thrd, lsu_pcx_ld_dtag_perror_w2, lmq_pthrd_sel_dout[62],
+      lmq_pthrd_sel_dout[63], lmq_pthrd_sel_dout[43..42], lsu_pcx_rq_sz_b3, lmq_pthrd_sel_dout[41..6],
+      bld_addr_b54, lmq_pthrd_sel_dout[3..0], cas_pkt2_data
+    )
+    pcx_pkt_src_in1 <= cat(
+      store_pcx_pkt[114], lit(0, width: 1), store_pcx_pkt[107], store_pcx_pkt[113..111],
+      store_pcx_pkt[110], const_cpuid, store_pcx_pkt[109..108], lit(0, width: 1), stb_rdata_ramd[70],
+      stb_rdata_ramd[75], lit(0, width: 2), lit(0, width: 1), store_pcx_pkt[105..0]
+    )
     pcx_pkt_src_sel0 <= pcx_pkt_src_sel[0]
     pcx_pkt_src_sel1 <= pcx_pkt_src_sel[1]
     pcx_pkt_src_sel2 <= pcx_pkt_src_sel[2]
@@ -1380,7 +1392,10 @@ class LsuQdp1 < RHDL::Sim::Component
     lmq_byp_data_sel0_1hot_1_1 <= lmq_byp_data_sel0[1]
     lmq_byp_data_sel0_1hot_2_2 <= lmq_byp_data_sel0[2]
     lmq_byp_data_sel0_1hot_3_3 <= lmq_byp_data_sel0[3]
-    lmq_byp_data_sel0_1hot <= cat(lmq_byp_data_sel0_1hot_3_3, lmq_byp_data_sel0_1hot_2_2, lmq_byp_data_sel0_1hot_1_1, lmq_byp_data_sel0_1hot_0_0)
+    lmq_byp_data_sel0_1hot <= cat(
+      lmq_byp_data_sel0_1hot_3_3, lmq_byp_data_sel0_1hot_2_2, lmq_byp_data_sel0_1hot_1_1,
+      lmq_byp_data_sel0_1hot_0_0
+    )
     lmq_byp_ldxa_sel1_1hot_0_0 <= (lmq_byp_ldxa_sel1[0] & (~rst_tri_en))
     lmq_byp_ldxa_sel1_1hot_1_1 <= (lmq_byp_ldxa_sel1[1] & (~rst_tri_en))
     lmq_byp_ldxa_sel1_1hot_2_2 <= (lmq_byp_ldxa_sel1[2] | rst_tri_en)
@@ -1389,7 +1404,10 @@ class LsuQdp1 < RHDL::Sim::Component
     lmq_byp_data_sel1_1hot_1_1 <= lmq_byp_data_sel1[1]
     lmq_byp_data_sel1_1hot_2_2 <= lmq_byp_data_sel1[2]
     lmq_byp_data_sel1_1hot_3_3 <= lmq_byp_data_sel1[3]
-    lmq_byp_data_sel1_1hot <= cat(lmq_byp_data_sel1_1hot_3_3, lmq_byp_data_sel1_1hot_2_2, lmq_byp_data_sel1_1hot_1_1, lmq_byp_data_sel1_1hot_0_0)
+    lmq_byp_data_sel1_1hot <= cat(
+      lmq_byp_data_sel1_1hot_3_3, lmq_byp_data_sel1_1hot_2_2, lmq_byp_data_sel1_1hot_1_1,
+      lmq_byp_data_sel1_1hot_0_0
+    )
     lmq_byp_ldxa_sel2_1hot_0_0 <= (lmq_byp_ldxa_sel2[0] & (~rst_tri_en))
     lmq_byp_ldxa_sel2_1hot_1_1 <= (lmq_byp_ldxa_sel2[1] & (~rst_tri_en))
     lmq_byp_ldxa_sel2_1hot_2_2 <= (lmq_byp_ldxa_sel2[2] | rst_tri_en)
@@ -1398,7 +1416,10 @@ class LsuQdp1 < RHDL::Sim::Component
     lmq_byp_data_sel2_1hot_1_1 <= lmq_byp_data_sel2[1]
     lmq_byp_data_sel2_1hot_2_2 <= lmq_byp_data_sel2[2]
     lmq_byp_data_sel2_1hot_3_3 <= lmq_byp_data_sel2[3]
-    lmq_byp_data_sel2_1hot <= cat(lmq_byp_data_sel2_1hot_3_3, lmq_byp_data_sel2_1hot_2_2, lmq_byp_data_sel2_1hot_1_1, lmq_byp_data_sel2_1hot_0_0)
+    lmq_byp_data_sel2_1hot <= cat(
+      lmq_byp_data_sel2_1hot_3_3, lmq_byp_data_sel2_1hot_2_2, lmq_byp_data_sel2_1hot_1_1,
+      lmq_byp_data_sel2_1hot_0_0
+    )
     lmq_byp_ldxa_sel3_1hot_0_0 <= (lmq_byp_ldxa_sel3[0] & (~rst_tri_en))
     lmq_byp_ldxa_sel3_1hot_1_1 <= (lmq_byp_ldxa_sel3[1] & (~rst_tri_en))
     lmq_byp_ldxa_sel3_1hot_2_2 <= (lmq_byp_ldxa_sel3[2] | rst_tri_en)
@@ -1407,12 +1428,18 @@ class LsuQdp1 < RHDL::Sim::Component
     lmq_byp_data_sel3_1hot_1_1 <= lmq_byp_data_sel3[1]
     lmq_byp_data_sel3_1hot_2_2 <= lmq_byp_data_sel3[2]
     lmq_byp_data_sel3_1hot_3_3 <= lmq_byp_data_sel3[3]
-    lmq_byp_data_sel3_1hot <= cat(lmq_byp_data_sel3_1hot_3_3, lmq_byp_data_sel3_1hot_2_2, lmq_byp_data_sel3_1hot_1_1, lmq_byp_data_sel3_1hot_0_0)
+    lmq_byp_data_sel3_1hot <= cat(
+      lmq_byp_data_sel3_1hot_3_3, lmq_byp_data_sel3_1hot_2_2, lmq_byp_data_sel3_1hot_1_1,
+      lmq_byp_data_sel3_1hot_0_0
+    )
     lsu_diagnstc_data_sel_1hot_0_0 <= (lsu_diagnstc_data_sel[0] & (~rst_tri_en))
     lsu_diagnstc_data_sel_1hot_1_1 <= (lsu_diagnstc_data_sel[1] & (~rst_tri_en))
     lsu_diagnstc_data_sel_1hot_2_2 <= (lsu_diagnstc_data_sel[2] & (~rst_tri_en))
     lsu_diagnstc_data_sel_1hot_3_3 <= (lsu_diagnstc_data_sel[3] | rst_tri_en)
-    lsu_diagnstc_data_sel_1hot <= cat(lsu_diagnstc_data_sel_1hot_3_3, lsu_diagnstc_data_sel_1hot_2_2, lsu_diagnstc_data_sel_1hot_1_1, lsu_diagnstc_data_sel_1hot_0_0)
+    lsu_diagnstc_data_sel_1hot <= cat(
+      lsu_diagnstc_data_sel_1hot_3_3, lsu_diagnstc_data_sel_1hot_2_2, lsu_diagnstc_data_sel_1hot_1_1,
+      lsu_diagnstc_data_sel_1hot_0_0
+    )
     ifu_full_pcx_pkt_e_103_64 <= ifu_pcx_pkt_e[39..0]
     ifu_full_pcx_pkt_e_108_107 <= ifu_pcx_pkt_e[43..42]
     ifu_full_pcx_pkt_e_111_111 <= ifu_pcx_pkt_e[50]
@@ -1420,35 +1447,58 @@ class LsuQdp1 < RHDL::Sim::Component
     ifu_full_pcx_pkt_e_117_117 <= ifu_pcx_pkt_e[49]
     ifu_full_pcx_pkt_e_122_118 <= ifu_pcx_pkt_e[48..44]
     ifu_full_pcx_pkt_e_123_123 <= ifu_pcx_pkt_e[51]
-    ifu_full_pcx_pkt_e <= cat(ifu_full_pcx_pkt_e_123_123, ifu_full_pcx_pkt_e_122_118, ifu_full_pcx_pkt_e_117_117, const_cpuid, ifu_full_pcx_pkt_e_113_112, ifu_full_pcx_pkt_e_111_111, lit(0, width: 2), ifu_full_pcx_pkt_e_108_107, lit(0, width: 3), ifu_full_pcx_pkt_e_103_64, lit(0, width: 64))
+    ifu_full_pcx_pkt_e <= cat(
+      ifu_full_pcx_pkt_e_123_123, ifu_full_pcx_pkt_e_122_118, ifu_full_pcx_pkt_e_117_117, const_cpuid,
+      ifu_full_pcx_pkt_e_113_112, ifu_full_pcx_pkt_e_111_111, lit(0, width: 2),
+      ifu_full_pcx_pkt_e_108_107, lit(0, width: 3), ifu_full_pcx_pkt_e_103_64, lit(0, width: 64)
+    )
     intrpt_full_pcxpkt_63_0 <= cat(lit(0, width: 46), tlu_lsu_pcxpkt[17..0])
     intrpt_full_pcxpkt_113_112 <= tlu_lsu_pcxpkt[19..18]
     intrpt_full_pcxpkt_116_114 <= tlu_lsu_pcxpkt[12..10]
     intrpt_full_pcxpkt_122_118 <= tlu_lsu_pcxpkt[24..20]
     intrpt_full_pcxpkt_123_123 <= tlu_lsu_pcxpkt[25]
-    intrpt_full_pcxpkt <= cat(intrpt_full_pcxpkt_123_123, intrpt_full_pcxpkt_122_118, lit(0, width: 1), intrpt_full_pcxpkt_116_114, intrpt_full_pcxpkt_113_112, lit(0, width: 3), lit(0, width: 2), lit(0, width: 3), lit(0, width: 40), intrpt_full_pcxpkt_63_0)
+    intrpt_full_pcxpkt <= cat(
+      intrpt_full_pcxpkt_123_123, intrpt_full_pcxpkt_122_118, lit(0, width: 1),
+      intrpt_full_pcxpkt_116_114, intrpt_full_pcxpkt_113_112, lit(0, width: 3), lit(0, width: 2),
+      lit(0, width: 3), lit(0, width: 40), intrpt_full_pcxpkt_63_0
+    )
     fpop_full_pcxpkt_63_0 <= ffu_lsu_data[63..0]
     fpop_full_pcxpkt_67_64 <= ffu_lsu_data[67..64]
     fpop_full_pcxpkt_79_72 <= ffu_lsu_data[75..68]
     fpop_full_pcxpkt_113_112 <= ffu_lsu_data[77..76]
     fpop_full_pcxpkt_122_118 <= cat(lit(5, width: 4), ffu_lsu_data[78])
     fpop_full_pcxpkt_123_123 <= ffu_lsu_data[80]
-    fpop_full_pcxpkt <= cat(fpop_full_pcxpkt_123_123, fpop_full_pcxpkt_122_118, lit(0, width: 1), const_cpuid, fpop_full_pcxpkt_113_112, lit(0, width: 8), lit(0, width: 24), fpop_full_pcxpkt_79_72, lit(0, width: 4), fpop_full_pcxpkt_67_64, fpop_full_pcxpkt_63_0)
+    fpop_full_pcxpkt <= cat(
+      fpop_full_pcxpkt_123_123, fpop_full_pcxpkt_122_118, lit(0, width: 1), const_cpuid,
+      fpop_full_pcxpkt_113_112, lit(0, width: 8), lit(0, width: 24), fpop_full_pcxpkt_79_72,
+      lit(0, width: 4), fpop_full_pcxpkt_67_64, fpop_full_pcxpkt_63_0
+    )
     fwd_full_pcxpkt_103_64 <= lsu_pcx_fwd_pkt[103..64]
     fwd_full_pcxpkt_111_104 <= cat(lit(0, width: 6), lsu_fwd_rply_sz1_unc, lit(1, width: 1))
     fwd_full_pcxpkt_116_114 <= lsu_pcx_fwd_pkt[106..104]
     fwd_full_pcxpkt_117_117 <= lsu_pcx_fwd_pkt[107]
     fwd_full_pcxpkt_122_118 <= cat(lit(3, width: 3), lsu_pcx_fwd_reply, (~lsu_pcx_fwd_reply))
-    fwd_full_pcxpkt <= cat(lit(1, width: 1), fwd_full_pcxpkt_122_118, fwd_full_pcxpkt_117_117, fwd_full_pcxpkt_116_114, lit(0, width: 2), fwd_full_pcxpkt_111_104, fwd_full_pcxpkt_103_64, mx_fwd_full_pcxpkt_dout)
+    fwd_full_pcxpkt <= cat(
+      lit(1, width: 1), fwd_full_pcxpkt_122_118, fwd_full_pcxpkt_117_117, fwd_full_pcxpkt_116_114,
+      lit(0, width: 2), fwd_full_pcxpkt_111_104, fwd_full_pcxpkt_103_64, mx_fwd_full_pcxpkt_dout
+    )
     stb_pcx_pkt_63_0 <= stb_rdata_ramd[63..0]
     stb_pcx_pkt_103_64 <= cat(stb_rdata_ramc, stb_rdata_ramd[67..64])
     stb_pcx_pkt_105_104 <= stb_rdata_ramd[69..68]
     stb_pcx_pkt_107_107 <= stb_rdata_ramd[71]
     stb_pcx_pkt_110_110 <= ((stb_rdata_ramd[74] | stb_rdata_ramd[73]) | stb_rdata_ramd[71])
     stb_pcx_pkt_113_111 <= stb_rdata_ramd[74..72]
-    stb_pcx_pkt <= cat(lsu_stb_pcx_rvld_d1, stb_pcx_pkt_113_111, stb_pcx_pkt_110_110, lsu_stb_rd_tid, stb_pcx_pkt_107_107, lit(0, width: 1), stb_pcx_pkt_105_104, stb_pcx_pkt_103_64, stb_pcx_pkt_63_0)
+    stb_pcx_pkt <= cat(
+      lsu_stb_pcx_rvld_d1, stb_pcx_pkt_113_111, stb_pcx_pkt_110_110, lsu_stb_rd_tid,
+      stb_pcx_pkt_107_107, lit(0, width: 1), stb_pcx_pkt_105_104, stb_pcx_pkt_103_64,
+      stb_pcx_pkt_63_0
+    )
     load_pcx_pkt <= cat(lit(0, width: 1), lmq_pthrd_sel_dout)
-    atm_byte_g <= cat(mx_atm_byte_g_63_56_dout, mx_atm_byte_g_55_48_dout, mx_atm_byte_g_47_40_dout, mx_atm_byte_g_39_32_dout, mx_atm_byte_g_31_24_dout, mx_atm_byte_g_23_16_dout, mx_atm_byte_g_15_8_dout, mx_atm_byte_g_7_0_dout)
+    atm_byte_g <= cat(
+      mx_atm_byte_g_63_56_dout, mx_atm_byte_g_55_48_dout, mx_atm_byte_g_47_40_dout,
+      mx_atm_byte_g_39_32_dout, mx_atm_byte_g_31_24_dout, mx_atm_byte_g_23_16_dout,
+      mx_atm_byte_g_15_8_dout, mx_atm_byte_g_7_0_dout
+    )
     so <= lit(0, width: 1)
   end
 end

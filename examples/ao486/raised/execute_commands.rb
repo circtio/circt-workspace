@@ -633,8 +633,16 @@ class ExecuteCommands < RHDL::Sim::SequentialComponent
   end
 
   behavior do
-    exe_push_eflags <= cat(lit(0, width: 10), idflag, lit(0, width: 2), acflag, vmflag, rflag, lit(0, width: 1), ntflag, iopl, oflag, dflag, iflag, tflag, sflag, zflag, lit(0, width: 1), aflag, lit(0, width: 1), pflag, lit(1, width: 1), cflag)
-    exe_pushf_eflags <= cat(lit(0, width: 10), idflag, lit(0, width: 2), acflag, lit(0, width: 1), lit(0, width: 1), lit(0, width: 1), ntflag, iopl, oflag, dflag, iflag, tflag, sflag, zflag, lit(0, width: 1), aflag, lit(0, width: 1), pflag, lit(1, width: 1), cflag)
+    exe_push_eflags <= cat(
+      lit(0, width: 10), idflag, lit(0, width: 2), acflag, vmflag, rflag, lit(0, width: 1), ntflag,
+      iopl, oflag, dflag, iflag, tflag, sflag, zflag, lit(0, width: 1), aflag, lit(0, width: 1),
+      pflag, lit(1, width: 1), cflag
+    )
+    exe_pushf_eflags <= cat(
+      lit(0, width: 10), idflag, lit(0, width: 2), acflag, lit(0, width: 1), lit(0, width: 1),
+      lit(0, width: 1), ntflag, iopl, oflag, dflag, iflag, tflag, sflag, zflag, lit(0, width: 1),
+      aflag, lit(0, width: 1), pflag, lit(1, width: 1), cflag
+    )
     exe_segment <= glob_param_1[18..16]
     exe_selector <= glob_param_1[15..0]
     exe_descriptor <= glob_descriptor
@@ -662,7 +670,12 @@ class ExecuteCommands < RHDL::Sim::SequentialComponent
     }, default: tr, width: 16)
     task_eip <= mux(glob_descriptor[43..40].ule(lit(3, width: 4)), cat(lit(0, width: 16), exe_buffer_shifted[415..400]), exe_buffer_shifted[431..400])
     exe_branch_eip <= mux(exe_operand_16bit, cat(lit(0, width: 16), e_eip_next_sum[15..0]), e_eip_next_sum)
-    __unused_ok_6 = cat(lit(0, width: 1), edx[31..16], tr_cache[63..44], tr_cache[39..0], exe_mutex_current[9], exe_mutex_current[7..5], exe_mutex_current[3], exe_mutex_current[1], exe_decoder[7..4], mult_result[65..64], exe_selector[15..3], exe_descriptor[63..48], exe_descriptor[39..0], e_aaa_sum_ax[7..4], e_aas_sub_ax[7..4], lit(0, width: 1))
+    __unused_ok_6 = cat(
+      lit(0, width: 1), edx[31..16], tr_cache[63..44], tr_cache[39..0], exe_mutex_current[9],
+      exe_mutex_current[7..5], exe_mutex_current[3], exe_mutex_current[1], exe_decoder[7..4],
+      mult_result[65..64], exe_selector[15..3], exe_descriptor[63..48], exe_descriptor[39..0],
+      e_aaa_sum_ax[7..4], e_aas_sub_ax[7..4], lit(0, width: 1)
+    )
     _unused_ok <= reduce_and(__unused_ok_6)
     exe_jecxz_condition <= mux(exe_address_16bit, (ecx[15..0] == lit(0, width: 16)), (ecx == lit(0, width: 32)))
     e_io_allow_bits <= case_expr(glob_param_1[2..0], {
@@ -762,7 +775,10 @@ class ExecuteCommands < RHDL::Sim::SequentialComponent
       29 => cat(dst[31..30], e_bit_value, dst[28..0]),
       30 => cat(dst[31], e_bit_value, dst[29..0])
     }, default: cat(e_bit_value, dst[30..0]), width: 32)
-    e_cr0_reg <= cat(cr0_pg, cr0_cd, cr0_nw, lit(0, width: 10), cr0_am, lit(0, width: 1), cr0_wp, lit(0, width: 10), cr0_ne, lit(1, width: 1), cr0_ts, cr0_em, cr0_mp, cr0_pe)
+    e_cr0_reg <= cat(
+      cr0_pg, cr0_cd, cr0_nw, lit(0, width: 10), cr0_am, lit(0, width: 1), cr0_wp, lit(0, width: 10),
+      cr0_ne, lit(1, width: 1), cr0_ts, cr0_em, cr0_mp, cr0_pe
+    )
     e_cmpxchg_eq <= (((exe_is_8bit & (eax[7..0] == dst[7..0])) | (exe_operand_16bit & (eax[15..0] == dst[15..0]))) | (exe_operand_32bit & (eax == dst)))
     e_cmpxchg_sub <= (eax.resize(33) - dst.resize(33))
     e_cmpxchg_result <= mux(e_cmpxchg_eq, src, e_cmpxchg_sub[31..0])
@@ -1243,7 +1259,9 @@ class ExecuteCommands < RHDL::Sim::SequentialComponent
     offset_new_stack_continue <= mux(cond_37, lit(1, width: 1), mux(cond_39, lit(1, width: 1), _offset_new_stack_continue_140))
     tlbflushsingle_do <= cond_58
     tlbflushsingle_address <= mux(cond_58, exe_linear, lit(0, width: 32))
-    _exe_result_signals_141 = cat(e_shift_no_write, e_shift_oszapc_update, e_shift_cf_of_update, e_shift_oflag, e_shift_cflag)
+    _exe_result_signals_141 = cat(
+      e_shift_no_write, e_shift_oszapc_update, e_shift_cf_of_update, e_shift_oflag, e_shift_cflag
+    )
     _exe_result_signals_142 = mux(cond_296, cat(lit(0, width: 3), exe_bcd_condition_af, exe_bcd_condition_cf), mux(cond_297, cat(lit(0, width: 4), e_bit_scan_zero), lit(0, width: 5)))
     _exe_result_signals_143 = mux((cond_175 & (~cond_176)), cat(lit(0, width: 4), exe_cmd_loop_condition), _exe_result_signals_142)
     _exe_result_signals_144 = mux(cond_160, cat(lit(0, width: 4), e_cmpxchg_eq), mux(cond_168, _exe_result_signals_141, _exe_result_signals_143))
@@ -1373,8 +1391,14 @@ class ExecuteCommands < RHDL::Sim::SequentialComponent
     _exe_glob_descriptor_2_set_248 = mux((cond_79 & cond_80), lit(1, width: 1), mux((cond_120 & (~cond_44)), lit(1, width: 1), _exe_glob_descriptor_2_set_247))
     _exe_glob_descriptor_2_set_249 = mux((cond_34 & cond_36), lit(1, width: 1), mux((cond_74 & cond_36), lit(1, width: 1), _exe_glob_descriptor_2_set_248))
     exe_glob_descriptor_2_set <= mux(cond_24, lit(1, width: 1), _exe_glob_descriptor_2_set_249)
-    _exe_glob_param_1_value_250 = cat(lit(0, width: 7), glob_descriptor[36..32], (glob_descriptor[43..40] == lit(12, width: 4)), lit(1, width: 3), glob_descriptor[31..16])
-    _exe_glob_param_1_value_251 = cat(lit(0, width: 11), glob_descriptor[40], glob_descriptor[43..40].uge(lit(14, width: 4)), lit(1, width: 3), glob_descriptor[31..16])
+    _exe_glob_param_1_value_250 = cat(
+      lit(0, width: 7), glob_descriptor[36..32], (glob_descriptor[43..40] == lit(12, width: 4)),
+      lit(1, width: 3), glob_descriptor[31..16]
+    )
+    _exe_glob_param_1_value_251 = cat(
+      lit(0, width: 11), glob_descriptor[40], glob_descriptor[43..40].uge(lit(14, width: 4)),
+      lit(1, width: 3), glob_descriptor[31..16]
+    )
     _exe_glob_param_1_value_252 = mux((exe_cmdex == lit(1, width: 4)), cat(lit(0, width: 16), edx[15..0]), cat(lit(0, width: 24), exe_decoder[15..8]))
     _exe_glob_param_1_value_253 = mux((cond_227 & (~cond_11)), cat(lit(0, width: 13), lit(1, width: 3), exe_extra[15..0]), mux((cond_236 & (~cond_237)), _exe_glob_param_1_value_252, lit(0, width: 32)))
     _exe_glob_param_1_value_254 = mux((cond_227 & cond_11), cat(lit(0, width: 13), lit(1, width: 3), exe_extra[31..16]), _exe_glob_param_1_value_253)
@@ -1426,7 +1450,10 @@ class ExecuteCommands < RHDL::Sim::SequentialComponent
     tlbcheck_address <= mux(cond_249, glob_desc_base, _tlbcheck_address_290)
     _exe_glob_param_2_value_291 = mux((glob_descriptor[43..40] == lit(12, width: 4)), cat(glob_descriptor[63..48], glob_descriptor[15..0]), cat(lit(0, width: 16), glob_descriptor[15..0]))
     _exe_glob_param_2_value_292 = mux(glob_descriptor[43..40].uge(lit(14, width: 4)), cat(glob_descriptor[63..48], glob_descriptor[15..0]), cat(lit(0, width: 16), glob_descriptor[15..0]))
-    _exe_glob_param_2_value_293 = cat(lit(0, width: 26), exe_cmd_verw_desc_invalid, exe_cmd_verr_desc_invalid, exe_cmd_lsl_desc_invalid, exe_cmd_lar_desc_invalid, glob_param_2[1..0])
+    _exe_glob_param_2_value_293 = cat(
+      lit(0, width: 26), exe_cmd_verw_desc_invalid, exe_cmd_verr_desc_invalid,
+      exe_cmd_lsl_desc_invalid, exe_cmd_lar_desc_invalid, glob_param_2[1..0]
+    )
     _exe_glob_param_2_value_294 = mux((cond_223 & (~cond_11)), cat(lit(0, width: 16), exe_arith_add[15..0]), mux(cond_276, exe_eip, lit(0, width: 32)))
     _exe_glob_param_2_value_295 = mux((cond_222 & (~cond_11)), cat(lit(0, width: 16), src[15..0]), mux((cond_223 & cond_11), exe_arith_add[31..0], _exe_glob_param_2_value_294))
     _exe_glob_param_2_value_296 = mux(cond_200, _exe_glob_param_2_value_293, mux((cond_222 & cond_11), src, _exe_glob_param_2_value_295))
@@ -1453,7 +1480,9 @@ class ExecuteCommands < RHDL::Sim::SequentialComponent
     }, default: exe_arith_sub[31..0], width: 32)
     _exe_result_306 = mux(((exe_cmd == lit(107, width: 7)) & exe_is_8bit), cat(lit(0, width: 24), src[7..0]), cat(lit(0, width: 16), src[15..0]))
     _exe_result_307 = mux(((exe_cmd == lit(108, width: 7)) & exe_is_8bit), cat(src[7].replicate(24), src[7..0]), mux((exe_cmd == lit(108, width: 7)), cat(src[15].replicate(16), src[15..0]), _exe_result_306))
-    _exe_result_308 = cat(lit(0xffff, width: 16), dr6_bt, dr6_bs, dr6_bd, dr6_b12, lit(255, width: 8), dr6_breakpoints)
+    _exe_result_308 = cat(
+      lit(0xffff, width: 16), dr6_bt, dr6_bs, dr6_bd, dr6_b12, lit(255, width: 8), dr6_breakpoints
+    )
     _exe_result_309 = case_expr(exe_cmd, {
       112 => cat(lit(0, width: 16), e_aaa_result),
       113 => cat(lit(0, width: 16), e_aas_result),

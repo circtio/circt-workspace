@@ -479,7 +479,10 @@ class SparcFfu < RHDL::Sim::Component
   port :ctl_vis_log_pass_rs2 => [:vis, :ctl_vis_log_pass_rs2]
 
   behavior do
-    ffu_exu_rsr_data_m <= cat(ffu_exu_rsr_data_hi_m, lit(0, width: 4), ffu_exu_rsr_data_mid_m, lit(0, width: 17), ffu_exu_rsr_data_lo_m)
+    ffu_exu_rsr_data_m <= cat(
+      ffu_exu_rsr_data_hi_m, lit(0, width: 4), ffu_exu_rsr_data_mid_m, lit(0, width: 17),
+      ffu_exu_rsr_data_lo_m
+    )
     frf_dp_data <= frf_frf_dp_data
     dp_vis_rs1_data <= dp_dp_vis_rs1_data
     dp_vis_rs2_data <= dp_dp_vis_rs2_data

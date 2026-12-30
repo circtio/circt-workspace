@@ -1327,10 +1327,19 @@ class FpuAddCtl < RHDL::Sim::Component
     a1stg_fixtos <= ((a1stg_op == lit(196, width: 8)) | (a1stg_op == lit(132, width: 8)))
     a1stg_fxtod <= (a1stg_op == lit(136, width: 8))
     a1stg_opdec_36 <= a1stg_dblop
-    a1stg_opdec <= cat(a1stg_fadd, a1stg_dbl_dst, a1stg_sng_dst, a1stg_long_dst, a1stg_int_dst, a1stg_faddsubop, a1stg_fsubop)
+    a1stg_opdec <= cat(
+      a1stg_fadd, a1stg_dbl_dst, a1stg_sng_dst, a1stg_long_dst, a1stg_int_dst, a1stg_faddsubop,
+      a1stg_fsubop
+    )
     a1stg_opdec_24_21 <= cat(a1stg_faddsub_dtosop, a1stg_fdtoix, a1stg_fstoix, a1stg_fsdtoix)
-    a1stg_opdec_19_11 <= cat(a1stg_fstod, a1stg_fstoi, a1stg_fstox, a1stg_fdtoi, a1stg_fdtox, a1stg_fsdtoix_fdtos, a1stg_fitos, a1stg_fitod, a1stg_fxtos)
-    a1stg_opdec_9_0 <= cat(a1stg_fcmpop, a1stg_f4cycop, a1stg_fixtos_fxtod, a1stg_faddsubs_fdtos, a1stg_faddsubs, a1stg_faddsubd, a1stg_fdtos, a1stg_fistod, a1stg_fixtos, a1stg_fxtod)
+    a1stg_opdec_19_11 <= cat(
+      a1stg_fstod, a1stg_fstoi, a1stg_fstox, a1stg_fdtoi, a1stg_fdtox, a1stg_fsdtoix_fdtos,
+      a1stg_fitos, a1stg_fitod, a1stg_fxtos
+    )
+    a1stg_opdec_9_0 <= cat(
+      a1stg_fcmpop, a1stg_f4cycop, a1stg_fixtos_fxtod, a1stg_faddsubs_fdtos, a1stg_faddsubs,
+      a1stg_faddsubd, a1stg_fdtos, a1stg_fistod, a1stg_fixtos, a1stg_fxtod
+    )
     fixtosd_hold <= (a2stg_fixtos_fxtod & (~(((a1stg_op[7] & (~a1stg_op[1])) & (~a1stg_op[0])) & (a1stg_op[2] | (~a1stg_op[6])))))
     a2stg_opdec_in <= ((~fixtosd_hold).replicate(31) & cat(a1stg_opdec_36, a1stg_opdec, a1stg_opdec_24_21, a1stg_opdec_19_11, a1stg_opdec_9_0))
     a2stg_fadd <= a2stg_opdec[6]
@@ -1362,7 +1371,12 @@ class FpuAddCtl < RHDL::Sim::Component
     a3stg_fixtos_fxtod <= a3stg_opdec_9_0[7]
     a3stg_fdtos <= a3stg_opdec_9_0[3]
     a4stg_rnd_mode_in <= ((a3stg_f4cycop.replicate(2) & a3stg_rnd_mode) | ((~a3stg_f4cycop).replicate(2) & a4stg_rnd_mode2))
-    a4stg_id_in <= cat((a3stg_id[4..2] == lit(7, width: 3)), (a3stg_id[4..2] == lit(6, width: 3)), (a3stg_id[4..2] == lit(5, width: 3)), (a3stg_id[4..2] == lit(4, width: 3)), (a3stg_id[4..2] == lit(3, width: 3)), (a3stg_id[4..2] == lit(2, width: 3)), (a3stg_id[4..2] == lit(1, width: 3)), (a3stg_id[4..2] == lit(0, width: 3)), a3stg_id[1..0])
+    a4stg_id_in <= cat(
+      (a3stg_id[4..2] == lit(7, width: 3)), (a3stg_id[4..2] == lit(6, width: 3)),
+      (a3stg_id[4..2] == lit(5, width: 3)), (a3stg_id[4..2] == lit(4, width: 3)),
+      (a3stg_id[4..2] == lit(3, width: 3)), (a3stg_id[4..2] == lit(2, width: 3)),
+      (a3stg_id[4..2] == lit(1, width: 3)), (a3stg_id[4..2] == lit(0, width: 3)), a3stg_id[1..0]
+    )
     a4stg_dblop <= a4stg_opdec_36
     a4stg_fadd <= a4stg_opdec[5]
     a4stg_faddsubop <= a4stg_opdec[0]
@@ -1479,8 +1493,14 @@ class FpuAddCtl < RHDL::Sim::Component
     a3stg_fdtos_inv <= (~a3stg_fdtos)
     a4stg_fixtos_fxtod_inv <= (~a4stg_fixtos_fxtod)
     a4stg_rnd_frac_add_inv <= (~(a3stg_fsdtoix | (a3stg_faddsubop & a3stg_exp10_0_eq0)))
-    _a4stg_shl_cnt_in_38 = cat((a3stg_exp[5..4] == lit(3, width: 2)), (a3stg_exp[5..4] == lit(2, width: 2)), (a3stg_exp[5..4] == lit(1, width: 2)), (a3stg_exp[5..4] == lit(0, width: 2)), a3stg_exp[5..0])
-    _a4stg_shl_cnt_in_39 = cat((a3stg_lead0[5..4] == lit(3, width: 2)), (a3stg_lead0[5..4] == lit(2, width: 2)), (a3stg_lead0[5..4] == lit(1, width: 2)), (a3stg_lead0[5..4] == lit(0, width: 2)), a3stg_lead0)
+    _a4stg_shl_cnt_in_38 = cat(
+      (a3stg_exp[5..4] == lit(3, width: 2)), (a3stg_exp[5..4] == lit(2, width: 2)),
+      (a3stg_exp[5..4] == lit(1, width: 2)), (a3stg_exp[5..4] == lit(0, width: 2)), a3stg_exp[5..0]
+    )
+    _a4stg_shl_cnt_in_39 = cat(
+      (a3stg_lead0[5..4] == lit(3, width: 2)), (a3stg_lead0[5..4] == lit(2, width: 2)),
+      (a3stg_lead0[5..4] == lit(1, width: 2)), (a3stg_lead0[5..4] == lit(0, width: 2)), a3stg_lead0
+    )
     a4stg_shl_cnt_in <= ((a3stg_denorm.replicate(10) & _a4stg_shl_cnt_in_38) | (a3stg_denorm_inv.replicate(10) & _a4stg_shl_cnt_in_39))
     a4stg_rnd_sng <= (a5stg_fixtos | a4stg_faddsubs_fdtos)
     a4stg_rnd_dbl <= (a5stg_fxtod | a4stg_faddsubd)
@@ -1549,7 +1569,9 @@ class FpuAddCtl < RHDL::Sim::Component
     i_a2stg_id_si <= lit(0, width: 5)
     a2stg_fcc <= i_a2stg_fcc_q
     i_a2stg_fcc_si <= lit(0, width: 2)
-    i_a3stg_opdec_din <= cat(a2stg_opdec_36, a2stg_opdec[6..1], a2stg_opdec_24_21[3], a2stg_opdec_24_21[0], a2stg_opdec_9_0)
+    i_a3stg_opdec_din <= cat(
+      a2stg_opdec_36, a2stg_opdec[6..1], a2stg_opdec_24_21[3], a2stg_opdec_24_21[0], a2stg_opdec_9_0
+    )
     a3stg_opdec_9_0 <= i_a3stg_opdec_q[9..0]
     a3stg_opdec_21 <= i_a3stg_opdec_q[10]
     a3stg_opdec_24 <= i_a3stg_opdec_q[11]
@@ -1565,7 +1587,10 @@ class FpuAddCtl < RHDL::Sim::Component
     i_a3stg_id_si <= lit(0, width: 5)
     a3stg_fcc <= i_a3stg_fcc_q
     i_a3stg_fcc_si <= lit(0, width: 2)
-    i_a4stg_opdec_din <= cat(a3stg_opdec_36, a3stg_opdec, a3stg_opdec_24, a3stg_opdec_21, a3stg_opdec_9_0[9], a3stg_opdec_9_0[7..0])
+    i_a4stg_opdec_din <= cat(
+      a3stg_opdec_36, a3stg_opdec, a3stg_opdec_24, a3stg_opdec_21, a3stg_opdec_9_0[9],
+      a3stg_opdec_9_0[7..0]
+    )
     a4stg_opdec_7_0 <= i_a4stg_opdec_q[7..0]
     a4stg_opdec_9 <= i_a4stg_opdec_q[8]
     a4stg_opdec_21 <= i_a4stg_opdec_q[9]
@@ -1581,7 +1606,9 @@ class FpuAddCtl < RHDL::Sim::Component
     i_a4stg_id_si <= lit(0, width: 10)
     a4stg_fcc <= i_a4stg_fcc_q
     i_a4stg_fcc_si <= lit(0, width: 2)
-    i_a5stg_opdec_din <= cat(a4stg_opdec[5..1], a4stg_opdec_9, a4stg_opdec_7_0[7], a4stg_opdec_7_0[1], a4stg_opdec_7_0[0])
+    i_a5stg_opdec_din <= cat(
+      a4stg_opdec[5..1], a4stg_opdec_9, a4stg_opdec_7_0[7], a4stg_opdec_7_0[1], a4stg_opdec_7_0[0]
+    )
     a5stg_opdec_0 <= i_a5stg_opdec_q[0]
     a5stg_opdec_1 <= i_a5stg_opdec_q[1]
     a5stg_opdec_7 <= i_a5stg_opdec_q[2]

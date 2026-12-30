@@ -255,7 +255,10 @@ class Os2wbDual < RHDL::Sim::SequentialComponent
       19 => mux(wb_ack, lit(0, width: 1), wb_strobe),
       20 => lit(1, width: 1)
     }, default: wb_strobe, width: 1)
-    _wb_sel_7 = cat(cat(wb_sel[7..2], pcx_packet[113..112])[7..3], lit(1, width: 1), cat(wb_sel[7..2], pcx_packet[113..112])[1..0])
+    _wb_sel_7 = cat(
+      cat(wb_sel[7..2], pcx_packet[113..112])[7..3], lit(1, width: 1),
+      cat(wb_sel[7..2], pcx_packet[113..112])[1..0]
+    )
     _wb_sel_8 = case_expr(pcx_packet_d[66..64], {
       0 => lit(128, width: 8),
       1 => lit(64, width: 8),
@@ -436,7 +439,10 @@ class Os2wbDual < RHDL::Sim::SequentialComponent
     _wb_addr_33 = mux((wb_data_i == cat(wb_addr[31..0], wb_addr[31..0])), cat(wb_addr[63..32], (wb_addr[31..0] + lit(8, width: 32)).resize(32)), wb_addr)
     _wb_addr_34 = (((pcx_packet_d[122..118] == lit(0, width: 5)) & (~pcx_req_d[4])) | (pcx_packet_d[122..118] == lit(2, width: 5)))
     _wb_addr_35 = ((_wb_addr_34 | (pcx_packet_d[122..118] == lit(4, width: 5))) | (pcx_packet_d[122..118] == lit(6, width: 5)))
-    _wb_addr_36 = cat(pcx_req_d, lit(0, width: 19), (pcx_packet_d[103..67] + lit(0xe00000, width: 37)).resize(37), lit(0, width: 3))
+    _wb_addr_36 = cat(
+      pcx_req_d, lit(0, width: 19), (pcx_packet_d[103..67] + lit(0xe00000, width: 37)).resize(37),
+      lit(0, width: 3)
+    )
     _wb_addr_37 = mux(((pcx_packet_d[103..92] == lit(0xfff, width: 12)) & (pcx_packet_d[91..88] != lit(0, width: 4))), _wb_addr_36, cat(pcx_req_d, lit(0, width: 19), pcx_packet_d[103..67], lit(0, width: 3)))
     _wb_addr_38 = mux(((pcx_packet_d[122..118] == lit(16, width: 5)) & (~pcx_req_d[4])), cat(pcx_req_d, lit(0, width: 19), pcx_packet_d[103..69], lit(0, width: 5)), _wb_addr_37)
     _wb_addr_39 = mux(_wb_addr_35, cat(pcx_req_d, lit(0, width: 19), pcx_packet_d[103..68], lit(0, width: 4)), _wb_addr_38)
@@ -473,7 +479,10 @@ class Os2wbDual < RHDL::Sim::SequentialComponent
       27 => wb_addr,
       28 => mux(fp_cpx[144], fp_cpx[63..0], wb_addr)
     }, default: wb_addr, width: 64)
-    _wb_data_o_44 = cat((wb_addr[31..0] + lit(8, width: 32)).resize(32), (wb_addr[31..0] + lit(8, width: 32)).resize(32))
+    _wb_data_o_44 = cat(
+      (wb_addr[31..0] + lit(8, width: 32)).resize(32),
+      (wb_addr[31..0] + lit(8, width: 32)).resize(32)
+    )
     _wb_data_o_45 = mux((pcx_packet_d[111] == lit(1, width: 1)), wb_data_o, mux((pcx_packet_d[122..118] != lit(9, width: 5)), pcx_packet_d[63..0], wb_data_o))
     _wb_data_o_46 = mux((pcx_packet_d[122..118] == lit(6, width: 5)), cat(pcx_packet_d[63..32], pcx_packet_d[63..32]), pcx_packet_2nd[63..0])
     wb_data_o <= case_expr(state, {
@@ -514,7 +523,10 @@ class Os2wbDual < RHDL::Sim::SequentialComponent
       5 => mux(wb_ack, mux((wb_addr < lit(24, width: 64)), cache_init, lit(0, width: 1)), cache_init)
     }, default: cache_init, width: 1)
     cache_init <= mux((~rstn), cache_init, _cache_init_47)
-    _pcx_packet_d_48 = cat(pcx_packet_d[123..76], (pcx_packet_d[75..68].resize(32) + lit(1, width: 32)).resize(32).resize(8), pcx_packet_d[67..0])
+    _pcx_packet_d_48 = cat(
+      pcx_packet_d[123..76],
+      (pcx_packet_d[75..68].resize(32) + lit(1, width: 32)).resize(32).resize(8), pcx_packet_d[67..0]
+    )
     pcx_packet_d <= case_expr(state, {
       0 => pcx_packet_d,
       1 => pcx_packet_d,
@@ -526,8 +538,14 @@ class Os2wbDual < RHDL::Sim::SequentialComponent
       7 => pcx_packet_d,
       8 => pcx_packet
     }, default: pcx_packet_d, width: 124)
-    _cpx_packet_49 = cat(lit(1, width: 1), lit(3, width: 4), lit(0, width: 12), lit(0, width: 5), pcx_packet_d[69..68], lit(0, width: 3), pcx_packet_d[75..70], inval_vect0)
-    _cpx_packet_50 = cat(lit(1, width: 1), lit(3, width: 4), lit(0, width: 12), lit(0, width: 5), pcx_packet_d[69], lit(1, width: 1), lit(0, width: 3), pcx_packet_d[75..70], inval_vect1)
+    _cpx_packet_49 = cat(
+      lit(1, width: 1), lit(3, width: 4), lit(0, width: 12), lit(0, width: 5), pcx_packet_d[69..68],
+      lit(0, width: 3), pcx_packet_d[75..70], inval_vect0
+    )
+    _cpx_packet_50 = cat(
+      lit(1, width: 1), lit(3, width: 4), lit(0, width: 12), lit(0, width: 5), pcx_packet_d[69],
+      lit(1, width: 1), lit(0, width: 3), pcx_packet_d[75..70], inval_vect1
+    )
     _cpx_packet_51 = mux((cpx_two_packet & (~cpu2)), cpx_packet_2, mux((cpu2 & othercpuhit[1]), _cpx_packet_50, lit(0, width: 145)))
     cpx_packet <= case_expr(state, {
       0 => cpx_packet,
@@ -628,8 +646,14 @@ class Os2wbDual < RHDL::Sim::SequentialComponent
       21 => (cnt.resize(32) + lit(1, width: 32)).resize(32).resize(4)
     }, default: cnt, width: 4)
     cnt <= mux((~rstn), cnt, _cnt_52)
-    _cpx1_packet_53 = cat(lit(1, width: 1), lit(3, width: 4), lit(0, width: 12), lit(0, width: 5), pcx_packet_d[69..68], lit(1, width: 3), pcx_packet_d[75..70], inval_vect0)
-    _cpx1_packet_54 = cat(lit(1, width: 1), lit(3, width: 4), lit(0, width: 12), lit(0, width: 5), pcx_packet_d[69], lit(1, width: 1), lit(1, width: 3), pcx_packet_d[75..70], inval_vect1)
+    _cpx1_packet_53 = cat(
+      lit(1, width: 1), lit(3, width: 4), lit(0, width: 12), lit(0, width: 5), pcx_packet_d[69..68],
+      lit(1, width: 3), pcx_packet_d[75..70], inval_vect0
+    )
+    _cpx1_packet_54 = cat(
+      lit(1, width: 1), lit(3, width: 4), lit(0, width: 12), lit(0, width: 5), pcx_packet_d[69],
+      lit(1, width: 1), lit(1, width: 3), pcx_packet_d[75..70], inval_vect1
+    )
     _cpx1_packet_55 = mux((cpx_two_packet & cpu2), cpx_packet_2, mux(((~cpu2) & othercpuhit[1]), _cpx1_packet_54, lit(0, width: 145)))
     _cpx1_packet_56 = case_expr(state, {
       0 => cpx1_packet,
@@ -908,16 +932,46 @@ class Os2wbDual < RHDL::Sim::SequentialComponent
       9 => pcx_packet
     }, default: pcx_packet_2nd, width: 124)
     pcx_packet_2nd <= mux((~rstn), pcx_packet_2nd, _pcx_packet_2nd_77)
-    _cpx_packet_1_78 = cat(cat(lit(1, width: 1), cpx_packet_1[143..0])[144], lit(4, width: 4), cat(lit(1, width: 1), cpx_packet_1[143..0])[139..0])
-    _cpx_packet_1_79 = cat(cat(_cpx_packet_1_78[144..140], lit(1, width: 1), _cpx_packet_1_78[138..0])[144..139], lit(0, width: 2), cat(_cpx_packet_1_78[144..140], lit(1, width: 1), _cpx_packet_1_78[138..0])[136..0])
-    _cpx_packet_1_80 = cat(cat(_cpx_packet_1_79[144..137], pcx_packet_d[117], _cpx_packet_1_79[135..0])[144..136], pcx_packet_d[113..112], cat(_cpx_packet_1_79[144..137], pcx_packet_d[117], _cpx_packet_1_79[135..0])[133..0])
+    _cpx_packet_1_78 = cat(
+      cat(lit(1, width: 1), cpx_packet_1[143..0])[144], lit(4, width: 4),
+      cat(lit(1, width: 1), cpx_packet_1[143..0])[139..0]
+    )
+    _cpx_packet_1_79 = cat(
+      cat(_cpx_packet_1_78[144..140], lit(1, width: 1), _cpx_packet_1_78[138..0])[144..139],
+      lit(0, width: 2),
+      cat(_cpx_packet_1_78[144..140], lit(1, width: 1), _cpx_packet_1_78[138..0])[136..0]
+    )
+    _cpx_packet_1_80 = cat(
+      cat(_cpx_packet_1_79[144..137], pcx_packet_d[117], _cpx_packet_1_79[135..0])[144..136],
+      pcx_packet_d[113..112],
+      cat(_cpx_packet_1_79[144..137], pcx_packet_d[117], _cpx_packet_1_79[135..0])[133..0]
+    )
     _cpx_packet_1_81 = mux(((pcx_packet_d[122..118] == lit(16, width: 5)) & (pcx_req_d == lit(16, width: 5))), lit(1, width: 32), lit(0, width: 32))
-    _cpx_packet_1_82 = cat(cat(_cpx_packet_1_80[144..134], lit(0, width: 3), _cpx_packet_1_80[130..0])[144..131], _cpx_packet_1_81.resize(1), cat(_cpx_packet_1_80[144..134], lit(0, width: 3), _cpx_packet_1_80[130..0])[129..0])
-    _cpx_packet_1_83 = cat(cat(_cpx_packet_1_82[144..130], pcx_atom_d, _cpx_packet_1_82[128..0])[144..129], pcx_packet_d[110], cat(_cpx_packet_1_82[144..130], pcx_atom_d, _cpx_packet_1_82[128..0])[127..0])
-    _cpx_packet_1_84 = cat(lit(0, width: 2), pcx_packet_d[109], mux((pcx_packet_d[122..118] == lit(0, width: 5)), lit(1, width: 2), lit(2, width: 2)), pcx_packet_d[69..68], lit(0, width: 2), cpu, pcx_packet_d[75..70], lit(0, width: 112))
+    _cpx_packet_1_82 = cat(
+      cat(_cpx_packet_1_80[144..134], lit(0, width: 3), _cpx_packet_1_80[130..0])[144..131],
+      _cpx_packet_1_81.resize(1),
+      cat(_cpx_packet_1_80[144..134], lit(0, width: 3), _cpx_packet_1_80[130..0])[129..0]
+    )
+    _cpx_packet_1_83 = cat(
+      cat(_cpx_packet_1_82[144..130], pcx_atom_d, _cpx_packet_1_82[128..0])[144..129],
+      pcx_packet_d[110],
+      cat(_cpx_packet_1_82[144..130], pcx_atom_d, _cpx_packet_1_82[128..0])[127..0]
+    )
+    _cpx_packet_1_84 = cat(
+      lit(0, width: 2), pcx_packet_d[109],
+      mux((pcx_packet_d[122..118] == lit(0, width: 5)), lit(1, width: 2), lit(2, width: 2)),
+      pcx_packet_d[69..68], lit(0, width: 2), cpu, pcx_packet_d[75..70], lit(0, width: 112)
+    )
     _cpx_packet_1_85 = mux((pcx_packet_d[111] == lit(1, width: 1)), cat(_cpx_packet_1_83[144..128], _cpx_packet_1_84), cpx_packet_1)
-    _cpx_packet_1_86 = cat(lit(0x171, width: 9), pcx_packet_d[113..112], lit(0, width: 11), pcx_packet_d[69..68], lit(0, width: 2), cpu, pcx_packet_d[75..70], lit(0, width: 30), pcx_packet_d[17..0], lit(0, width: 46), pcx_packet_d[17..0])
-    _cpx_packet_1_87 = cat(lit(0x170, width: 9), pcx_packet_d[113..112], lit(0, width: 52), pcx_packet_d[17..0], lit(0, width: 46), pcx_packet_d[17..0])
+    _cpx_packet_1_86 = cat(
+      lit(0x171, width: 9), pcx_packet_d[113..112], lit(0, width: 11), pcx_packet_d[69..68],
+      lit(0, width: 2), cpu, pcx_packet_d[75..70], lit(0, width: 30), pcx_packet_d[17..0],
+      lit(0, width: 46), pcx_packet_d[17..0]
+    )
+    _cpx_packet_1_87 = cat(
+      lit(0x170, width: 9), pcx_packet_d[113..112], lit(0, width: 52), pcx_packet_d[17..0],
+      lit(0, width: 46), pcx_packet_d[17..0]
+    )
     _cpx_packet_1_88 = case_expr(pcx_packet_d[122..118], {
       0 => _cpx_packet_1_85,
       1 => _cpx_packet_1_85,
@@ -929,39 +983,136 @@ class Os2wbDual < RHDL::Sim::SequentialComponent
     }, default: _cpx_packet_1_85, width: 145)
     _cpx_packet_1_89 = ((((pcx_packet_d[122..118] == lit(0, width: 5)) & (~pcx_packet_d[117])) & (~pcx_packet_d[110])) | (pcx_packet_d[122..118] == lit(16, width: 5)))
     _cpx_packet_1_90 = mux(((pcx_packet_d[122..118] == lit(0, width: 5)) | (pcx_packet_d[122..118] == lit(16, width: 5))), lit(1, width: 32), lit(0, width: 32))
-    _cpx_packet_1_91 = cat(cat(lit(1, width: 1), cpx_packet_1[143..0])[144..140], _cpx_packet_1_90.resize(1), cat(lit(1, width: 1), cpx_packet_1[143..0])[138..0])
+    _cpx_packet_1_91 = cat(
+      cat(lit(1, width: 1), cpx_packet_1[143..0])[144..140], _cpx_packet_1_90.resize(1),
+      cat(lit(1, width: 1), cpx_packet_1[143..0])[138..0]
+    )
     _cpx_packet_1_92 = mux((pcx_packet_d[117] | (pcx_packet_d[122..118] == lit(1, width: 5))), lit(1, width: 32), lit(0, width: 32))
-    _cpx_packet_1_93 = cat(cat(_cpx_packet_1_91[144..139], lit(0, width: 2), _cpx_packet_1_91[136..0])[144..137], _cpx_packet_1_92.resize(1), cat(_cpx_packet_1_91[144..139], lit(0, width: 2), _cpx_packet_1_91[136..0])[135..0])
-    _cpx_packet_1_94 = cat(cat(_cpx_packet_1_93[144..136], pcx_packet_d[113..112], _cpx_packet_1_93[133..0])[144..134], cat(othercachehit[0], wayval0), cat(_cpx_packet_1_93[144..136], pcx_packet_d[113..112], _cpx_packet_1_93[133..0])[130..0])
-    _cpx_packet_1_95 = cat(cat(_cpx_packet_1_93[144..136], pcx_packet_d[113..112], _cpx_packet_1_93[133..0])[144..134], lit(0, width: 3), cat(_cpx_packet_1_93[144..136], pcx_packet_d[113..112], _cpx_packet_1_93[133..0])[130..0])
-    _cpx_packet_1_96 = cat(mux(_cpx_packet_1_89, _cpx_packet_1_94, _cpx_packet_1_95)[144..131], pcx_packet_d[106], mux(_cpx_packet_1_89, _cpx_packet_1_94, _cpx_packet_1_95)[129..0])
-    _cpx_packet_1_97 = cat(mux(_cpx_packet_1_89, _cpx_packet_1_94, _cpx_packet_1_95)[144..131], pcx_packet_d[108], mux(_cpx_packet_1_89, _cpx_packet_1_94, _cpx_packet_1_95)[129..0])
+    _cpx_packet_1_93 = cat(
+      cat(_cpx_packet_1_91[144..139], lit(0, width: 2), _cpx_packet_1_91[136..0])[144..137],
+      _cpx_packet_1_92.resize(1),
+      cat(_cpx_packet_1_91[144..139], lit(0, width: 2), _cpx_packet_1_91[136..0])[135..0]
+    )
+    _cpx_packet_1_94 = cat(
+      cat(_cpx_packet_1_93[144..136], pcx_packet_d[113..112], _cpx_packet_1_93[133..0])[144..134],
+      cat(othercachehit[0], wayval0),
+      cat(_cpx_packet_1_93[144..136], pcx_packet_d[113..112], _cpx_packet_1_93[133..0])[130..0]
+    )
+    _cpx_packet_1_95 = cat(
+      cat(_cpx_packet_1_93[144..136], pcx_packet_d[113..112], _cpx_packet_1_93[133..0])[144..134],
+      lit(0, width: 3),
+      cat(_cpx_packet_1_93[144..136], pcx_packet_d[113..112], _cpx_packet_1_93[133..0])[130..0]
+    )
+    _cpx_packet_1_96 = cat(
+      mux(_cpx_packet_1_89, _cpx_packet_1_94, _cpx_packet_1_95)[144..131], pcx_packet_d[106],
+      mux(_cpx_packet_1_89, _cpx_packet_1_94, _cpx_packet_1_95)[129..0]
+    )
+    _cpx_packet_1_97 = cat(
+      mux(_cpx_packet_1_89, _cpx_packet_1_94, _cpx_packet_1_95)[144..131], pcx_packet_d[108],
+      mux(_cpx_packet_1_89, _cpx_packet_1_94, _cpx_packet_1_95)[129..0]
+    )
     _cpx_packet_1_98 = mux(((pcx_packet_d[122..118] == lit(16, width: 5)) & pcx_req_d[4]), lit(1, width: 32), lit(0, width: 32))
-    _cpx_packet_1_99 = cat(mux(_cpx_packet_1_89, _cpx_packet_1_94, _cpx_packet_1_95)[144..131], _cpx_packet_1_98.resize(1), mux(_cpx_packet_1_89, _cpx_packet_1_94, _cpx_packet_1_95)[129..0])
+    _cpx_packet_1_99 = cat(
+      mux(_cpx_packet_1_89, _cpx_packet_1_94, _cpx_packet_1_95)[144..131], _cpx_packet_1_98.resize(1),
+      mux(_cpx_packet_1_89, _cpx_packet_1_94, _cpx_packet_1_95)[129..0]
+    )
     _cpx_packet_1_100 = case_expr(pcx_packet_d[122..118], {
       4 => _cpx_packet_1_96,
       5 => _cpx_packet_1_97
     }, default: _cpx_packet_1_99, width: 145)
-    _cpx_packet_1_101 = cat(_cpx_packet_1_100[144..130], (pcx_atom_d | (pcx_packet_d[122..118] == lit(6, width: 5))), _cpx_packet_1_100[128..0])
+    _cpx_packet_1_101 = cat(
+      _cpx_packet_1_100[144..130], (pcx_atom_d | (pcx_packet_d[122..118] == lit(6, width: 5))),
+      _cpx_packet_1_100[128..0]
+    )
     _cpx_packet_1_102 = mux((pcx_packet_d[122..118] == lit(4, width: 5)), cat(_cpx_packet_1_100[144..130], pcx_packet_d[105], _cpx_packet_1_100[128..0]), _cpx_packet_1_101)
-    _cpx_packet_1_103 = cat(_cpx_packet_1_102[144..129], (pcx_packet_d[110] & (pcx_packet_d[122..118] == lit(0, width: 5))), _cpx_packet_1_102[127..0])
-    _cpx_packet_1_104 = cat(cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128], cat(wb_data_i, wb_data_i))
-    _cpx_packet_1_105 = cat(wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56])
-    _cpx_packet_1_106 = cat(cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128], _cpx_packet_1_105)
-    _cpx_packet_1_107 = cat(wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48])
-    _cpx_packet_1_108 = cat(cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128], _cpx_packet_1_107)
-    _cpx_packet_1_109 = cat(wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40])
-    _cpx_packet_1_110 = cat(cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128], _cpx_packet_1_109)
-    _cpx_packet_1_111 = cat(wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32])
-    _cpx_packet_1_112 = cat(cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128], _cpx_packet_1_111)
-    _cpx_packet_1_113 = cat(wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24])
-    _cpx_packet_1_114 = cat(cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128], _cpx_packet_1_113)
-    _cpx_packet_1_115 = cat(wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16])
-    _cpx_packet_1_116 = cat(cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128], _cpx_packet_1_115)
-    _cpx_packet_1_117 = cat(wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8])
-    _cpx_packet_1_118 = cat(cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128], _cpx_packet_1_117)
-    _cpx_packet_1_119 = cat(wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0])
-    _cpx_packet_1_120 = cat(cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128], _cpx_packet_1_119)
+    _cpx_packet_1_103 = cat(
+      _cpx_packet_1_102[144..129], (pcx_packet_d[110] & (pcx_packet_d[122..118] == lit(0, width: 5))),
+      _cpx_packet_1_102[127..0]
+    )
+    _cpx_packet_1_104 = cat(
+      cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      cat(wb_data_i, wb_data_i)
+    )
+    _cpx_packet_1_105 = cat(
+      wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56],
+      wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56],
+      wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56], wb_data_i[63..56],
+      wb_data_i[63..56]
+    )
+    _cpx_packet_1_106 = cat(
+      cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      _cpx_packet_1_105
+    )
+    _cpx_packet_1_107 = cat(
+      wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48],
+      wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48],
+      wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48], wb_data_i[55..48],
+      wb_data_i[55..48]
+    )
+    _cpx_packet_1_108 = cat(
+      cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      _cpx_packet_1_107
+    )
+    _cpx_packet_1_109 = cat(
+      wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40],
+      wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40],
+      wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40], wb_data_i[47..40],
+      wb_data_i[47..40]
+    )
+    _cpx_packet_1_110 = cat(
+      cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      _cpx_packet_1_109
+    )
+    _cpx_packet_1_111 = cat(
+      wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32],
+      wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32],
+      wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32], wb_data_i[39..32],
+      wb_data_i[39..32]
+    )
+    _cpx_packet_1_112 = cat(
+      cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      _cpx_packet_1_111
+    )
+    _cpx_packet_1_113 = cat(
+      wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24],
+      wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24],
+      wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24], wb_data_i[31..24],
+      wb_data_i[31..24]
+    )
+    _cpx_packet_1_114 = cat(
+      cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      _cpx_packet_1_113
+    )
+    _cpx_packet_1_115 = cat(
+      wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16],
+      wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16],
+      wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16], wb_data_i[23..16],
+      wb_data_i[23..16]
+    )
+    _cpx_packet_1_116 = cat(
+      cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      _cpx_packet_1_115
+    )
+    _cpx_packet_1_117 = cat(
+      wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8],
+      wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8],
+      wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8], wb_data_i[15..8],
+      wb_data_i[15..8]
+    )
+    _cpx_packet_1_118 = cat(
+      cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      _cpx_packet_1_117
+    )
+    _cpx_packet_1_119 = cat(
+      wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0],
+      wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0],
+      wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0], wb_data_i[7..0],
+      wb_data_i[7..0]
+    )
+    _cpx_packet_1_120 = cat(
+      cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      _cpx_packet_1_119
+    )
     _cpx_packet_1_121 = case_expr(pcx_packet_d[66..64], {
       0 => _cpx_packet_1_106,
       1 => _cpx_packet_1_108,
@@ -971,34 +1122,88 @@ class Os2wbDual < RHDL::Sim::SequentialComponent
       5 => _cpx_packet_1_116,
       6 => _cpx_packet_1_118
     }, default: _cpx_packet_1_120, width: 145)
-    _cpx_packet_1_122 = cat(wb_data_i[63..48], wb_data_i[63..48], wb_data_i[63..48], wb_data_i[63..48], wb_data_i[63..48], wb_data_i[63..48], wb_data_i[63..48], wb_data_i[63..48])
-    _cpx_packet_1_123 = cat(cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128], _cpx_packet_1_122)
-    _cpx_packet_1_124 = cat(wb_data_i[47..32], wb_data_i[47..32], wb_data_i[47..32], wb_data_i[47..32], wb_data_i[47..32], wb_data_i[47..32], wb_data_i[47..32], wb_data_i[47..32])
-    _cpx_packet_1_125 = cat(cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128], _cpx_packet_1_124)
-    _cpx_packet_1_126 = cat(wb_data_i[31..16], wb_data_i[31..16], wb_data_i[31..16], wb_data_i[31..16], wb_data_i[31..16], wb_data_i[31..16], wb_data_i[31..16], wb_data_i[31..16])
-    _cpx_packet_1_127 = cat(cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128], _cpx_packet_1_126)
-    _cpx_packet_1_128 = cat(wb_data_i[15..0], wb_data_i[15..0], wb_data_i[15..0], wb_data_i[15..0], wb_data_i[15..0], wb_data_i[15..0], wb_data_i[15..0], wb_data_i[15..0])
-    _cpx_packet_1_129 = cat(cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128], _cpx_packet_1_128)
+    _cpx_packet_1_122 = cat(
+      wb_data_i[63..48], wb_data_i[63..48], wb_data_i[63..48], wb_data_i[63..48], wb_data_i[63..48],
+      wb_data_i[63..48], wb_data_i[63..48], wb_data_i[63..48]
+    )
+    _cpx_packet_1_123 = cat(
+      cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      _cpx_packet_1_122
+    )
+    _cpx_packet_1_124 = cat(
+      wb_data_i[47..32], wb_data_i[47..32], wb_data_i[47..32], wb_data_i[47..32], wb_data_i[47..32],
+      wb_data_i[47..32], wb_data_i[47..32], wb_data_i[47..32]
+    )
+    _cpx_packet_1_125 = cat(
+      cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      _cpx_packet_1_124
+    )
+    _cpx_packet_1_126 = cat(
+      wb_data_i[31..16], wb_data_i[31..16], wb_data_i[31..16], wb_data_i[31..16], wb_data_i[31..16],
+      wb_data_i[31..16], wb_data_i[31..16], wb_data_i[31..16]
+    )
+    _cpx_packet_1_127 = cat(
+      cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      _cpx_packet_1_126
+    )
+    _cpx_packet_1_128 = cat(
+      wb_data_i[15..0], wb_data_i[15..0], wb_data_i[15..0], wb_data_i[15..0], wb_data_i[15..0],
+      wb_data_i[15..0], wb_data_i[15..0], wb_data_i[15..0]
+    )
+    _cpx_packet_1_129 = cat(
+      cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      _cpx_packet_1_128
+    )
     _cpx_packet_1_130 = case_expr(pcx_packet_d[66..65], {
       0 => _cpx_packet_1_123,
       1 => _cpx_packet_1_125,
       2 => _cpx_packet_1_127
     }, default: _cpx_packet_1_129, width: 145)
-    _cpx_packet_1_131 = cat(cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128], cat(wb_data_i[63..32], wb_data_i[63..32], wb_data_i[63..32], wb_data_i[63..32]))
-    _cpx_packet_1_132 = cat(cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128], cat(wb_data_i[31..0], wb_data_i[31..0], wb_data_i[31..0], wb_data_i[31..0]))
+    _cpx_packet_1_131 = cat(
+      cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      cat(wb_data_i[63..32], wb_data_i[63..32], wb_data_i[63..32], wb_data_i[63..32])
+    )
+    _cpx_packet_1_132 = cat(
+      cat(_cpx_packet_1_103[144], lit(0, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      cat(wb_data_i[31..0], wb_data_i[31..0], wb_data_i[31..0], wb_data_i[31..0])
+    )
     _cpx_packet_1_133 = case_expr(pcx_packet_d[106..104], {
       0 => _cpx_packet_1_121,
       1 => _cpx_packet_1_130,
       2 => mux((pcx_packet_d[66].resize(32) == lit(0, width: 32)), _cpx_packet_1_131, _cpx_packet_1_132)
     }, default: _cpx_packet_1_104, width: 145)
-    _cpx_packet_1_134 = cat(lit(0, width: 2), pcx_packet_d[109], lit(0, width: 2), pcx_packet_d[69..68], lit(0, width: 2), cpu, pcx_packet_d[75..70], inval_vect0)
-    _cpx_packet_1_135 = cat(cat(_cpx_packet_1_103[144], lit(4, width: 4), _cpx_packet_1_103[139..0])[144..128], _cpx_packet_1_134)
-    _cpx_packet_1_136 = cat(cat(_cpx_packet_1_103[144], lit(2, width: 4), _cpx_packet_1_103[139..0])[144..128], cat(wb_data_i, wb_data_i))
-    _cpx_packet_1_137 = cat(lit(0, width: 5), pcx_packet_d[69..68], lit(0, width: 2), cpu, pcx_packet_d[75..70], inval_vect0)
-    _cpx_packet_1_138 = cat(cat(_cpx_packet_1_103[144], lit(6, width: 4), _cpx_packet_1_103[139..0])[144..128], _cpx_packet_1_137)
-    _cpx_packet_1_139 = cat(cat(_cpx_packet_1_103[144], lit(1, width: 4), _cpx_packet_1_103[139..0])[144..128], cat(wb_data_i[63..32], wb_data_i[63..32], wb_data_i[63..32], wb_data_i[63..32]))
-    _cpx_packet_1_140 = cat(cat(_cpx_packet_1_103[144], lit(1, width: 4), _cpx_packet_1_103[139..0])[144..128], cat(wb_data_i[31..0], wb_data_i[31..0], wb_data_i[31..0], wb_data_i[31..0]))
-    _cpx_packet_1_141 = cat(cat(_cpx_packet_1_103[144], lit(1, width: 4), _cpx_packet_1_103[139..0])[144..128], cat(wb_data_i, wb_data_i))
+    _cpx_packet_1_134 = cat(
+      lit(0, width: 2), pcx_packet_d[109], lit(0, width: 2), pcx_packet_d[69..68], lit(0, width: 2),
+      cpu, pcx_packet_d[75..70], inval_vect0
+    )
+    _cpx_packet_1_135 = cat(
+      cat(_cpx_packet_1_103[144], lit(4, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      _cpx_packet_1_134
+    )
+    _cpx_packet_1_136 = cat(
+      cat(_cpx_packet_1_103[144], lit(2, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      cat(wb_data_i, wb_data_i)
+    )
+    _cpx_packet_1_137 = cat(
+      lit(0, width: 5), pcx_packet_d[69..68], lit(0, width: 2), cpu, pcx_packet_d[75..70],
+      inval_vect0
+    )
+    _cpx_packet_1_138 = cat(
+      cat(_cpx_packet_1_103[144], lit(6, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      _cpx_packet_1_137
+    )
+    _cpx_packet_1_139 = cat(
+      cat(_cpx_packet_1_103[144], lit(1, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      cat(wb_data_i[63..32], wb_data_i[63..32], wb_data_i[63..32], wb_data_i[63..32])
+    )
+    _cpx_packet_1_140 = cat(
+      cat(_cpx_packet_1_103[144], lit(1, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      cat(wb_data_i[31..0], wb_data_i[31..0], wb_data_i[31..0], wb_data_i[31..0])
+    )
+    _cpx_packet_1_141 = cat(
+      cat(_cpx_packet_1_103[144], lit(1, width: 4), _cpx_packet_1_103[139..0])[144..128],
+      cat(wb_data_i, wb_data_i)
+    )
     _cpx_packet_1_142 = mux(pcx_req_d[4], mux((pcx_packet_d[66].resize(32) == lit(0, width: 32)), _cpx_packet_1_139, _cpx_packet_1_140), _cpx_packet_1_141)
     _cpx_packet_1_143 = case_expr(pcx_packet_d[122..118], {
       0 => mux((~pcx_req_d[4]), _cpx_packet_1_104, _cpx_packet_1_133),
@@ -1010,11 +1215,28 @@ class Os2wbDual < RHDL::Sim::SequentialComponent
       16 => _cpx_packet_1_142
     }, default: _cpx_packet_1_103, width: 145)
     _cpx_packet_1_144 = mux((wb_ack.resize(32) == lit(1, width: 32)), cat(cpx_packet_1[144..64], wb_data_i), cpx_packet_1)
-    _cpx_packet_1_145 = cat(cat(lit(20, width: 5), cpx_packet_1[139..0])[144..140], lit(0, width: 3), cat(lit(20, width: 5), cpx_packet_1[139..0])[136..0])
-    _cpx_packet_1_146 = cat(cat(_cpx_packet_1_145[144..137], lit(1, width: 1), _cpx_packet_1_145[135..0])[144..136], pcx_packet_d[113..112], cat(_cpx_packet_1_145[144..137], lit(1, width: 1), _cpx_packet_1_145[135..0])[133..0])
-    _cpx_packet_1_147 = cat(cat(_cpx_packet_1_146[144..134], lit(0, width: 4), _cpx_packet_1_146[129..0])[144..130], pcx_atom_d, cat(_cpx_packet_1_146[144..134], lit(0, width: 4), _cpx_packet_1_146[129..0])[128..0])
-    _cpx_packet_1_148 = cat(lit(0, width: 5), pcx_packet_d[69..68], lit(0, width: 2), cpu, pcx_packet_d[75..70], lit(0, width: 112))
-    _cpx_packet_1_149 = cat(cat(_cpx_packet_1_147[144..129], lit(0, width: 1), _cpx_packet_1_147[127..0])[144..128], _cpx_packet_1_148)
+    _cpx_packet_1_145 = cat(
+      cat(lit(20, width: 5), cpx_packet_1[139..0])[144..140], lit(0, width: 3),
+      cat(lit(20, width: 5), cpx_packet_1[139..0])[136..0]
+    )
+    _cpx_packet_1_146 = cat(
+      cat(_cpx_packet_1_145[144..137], lit(1, width: 1), _cpx_packet_1_145[135..0])[144..136],
+      pcx_packet_d[113..112],
+      cat(_cpx_packet_1_145[144..137], lit(1, width: 1), _cpx_packet_1_145[135..0])[133..0]
+    )
+    _cpx_packet_1_147 = cat(
+      cat(_cpx_packet_1_146[144..134], lit(0, width: 4), _cpx_packet_1_146[129..0])[144..130],
+      pcx_atom_d,
+      cat(_cpx_packet_1_146[144..134], lit(0, width: 4), _cpx_packet_1_146[129..0])[128..0]
+    )
+    _cpx_packet_1_148 = cat(
+      lit(0, width: 5), pcx_packet_d[69..68], lit(0, width: 2), cpu, pcx_packet_d[75..70],
+      lit(0, width: 112)
+    )
+    _cpx_packet_1_149 = cat(
+      cat(_cpx_packet_1_147[144..129], lit(0, width: 1), _cpx_packet_1_147[127..0])[144..128],
+      _cpx_packet_1_148
+    )
     _cpx_packet_1_150 = case_expr(state, {
       0 => cpx_packet_1,
       1 => cpx_packet_1,
@@ -1047,16 +1269,42 @@ class Os2wbDual < RHDL::Sim::SequentialComponent
       30 => _cpx_packet_1_149
     }, default: cpx_packet_1, width: 145)
     cpx_packet_1 <= mux((~rstn), cpx_packet_1, _cpx_packet_1_150)
-    _cpx_packet_2_151 = cat(cat(lit(1, width: 1), cpx_packet_2[143..0])[144..140], lit(0, width: 1), cat(lit(1, width: 1), cpx_packet_2[143..0])[138..0])
-    _cpx_packet_2_152 = cat(cat(_cpx_packet_2_151[144..139], lit(0, width: 2), _cpx_packet_2_151[136..0])[144..137], _cpx_packet_1_92.resize(1), cat(_cpx_packet_2_151[144..139], lit(0, width: 2), _cpx_packet_2_151[136..0])[135..0])
-    _cpx_packet_2_153 = cat(cat(_cpx_packet_2_152[144..136], pcx_packet_d[113..112], _cpx_packet_2_152[133..0])[144..134], cat(othercachehit[1], wayval1), cat(_cpx_packet_2_152[144..136], pcx_packet_d[113..112], _cpx_packet_2_152[133..0])[130..0])
-    _cpx_packet_2_154 = cat(cat(_cpx_packet_2_152[144..136], pcx_packet_d[113..112], _cpx_packet_2_152[133..0])[144..134], lit(0, width: 3), cat(_cpx_packet_2_152[144..136], pcx_packet_d[113..112], _cpx_packet_2_152[133..0])[130..0])
+    _cpx_packet_2_151 = cat(
+      cat(lit(1, width: 1), cpx_packet_2[143..0])[144..140], lit(0, width: 1),
+      cat(lit(1, width: 1), cpx_packet_2[143..0])[138..0]
+    )
+    _cpx_packet_2_152 = cat(
+      cat(_cpx_packet_2_151[144..139], lit(0, width: 2), _cpx_packet_2_151[136..0])[144..137],
+      _cpx_packet_1_92.resize(1),
+      cat(_cpx_packet_2_151[144..139], lit(0, width: 2), _cpx_packet_2_151[136..0])[135..0]
+    )
+    _cpx_packet_2_153 = cat(
+      cat(_cpx_packet_2_152[144..136], pcx_packet_d[113..112], _cpx_packet_2_152[133..0])[144..134],
+      cat(othercachehit[1], wayval1),
+      cat(_cpx_packet_2_152[144..136], pcx_packet_d[113..112], _cpx_packet_2_152[133..0])[130..0]
+    )
+    _cpx_packet_2_154 = cat(
+      cat(_cpx_packet_2_152[144..136], pcx_packet_d[113..112], _cpx_packet_2_152[133..0])[144..134],
+      lit(0, width: 3),
+      cat(_cpx_packet_2_152[144..136], pcx_packet_d[113..112], _cpx_packet_2_152[133..0])[130..0]
+    )
     _cpx_packet_2_155 = mux((pcx_packet_d[122..118] == lit(16, width: 5)), _cpx_packet_2_153, _cpx_packet_2_154)[144..131]
     _cpx_packet_2_156 = mux((pcx_packet_d[122..118] == lit(16, width: 5)), _cpx_packet_2_153, _cpx_packet_2_154)[129..0]
     _cpx_packet_2_157 = ((pcx_atom_d | (pcx_packet_d[122..118] == lit(6, width: 5))) | ((pcx_packet_d[122..118] == lit(16, width: 5)) & (~pcx_req_d[4])))
-    _cpx_packet_2_158 = cat(cat(_cpx_packet_2_155, lit(0, width: 1), _cpx_packet_2_156)[144..130], _cpx_packet_2_157, cat(_cpx_packet_2_155, lit(0, width: 1), _cpx_packet_2_156)[128..0])
-    _cpx_packet_2_159 = cat(cat(_cpx_packet_2_158[144..129], lit(0, width: 1), _cpx_packet_2_158[127..0])[144], lit(4, width: 4), cat(_cpx_packet_2_158[144..129], lit(0, width: 1), _cpx_packet_2_158[127..0])[139..0])
-    _cpx_packet_2_160 = cat(cat(_cpx_packet_2_158[144..129], lit(0, width: 1), _cpx_packet_2_158[127..0])[144], lit(1, width: 4), cat(_cpx_packet_2_158[144..129], lit(0, width: 1), _cpx_packet_2_158[127..0])[139..0])
+    _cpx_packet_2_158 = cat(
+      cat(_cpx_packet_2_155, lit(0, width: 1), _cpx_packet_2_156)[144..130], _cpx_packet_2_157,
+      cat(_cpx_packet_2_155, lit(0, width: 1), _cpx_packet_2_156)[128..0]
+    )
+    _cpx_packet_2_159 = cat(
+      cat(_cpx_packet_2_158[144..129], lit(0, width: 1), _cpx_packet_2_158[127..0])[144],
+      lit(4, width: 4),
+      cat(_cpx_packet_2_158[144..129], lit(0, width: 1), _cpx_packet_2_158[127..0])[139..0]
+    )
+    _cpx_packet_2_160 = cat(
+      cat(_cpx_packet_2_158[144..129], lit(0, width: 1), _cpx_packet_2_158[127..0])[144],
+      lit(1, width: 4),
+      cat(_cpx_packet_2_158[144..129], lit(0, width: 1), _cpx_packet_2_158[127..0])[139..0]
+    )
     _cpx_packet_2_161 = case_expr(pcx_packet_d[122..118], {
       0 => cat(_cpx_packet_2_158[144..129], lit(0, width: 1), _cpx_packet_2_158[127..0]),
       1 => cat(_cpx_packet_2_158[144..129], lit(0, width: 1), _cpx_packet_2_158[127..0]),
@@ -1068,7 +1316,10 @@ class Os2wbDual < RHDL::Sim::SequentialComponent
     }, default: cat(_cpx_packet_2_158[144..129], lit(0, width: 1), _cpx_packet_2_158[127..0]), width: 145)
     _cpx_packet_2_162 = mux((pcx_packet_d[122..118] == lit(16, width: 5)), cat(cpx_packet_2[144..128], wb_data_i, cpx_packet_2[63..0]), cpx_packet_2)
     _cpx_packet_2_163 = mux((wb_ack.resize(32) == lit(1, width: 32)), cat(cpx_packet_2[144..64], wb_data_i), cpx_packet_2)
-    _cpx_packet_2_164 = cat(lit(0x170, width: 9), lit(0, width: 54), pcx_packet_d[17..0], lit(0, width: 46), pcx_packet_d[17..0])
+    _cpx_packet_2_164 = cat(
+      lit(0x170, width: 9), lit(0, width: 54), pcx_packet_d[17..0], lit(0, width: 46),
+      pcx_packet_d[17..0]
+    )
     _cpx_packet_2_165 = case_expr(state, {
       0 => cpx_packet_2,
       1 => cpx_packet_2,

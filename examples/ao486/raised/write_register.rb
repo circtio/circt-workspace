@@ -677,7 +677,10 @@ class WriteRegister < RHDL::Sim::SequentialComponent
     fs_invalidate <= ((wr_validate_seg_regs & (fs_cache[46..45] < cpl)) & _fs_invalidate_35)
     _gs_invalidate_36 = ((((gs_cache_valid == lit(0, width: 1)) | (gs_cache[44] == lit(0, width: 1))) | (~gs_cache[43])) | (gs_cache[43] & (~gs_cache[42])))
     gs_invalidate <= ((wr_validate_seg_regs & (gs_cache[46..45] < cpl)) & _gs_invalidate_36)
-    __unused_ok_37 = cat(lit(0, width: 1), glob_param_1[31..19], glob_param_1[15..0], wr_decoder[15..3], lit(0, width: 1))
+    __unused_ok_37 = cat(
+      lit(0, width: 1), glob_param_1[31..19], glob_param_1[15..0], wr_decoder[15..3],
+      lit(0, width: 1)
+    )
     _unused_ok <= reduce_and(__unused_ok_37)
   end
 end

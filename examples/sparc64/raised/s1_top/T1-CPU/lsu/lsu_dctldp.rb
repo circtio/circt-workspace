@@ -1221,7 +1221,10 @@ class LsuDctldp < RHDL::Sim::Component
     lsuasi_fmx1_sel2 <= lsu_asi_sel_fmx1[2]
     final_ldxa_data_g <= lsuasi_fmx2_dout
     lsuasi_fmx2_in0 <= cat(lit(0, width: 35), ldxa_data_fmx1)
-    lsuasi_fmx2_in1 <= cat(lit(0, width: 15), lsu_ctl_reg[13..6], lit(0, width: 2), lsu_ctl_reg[5..4], lit(0, width: 17), lsu_ctl_reg[3..0])
+    lsuasi_fmx2_in1 <= cat(
+      lit(0, width: 15), lsu_ctl_reg[13..6], lit(0, width: 2), lsu_ctl_reg[5..4], lit(0, width: 17),
+      lsu_ctl_reg[3..0]
+    )
     lsuasi_fmx2_in2 <= cat(lit(0, width: 4), misc_ctl_reg)
     lsuasi_fmx2_sel0 <= lsu_asi_sel_fmx2[0]
     lsuasi_fmx2_sel1 <= lsu_asi_sel_fmx2[1]

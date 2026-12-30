@@ -13,7 +13,8 @@ module VerifyImports
   PROJECTS = {
     'ao486' => ['examples/ao486/raised', %w[ao486 import]],
     's1_top' => ['examples/sparc64/raised/s1_top', %w[sparc64 import --top s1_top]],
-    'W1' => ['examples/sparc64/raised', %w[sparc64 import --top W1]]
+    'W1' => ['examples/sparc64/raised', %w[sparc64 import --top W1]],
+    'OpenSPARCT1' => ['examples/sparc_t1/raised', %w[sparc-t1 import]]
   }.freeze
   module_function
 
@@ -24,6 +25,35 @@ module VerifyImports
 
       files[name] = Digest::SHA256.file(path).hexdigest if File.file?(path)
     end
+  end
+
+  def coverage(modules)
+    counts = { total: modules.size, reusable: 0, fixed: 0, unparameterized: 0 }
+    parameterized = []
+    reusable = []
+    reasons = []
+    modules.each do |name, info|
+      config = info.fetch('configuration')
+      raise "Unknown configuration for #{name}" unless %w[reusable fixed].include?(config)
+
+      group = info.fetch('parameters').empty? ? :unparameterized : config.to_sym
+      reason = info['fixed_reason']
+      definition = info.fetch('definition')
+      parameterized << definition unless group == :unparameterized
+      reusable << definition if group == :reusable
+      if group == :fixed
+        unless reason.is_a?(Hash) && %w[code source].all? { |key| !reason[key].to_s.empty? } &&
+               %w[line column].all? { |key| reason[key].is_a?(Integer) && reason[key].positive? }
+          raise "Missing or incomplete fixed_reason for #{name}"
+        end
+        reasons << reason.fetch('code')
+      elsif reason
+        raise "Unexpected fixed_reason for #{name}"
+      end
+      counts[group] += 1
+    end
+    counts.merge(width_definitions: reusable.uniq.size, parameterized_definitions: parameterized.uniq.size,
+                 fixed_reasons: reasons.tally.sort.to_h)
   end
 
   def check(top)
@@ -50,7 +80,14 @@ module VerifyImports
       count = built.keys.count { |name| name.end_with?('.rb') }
       raise "Incomplete source tree in #{path}" unless count.positive? && count == source.fetch('modules').size
 
+      counts = coverage(source.fetch('modules'))
       puts "#{top} matches the reference import, including #{count} Ruby files and provenance."
+      puts "  #{counts[:reusable]} reusable, #{counts[:fixed]} fixed specializations, " \
+           "#{counts[:unparameterized]} without parameters."
+      puts "  #{counts[:width_definitions]} of #{counts[:parameterized_definitions]} parameterized source " \
+           "definitions yielded a reusable class."
+      reasons = counts[:fixed_reasons].map { |code, n| "#{code} (#{n})" }
+      puts "  Fixed classes by limiting construct: #{reasons.join(', ')}." unless reasons.empty?
     end
   end
 end

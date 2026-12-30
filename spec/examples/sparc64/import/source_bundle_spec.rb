@@ -53,6 +53,44 @@ RSpec.describe RHDL::Examples::SPARC64::Import::SystemImporter, 'source-aware SP
     expect(File.read(files.fetch('os2wb_dual'))).to include("`define TEST_DRAM        0")
   end
 
+  it 'preserves both control edges and includes the asynchronously read TLB array', timeout: 120 do
+    bundle = stage('s1_top')
+    file = 'T1-common/srams/bw_r_tlb_fpga.v'
+    raw = File.read(File.join(reference, file))
+    staged = File.read(File.join(bundle.fetch(:staged_root), file))
+    expect(bundle.fetch(:provenance).fetch('event_controls').map { |item| item.values_at('file', 'lines') })
+      .to eq([[file, [375, 378]], [file, [829, 830]]])
+    expect(staged.lines.length).to eq(raw.lines.length)
+    expect(staged.lines[828].strip).to eq('always @*')
+    expect(staged).to include('tag[58:0] = tte_tag_ram2[n]')
+    source = File.join(@dir, 'phase.v')
+    binary = File.join(@dir, 'phase')
+    samples = [raw, staged].each_with_index.map do |body, i|
+      <<~CELL
+        module sample#{i}(input clk, rst_tri_en, output y);
+          #{body.lines[374..377].join}
+          assign y = rst_tri_en_lat;
+        endmodule
+      CELL
+    end
+    File.write(source, <<~VERILOG)
+      #{samples.join}
+      module test;
+        reg clk = 0, gate = 0;
+        wire a,b;
+        sample0 original(clk, gate, a);
+        sample1 candidate(clk, gate, b);
+        initial begin
+          #1 clk=1; #1 gate=1; #1 if ({a,b} !== 2'b00) $fatal;
+          #1 clk=0; #1 gate=0; #1 if ({a,b} !== 2'b11) $fatal;
+          #1 clk=1; #1 if ({a,b} !== 2'b00) $fatal;
+        end
+      endmodule
+    VERILOG
+    system('iverilog', '-g2012', '-o', binary, source, exception: true)
+    system('vvp', binary, exception: true)
+  end
+
   it 'maintains a separate original-scheduling S1 reference and records the isolated forwarding patch', timeout: 120 do
     bundle = stage('s1_top')
     profile = sparc::Integration::StagedVerilogBundle.new(cache_root: File.join(@dir, 'cache'),

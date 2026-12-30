@@ -24,6 +24,12 @@ The [manifest](hardware/manifest.json) maps user-named signals to upstream Scala
 locations and records the configuration, FIRRTL digest and uninitialized state.
 The generated sources retain the upstream [BSD license](hardware/LICENSE).
 
+Some FIRRTL locations point inside the Chisel library. To follow
+`ctrlSignals_0` through `ctrlSignals_12` from `Lookup.scala` back to the
+decoder, see the [ListLookup call](https://github.com/ucb-bar/riscv-mini/blob/3eda724c437c73f3192fcbaaf76ae93b5eb870b0/src/main/scala/mini/Control.scala#L147).
+For `next_pc`, follow `Mux.scala` to the [MuxCase call](https://github.com/ucb-bar/riscv-mini/blob/3eda724c437c73f3192fcbaaf76ae93b5eb870b0/src/main/scala/mini/Datapath.scala#L81)
+in the datapath.
+
 The reader parses Chisel's CHIRRTL with firtool, infers memory ports, widths and
 resets in CIRCT, and walks the typed FIRRTL operations. Ruby generation happens
 before lowering to HW. Bundle fields retain their effective direction. Nested

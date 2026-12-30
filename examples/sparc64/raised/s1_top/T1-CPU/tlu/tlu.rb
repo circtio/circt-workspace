@@ -1643,9 +1643,15 @@ class Tlu < RHDL::Sim::Component
     tsa1_dout <= tsa1_dout_2
     tsa1_rd_adr <= cat(tsa_rd_tid, tsa_rd_tpl)
     tsa1_wr_en <= tsa_wr_vld[1]
-    tsa1_nib_wr_en <= cat(lit(0, width: 4), tsa_htstate_en.replicate(1), tsa_npc_en.replicate(12), tsa_ttype_en.replicate(3))
+    tsa1_nib_wr_en <= cat(
+      lit(0, width: 4), tsa_htstate_en.replicate(1), tsa_npc_en.replicate(12),
+      tsa_ttype_en.replicate(3)
+    )
     tsa1_wr_adr <= cat(tsa_wr_tid, tsa_wr_tpl)
-    tsa1_din <= cat(lit(0, width: 16), tsa_wdata[135..132], lit(0, width: 1), tsa_wdata[84..38], lit(0, width: 3), tsa_wdata[8..0])
+    tsa1_din <= cat(
+      lit(0, width: 16), tsa_wdata[135..132], lit(0, width: 1), tsa_wdata[84..38], lit(0, width: 3),
+      tsa_wdata[8..0]
+    )
     tick_incr64_in <= cat(tlu_tick_incr_din, tlu_incr_tick)
     tlu_tckctr_in <= tick_incr64_out[1..0]
     tlu_incr64_dout <= tick_incr64_out[63..2]

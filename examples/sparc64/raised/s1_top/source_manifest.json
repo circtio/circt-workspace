@@ -1489,11 +1489,27 @@
     },
     "T1-common/srams/bw_r_tlb_fpga.v": {
       "source_sha256": "ae75f52a11cb8afeed39a5e5f7da3c11c68e6bb273d2a87d852d267710c638cd",
-      "staged_sha256": "9ee513b7c345e490e83d69909366b546887da5c328d1d80d4a16ec49a5353cc9",
+      "staged_sha256": "f78d42deb36d4d9e654609d7cad9f7d79bb6d7adc0a67e8c3028265cc858c5d2",
       "line_map": [
         [
           1,
           1
+        ],
+        [
+          375,
+          null
+        ],
+        [
+          379,
+          379
+        ],
+        [
+          829,
+          null
+        ],
+        [
+          831,
+          831
         ],
         [
           924,
@@ -4402,6 +4418,24 @@
       ]
     }
   },
+  "event_controls": [
+    {
+      "file": "T1-common/srams/bw_r_tlb_fpga.v",
+      "lines": [
+        375,
+        378
+      ],
+      "reason": "Hold the CAM inhibit sampled at each clock transition"
+    },
+    {
+      "file": "T1-common/srams/bw_r_tlb_fpga.v",
+      "lines": [
+        829,
+        830
+      ],
+      "reason": "Include tte_tag_ram2 in the asynchronous CAM lookup"
+    }
+  ],
   "cycle_delays": [
     {
       "file": "T1-common/common/cluster_header.v",

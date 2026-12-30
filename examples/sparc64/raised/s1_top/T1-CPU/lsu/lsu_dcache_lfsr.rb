@@ -49,7 +49,10 @@ class LsuDcacheLfsr < RHDL::Sim::Component
   port :lfsr_reg_si => [:lfsr_reg, :si]
 
   behavior do
-    _q_next_1 = cat(cat(lit(0, width: 3), q[0], lit(0, width: 1))[4..3], q[1], cat(lit(0, width: 3), q[0], lit(0, width: 1))[1..0])
+    _q_next_1 = cat(
+      cat(lit(0, width: 3), q[0], lit(0, width: 1))[4..3], q[1],
+      cat(lit(0, width: 3), q[0], lit(0, width: 1))[1..0]
+    )
     _q_next_2 = mux(advance, cat(cat(q[3], cat(_q_next_1[4], q[2], _q_next_1[2..0])[3..0])[4..1], (q[1] ^ q[4])), q)
     q_next <= mux(reset, lit(31, width: 5), _q_next_2)
     out <= cat(q[0], q[2])

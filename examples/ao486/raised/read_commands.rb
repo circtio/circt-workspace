@@ -474,7 +474,11 @@ class ReadCommands < RHDL::Sim::SequentialComponent
   behavior do
     _rd_string_ignore_2 = ((rd_address_16bit & (ecx[15..0] == lit(0, width: 16))) | (rd_address_32bit & (ecx == lit(0, width: 32))))
     rd_string_ignore <= ((rd_prefix_group_1_rep != lit(0, width: 2)) & _rd_string_ignore_2)
-    __unused_ok_3 = cat(lit(0, width: 1), glob_param_2[31..6], glob_param_3[31..25], tr[1..0], tr_cache[63..44], tr_cache[39..0], edx[31..16], exe_mutex[9..0], rd_decoder[87..56], rd_decoder[23..16], rd_decoder[7], rd_memory_last[31..16], dst_wire[31..16], lit(0, width: 1))
+    __unused_ok_3 = cat(
+      lit(0, width: 1), glob_param_2[31..6], glob_param_3[31..25], tr[1..0], tr_cache[63..44],
+      tr_cache[39..0], edx[31..16], exe_mutex[9..0], rd_decoder[87..56], rd_decoder[23..16],
+      rd_decoder[7], rd_memory_last[31..16], dst_wire[31..16], lit(0, width: 1)
+    )
     _unused_ok <= reduce_and(__unused_ok_3)
     rd_call_gate_param <= (glob_param_3[24..20] - lit(1, width: 5))
     _rd_io_allow_1_fault_4 = ((~tr_cache_valid) | ((tr_cache[43..40] != lit(9, width: 4)) & (tr_cache[43..40] != lit(11, width: 4))))
@@ -912,8 +916,14 @@ class ReadCommands < RHDL::Sim::SequentialComponent
     _rd_glob_param_3_set_125 = mux((cond_91 & cond_92), lit(1, width: 1), mux(cond_97, lit(1, width: 1), _rd_glob_param_3_set_124))
     _rd_glob_param_3_set_126 = mux((cond_79 & cond_83), lit(1, width: 1), mux(cond_89, lit(1, width: 1), _rd_glob_param_3_set_125))
     rd_glob_param_3_set <= mux(((cond_15 & (~cond_16)) & cond_17), lit(1, width: 1), mux((cond_22 & cond_25), lit(1, width: 1), _rd_glob_param_3_set_126))
-    _rd_glob_descriptor_value_127 = cat(lit(0, width: 24), lit(0, width: 4), glob_param_1[15..12], glob_param_1[11..0], lit(0, width: 4), lit(0xffff, width: 16))
-    _rd_glob_descriptor_value_128 = cat(lit(0, width: 24), lit(0, width: 4), glob_param_1[15..12], glob_param_1[11..0], lit(0, width: 4), lit(0, width: 16))
+    _rd_glob_descriptor_value_127 = cat(
+      lit(0, width: 24), lit(0, width: 4), glob_param_1[15..12], glob_param_1[11..0],
+      lit(0, width: 4), lit(0xffff, width: 16)
+    )
+    _rd_glob_descriptor_value_128 = cat(
+      lit(0, width: 24), lit(0, width: 4), glob_param_1[15..12], glob_param_1[11..0],
+      lit(0, width: 4), lit(0, width: 16)
+    )
     _rd_glob_descriptor_value_129 = mux(((cond_243 & (~cond_16)) & cond_70), (lit(0xf30000000000, width: 64) | _rd_glob_descriptor_value_127), mux((((cond_243 & (~cond_16)) & (~cond_70)) & cond_244), read_8, lit(0, width: 64)))
     _rd_glob_descriptor_value_130 = mux((cond_211 & cond_20), read_8, mux(((cond_241 & (~cond_16)) & cond_242), read_8, _rd_glob_descriptor_value_129))
     _rd_glob_descriptor_value_131 = mux((cond_204 & cond_17), read_8, mux(((cond_209 & (~cond_16)) & cond_17), read_8, _rd_glob_descriptor_value_130))
@@ -1141,7 +1151,10 @@ class ReadCommands < RHDL::Sim::SequentialComponent
     read_rmw_system_dword <= mux((((cond_227 & (~cond_16)) & cond_228) & (~cond_9)), lit(1, width: 1), ((cond_239 & (~cond_16)) & cond_240))
     rd_src_is_imm_se <= cond_201
     _rd_glob_param_2_value_324 = mux((glob_descriptor[43..40] == lit(12, width: 4)), cat(glob_descriptor[63..48], glob_descriptor[15..0]), cat(lit(0, width: 16), glob_descriptor[15..0]))
-    _rd_glob_param_2_value_325 = cat(lit(0, width: 29), glob_param_1[2], rd_descriptor_not_in_limits, (glob_param_1[15..2] == lit(0, width: 14)))
+    _rd_glob_param_2_value_325 = cat(
+      lit(0, width: 29), glob_param_1[2], rd_descriptor_not_in_limits,
+      (glob_param_1[15..2] == lit(0, width: 14))
+    )
     _rd_glob_param_2_value_326 = mux((((cond_243 & (~cond_16)) & (~cond_70)) & (~cond_244)), cat(lit(0, width: 30), rd_descriptor_not_in_limits, (glob_param_1[15..2] == lit(0, width: 14))), lit(0, width: 32))
     _rd_glob_param_2_value_327 = mux((((cond_243 & (~cond_16)) & (~cond_70)) & cond_244), lit(0, width: 32), _rd_glob_param_2_value_326)
     _rd_glob_param_2_value_328 = mux(((cond_241 & (~cond_16)) & (~cond_242)), _rd_glob_param_2_value_325, mux(((cond_243 & (~cond_16)) & cond_70), lit(0, width: 32), _rd_glob_param_2_value_327))
@@ -1184,7 +1197,10 @@ class ReadCommands < RHDL::Sim::SequentialComponent
     _rd_system_linear_359 = mux(cond_65, (idtr_base + cat(lit(0, width: 22), exc_vector, lit(2, width: 2))).resize(32), _rd_system_linear_358)
     _rd_system_linear_360 = mux(cond_64, (idtr_base + cat(lit(0, width: 22), exc_vector, lit(0, width: 2))).resize(32), _rd_system_linear_359)
     rd_system_linear <= mux(cond_33, (tr_base + lit(102, width: 32)).resize(32), mux(cond_35, _rd_system_linear_350, _rd_system_linear_360))
-    _rd_glob_param_1_value_361 = cat(lit(0, width: 13), (rd_decoder[4] & rd_decoder[2]), ((rd_decoder[6] & rd_decoder[0]) | rd_decoder[1]), rd_decoder[0], read_4[15..0])
+    _rd_glob_param_1_value_361 = cat(
+      lit(0, width: 13), (rd_decoder[4] & rd_decoder[2]),
+      ((rd_decoder[6] & rd_decoder[0]) | rd_decoder[1]), rd_decoder[0], read_4[15..0]
+    )
     _rd_glob_param_1_value_362 = mux((cond_210 & (~cond_16)), cat(lit(0, width: 16), glob_descriptor[31..16]), lit(0, width: 32))
     _rd_glob_param_1_value_363 = mux((cond_203 & (~cond_16)), cat(lit(0, width: 13), lit(1, width: 3), glob_descriptor[31..16]), _rd_glob_param_1_value_362)
     _rd_glob_param_1_value_364 = mux(((cond_178 & cond_3) & (~cond_9)), cat(lit(0, width: 16), read_4[15..0]), _rd_glob_param_1_value_363)

@@ -103,6 +103,12 @@ class SparcExuDiv32eql < RHDL::Sim::Component
     inxor_29_29 <= (_in[3] ^ _in[2])
     inxor_30_30 <= (_in[2] ^ _in[1])
     inxor_31_31 <= (_in[1] ^ _in[0])
-    inxor <= cat(inxor_31_31, inxor_30_30, inxor_29_29, inxor_28_28, inxor_27_27, inxor_26_26, inxor_25_25, inxor_24_24, inxor_23_23, inxor_22_22, inxor_21_21, inxor_20_20, inxor_19_19, inxor_18_18, inxor_17_17, inxor_16_16, inxor_15_15, inxor_14_14, inxor_13_13, inxor_12_12, inxor_11_11, inxor_10_10, inxor_9_9, inxor_8_8, inxor_7_7, inxor_6_6, inxor_5_5, inxor_4_4, inxor_3_3, inxor_2_2, inxor_1_1, lit(0, width: 1))
+    inxor <= cat(
+      inxor_31_31, inxor_30_30, inxor_29_29, inxor_28_28, inxor_27_27, inxor_26_26, inxor_25_25,
+      inxor_24_24, inxor_23_23, inxor_22_22, inxor_21_21, inxor_20_20, inxor_19_19, inxor_18_18,
+      inxor_17_17, inxor_16_16, inxor_15_15, inxor_14_14, inxor_13_13, inxor_12_12, inxor_11_11,
+      inxor_10_10, inxor_9_9, inxor_8_8, inxor_7_7, inxor_6_6, inxor_5_5, inxor_4_4, inxor_3_3,
+      inxor_2_2, inxor_1_1, lit(0, width: 1)
+    )
   end
 end

@@ -516,6 +516,8 @@ class SpuMamul < RHDL::Sim::Component
     spu_mamul_oprnd1_mxsel_ps_0_0 <= spu_mamul_oprnd1_mxsel_0_0
     spu_mamul_oprnd1_mxsel_ps_1_1 <= ((~spu_mamul_oprnd1_mxsel_0_0) & spu_mamul_oprnd1_mxsel_1_1)
     spu_mamul_oprnd1_mxsel_ps_2_2 <= ((~spu_mamul_oprnd1_mxsel_0_0) & (~spu_mamul_oprnd1_mxsel_1_1))
-    spu_mamul_oprnd1_mxsel_ps <= cat(spu_mamul_oprnd1_mxsel_ps_2_2, spu_mamul_oprnd1_mxsel_ps_1_1, spu_mamul_oprnd1_mxsel_ps_0_0)
+    spu_mamul_oprnd1_mxsel_ps <= cat(
+      spu_mamul_oprnd1_mxsel_ps_2_2, spu_mamul_oprnd1_mxsel_ps_1_1, spu_mamul_oprnd1_mxsel_ps_0_0
+    )
   end
 end

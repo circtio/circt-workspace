@@ -451,7 +451,10 @@ class SparcIfuIfqdp < RHDL::Sim::Component
     ifd_ifc_instoffset2 <= mil_entry2[1..0]
     ifd_ifc_instoffset3 <= mil_entry3[1..0]
     ifd_ifc_pcxline_d <= mil_pcxreq_d[2..0]
-    ifu_lsu_pcxpkt_e <= cat(ifc_ifd_reqvalid_e, ifc_ifd_errinv_e, ifc_ifd_uncached_e, lit(16, width: 5), pcxreq_e[39..38], ifc_ifd_thrid_e, pcxreq_e[37..0], lit(0, width: 2))
+    ifu_lsu_pcxpkt_e <= cat(
+      ifc_ifd_reqvalid_e, ifc_ifd_errinv_e, ifc_ifd_uncached_e, lit(16, width: 5), pcxreq_e[39..38],
+      ifc_ifd_thrid_e, pcxreq_e[37..0], lit(0, width: 2)
+    )
     ifd_ifc_miladdr4_i2 <= cat(mil_entry3[2], mil_entry2[2], mil_entry1[2], mil_entry0[2])
     ifd_ifc_iobpkt_i2 <= fill_addr_i2[37]
     fill_addr_adj <= cat(fill_addr_i2[40..3], ifc_ifd_filladdr4_i2, fill_addr_i2[1..0])
@@ -464,7 +467,10 @@ class SparcIfuIfqdp < RHDL::Sim::Component
     ifd_inv_ifqop_i2 <= ifqop_i2
     parity_i2 <= ((par_i2 ^ swc_i2) ^ ifd_ifc_cpxue_i2.replicate(4))
     tag_par_i2 <= (par0_out ^ ifd_ifc_cpxue_i2)
-    icdata_i2 <= cat(parity_i2[3], ifqop_i2[127..96], swpla3_out, parity_i2[2], ifqop_i2[95..64], swpla2_out, parity_i2[1], ifqop_i2[63..32], swpla1_out, parity_i2[0], ifqop_i2[31..0], swpla0_out)
+    icdata_i2 <= cat(
+      parity_i2[3], ifqop_i2[127..96], swpla3_out, parity_i2[2], ifqop_i2[95..64], swpla2_out,
+      parity_i2[1], ifqop_i2[63..32], swpla1_out, parity_i2[0], ifqop_i2[31..0], swpla0_out
+    )
     ifq_icd_wrdata_i2 <= icdata_i2
     ifd_ifc_cpxreq_nxt <= ifqop_i1[143..140]
     ifd_ifc_cpxthr_nxt <= ifqop_i1[135..134]
@@ -475,11 +481,16 @@ class SparcIfuIfqdp < RHDL::Sim::Component
     ifd_ifc_cpxms_i2 <= ifqop_i2[139]
     ifd_ifc_cpxnc_i2 <= ifqop_i2[136]
     ifd_ifc_fwd2ic_i2 <= ifqop_i2[103]
-    asi_va_i1 <= cat(asi_fwd_index[11..10], lsu_ifu_asi_addr[15..13], asi_fwd_index[9..0], lsu_ifu_asi_addr[2..0])
+    asi_va_i1 <= cat(
+      asi_fwd_index[11..10], lsu_ifu_asi_addr[15..13], asi_fwd_index[9..0], lsu_ifu_asi_addr[2..0]
+    )
     ifd_ifc_asi_vachklo_i2 <= (reduce_or(asi_va_i2[16..4]) | reduce_or(asi_va_i2[2..0]))
     ifd_ifc_asiaddr_i2 <= asi_va_i2[4..3]
     asi_addr_i2 <= cat(tag_par_i2, asi_va_i2[17..16], ifqop_i2[27..0], asi_va_i2[12..3])
-    bist_addr_i2 <= cat(lit(0, width: 1), mbist_icache_way, lit(0, width: 28), mbist_icache_index, mbist_icache_word, lit(0, width: 1))
+    bist_addr_i2 <= cat(
+      lit(0, width: 1), mbist_icache_way, lit(0, width: 28), mbist_icache_index, mbist_icache_word,
+      lit(0, width: 1)
+    )
     lcl_paddr_s <= pcs_reg_q
     pcs_reg_si <= lit(0, width: 8)
     milcmp0_a <= imiss_paddr_s[39..5]
@@ -550,7 +561,10 @@ class SparcIfuIfqdp < RHDL::Sim::Component
     stxa_data_pkt_127_0 <= lsu_ifu_stxa_data[31..0].replicate(4)
     stxa_data_pkt_138_138 <= lsu_ifu_stxa_data[32]
     stxa_data_pkt_143_140 <= cat(lit(1, width: 1), lsu_ifu_stxa_data[34..32])
-    stxa_data_pkt <= cat(lit(0, width: 1), stxa_data_pkt_143_140, lit(0, width: 1), stxa_data_pkt_138_138, lit(0, width: 2), lit(0, width: 2), lit(0, width: 6), stxa_data_pkt_127_0)
+    stxa_data_pkt <= cat(
+      lit(0, width: 1), stxa_data_pkt_143_140, lit(0, width: 1), stxa_data_pkt_138_138,
+      lit(0, width: 2), lit(0, width: 2), lit(0, width: 6), stxa_data_pkt_127_0
+    )
     fwd_data_pkt_127_0 <= ifqop_i2[31..0].replicate(4)
     fwd_data_pkt_137_128 <= ifqop_i2[137..128]
     fwd_data_pkt_138_138 <= ifqop_i2[32]

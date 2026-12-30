@@ -647,7 +647,10 @@ class SparcIfuDcl < RHDL::Sim::Component
     cc_breval_e_5_5 <= self.UZsize_ccreg0_e_q
     cc_breval_e_6_6 <= self.UZsize_ccreg3_e_q
     cc_breval_e_7_7 <= self.UZsize_ccreg1_e_q
-    cc_breval_e <= cat(cc_breval_e_7_7, cc_breval_e_6_6, cc_breval_e_5_5, cc_breval_e_4_4, ltz_e, cc_breval_e_2_2, cc_breval_e_1_1, lit(0, width: 1))
+    cc_breval_e <= cat(
+      cc_breval_e_7_7, cc_breval_e_6_6, cc_breval_e_5_5, cc_breval_e_4_4, ltz_e, cc_breval_e_2_2,
+      cc_breval_e_1_1, lit(0, width: 1)
+    )
     fp_breval_d_1_1 <= (curr_fcc_d[1] | curr_fcc_d[0])
     fp_breval_d_2_2 <= (curr_fcc_d[1] ^ curr_fcc_d[0])
     fp_breval_d_3_3 <= curr_fcc_d[0]
@@ -655,14 +658,19 @@ class SparcIfuDcl < RHDL::Sim::Component
     fp_breval_d_5_5 <= curr_fcc_d[1]
     fp_breval_d_6_6 <= (curr_fcc_d[1] & (~curr_fcc_d[0]))
     fp_breval_d_7_7 <= (curr_fcc_d[1] & curr_fcc_d[0])
-    fp_breval_d <= cat(fp_breval_d_7_7, fp_breval_d_6_6, fp_breval_d_5_5, fp_breval_d_4_4, fp_breval_d_3_3, fp_breval_d_2_2, fp_breval_d_1_1, lit(0, width: 1))
+    fp_breval_d <= cat(
+      fp_breval_d_7_7, fp_breval_d_6_6, fp_breval_d_5_5, fp_breval_d_4_4, fp_breval_d_3_3,
+      fp_breval_d_2_2, fp_breval_d_1_1, lit(0, width: 1)
+    )
     ccfp_sel_0_0 <= ((~fpcond_mvbr_e) & (~br_cond_e[2]))
     ccfp_sel_1_1 <= ((~fpcond_mvbr_e) & br_cond_e[2])
     ccfp_sel <= cat(ccfp_sel_1_1, ccfp_sel_0_0)
     thr_dec_d_0_0 <= swl_dcl_thr_d[0]
     thr_dec_d_3_1 <= swl_dcl_thr_d[3..1]
     thr_dec_d <= cat(thr_dec_d_3_1, thr_dec_d_0_0)
-    cc_e <= cat(self.UZsize_ccreg3_e_q, self.UZsize_ccreg2_e_q, self.UZsize_ccreg1_e_q, self.UZsize_ccreg0_e_q)
+    cc_e <= cat(
+      self.UZsize_ccreg3_e_q, self.UZsize_ccreg2_e_q, self.UZsize_ccreg1_e_q, self.UZsize_ccreg0_e_q
+    )
     so <= lit(0, width: 1)
   end
 end

@@ -779,13 +779,28 @@ class SparcExuBypEccgen < RHDL::Sim::Component
     p7_g_6_6 <= (((d[44] ^ d[46]) ^ d[47]) ^ d[50])
     p7_g_7_7 <= (((((((d[51] ^ d[53]) ^ d[56]) ^ d[57]) ^ d[58]) ^ d[60]) ^ d[63]) ^ msk[7])
     p7_g <= cat(p7_g_7_7, p7_g_6_6, p7_g_5_5, p7_g_4_4, p7_g_3_3, p7_g_2_2, p7_g_1_1, p7_g_0_0)
-    p0_w <= cat(self.Ip0ff_7__q, self.Ip0ff_6__q, self.Ip0ff_5__q, self.Ip0ff_4__q, self.Ip0ff_3__q, self.Ip0ff_2__q, self.Ip0ff_1__q, self.Ip0ff_0__q)
-    p1_w <= cat(self.Ip1ff_7__q, self.Ip1ff_6__q, self.Ip1ff_5__q, self.Ip1ff_4__q, self.Ip1ff_3__q, self.Ip1ff_2__q, self.Ip1ff_1__q, self.Ip1ff_0__q)
-    p2_w <= cat(self.Ip2ff_7__q, self.Ip2ff_6__q, self.Ip2ff_5__q, self.Ip2ff_4__q, self.Ip2ff_3__q, self.Ip2ff_2__q, self.Ip2ff_1__q, self.Ip2ff_0__q)
-    p3_w <= cat(self.Ip3ff_7__q, self.Ip3ff_6__q, self.Ip3ff_5__q, self.Ip3ff_4__q, self.Ip3ff_3__q, self.Ip3ff_2__q, self.Ip3ff_1__q, self.Ip3ff_0__q)
+    p0_w <= cat(
+      self.Ip0ff_7__q, self.Ip0ff_6__q, self.Ip0ff_5__q, self.Ip0ff_4__q, self.Ip0ff_3__q,
+      self.Ip0ff_2__q, self.Ip0ff_1__q, self.Ip0ff_0__q
+    )
+    p1_w <= cat(
+      self.Ip1ff_7__q, self.Ip1ff_6__q, self.Ip1ff_5__q, self.Ip1ff_4__q, self.Ip1ff_3__q,
+      self.Ip1ff_2__q, self.Ip1ff_1__q, self.Ip1ff_0__q
+    )
+    p2_w <= cat(
+      self.Ip2ff_7__q, self.Ip2ff_6__q, self.Ip2ff_5__q, self.Ip2ff_4__q, self.Ip2ff_3__q,
+      self.Ip2ff_2__q, self.Ip2ff_1__q, self.Ip2ff_0__q
+    )
+    p3_w <= cat(
+      self.Ip3ff_7__q, self.Ip3ff_6__q, self.Ip3ff_5__q, self.Ip3ff_4__q, self.Ip3ff_3__q,
+      self.Ip3ff_2__q, self.Ip3ff_1__q, self.Ip3ff_0__q
+    )
     p4_w <= cat(self.Ip4ff_3__q, self.Ip4ff_2__q, self.Ip4ff_1__q, self.Ip4ff_0__q)
     p5_w <= cat(self.Ip5ff_1__q, self.Ip5ff_0__q)
     p6_w <= cat(self.Ip6ff_1__q, self.Ip6ff_0__q)
-    p7_w <= cat(self.Ip7ff_7__q, self.Ip7ff_6__q, self.Ip7ff_5__q, self.Ip7ff_4__q, self.Ip7ff_3__q, self.Ip7ff_2__q, self.Ip7ff_1__q, self.Ip7ff_0__q)
+    p7_w <= cat(
+      self.Ip7ff_7__q, self.Ip7ff_6__q, self.Ip7ff_5__q, self.Ip7ff_4__q, self.Ip7ff_3__q,
+      self.Ip7ff_2__q, self.Ip7ff_1__q, self.Ip7ff_0__q
+    )
   end
 end

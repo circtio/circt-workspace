@@ -637,11 +637,17 @@ class SpuMaaddr < RHDL::Sim::Component
     spu_maaddr_memindx_0_sehold <= mux(sehold, spu_maaddr_memindx_0_q, spu_maaddr_memindx_0)
     spu_maaddr_mamem_eveodd_sel_l <= (~spu_maaddr_mamem_eveodd_sel)
     len <= spu_madp_mactl_reg
-    twolen <= cat(spu_madp_mactl_reg[5], spu_madp_mactl_reg[4], spu_madp_mactl_reg[3], spu_madp_mactl_reg[2], spu_madp_mactl_reg[1], spu_madp_mactl_reg[0], lit(0, width: 1))
+    twolen <= cat(
+      spu_madp_mactl_reg[5], spu_madp_mactl_reg[4], spu_madp_mactl_reg[3], spu_madp_mactl_reg[2],
+      spu_madp_mactl_reg[1], spu_madp_mactl_reg[0], lit(0, width: 1)
+    )
     lenplus1 <= (cat(lit(0, width: 1), spu_madp_mactl_reg) + lit(1, width: 7)).resize(7)
     twolenplus1 <= (twolen + lit(1, width: 7)).resize(7)
     twolenplus2 <= (twolen + lit(2, width: 7)).resize(7)
-    iminus1_rshft <= cat(lit(0, width: 1), iminus1_ptr[6], iminus1_ptr[5], iminus1_ptr[4], iminus1_ptr[3], iminus1_ptr[2], iminus1_ptr[1])
+    iminus1_rshft <= cat(
+      lit(0, width: 1), iminus1_ptr[6], iminus1_ptr[5], iminus1_ptr[4], iminus1_ptr[3],
+      iminus1_ptr[2], iminus1_ptr[1]
+    )
     i_rshft <= cat(lit(0, width: 1), i_ptr[6], i_ptr[5], i_ptr[4], i_ptr[3], i_ptr[2], i_ptr[1])
     i_equ_lenplus1 <= (i_ptr == lenplus1)
     i_equ_twolenplus2_pre <= (i_ptr_add == twolenplus2)
@@ -774,7 +780,10 @@ class SpuMaaddr < RHDL::Sim::Component
     spu_maaddr_mamem_eveodd_sel_0_0 <= ((~(mem_bypass | spu_maaddr_memindx_outofrange_q)) & (~spu_maaddr_memindx_0_q))
     spu_maaddr_mamem_eveodd_sel_1_1 <= ((~(mem_bypass | spu_maaddr_memindx_outofrange_q)) & spu_maaddr_memindx_0_q)
     spu_maaddr_mamem_eveodd_sel_2_2 <= ((~mem_bypass) & spu_maaddr_memindx_outofrange_q)
-    spu_maaddr_mamem_eveodd_sel <= cat(mem_bypass, spu_maaddr_mamem_eveodd_sel_2_2, spu_maaddr_mamem_eveodd_sel_1_1, spu_maaddr_mamem_eveodd_sel_0_0)
+    spu_maaddr_mamem_eveodd_sel <= cat(
+      mem_bypass, spu_maaddr_mamem_eveodd_sel_2_2, spu_maaddr_mamem_eveodd_sel_1_1,
+      spu_maaddr_mamem_eveodd_sel_0_0
+    )
     jptr_rst_sel_0_0 <= ((spu_mamul_rst_jptr & spu_maaddr_halfpnt_set) | halfpnt_set_pulse)
     jptr_rst_sel_1_1 <= (~(((halfpnt_set_pulse | spu_mamul_rst_jptr) | spu_mared_rst_jptr) | spu_mared_start_sel))
     jptr_rst_sel <= cat(spu_mared_start_sel, jptr_rst_sel_1_1, jptr_rst_sel_0_0)

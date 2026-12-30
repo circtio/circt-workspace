@@ -26,6 +26,7 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
     SV
       expect(report.diagnostics.map(&:message)).to eq([])
       expect(report.metadata.fetch('modules').fetch('Counter')).to include('configuration' => 'reusable')
+      expect(report.metadata.fetch('modules').fetch('Counter')).not_to have_key('fixed_reason')
       expect(report.sources.fetch('Counter')).to include('parameter :WIDTH', 'width: :WIDTH', 'sequential')
       expect(report.sources.fetch('Counter')).not_to include('imported_circt', 'to_circt_design', 'eval(')
       raised = CIRCT::Raise.to_components(report, top: 'Counter', strict: true)
@@ -46,6 +47,48 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
           counter.set_input(:rst, 0)
           counter.propagate
         end
+      end
+    end
+  end
+
+  it 'rejects an incomplete sensitivity list instead of losing clock phase or hidden inputs' do
+    { 'always @(clk) y <= clk ? 0 : a;' => 'a',
+      'always @(a[1:0]) y = a[2];' => 'a',
+      'always @(clk or en) y = f(en);' => 'a',
+      'always @(en) y = mem[en];' => 'mem' }.each do |process, name|
+      with_source(<<~SV) do |report|
+        module Counter(input logic clk, en, input logic [2:0] a, output logic y);
+          logic mem [0:1];
+          always @(posedge clk) mem[en] <= a[2];
+          function automatic logic f(input logic b);
+            f = (b & a[2]);
+          endfunction
+          #{process}
+        endmodule
+      SV
+        expect(report.diagnostics.map(&:message).join).to match(/incomplete sensitivity list.*\b#{name}\b/i)
+      end
+    end
+  end
+
+  it 'accepts a sensitivity list covering every consumed slice with a blocking temporary' do
+    with_source(<<~SV) do |report|
+      module Counter(input logic [1:4] bits, input logic b, output logic y);
+        logic tmp;
+        always @(bits[1] or bits[2:3] or b) begin
+          tmp = bits[1] & b;
+          y = tmp | ^bits[2:3];
+        end
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to be_empty
+      klass = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      object = klass.new('event_logic')
+      32.times do |i|
+        object.set_input(:bits, i / 2)
+        object.set_input(:b, i & 1)
+        object.propagate
+        expect(object.get_output(:y)).to eq((i[4] & i[0]) | (i[3] ^ i[2]))
       end
     end
   end
@@ -182,6 +225,32 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
     end
   end
 
+  it 'explains the first constraint on changing an elaborated parameter at its source location' do
+    with_source(<<~SV) do |report|
+      module Cell #(parameter W = 4)(input [W-1:0] d, output b);
+        assign b = d[1];
+      endmodule
+      module Mask #(parameter W = 1+3)(input [W-1:0] d, output [W-1:0] q);
+        assign q = ~d;
+      endmodule
+      module Counter(input [3:0] d, output b);
+        wire [3:0] q;
+        Mask mask(.d(d), .q(q));
+        Cell c(.d(q), .b(b));
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to be_empty
+      modules = report.metadata.fetch('modules')
+      expect(modules.dig('Cell', 'fixed_reason')).to include(
+        'code' => 'bit_select', 'source' => 'source.sv', 'line' => 2, 'column' => 14
+      )
+      expect(modules.dig('Mask', 'fixed_reason')).to include(
+        'code' => 'nondecimal_default', 'source' => 'source.sv', 'line' => 4
+      )
+      expect(modules.fetch('Counter')).not_to have_key('fixed_reason')
+    end
+  end
+
   it 'does not make a generator claim for an elaborated conditional hierarchy' do
     with_source(<<~SV) do |report|
       module Counter #(parameter WIDTH=4)(input [WIDTH-1:0] d, output y);
@@ -194,6 +263,9 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
       expect(report.diagnostics.map(&:message)).to be_empty
       expect(report.metadata.dig('modules', 'Counter')).to include(
         'configuration' => 'fixed', 'parameters' => { 'WIDTH' => 4 }
+      )
+      expect(report.metadata.dig('modules', 'Counter', 'fixed_reason')).to include(
+        'code' => 'generate', 'source' => 'source.sv', 'line' => 3
       )
       expect(report.sources['Counter']).to include('y <= d[1]')
     end
@@ -383,6 +455,176 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
     end
   end
 
+  it 'rebuilds an explicit transparent latch, including its unknown startup and closed phase' do
+    with_source(<<~SV) do |report|
+      module Counter(input gate, input [4:0] d, output reg [4:0] q);
+        always_latch if (gate) q <= d;
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to be_empty
+      expect(report.metadata.dig('modules', 'Counter')).to include(
+        'level_sensitive' => ['q'], 'startup_unknown' => ['q']
+      )
+      component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      design = component.to_circt_design(top_name: 'Counter', fresh: true)
+      sim = RHDL::Sim::Native::IR::Simulator.new(design, backend: :interpreter)
+      trace = [[1, 7], [1, 21], [0, 2], [0, 31], [1, 3], [0, 0]].map do |gate, d|
+        sim.poke('gate', gate)
+        sim.poke('d', d)
+        sim.evaluate
+        sim.peek('q')
+      end
+      expect(trace).to eq([7, 21, 21, 21, 3, 3])
+    ensure
+      sim&.close
+    end
+  end
+
+  it 'rejects partial and initialized holds regardless of the order of initial and latch processes' do
+    ['always_latch if (gate) q[0] = d[0];',
+     'initial q = 0; always_latch if (gate) q = d;',
+     'always_latch if (gate) q = d; initial q = 0;'].each do |body|
+      with_source("module Counter(input gate, input [1:0] d, output reg [1:0] q); #{body} endmodule") do |report|
+        expect(report).not_to be_success, body
+        expect(report.sources).to be_empty
+        expect(report.diagnostics.map(&:message).join).to match(/latch|driver|initial/i)
+      end
+    end
+  end
+
+  it 'retains the low phase of an explicit clock-enable latch' do
+    with_source(<<~SV) do |report|
+      module Counter(input clk, enable, output gated);
+        reg open_latch;
+        always_latch if (!clk) open_latch = enable;
+        assign gated = open_latch & clk;
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to be_empty
+      component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      design = component.to_circt_design(top_name: 'Counter', fresh: true)
+      sim = RHDL::Sim::Native::IR::Simulator.new(design, backend: :interpreter)
+      trace = [[0, 1], [1, 1], [1, 0], [0, 0], [1, 0], [1, 1], [0, 1], [1, 1]].map do |clk, enable|
+        sim.poke('clk', clk)
+        sim.poke('enable', enable)
+        sim.evaluate
+        sim.peek('gated')
+      end
+      expect(trace).to eq([0, 1, 1, 0, 0, 0, 0, 1])
+    ensure
+      sim&.close
+    end
+  end
+
+  it 'preserves priority and fixed wildcard positions on two-state case selectors' do
+    with_source(<<~SV) do |report|
+      module Counter(input [3:0] sel, output reg [2:0] y, z);
+        localparam [1:0] HI = 2'b10;
+        always @* casex (sel)
+          {HI, 2'bxx}: y = 3'd1;
+          4'b1?0z:     y = 3'd3;
+          4'b001?, 4'b11x1: y = 3'd5;
+          default: y = 3'd7;
+        endcase
+        always @* casez (sel)
+          4'b?00z: z = 3'd2;
+          4'b11??: z = 3'd4;
+          default: z = 3'd6;
+        endcase
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to be_empty
+      component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      design = component.to_circt_design(top_name: 'Counter', fresh: true)
+      sim = RHDL::Sim::Native::IR::Simulator.new(design, backend: :interpreter)
+      values = 16.times.map do |sel|
+        sim.poke('sel', sel)
+        sim.evaluate
+        [sim.peek('y'), sim.peek('z')]
+      end
+      expect(values.transpose).to eq([
+        [7, 7, 5, 5, 7, 7, 7, 7, 1, 1, 1, 1, 3, 3, 7, 5],
+        [2, 2, 6, 6, 6, 6, 6, 6, 2, 2, 6, 6, 4, 4, 4, 4]
+      ])
+    ensure
+      sim&.close
+    end
+  end
+
+  it 'keeps X/Z out of selector behavior, casez X bits and case outputs' do
+    ["casez (sel) 2'bx0: y = 1;",
+     "casex ({sel[1], 1'bx}) 2'b01: y = 1;",
+     "casex (sel) 2'bx0: y = 1'bz;",
+     "casex (sel) (2'bxx & 2'b10): y = 1;"].each do |body|
+      with_source(<<~SV) do |report|
+        module Counter(input [1:0] sel, output reg y);
+          always @* #{body} default: y = 0; endcase
+        endmodule
+      SV
+        expect(report).not_to be_success
+        expect(report.sources).to be_empty
+      end
+    end
+  end
+
+  it 'rejects primitive delay, drive strength and high impedance logic' do
+    ['buf #1 (q, a);', 'buf (strong0, weak1) (q, a);', 'bufif0 (q, a, b);'].each do |gate|
+      with_source("module Counter(input a, b, output q); #{gate} endmodule") do |report|
+        expect(report).not_to be_success
+        expect(report.sources).to be_empty
+      end
+    end
+  end
+
+  it 'keeps each assigned slice at its declared position across multiple floating gaps' do
+    with_source(<<~SV) do |report|
+      module Counter(input [5:0] d, output [5:0] y);
+        wire [25:0] csr;
+        assign csr[1:0] = d[5:4];
+        assign csr[15:14] = d[1:0];
+        assign csr[23:22] = d[3:2];
+        assign y = {csr[1:0], csr[23:22], csr[15:14]};
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to be_empty
+      expect(report.metadata.dig('modules', 'Counter', 'unused_bits', 'csr')).to eq([[13, 2], [21, 16], [25, 24]])
+      klass = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      c = klass.new
+      64.times do |i|
+        c.set_input(:d, i)
+        c.propagate
+        expect(c.get_output(:y)).to eq(i)
+      end
+    end
+  end
+
+  it 'preserves replicated asynchronous set values at new widths' do
+    with_source(<<~SV) do |report|
+      module Counter #(parameter SIZE = 1) (input clk, set_l, input [SIZE-1:0] d, output reg [SIZE-1:0] q);
+        always @(posedge clk or negedge set_l)
+          q[SIZE-1:0] <= ~set_l ? {SIZE{1'b1}} : ({SIZE{~set_l}} | d[SIZE-1:0]);
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to be_empty
+      klass = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      c = klass.new(nil, SIZE: 11)
+      c.set_input(:d, 7)
+      c.set_input(:clk, 0)
+      c.set_input(:set_l, 0)
+      c.propagate
+      expect(c.get_output(:q)).to eq(2047)
+      c.set_input(:set_l, 1)
+      c.propagate
+      c.set_input(:clk, 1)
+      c.propagate
+      expect(c.get_output(:q)).to eq(7)
+      c.set_input(:set_l, 0)
+      c.propagate
+      expect(c.get_output(:q)).to eq(2047)
+      expect(klass.to_circt_design(top_name: 'Counter', fresh: true).top_name).to eq('Counter')
+    end
+  end
+
   it 'rejects delays and implicit storage with no partial component output' do
     [
       'assign #2 y = d;',
@@ -476,6 +718,245 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
       dut.propagate
       bits = pins.last.map { |name, size| dut.get_output(name).to_s(2).rjust(size, '0') }.join
       expect(bits).to eq(expected[i]), "Ruby WIDTH=#{width}, #{row} produced #{bits}, expected #{expected[i]}"
+    end
+  end
+
+  it 'sizes arithmetic inside a size cast and re-elaborates parameter casts at each width' do
+    source = <<~SV
+      module Counter #(parameter WIDTH=4)(
+        input signed [WIDTH-1:0] a, input signed [3:0] b, input [WIDTH-1:0] u,
+        output [15:0] doubled, copied, narrowed, mixed, shifted, negative, positive, filled, widened
+      );
+        assign doubled = 8'(a + a);
+        assign copied = WIDTH'(u);
+        assign narrowed = WIDTH'(b);
+        assign mixed = WIDTH'(a + b);
+        assign shifted = WIDTH'(b >>> 1);
+        assign negative = signed'(WIDTH'(u));
+        assign positive = WIDTH'($unsigned(b));
+        assign filled = WIDTH'('1);
+        assign widened = 8'(unsigned'(a));
+      endmodule
+    SV
+    with_source(source) do |report|
+      expect(report.diagnostics.map(&:message)).to be_empty
+      expect(report.metadata.dig('modules', 'Counter', 'configuration')).to eq('reusable')
+      component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      [2, 4, 6, 11].each do |width|
+        high = 1 << (width - 1)
+        rows = [0, 1, high - 1, high, high * 2 - 1].uniq.product([0, 1, 3, 8, 15]).map { |a, b| [a, b, a] }
+        outputs = %i[doubled copied narrowed mixed shifted negative positive filled widened].to_h { |name| [name, 16] }
+        compare_combinational(component, source, width, [{ a: width, b: 4, u: width }, outputs], rows)
+      end
+    end
+  end
+
+  ["types::WIDTH'(a)", "(WIDTH+1)'(a)", "WIDTH'(8'(a+a))"].each do |expression|
+    it "keeps an unresolved or folded size cast fixed for #{expression}" do
+      with_source(<<~SV) do |report|
+        package types;
+          parameter WIDTH = 4;
+        endpackage
+        module Counter #(parameter WIDTH=4)(input [WIDTH-1:0] a, output [15:0] y);
+          assign y = #{expression};
+        endmodule
+      SV
+        expect(report.diagnostics.map(&:message)).to be_empty
+        expect(report.metadata.dig('modules', 'Counter', 'fixed_reason')).to include(
+          'code' => 'derived_cast_width', 'line' => 5
+        )
+      end
+    end
+  end
+
+  it 'keeps narrow and packed parameter declarations fixed when an override would truncate' do
+    with_source(<<~SV) do |report|
+      typedef logic signed [2:0] tiny_t;
+      module Packed #(parameter [2:0] WIDTH=3)(input [WIDTH-1:0] a, output [WIDTH-1:0] y);
+        assign y = ~a;
+      endmodule
+      module Alias #(parameter tiny_t WIDTH=3)(input [WIDTH-1:0] a, output [WIDTH-1:0] y);
+        assign y = ~a;
+      endmodule
+      module Narrow #(parameter byte WIDTH=3)(input [WIDTH-1:0] a, output [WIDTH-1:0] y);
+        assign y = ~a;
+      endmodule
+      module Counter(input a, output p, t, n);
+        Packed #(9) p0(a,p);
+        Alias #(9) t0(a,t);
+        Narrow #(257) n0(a,n);
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to be_empty
+      %w[Packed Alias Narrow].each do |name|
+        meta = report.metadata.fetch('modules').values.find { |m| m['definition'] == name }
+        expect(meta).to include('configuration' => 'fixed', 'parameters' => { 'WIDTH' => 1 })
+        expect(meta.fetch('fixed_reason')).to include('code' => 'typed_parameter')
+      end
+    end
+  end
+
+  it 'preserves signed and unsigned integer width parameters for ordinary positive widths' do
+    with_source(<<~SV) do |report|
+      module Counter #(parameter int signed N=4, parameter int unsigned M=4,
+                       parameter integer signed R=4, parameter integer unsigned S=4)
+        (input [N-1:0] a, input [M-1:0] b, output [R-1:0] y, output [S-1:0] z);
+        assign y = a;
+        assign z = b;
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to be_empty
+      expect(report.metadata.dig('modules', 'Counter', 'configuration')).to eq('reusable')
+      component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      dut = component.new(nil, N: 5, M: 67, R: 5, S: 67)
+      dut.set_input(:a, 31)
+      dut.set_input(:b, 1 << 66)
+      dut.propagate
+      expect([dut.get_output(:y), dut.get_output(:z)]).to eq([31, 1 << 66])
+    end
+  end
+
+  it 'follows local typedef chains for parameterized wires and variables when the width changes' do
+    source = <<~SV
+      module Counter #(parameter WIDTH=4)(input [WIDTH-1:0] a, output [WIDTH-1:0] y);
+        typedef logic [WIDTH-1:0] word_t;
+        typedef word_t value_t;
+        wire word_t net;
+        value_t tmp;
+        assign net = a;
+        assign tmp = net;
+        assign y = tmp;
+      endmodule
+    SV
+    with_source(source) do |report|
+      expect(report.diagnostics.map(&:message)).to be_empty
+      expect(report.metadata.dig('modules', 'Counter', 'configuration')).to eq('reusable')
+      component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      [8, 2, 4, 65].each do |width|
+        high = 1 << (width - 1)
+        rows = [0, 1, high, high | 1, 0xa5 % (high * 2), high * 2 - 1].uniq.product
+        compare_combinational(component, source, width, [{ a: width }, { y: width }], rows)
+      end
+    end
+  end
+
+  it 'keeps a type reference fixed when a local alias hides a parameter-dependent width' do
+    with_source(<<~SV) do |report|
+      module Counter #(parameter WIDTH=4)(input [WIDTH-1:0] a, output [WIDTH-1:0] y);
+        typedef type(a) word_t;
+        word_t tmp;
+        assign tmp = ~a;
+        assign y = tmp;
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to be_empty
+      expect(report.metadata.dig('modules', 'Counter', 'fixed_reason')).to include(
+        'code' => 'named_type', 'line' => 3
+      )
+    end
+  end
+
+  it 'does not bind a package typedef to an unrelated module width parameter' do
+    with_source(<<~SV) do |report|
+      package types;
+        parameter WIDTH = 4;
+        typedef logic [WIDTH-1:0] word_t;
+      endpackage
+      module Counter #(parameter WIDTH=4)(input [WIDTH-1:0] a, output [WIDTH-1:0] y);
+        types::word_t tmp;
+        assign tmp = a;
+        assign y = tmp;
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to be_empty
+      expect(report.metadata.dig('modules', 'Counter', 'fixed_reason')).to include(
+        'code' => 'named_type', 'line' => 6
+      )
+    end
+  end
+
+  it 'keeps a package constant distinct from a parameter with the same name' do
+    source = <<~SV
+      package types;
+        parameter WIDTH = 4;
+      endpackage
+      module Counter #(parameter WIDTH=4)(input [WIDTH-1:0] a, output [WIDTH-1:0] y);
+        assign y = a + types::WIDTH;
+      endmodule
+    SV
+    with_source(source) do |report|
+      expect(report.diagnostics.map(&:message)).to be_empty
+      expect(report.metadata.dig('modules', 'Counter', 'configuration')).to eq('reusable')
+      component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      [2, 8].each do |width|
+        compare_combinational(component, source, width, [{ a: width }, { y: width }], [[0], [1], [3]])
+      end
+    end
+  end
+
+  it 'does not reuse a module parameter for a package replication count' do
+    with_source(<<~SV) do |report|
+      package types;
+        parameter WIDTH = 4;
+      endpackage
+      module Counter #(parameter WIDTH=4)(input b, output [WIDTH-1:0] y);
+        assign y = {types::WIDTH{b}};
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to be_empty
+      expect(report.metadata.dig('modules', 'Counter', 'fixed_reason')).to include(
+        'code' => 'replication', 'line' => 5
+      )
+    end
+  end
+
+  it 'marks a typedef with additional packed dimensions as fixed' do
+    with_source(<<~SV) do |report|
+      module Counter #(parameter WIDTH=4)(input [WIDTH-1:0] a, output [WIDTH-1:0] y);
+        typedef logic [WIDTH-1:0] word_t;
+        word_t [0:0] tmp;
+        assign tmp = a;
+        assign y = tmp;
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to be_empty
+      expect(report.metadata.dig('modules', 'Counter', 'fixed_reason')).to include(
+        'code' => 'named_type', 'line' => 3
+      )
+    end
+  end
+
+  it 'propagates wider operand widths through enclosing binary and conditional operations' do
+    source = <<~SV
+      module Counter #(parameter WIDTH=4)(
+        input signed [WIDTH-1:0] a, input [3:0] v, input sel,
+        output [WIDTH-1:0] masked, sum, chosen, numerator, nested,
+        output [WIDTH-1:0] amount, output result, same_parity, output [3:0] shifted
+      );
+        assign masked = ((~a) >>> 1) & v;
+        assign sum = ((~a) >> 1) + v;
+        assign chosen = sel ? ((~a) >>> 1) : v;
+        assign numerator = (~a / 2'b10) | v;
+        assign nested = sel ? (((~a) >> 1) ^ a) : v;
+        assign amount = ((~a) >> 1) << v;
+        assign result = |(sel ? ((~a) >>> 1) : v);
+        assign same_parity = ~^(sel ? a : v);
+        assign shifted = v >> (sel ? v : a);
+      endmodule
+    SV
+    with_source(source) do |report|
+      expect(report.diagnostics.map(&:message)).to be_empty
+      # A single Ruby local sizes all expressions sharing this maximum.
+      expect(report.sources.fetch('Counter').scan('[param(:WIDTH), 4].max').size).to eq(1)
+      expect(report.metadata.dig('modules', 'Counter', 'configuration')).to eq('reusable')
+      component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      [2, 4, 7, 65].each do |width|
+        high = 1 << (width - 1)
+        rows = [0, 1, high - 1, high, high * 2 - 1].uniq.product([0, 1, 3, 8, 15], [0, 1])
+        outputs = %i[masked sum chosen numerator nested amount].to_h { |name| [name, width] }
+        outputs.merge!(result: 1, same_parity: 1, shifted: 4)
+        compare_combinational(component, source, width, [{ a: width, v: 4, sel: 1 }, outputs], rows)
+      end
     end
   end
 

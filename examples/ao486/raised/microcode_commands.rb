@@ -285,7 +285,11 @@ class MicrocodeCommands < RHDL::Sim::SequentialComponent
   end
 
   behavior do
-    __unused_ok_1 = cat(lit(0, width: 1), glob_param_1[31..18], glob_param_1[15..2], glob_param_3[31..25], glob_param_3[16..0], glob_descriptor[63..47], glob_descriptor[39..0], mc_decoder[87..29], mc_decoder[23..0], lit(0, width: 1))
+    __unused_ok_1 = cat(
+      lit(0, width: 1), glob_param_1[31..18], glob_param_1[15..2], glob_param_3[31..25],
+      glob_param_3[16..0], glob_descriptor[63..47], glob_descriptor[39..0], mc_decoder[87..29],
+      mc_decoder[23..0], lit(0, width: 1)
+    )
     _unused_ok <= reduce_and(__unused_ok_1)
     cond_0 <= ((mc_cmd == lit(1, width: 7)) & (mc_cmdex_last == lit(0, width: 4)))
     cond_1 <= ((mc_cmd == lit(3, width: 7)) & (mc_cmdex_last == lit(0, width: 4)))

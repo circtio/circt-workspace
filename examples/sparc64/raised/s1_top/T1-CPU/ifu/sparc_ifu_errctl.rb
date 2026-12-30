@@ -1001,10 +1001,26 @@ class SparcIfuErrctl < RHDL::Sim::Component
     clr_err_qual_e <= (reduce_or(early_err_vec_e) & clr_elyff_e)
     clear_ely_reg_w <= ((clr_elyff_w.replicate(4) & thr_w) & (any_iferr_vld | early_l2ce))
     mov_ely_reg_w <= (clear_ely_reg_w & (ifu_tlu_inst_vld_w & (~erb_reset)).replicate(4))
-    err_stat0 <= cat(meu[0], mec[0], priv[0], lit(4, width: 3), imdu[0], imt[0], dmdu[0], dmt[0], idc[0], itc[0], ddc[0], dtc[0], irc[0], iru[0], frc[0], fru[0], ldau[0], ncu[0], dmsu[0], lit(0, width: 1), mau[0])
-    err_stat1 <= cat(meu[1], mec[1], priv[1], lit(4, width: 3), imdu[1], imt[1], dmdu[1], dmt[1], idc[1], itc[1], ddc[1], dtc[1], irc[1], iru[1], frc[1], fru[1], ldau[1], ncu[1], dmsu[1], lit(0, width: 1), mau[1])
-    err_stat2 <= cat(meu[2], mec[2], priv[2], lit(4, width: 3), imdu[2], imt[2], dmdu[2], dmt[2], idc[2], itc[2], ddc[2], dtc[2], irc[2], iru[2], frc[2], fru[2], ldau[2], ncu[2], dmsu[2], lit(0, width: 1), mau[2])
-    err_stat3 <= cat(meu[3], mec[3], priv[3], lit(4, width: 3), imdu[3], imt[3], dmdu[3], dmt[3], idc[3], itc[3], ddc[3], dtc[3], irc[3], iru[3], frc[3], fru[3], ldau[3], ncu[3], dmsu[3], lit(0, width: 1), mau[3])
+    err_stat0 <= cat(
+      meu[0], mec[0], priv[0], lit(4, width: 3), imdu[0], imt[0], dmdu[0], dmt[0], idc[0], itc[0],
+      ddc[0], dtc[0], irc[0], iru[0], frc[0], fru[0], ldau[0], ncu[0], dmsu[0], lit(0, width: 1),
+      mau[0]
+    )
+    err_stat1 <= cat(
+      meu[1], mec[1], priv[1], lit(4, width: 3), imdu[1], imt[1], dmdu[1], dmt[1], idc[1], itc[1],
+      ddc[1], dtc[1], irc[1], iru[1], frc[1], fru[1], ldau[1], ncu[1], dmsu[1], lit(0, width: 1),
+      mau[1]
+    )
+    err_stat2 <= cat(
+      meu[2], mec[2], priv[2], lit(4, width: 3), imdu[2], imt[2], dmdu[2], dmt[2], idc[2], itc[2],
+      ddc[2], dtc[2], irc[2], iru[2], frc[2], fru[2], ldau[2], ncu[2], dmsu[2], lit(0, width: 1),
+      mau[2]
+    )
+    err_stat3 <= cat(
+      meu[3], mec[3], priv[3], lit(4, width: 3), imdu[3], imt[3], dmdu[3], dmt[3], idc[3], itc[3],
+      ddc[3], dtc[3], irc[3], iru[3], frc[3], fru[3], ldau[3], ncu[3], dmsu[3], lit(0, width: 1),
+      mau[3]
+    )
     erc_erd_eadr0_sel_lsu_l <= (~sel_lsu_err)
     erc_erd_eadr0_sel_irf_l <= (~((~sel_lsu_err) & any_irf_err))
     erc_erd_eadr0_sel_itlb_l <= (~(((~sel_lsu_err) & (~any_irf_err)) & any_tlbasi_err))
@@ -1094,7 +1110,11 @@ class SparcIfuErrctl < RHDL::Sim::Component
     thre_reg_si <= lit(0, width: 4)
     thrm_reg_si <= lit(0, width: 4)
     thrw_reg_si <= lit(0, width: 4)
-    lspipe_reg_din <= cat(lsu_ifu_dtlb_data_su, lsu_ifu_dtlb_data_ue, lsu_ifu_dtlb_tag_ue, lsu_ifu_dcache_data_perror, lsu_ifu_dcache_tag_perror, lsu_ifu_l2_unc_error, lsu_ifu_l2_corr_error, lsu_ifu_io_error, lsu_ifu_error_tid)
+    lspipe_reg_din <= cat(
+      lsu_ifu_dtlb_data_su, lsu_ifu_dtlb_data_ue, lsu_ifu_dtlb_tag_ue, lsu_ifu_dcache_data_perror,
+      lsu_ifu_dcache_tag_perror, lsu_ifu_l2_unc_error, lsu_ifu_l2_corr_error, lsu_ifu_io_error,
+      lsu_ifu_error_tid
+    )
     lsu_error_tid <= lspipe_reg_q[1..0]
     lsu_io_error <= lspipe_reg_q[2]
     lsu_l2_corr_error <= lspipe_reg_q[3]
@@ -1127,7 +1147,10 @@ class SparcIfuErrctl < RHDL::Sim::Component
     ffu_err_reg_si <= lit(0, width: 2)
     ffu_tid_w3 <= fptid_reg_q
     fptid_reg_si <= lit(0, width: 2)
-    errvec_reg_din <= cat(imt_nxt, imdu_nxt, idc_nxt, itc_nxt, iru_nxt, irc_nxt, fru_nxt, frc_nxt, dmt_nxt, dmdu_nxt, dmsu_nxt, ddc_nxt, dtc_nxt, ldau_nxt, ncu_nxt, mau_nxt)
+    errvec_reg_din <= cat(
+      imt_nxt, imdu_nxt, idc_nxt, itc_nxt, iru_nxt, irc_nxt, fru_nxt, frc_nxt, dmt_nxt, dmdu_nxt,
+      dmsu_nxt, ddc_nxt, dtc_nxt, ldau_nxt, ncu_nxt, mau_nxt
+    )
     mau <= errvec_reg_q[3..0]
     ncu <= errvec_reg_q[7..4]
     ldau <= errvec_reg_q[11..8]
@@ -1145,7 +1168,9 @@ class SparcIfuErrctl < RHDL::Sim::Component
     imdu <= errvec_reg_q[59..56]
     imt <= errvec_reg_q[63..60]
     errvec_reg_si <= lit(0, width: 64)
-    elyerr_reg_din <= cat(early_idc_nxt, early_itc_nxt, early_imdu_nxt, early_ldau_nxt, early_ncu_nxt, early_l2ce_nxt)
+    elyerr_reg_din <= cat(
+      early_idc_nxt, early_itc_nxt, early_imdu_nxt, early_ldau_nxt, early_ncu_nxt, early_l2ce_nxt
+    )
     early_l2ce <= elyerr_reg_q[3..0]
     early_ncu <= elyerr_reg_q[7..4]
     early_ldau <= elyerr_reg_q[11..8]

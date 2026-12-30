@@ -69,13 +69,19 @@ class TluPrencoder16 < RHDL::Sim::Component
     onehot_12_12 <= (din[12] & (~reduce_or(din[14..13])))
     onehot_13_13 <= (din[13] & (~din[14]))
     onehot_14_14 <= din[14]
-    onehot <= cat(onehot_14_14, onehot_13_13, onehot_12_12, onehot_11_11, onehot_10_10, onehot_9_9, onehot_8_8, onehot_7_7, onehot_6_6, onehot_5_5, onehot_4_4, onehot_3_3, onehot_2_2, onehot_1_1, onehot_0_0)
+    onehot <= cat(
+      onehot_14_14, onehot_13_13, onehot_12_12, onehot_11_11, onehot_10_10, onehot_9_9, onehot_8_8,
+      onehot_7_7, onehot_6_6, onehot_5_5, onehot_4_4, onehot_3_3, onehot_2_2, onehot_1_1, onehot_0_0
+    )
     _dout_0_0_1 = ((((((onehot_0_0 | onehot_2_2) | onehot_4_4) | onehot_6_6) | onehot_8_8) | onehot_10_10) | onehot_12_12)
     dout_0_0 <= (_dout_0_0_1 | onehot_14_14)
     _dout_1_1_2 = ((reduce_or(cat(onehot_2_2, onehot_1_1)) | reduce_or(cat(onehot_6_6, onehot_5_5))) | reduce_or(cat(onehot_10_10, onehot_9_9)))
     dout_1_1 <= (_dout_1_1_2 | reduce_or(cat(onehot_14_14, onehot_13_13)))
     dout_2_2 <= (reduce_or(cat(onehot_6_6, onehot_5_5, onehot_4_4, onehot_3_3)) | reduce_or(cat(onehot_14_14, onehot_13_13, onehot_12_12, onehot_11_11)))
-    _dout_3_3_3 = cat(onehot_14_14, onehot_13_13, onehot_12_12, onehot_11_11, onehot_10_10, onehot_9_9, onehot_8_8, onehot_7_7)
+    _dout_3_3_3 = cat(
+      onehot_14_14, onehot_13_13, onehot_12_12, onehot_11_11, onehot_10_10, onehot_9_9, onehot_8_8,
+      onehot_7_7
+    )
     dout_3_3 <= reduce_or(_dout_3_3_3)
     dout <= cat(dout_3_3, dout_2_2, dout_1_1, dout_0_0)
   end

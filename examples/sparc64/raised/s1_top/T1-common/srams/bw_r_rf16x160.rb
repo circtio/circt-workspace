@@ -421,7 +421,12 @@ class BwRRf16x160 < RHDL::Sim::SequentialComponent
     arr18_wr_data <= wrdata_d1[151..144]
     arr19_wen <= byte_wen_d1[19]
     arr19_wr_data <= wrdata_d1[159..152]
-    dout <= cat(arr19_rd_data, arr18_rd_data, arr17_rd_data, arr16_rd_data, arr15_rd_data, arr14_rd_data, arr13_rd_data, arr12_rd_data, arr11_rd_data, arr10_rd_data, arr9_rd_data, arr8_rd_data, arr7_rd_data, arr6_rd_data, arr5_rd_data, arr4_rd_data, arr3_rd_data, arr2_rd_data, arr1_rd_data, arr0_rd_data)
+    dout <= cat(
+      arr19_rd_data, arr18_rd_data, arr17_rd_data, arr16_rd_data, arr15_rd_data, arr14_rd_data,
+      arr13_rd_data, arr12_rd_data, arr11_rd_data, arr10_rd_data, arr9_rd_data, arr8_rd_data,
+      arr7_rd_data, arr6_rd_data, arr5_rd_data, arr4_rd_data, arr3_rd_data, arr2_rd_data,
+      arr1_rd_data, arr0_rd_data
+    )
     so_r <= lit(0, width: 1)
     so_w <= lit(0, width: 1)
   end

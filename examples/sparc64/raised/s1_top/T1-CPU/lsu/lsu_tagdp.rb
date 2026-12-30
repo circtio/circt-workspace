@@ -228,27 +228,42 @@ class LsuTagdp < RHDL::Sim::Component
     dtag_rdata_w0_8b_parity_m_1_1 <= reduce_xor(dtag_rdata_w0_m[15..8])
     dtag_rdata_w0_8b_parity_m_2_2 <= reduce_xor(dtag_rdata_w0_m[23..16])
     dtag_rdata_w0_8b_parity_m_3_3 <= reduce_xor(dtag_rdata_w0_m[28..24])
-    dtag_rdata_w0_8b_parity_m <= cat(dtag_rdata_w0_8b_parity_m_3_3, dtag_rdata_w0_8b_parity_m_2_2, dtag_rdata_w0_8b_parity_m_1_1, dtag_rdata_w0_8b_parity_m_0_0)
+    dtag_rdata_w0_8b_parity_m <= cat(
+      dtag_rdata_w0_8b_parity_m_3_3, dtag_rdata_w0_8b_parity_m_2_2, dtag_rdata_w0_8b_parity_m_1_1,
+      dtag_rdata_w0_8b_parity_m_0_0
+    )
     dtag_rdata_w1_8b_parity_m_0_0 <= reduce_xor(dtag_rdata_w1_m[7..0])
     dtag_rdata_w1_8b_parity_m_1_1 <= reduce_xor(dtag_rdata_w1_m[15..8])
     dtag_rdata_w1_8b_parity_m_2_2 <= reduce_xor(dtag_rdata_w1_m[23..16])
     dtag_rdata_w1_8b_parity_m_3_3 <= reduce_xor(dtag_rdata_w1_m[28..24])
-    dtag_rdata_w1_8b_parity_m <= cat(dtag_rdata_w1_8b_parity_m_3_3, dtag_rdata_w1_8b_parity_m_2_2, dtag_rdata_w1_8b_parity_m_1_1, dtag_rdata_w1_8b_parity_m_0_0)
+    dtag_rdata_w1_8b_parity_m <= cat(
+      dtag_rdata_w1_8b_parity_m_3_3, dtag_rdata_w1_8b_parity_m_2_2, dtag_rdata_w1_8b_parity_m_1_1,
+      dtag_rdata_w1_8b_parity_m_0_0
+    )
     dtag_rdata_w2_8b_parity_m_0_0 <= reduce_xor(dtag_rdata_w2_m[7..0])
     dtag_rdata_w2_8b_parity_m_1_1 <= reduce_xor(dtag_rdata_w2_m[15..8])
     dtag_rdata_w2_8b_parity_m_2_2 <= reduce_xor(dtag_rdata_w2_m[23..16])
     dtag_rdata_w2_8b_parity_m_3_3 <= reduce_xor(dtag_rdata_w2_m[28..24])
-    dtag_rdata_w2_8b_parity_m <= cat(dtag_rdata_w2_8b_parity_m_3_3, dtag_rdata_w2_8b_parity_m_2_2, dtag_rdata_w2_8b_parity_m_1_1, dtag_rdata_w2_8b_parity_m_0_0)
+    dtag_rdata_w2_8b_parity_m <= cat(
+      dtag_rdata_w2_8b_parity_m_3_3, dtag_rdata_w2_8b_parity_m_2_2, dtag_rdata_w2_8b_parity_m_1_1,
+      dtag_rdata_w2_8b_parity_m_0_0
+    )
     dtag_rdata_w3_8b_parity_m_0_0 <= reduce_xor(dtag_rdata_w3_m[7..0])
     dtag_rdata_w3_8b_parity_m_1_1 <= reduce_xor(dtag_rdata_w3_m[15..8])
     dtag_rdata_w3_8b_parity_m_2_2 <= reduce_xor(dtag_rdata_w3_m[23..16])
     dtag_rdata_w3_8b_parity_m_3_3 <= reduce_xor(dtag_rdata_w3_m[28..24])
-    dtag_rdata_w3_8b_parity_m <= cat(dtag_rdata_w3_8b_parity_m_3_3, dtag_rdata_w3_8b_parity_m_2_2, dtag_rdata_w3_8b_parity_m_1_1, dtag_rdata_w3_8b_parity_m_0_0)
+    dtag_rdata_w3_8b_parity_m <= cat(
+      dtag_rdata_w3_8b_parity_m_3_3, dtag_rdata_w3_8b_parity_m_2_2, dtag_rdata_w3_8b_parity_m_1_1,
+      dtag_rdata_w3_8b_parity_m_0_0
+    )
     lsu_rd_dtag_parity_g_0_0 <= reduce_xor(cat(dtag_rdata_w0_8b_parity_g, dtag_rdata_w0_parity_g))
     lsu_rd_dtag_parity_g_1_1 <= reduce_xor(cat(dtag_rdata_w1_8b_parity_g, dtag_rdata_w1_parity_g))
     lsu_rd_dtag_parity_g_2_2 <= reduce_xor(cat(dtag_rdata_w2_8b_parity_g, dtag_rdata_w2_parity_g))
     lsu_rd_dtag_parity_g_3_3 <= reduce_xor(cat(dtag_rdata_w3_8b_parity_g, dtag_rdata_w3_parity_g))
-    lsu_rd_dtag_parity_g <= cat(lsu_rd_dtag_parity_g_3_3, lsu_rd_dtag_parity_g_2_2, lsu_rd_dtag_parity_g_1_1, lsu_rd_dtag_parity_g_0_0)
+    lsu_rd_dtag_parity_g <= cat(
+      lsu_rd_dtag_parity_g_3_3, lsu_rd_dtag_parity_g_2_2, lsu_rd_dtag_parity_g_1_1,
+      lsu_rd_dtag_parity_g_0_0
+    )
     so <= lit(0, width: 1)
   end
 end

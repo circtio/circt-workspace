@@ -108,7 +108,11 @@ class ExecuteOffset < RHDL::Sim::Component
     _exe_stack_offset_10 = mux(((offset_new_stack | offset_new_stack_minus) | offset_new_stack_continue), cat(lit(0, width: 16), e_new_stack_final_offset[15..0]), mux(ss_cache[54], e_final_offset, cat(lit(0, width: 16), e_final_offset[15..0])))
     exe_stack_offset <= mux(_exe_stack_offset_9, e_new_stack_final_offset, _exe_stack_offset_10)
     exe_enter_offset <= mux(ss_cache[54], e_push_offset, cat(esp[31..16], e_push_offset[15..0]))
-    __unused_ok_11 = cat(lit(0, width: 1), exe_decoder[39..24], exe_decoder[7..0], ss_cache[63..55], ss_cache[53..0], glob_descriptor[63..55], glob_descriptor[53..0], glob_param_1[31..20], glob_param_1[18..0], glob_param_3[31..20], glob_param_3[18], glob_param_3[16..0], lit(0, width: 1))
+    __unused_ok_11 = cat(
+      lit(0, width: 1), exe_decoder[39..24], exe_decoder[7..0], ss_cache[63..55], ss_cache[53..0],
+      glob_descriptor[63..55], glob_descriptor[53..0], glob_param_1[31..20], glob_param_1[18..0],
+      glob_param_3[31..20], glob_param_3[18], glob_param_3[16..0], lit(0, width: 1)
+    )
     _unused_ok <= reduce_and(__unused_ok_11)
   end
 end

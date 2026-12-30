@@ -577,7 +577,10 @@ class LsuStbCtl < RHDL::Sim::Component
     dec_rptr_dfq_5_5 <= ((stb_rptr_dfq[2] & (~stb_rptr_dfq[1])) & stb_rptr_dfq[0])
     dec_rptr_dfq_6_6 <= ((stb_rptr_dfq[2] & stb_rptr_dfq[1]) & (~stb_rptr_dfq[0]))
     dec_rptr_dfq_7_7 <= ((stb_rptr_dfq[2] & stb_rptr_dfq[1]) & stb_rptr_dfq[0])
-    dec_rptr_dfq <= cat(dec_rptr_dfq_7_7, dec_rptr_dfq_6_6, dec_rptr_dfq_5_5, dec_rptr_dfq_4_4, dec_rptr_dfq_3_3, dec_rptr_dfq_2_2, dec_rptr_dfq_1_1, dec_rptr_dfq_0_0)
+    dec_rptr_dfq <= cat(
+      dec_rptr_dfq_7_7, dec_rptr_dfq_6_6, dec_rptr_dfq_5_5, dec_rptr_dfq_4_4, dec_rptr_dfq_3_3,
+      dec_rptr_dfq_2_2, dec_rptr_dfq_1_1, dec_rptr_dfq_0_0
+    )
     dec_wptr_m_0_0 <= (((~stb_wptr_m[2]) & (~stb_wptr_m[1])) & (~stb_wptr_m[0]))
     dec_wptr_m_1_1 <= (((~stb_wptr_m[2]) & (~stb_wptr_m[1])) & stb_wptr_m[0])
     dec_wptr_m_2_2 <= (((~stb_wptr_m[2]) & stb_wptr_m[1]) & (~stb_wptr_m[0]))
@@ -586,7 +589,10 @@ class LsuStbCtl < RHDL::Sim::Component
     dec_wptr_m_5_5 <= ((stb_wptr_m[2] & (~stb_wptr_m[1])) & stb_wptr_m[0])
     dec_wptr_m_6_6 <= ((stb_wptr_m[2] & stb_wptr_m[1]) & (~stb_wptr_m[0]))
     dec_wptr_m_7_7 <= ((stb_wptr_m[2] & stb_wptr_m[1]) & stb_wptr_m[0])
-    dec_wptr_m <= cat(dec_wptr_m_7_7, dec_wptr_m_6_6, dec_wptr_m_5_5, dec_wptr_m_4_4, dec_wptr_m_3_3, dec_wptr_m_2_2, dec_wptr_m_1_1, dec_wptr_m_0_0)
+    dec_wptr_m <= cat(
+      dec_wptr_m_7_7, dec_wptr_m_6_6, dec_wptr_m_5_5, dec_wptr_m_4_4, dec_wptr_m_3_3, dec_wptr_m_2_2,
+      dec_wptr_m_1_1, dec_wptr_m_0_0
+    )
     stb_crnt_ack_id_0_0 <= (((dec_ackptr[1] | dec_ackptr[3]) | dec_ackptr[5]) | dec_ackptr[7])
     stb_crnt_ack_id_1_1 <= (((dec_ackptr[2] | dec_ackptr[3]) | dec_ackptr[6]) | dec_ackptr[7])
     stb_crnt_ack_id_2_2 <= (((dec_ackptr[4] | dec_ackptr[5]) | dec_ackptr[6]) | dec_ackptr[7])
@@ -599,7 +605,10 @@ class LsuStbCtl < RHDL::Sim::Component
     stb_l2bnk_addr_b2_5_5 <= mux(stb_state_vld[5], stb_state_io[5], mux(stb_alt_sel_g, stb_alt_io_g, tlb_pgnum_io_g))
     stb_l2bnk_addr_b2_6_6 <= mux(stb_state_vld[6], stb_state_io[6], mux(stb_alt_sel_g, stb_alt_io_g, tlb_pgnum_io_g))
     stb_l2bnk_addr_b2_7_7 <= mux(stb_state_vld[7], stb_state_io[7], mux(stb_alt_sel_g, stb_alt_io_g, tlb_pgnum_io_g))
-    stb_l2bnk_addr_b2 <= cat(stb_l2bnk_addr_b2_7_7, stb_l2bnk_addr_b2_6_6, stb_l2bnk_addr_b2_5_5, stb_l2bnk_addr_b2_4_4, stb_l2bnk_addr_b2_3_3, stb_l2bnk_addr_b2_2_2, stb_l2bnk_addr_b2_1_1, stb_l2bnk_addr_b2_0_0)
+    stb_l2bnk_addr_b2 <= cat(
+      stb_l2bnk_addr_b2_7_7, stb_l2bnk_addr_b2_6_6, stb_l2bnk_addr_b2_5_5, stb_l2bnk_addr_b2_4_4,
+      stb_l2bnk_addr_b2_3_3, stb_l2bnk_addr_b2_2_2, stb_l2bnk_addr_b2_1_1, stb_l2bnk_addr_b2_0_0
+    )
     so <= lit(0, width: 1)
   end
 end

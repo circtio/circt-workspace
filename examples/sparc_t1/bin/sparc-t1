@@ -1,0 +1,85 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require 'optparse'
+require_relative '../utilities/simulator'
+
+options = {}
+parser = OptionParser.new do |flags|
+  flags.banner = 'Usage: bundle exec examples/sparc_t1/bin/sparc-t1 COMMAND [options]'
+  flags.separator ''
+  flags.separator '  source    Check the Sun chip8 submodule and source lists'
+  flags.separator '  stage     Prepare simulation sources with --profile reference or raised'
+  flags.separator '  import    Generate editable Ruby into a new tree'
+  flags.separator '  verify    Regenerate and compare every Ruby file and report'
+  flags.separator '  export    Compile only the Ruby tree to FIRRTL, HW MLIR and SystemVerilog'
+  flags.separator '  build     Build Sun and Ruby-based chip8 simulators with Verilator'
+  flags.separator '  replay    Run both simulators from a trusted local --build DIR'
+  flags.separator '  compare   Clean build and compare both simulators on Sun diagnostics'
+  flags.separator ''
+  flags.on('--out DIR', 'New or empty output directory (required except source and verify)') { |dir| options[:out] = dir }
+  flags.on('--input DIR', 'Ruby tree, default examples/sparc_t1/raised') { |dir| options[:input] = dir }
+  flags.on('--profile NAME', %w[reference raised], 'Stage profile, default raised') { |s| options[:profile] = s.to_sym }
+  flags.on('--build DIR', 'Previous local build directory for replay') { |dir| options[:build] = dir }
+  flags.on('--jobs N', Integer, 'Concurrent C++ compiler workers, default 2') { |n| options[:jobs] = n }
+  flags.on('--diagnostic NAME', SparcT1::Diagnostics::PROFILES.keys,
+           'Select targets for compare or replay. Repeat once per target.',
+           "Default runs #{SparcT1::Diagnostics::DEFAULTS.join(' and ')}.",
+           *SparcT1::Diagnostics::PROFILES.keys) do |name|
+    (options[:diagnostic] ||= []) << name
+  end
+  flags.on('-h', '--help', 'Show this help') { puts flags; exit }
+end
+
+begin
+  parser.parse!(ARGV)
+  command = ARGV.shift
+  allowed = {
+    'source' => [], 'stage' => %i[out profile], 'import' => [:out], 'verify' => [:input],
+    'export' => %i[out input], 'build' => %i[out input jobs], 'replay' => %i[out build diagnostic],
+    'compare' => %i[out input jobs diagnostic]
+  }
+  abort parser.to_s unless ARGV.empty? && allowed.key?(command)
+
+  unexpected = options.keys - allowed.fetch(command)
+  raise ArgumentError, "Unexpected option --#{unexpected.first} for #{command}" if unexpected.any?
+  raise ArgumentError, "#{command} requires --out DIR" if allowed.fetch(command).include?(:out) && !options[:out]
+  raise ArgumentError, 'replay requires --build DIR' if command == 'replay' && !options[:build]
+
+  jobs = options.fetch(:jobs, 2)
+  raise ArgumentError, '--jobs must be positive' unless jobs.positive?
+
+  progress = ->(s) { warn s }
+  input = options.fetch(:input, SparcT1::Model::ROOT)
+  output = options[:out]
+  names = options.fetch(:diagnostic, SparcT1::Diagnostics::DEFAULTS)
+  case command
+  when 'source'
+    src = SparcT1::Source.new
+    src.verify!
+    puts "#{src.top} chip8 #{SparcT1::Source::REVISION} with #{src.files.size} files and #{src.headers.size} headers"
+  when 'stage'
+    stage = SparcT1::Stage.new.build(out_dir: output, profile: options.fetch(:profile, :raised))
+    File.write(File.join(stage.root, 'options.txt'), stage.options.join("\n") + "\n")
+    File.write(File.join(stage.root, 'changes.json'), JSON.pretty_generate(stage.changes) + "\n")
+    puts stage.path
+  when 'import'
+    counts = SparcT1::Importer.generate(out_dir: output, &progress)
+    puts "Raised #{counts.values.sum} instances including #{counts.fetch('sparc')} SPARC cores in #{output}"
+  when 'verify'
+    SparcT1::Importer.verify!(input_dir: input, &progress)
+    puts "The chip8 Ruby sources and reports match a new import from #{SparcT1::Source::REVISION}."
+  when 'export'
+    puts SparcT1::Model.export(input_dir: input, out_dir: output)
+  when 'build'
+    puts JSON.pretty_generate(SparcT1::Simulator.build(out_dir: output, input_dir: input, jobs: jobs, &progress).paths)
+  when 'compare'
+    results = SparcT1::Simulator.build_and_compare(names: names, out_dir: output, input_dir: input, jobs: jobs, &progress)
+    puts JSON.pretty_generate(results)
+  when 'replay'
+    bins = SparcT1::Simulator.binaries(options.fetch(:build))
+    puts JSON.pretty_generate(SparcT1::Simulator.replay(binaries: bins, names: names, out_dir: output, &progress))
+  end
+rescue OptionParser::ParseError, ArgumentError, KeyError, NameError, JSON::ParserError, RuntimeError, SystemCallError => e
+  abort "sparc-t1: #{e.message}"
+end

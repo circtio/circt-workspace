@@ -1432,7 +1432,10 @@ class TluPib < RHDL::Sim::Component
     _pic_rdata_e_3 = mux(thread_rsel_e[2], cat(pich_cnt2[31..0], picl_cnt2[31..0]), cat(pich_cnt3[31..0], picl_cnt3[31..0]))
     pic_rdata_e <= mux(thread_rsel_e[0], cat(pich_cnt0[31..0], picl_cnt0[31..0]), mux(thread_rsel_e[1], cat(pich_cnt1[31..0], picl_cnt1[31..0]), _pic_rdata_e_3))
     pcr_reg_rdata_e <= mux(thread_rsel_e[0], pcr0, mux(thread_rsel_e[1], pcr1, mux(thread_rsel_e[2], pcr2, pcr3)))
-    pcr_rdata_e <= cat(lit(0, width: 54), pcr_reg_rdata_e[7..6], lit(0, width: 1), pcr_reg_rdata_e[5..3], lit(0, width: 1), pcr_reg_rdata_e[2..0])
+    pcr_rdata_e <= cat(
+      lit(0, width: 54), pcr_reg_rdata_e[7..6], lit(0, width: 1), pcr_reg_rdata_e[5..3],
+      lit(0, width: 1), pcr_reg_rdata_e[2..0]
+    )
     dffrl_local_rst_l_si <= lit(0, width: 1)
     tlu_wsr_data_w <= dff_tlu_wsr_data_w_q
     dff_tlu_wsr_data_w_si <= lit(0, width: 64)
@@ -1717,7 +1720,10 @@ class TluPib < RHDL::Sim::Component
     pib_priv_act_trap_m_1_1 <= (pic_npriv_rw_m & dffre_pcr1_q[0])
     pib_priv_act_trap_m_2_2 <= (pic_npriv_rw_m & dffre_pcr2_q[0])
     pib_priv_act_trap_m_3_3 <= (pic_npriv_rw_m & dffre_pcr3_q[0])
-    pib_priv_act_trap_m <= cat(pib_priv_act_trap_m_3_3, pib_priv_act_trap_m_2_2, pib_priv_act_trap_m_1_1, pib_priv_act_trap_m_0_0)
+    pib_priv_act_trap_m <= cat(
+      pib_priv_act_trap_m_3_3, pib_priv_act_trap_m_2_2, pib_priv_act_trap_m_1_1,
+      pib_priv_act_trap_m_0_0
+    )
     wsr_thread_inst_g_0_0 <= ((tlu_wsr_inst_nq_g & (~ifu_tlu_flush_fd_w)) & tlu_thread_wsel_g[0])
     wsr_thread_inst_g_1_1 <= ((tlu_wsr_inst_nq_g & (~ifu_tlu_flush_fd_w)) & tlu_thread_wsel_g[1])
     wsr_thread_inst_g_2_2 <= ((tlu_wsr_inst_nq_g & (~ifu_tlu_flush_fd_w)) & tlu_thread_wsel_g[2])
@@ -1747,12 +1753,16 @@ class TluPib < RHDL::Sim::Component
     immu_miss_thread_g_1_1 <= (immu_miss_g & tlu_thread_wsel_g[1])
     immu_miss_thread_g_2_2 <= (immu_miss_g & tlu_thread_wsel_g[2])
     immu_miss_thread_g_3_3 <= (immu_miss_g & tlu_thread_wsel_g[3])
-    immu_miss_thread_g <= cat(immu_miss_thread_g_3_3, immu_miss_thread_g_2_2, immu_miss_thread_g_1_1, immu_miss_thread_g_0_0)
+    immu_miss_thread_g <= cat(
+      immu_miss_thread_g_3_3, immu_miss_thread_g_2_2, immu_miss_thread_g_1_1, immu_miss_thread_g_0_0
+    )
     dmmu_miss_thread_g_0_0 <= (lsu_tlu_dmmu_miss_g & tlu_thread_wsel_g[0])
     dmmu_miss_thread_g_1_1 <= (lsu_tlu_dmmu_miss_g & tlu_thread_wsel_g[1])
     dmmu_miss_thread_g_2_2 <= (lsu_tlu_dmmu_miss_g & tlu_thread_wsel_g[2])
     dmmu_miss_thread_g_3_3 <= (lsu_tlu_dmmu_miss_g & tlu_thread_wsel_g[3])
-    dmmu_miss_thread_g <= cat(dmmu_miss_thread_g_3_3, dmmu_miss_thread_g_2_2, dmmu_miss_thread_g_1_1, dmmu_miss_thread_g_0_0)
+    dmmu_miss_thread_g <= cat(
+      dmmu_miss_thread_g_3_3, dmmu_miss_thread_g_2_2, dmmu_miss_thread_g_1_1, dmmu_miss_thread_g_0_0
+    )
     fpu_cmplt_thread_0_0 <= (ffu_tlu_fpu_cmplt & ((~ffu_tlu_fpu_tid[0]) & (~ffu_tlu_fpu_tid[1])))
     fpu_cmplt_thread_1_1 <= (ffu_tlu_fpu_cmplt & (ffu_tlu_fpu_tid[0] & (~ffu_tlu_fpu_tid[1])))
     fpu_cmplt_thread_2_2 <= (ffu_tlu_fpu_cmplt & ((~ffu_tlu_fpu_tid[0]) & ffu_tlu_fpu_tid[1]))
@@ -1766,7 +1776,10 @@ class TluPib < RHDL::Sim::Component
     picl_event0_5_5 <= dmmu_miss_thread_g_0_0
     picl_event0_6_6 <= ifu_tlu_l2imiss[0]
     picl_event0_7_7 <= lsu_tlu_l2_dmiss[0]
-    picl_event0 <= cat(picl_event0_7_7, picl_event0_6_6, picl_event0_5_5, picl_event0_4_4, picl_event0_3_3, picl_event0_2_2, picl_event0_1_1, picl_event0_0_0)
+    picl_event0 <= cat(
+      picl_event0_7_7, picl_event0_6_6, picl_event0_5_5, picl_event0_4_4, picl_event0_3_3,
+      picl_event0_2_2, picl_event0_1_1, picl_event0_0_0
+    )
     picl_event1_0_0 <= lsu_tlu_stb_full_w2[1]
     picl_event1_1_1 <= fpu_cmplt_thread_1_1
     picl_event1_2_2 <= imiss_thread_g_1_1
@@ -1775,7 +1788,10 @@ class TluPib < RHDL::Sim::Component
     picl_event1_5_5 <= dmmu_miss_thread_g_1_1
     picl_event1_6_6 <= ifu_tlu_l2imiss[1]
     picl_event1_7_7 <= lsu_tlu_l2_dmiss[1]
-    picl_event1 <= cat(picl_event1_7_7, picl_event1_6_6, picl_event1_5_5, picl_event1_4_4, picl_event1_3_3, picl_event1_2_2, picl_event1_1_1, picl_event1_0_0)
+    picl_event1 <= cat(
+      picl_event1_7_7, picl_event1_6_6, picl_event1_5_5, picl_event1_4_4, picl_event1_3_3,
+      picl_event1_2_2, picl_event1_1_1, picl_event1_0_0
+    )
     picl_event2_0_0 <= lsu_tlu_stb_full_w2[2]
     picl_event2_1_1 <= fpu_cmplt_thread_2_2
     picl_event2_2_2 <= imiss_thread_g_2_2
@@ -1784,7 +1800,10 @@ class TluPib < RHDL::Sim::Component
     picl_event2_5_5 <= dmmu_miss_thread_g_2_2
     picl_event2_6_6 <= ifu_tlu_l2imiss[2]
     picl_event2_7_7 <= lsu_tlu_l2_dmiss[2]
-    picl_event2 <= cat(picl_event2_7_7, picl_event2_6_6, picl_event2_5_5, picl_event2_4_4, picl_event2_3_3, picl_event2_2_2, picl_event2_1_1, picl_event2_0_0)
+    picl_event2 <= cat(
+      picl_event2_7_7, picl_event2_6_6, picl_event2_5_5, picl_event2_4_4, picl_event2_3_3,
+      picl_event2_2_2, picl_event2_1_1, picl_event2_0_0
+    )
     picl_event3_0_0 <= lsu_tlu_stb_full_w2[3]
     picl_event3_1_1 <= fpu_cmplt_thread_3_3
     picl_event3_2_2 <= imiss_thread_g_3_3
@@ -1793,7 +1812,10 @@ class TluPib < RHDL::Sim::Component
     picl_event3_5_5 <= dmmu_miss_thread_g_3_3
     picl_event3_6_6 <= ifu_tlu_l2imiss[3]
     picl_event3_7_7 <= lsu_tlu_l2_dmiss[3]
-    picl_event3 <= cat(picl_event3_7_7, picl_event3_6_6, picl_event3_5_5, picl_event3_4_4, picl_event3_3_3, picl_event3_2_2, picl_event3_1_1, picl_event3_0_0)
+    picl_event3 <= cat(
+      picl_event3_7_7, picl_event3_6_6, picl_event3_5_5, picl_event3_4_4, picl_event3_3_3,
+      picl_event3_2_2, picl_event3_1_1, picl_event3_0_0
+    )
     _pic_cnt_en_0_0_4 = ((((~tlu_hpstate_priv[0]) & (~tlu_pstate_priv[0])) & dffre_pcr0_q[2]) | (((~tlu_hpstate_enb[0]) & tlu_hpstate_priv[0]) & dffre_pcr0_q[1]))
     pic_cnt_en_0_0 <= (_pic_cnt_en_0_0_4 | (((tlu_hpstate_enb[0] & tlu_pstate_priv[0]) & (~tlu_hpstate_priv[0])) & dffre_pcr0_q[1]))
     _pic_cnt_en_1_1_5 = ((((~tlu_hpstate_priv[1]) & (~tlu_pstate_priv[1])) & dffre_pcr1_q[2]) | (((~tlu_hpstate_enb[1]) & tlu_hpstate_priv[1]) & dffre_pcr1_q[1]))
@@ -1811,7 +1833,10 @@ class TluPib < RHDL::Sim::Component
     picl_mask0_5_5 <= ((dffre_pcr0_q[5..3] == lit(5, width: 3)) & pic_cnt_en_0_0)
     picl_mask0_6_6 <= ((dffre_pcr0_q[5..3] == lit(6, width: 3)) & pic_cnt_en_0_0)
     picl_mask0_7_7 <= ((dffre_pcr0_q[5..3] == lit(7, width: 3)) & pic_cnt_en_0_0)
-    picl_mask0 <= cat(picl_mask0_7_7, picl_mask0_6_6, picl_mask0_5_5, picl_mask0_4_4, picl_mask0_3_3, picl_mask0_2_2, picl_mask0_1_1, picl_mask0_0_0)
+    picl_mask0 <= cat(
+      picl_mask0_7_7, picl_mask0_6_6, picl_mask0_5_5, picl_mask0_4_4, picl_mask0_3_3, picl_mask0_2_2,
+      picl_mask0_1_1, picl_mask0_0_0
+    )
     picl_mask1_0_0 <= ((dffre_pcr1_q[5..3] == lit(0, width: 3)) & pic_cnt_en_1_1)
     picl_mask1_1_1 <= ((dffre_pcr1_q[5..3] == lit(1, width: 3)) & pic_cnt_en_1_1)
     picl_mask1_2_2 <= ((dffre_pcr1_q[5..3] == lit(2, width: 3)) & pic_cnt_en_1_1)
@@ -1820,7 +1845,10 @@ class TluPib < RHDL::Sim::Component
     picl_mask1_5_5 <= ((dffre_pcr1_q[5..3] == lit(5, width: 3)) & pic_cnt_en_1_1)
     picl_mask1_6_6 <= ((dffre_pcr1_q[5..3] == lit(6, width: 3)) & pic_cnt_en_1_1)
     picl_mask1_7_7 <= ((dffre_pcr1_q[5..3] == lit(7, width: 3)) & pic_cnt_en_1_1)
-    picl_mask1 <= cat(picl_mask1_7_7, picl_mask1_6_6, picl_mask1_5_5, picl_mask1_4_4, picl_mask1_3_3, picl_mask1_2_2, picl_mask1_1_1, picl_mask1_0_0)
+    picl_mask1 <= cat(
+      picl_mask1_7_7, picl_mask1_6_6, picl_mask1_5_5, picl_mask1_4_4, picl_mask1_3_3, picl_mask1_2_2,
+      picl_mask1_1_1, picl_mask1_0_0
+    )
     picl_mask2_0_0 <= ((dffre_pcr2_q[5..3] == lit(0, width: 3)) & pic_cnt_en_2_2)
     picl_mask2_1_1 <= ((dffre_pcr2_q[5..3] == lit(1, width: 3)) & pic_cnt_en_2_2)
     picl_mask2_2_2 <= ((dffre_pcr2_q[5..3] == lit(2, width: 3)) & pic_cnt_en_2_2)
@@ -1829,7 +1857,10 @@ class TluPib < RHDL::Sim::Component
     picl_mask2_5_5 <= ((dffre_pcr2_q[5..3] == lit(5, width: 3)) & pic_cnt_en_2_2)
     picl_mask2_6_6 <= ((dffre_pcr2_q[5..3] == lit(6, width: 3)) & pic_cnt_en_2_2)
     picl_mask2_7_7 <= ((dffre_pcr2_q[5..3] == lit(7, width: 3)) & pic_cnt_en_2_2)
-    picl_mask2 <= cat(picl_mask2_7_7, picl_mask2_6_6, picl_mask2_5_5, picl_mask2_4_4, picl_mask2_3_3, picl_mask2_2_2, picl_mask2_1_1, picl_mask2_0_0)
+    picl_mask2 <= cat(
+      picl_mask2_7_7, picl_mask2_6_6, picl_mask2_5_5, picl_mask2_4_4, picl_mask2_3_3, picl_mask2_2_2,
+      picl_mask2_1_1, picl_mask2_0_0
+    )
     picl_mask3_0_0 <= ((dffre_pcr3_q[5..3] == lit(0, width: 3)) & pic_cnt_en_3_3)
     picl_mask3_1_1 <= ((dffre_pcr3_q[5..3] == lit(1, width: 3)) & pic_cnt_en_3_3)
     picl_mask3_2_2 <= ((dffre_pcr3_q[5..3] == lit(2, width: 3)) & pic_cnt_en_3_3)
@@ -1838,7 +1869,10 @@ class TluPib < RHDL::Sim::Component
     picl_mask3_5_5 <= ((dffre_pcr3_q[5..3] == lit(5, width: 3)) & pic_cnt_en_3_3)
     picl_mask3_6_6 <= ((dffre_pcr3_q[5..3] == lit(6, width: 3)) & pic_cnt_en_3_3)
     picl_mask3_7_7 <= ((dffre_pcr3_q[5..3] == lit(7, width: 3)) & pic_cnt_en_3_3)
-    picl_mask3 <= cat(picl_mask3_7_7, picl_mask3_6_6, picl_mask3_5_5, picl_mask3_4_4, picl_mask3_3_3, picl_mask3_2_2, picl_mask3_1_1, picl_mask3_0_0)
+    picl_mask3 <= cat(
+      picl_mask3_7_7, picl_mask3_6_6, picl_mask3_5_5, picl_mask3_4_4, picl_mask3_3_3, picl_mask3_2_2,
+      picl_mask3_1_1, picl_mask3_0_0
+    )
     pic_update_ctl_0_0 <= (~reduce_or(pic_update_sel_incr))
     pic_update_ctl_1_1 <= ((~pic_update_sel_incr[1]) & pic_update_sel_incr[0])
     pic_update_ctl_2_2 <= (pic_update_sel_incr[1] & (~pic_update_sel_incr[0]))
@@ -1868,7 +1902,10 @@ class TluPib < RHDL::Sim::Component
     update_picl_wrap_en_1_1 <= (update_picl_sel_1_1 | wsr_pcr_sel_1_1)
     update_picl_wrap_en_2_2 <= (update_picl_sel_2_2 | wsr_pcr_sel_2_2)
     update_picl_wrap_en_3_3 <= (update_picl_sel_3_3 | wsr_pcr_sel_3_3)
-    update_picl_wrap_en <= cat(update_picl_wrap_en_3_3, update_picl_wrap_en_2_2, update_picl_wrap_en_1_1, update_picl_wrap_en_0_0)
+    update_picl_wrap_en <= cat(
+      update_picl_wrap_en_3_3, update_picl_wrap_en_2_2, update_picl_wrap_en_1_1,
+      update_picl_wrap_en_0_0
+    )
     incr_pich_0_0 <= ((pic_cnt_en_w2[0] & inst_vld_w2[0]) & ((~tlu_full_flush_pipe_w2) | tcc_inst_w2))
     incr_pich_1_1 <= ((pic_cnt_en_w2[1] & inst_vld_w2[1]) & ((~tlu_full_flush_pipe_w2) | tcc_inst_w2))
     incr_pich_2_2 <= ((pic_cnt_en_w2[2] & inst_vld_w2[2]) & ((~tlu_full_flush_pipe_w2) | tcc_inst_w2))
@@ -1888,7 +1925,9 @@ class TluPib < RHDL::Sim::Component
     pich_fourbelow_din_1_1 <= (reduce_and(pich_cnt1[31..2]) & pic_cnt_en_w2[1])
     pich_fourbelow_din_2_2 <= (reduce_and(pich_cnt2[31..2]) & pic_cnt_en_w2[2])
     pich_fourbelow_din_3_3 <= (reduce_and(pich_cnt3[31..2]) & pic_cnt_en_w2[3])
-    pich_fourbelow_din <= cat(pich_fourbelow_din_3_3, pich_fourbelow_din_2_2, pich_fourbelow_din_1_1, pich_fourbelow_din_0_0)
+    pich_fourbelow_din <= cat(
+      pich_fourbelow_din_3_3, pich_fourbelow_din_2_2, pich_fourbelow_din_1_1, pich_fourbelow_din_0_0
+    )
     pich_onebelow_flg_0_0 <= (((pich_fourbelow_flg[0] & pich_cnt0[1]) & pich_cnt0[0]) & pic_cnt_en_w2[0])
     pich_onebelow_flg_1_1 <= (((pich_fourbelow_flg[1] & pich_cnt1[1]) & pich_cnt1[0]) & pic_cnt_en_w2[1])
     pich_onebelow_flg_2_2 <= (((pich_fourbelow_flg[2] & pich_cnt2[1]) & pich_cnt2[0]) & pic_cnt_en_w2[2])
@@ -1933,7 +1972,10 @@ class TluPib < RHDL::Sim::Component
     update_pich_wrap_en_1_1 <= (update_pich_sel_1_1 | wsr_pcr_sel_1_1)
     update_pich_wrap_en_2_2 <= (update_pich_sel_2_2 | wsr_pcr_sel_2_2)
     update_pich_wrap_en_3_3 <= (update_pich_sel_3_3 | wsr_pcr_sel_3_3)
-    update_pich_wrap_en <= cat(update_pich_wrap_en_3_3, update_pich_wrap_en_2_2, update_pich_wrap_en_1_1, update_pich_wrap_en_0_0)
+    update_pich_wrap_en <= cat(
+      update_pich_wrap_en_3_3, update_pich_wrap_en_2_2, update_pich_wrap_en_1_1,
+      update_pich_wrap_en_0_0
+    )
     thread_rsel_d_0_0 <= (~reduce_or(ifu_tlu_thrid_d))
     thread_rsel_d_1_1 <= ((~ifu_tlu_thrid_d[1]) & ifu_tlu_thrid_d[0])
     thread_rsel_d_2_2 <= (ifu_tlu_thrid_d[1] & (~ifu_tlu_thrid_d[0]))
@@ -1946,13 +1988,23 @@ class TluPib < RHDL::Sim::Component
     pib_picl_wrap_3_3 <= ((dffre_picl3_wrap_q ^ picl_cnt3[32]) & incr_evq[3])
     pib_picl_wrap <= cat(pib_picl_wrap_3_3, pib_picl_wrap_2_2, pib_picl_wrap_1_1, pib_picl_wrap_0_0)
     pcr0 <= cat(dffre_pcr0_pich_ovf_q, dffre_pcr0_picl_ovf_q, dffre_pcr0_q)
-    picl_ovf_wdata_in <= cat(mux_pcr3_picl_ovf_dout, mux_pcr2_picl_ovf_dout, mux_pcr1_picl_ovf_dout, mux_pcr0_picl_ovf_dout)
-    pich_ovf_wdata_in <= cat(mux_pcr3_pich_ovf_dout, mux_pcr2_pich_ovf_dout, mux_pcr1_pich_ovf_dout, mux_pcr0_pich_ovf_dout)
+    picl_ovf_wdata_in <= cat(
+      mux_pcr3_picl_ovf_dout, mux_pcr2_picl_ovf_dout, mux_pcr1_picl_ovf_dout, mux_pcr0_picl_ovf_dout
+    )
+    pich_ovf_wdata_in <= cat(
+      mux_pcr3_pich_ovf_dout, mux_pcr2_pich_ovf_dout, mux_pcr1_pich_ovf_dout, mux_pcr0_pich_ovf_dout
+    )
     pcr1 <= cat(dffre_pcr1_pich_ovf_q, dffre_pcr1_picl_ovf_q, dffre_pcr1_q)
     pcr2 <= cat(dffre_pcr2_pich_ovf_q, dffre_pcr2_picl_ovf_q, dffre_pcr2_q)
     pcr3 <= cat(dffre_pcr3_pich_ovf_q, dffre_pcr3_picl_ovf_q, dffre_pcr3_q)
-    picl_cnt_wrap_datain <= cat(mux_picl_cnt_wrap_datain_3_dout, mux_picl_cnt_wrap_datain_2_dout, mux_picl_cnt_wrap_datain_1_dout, mux_picl_cnt_wrap_datain_0_dout)
-    pich_cnt_wrap_datain <= cat(mux_pich_cnt_wrap_datain_3_dout, mux_pich_cnt_wrap_datain_2_dout, mux_pich_cnt_wrap_datain_1_dout, mux_pich_cnt_wrap_datain_0_dout)
+    picl_cnt_wrap_datain <= cat(
+      mux_picl_cnt_wrap_datain_3_dout, mux_picl_cnt_wrap_datain_2_dout,
+      mux_picl_cnt_wrap_datain_1_dout, mux_picl_cnt_wrap_datain_0_dout
+    )
+    pich_cnt_wrap_datain <= cat(
+      mux_pich_cnt_wrap_datain_3_dout, mux_pich_cnt_wrap_datain_2_dout,
+      mux_pich_cnt_wrap_datain_1_dout, mux_pich_cnt_wrap_datain_0_dout
+    )
     picl_cnt_wrap <= cat(dffre_picl3_wrap_q, dffre_picl2_wrap_q, dffre_picl1_wrap_q, dffre_picl0_wrap_q)
     pich_cnt_wrap <= cat(dffre_pich3_wrap_q, dffre_pich2_wrap_q, dffre_pich1_wrap_q, dffre_pich0_wrap_q)
     so <= lit(0, width: 1)

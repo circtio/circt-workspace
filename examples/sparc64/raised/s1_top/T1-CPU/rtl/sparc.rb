@@ -2161,7 +2161,26 @@ class Sparc < RHDL::Sim::Component
     lsu_tlu_tte_pg_sz_g <= lsu_lsu_tlu_tte_pg_sz_g
     lsu_spu_lsu_int_w2 <= lit(0, width: 1)
     lsu_const_cpuid <= const_cpuid[2..0]
-    lsu_cpx_spc_data_cx <= cat(cpx_spc_data_cx3_b144to140, cpx_spc_data_cx3[139..121], cpx_spc_data_cx3_b120to118, cpx_spc_data_cx3[117..110], cpx_spc_data_cx3_b109, cpx_spc_data_cx3[108..107], cpx_spc_data_cx3_b106, cpx_spc_data_cx3[105..104], cpx_spc_data_cx3_b103, cpx_spc_data_cx3[102..101], cpx_spc_data_cx3_b100, cpx_spc_data_cx3[99..98], cpx_spc_data_cx3_b97, cpx_spc_data_cx3[96..95], cpx_spc_data_cx3_b94, cpx_spc_data_cx3[93..92], cpx_spc_data_cx3_b91, cpx_spc_data_cx3[90..89], cpx_spc_data_cx3_b88, cpx_spc_data_cx3[87..85], cpx_spc_data_cx3_b84, cpx_spc_data_cx3[83..81], cpx_spc_data_cx3_b80, cpx_spc_data_cx3[79..77], cpx_spc_data_cx3_b76, cpx_spc_data_cx3[75..73], cpx_spc_data_cx3_b72, cpx_spc_data_cx3[71..69], cpx_spc_data_cx3_b68, cpx_spc_data_cx3[67..65], cpx_spc_data_cx3_b64, cpx_spc_data_cx3[63..61], cpx_spc_data_cx3_b60, cpx_spc_data_cx3[59..57], cpx_spc_data_cx3_b56, cpx_spc_data_cx3[55..54], cpx_spc_data_cx3_b53, cpx_spc_data_cx3[52..51], cpx_spc_data_cx3_b50, cpx_spc_data_cx3[49..48], cpx_spc_data_cx3_b47, cpx_spc_data_cx3[46..45], cpx_spc_data_cx3_b44, cpx_spc_data_cx3[43..42], cpx_spc_data_cx3_b41, cpx_spc_data_cx3[40..39], cpx_spc_data_cx3_b38, cpx_spc_data_cx3[37..36], cpx_spc_data_cx3_b35, cpx_spc_data_cx3[34..33], cpx_spc_data_cx3_b32, cpx_spc_data_cx3[31..29], cpx_spc_data_cx3_b28, cpx_spc_data_cx3[27..25], cpx_spc_data_cx3_b24, cpx_spc_data_cx3[23..21], cpx_spc_data_cx3_b20, cpx_spc_data_cx3[19..17], cpx_spc_data_cx3_b16, cpx_spc_data_cx3[15..13], cpx_spc_data_cx3_b12, cpx_spc_data_cx3[11..9], cpx_spc_data_cx3_b8, cpx_spc_data_cx3[7..5], cpx_spc_data_cx3_b4, cpx_spc_data_cx3[3..1], cpx_spc_data_cx3_b0)
+    lsu_cpx_spc_data_cx <= cat(
+      cpx_spc_data_cx3_b144to140, cpx_spc_data_cx3[139..121], cpx_spc_data_cx3_b120to118,
+      cpx_spc_data_cx3[117..110], cpx_spc_data_cx3_b109, cpx_spc_data_cx3[108..107],
+      cpx_spc_data_cx3_b106, cpx_spc_data_cx3[105..104], cpx_spc_data_cx3_b103,
+      cpx_spc_data_cx3[102..101], cpx_spc_data_cx3_b100, cpx_spc_data_cx3[99..98],
+      cpx_spc_data_cx3_b97, cpx_spc_data_cx3[96..95], cpx_spc_data_cx3_b94, cpx_spc_data_cx3[93..92],
+      cpx_spc_data_cx3_b91, cpx_spc_data_cx3[90..89], cpx_spc_data_cx3_b88, cpx_spc_data_cx3[87..85],
+      cpx_spc_data_cx3_b84, cpx_spc_data_cx3[83..81], cpx_spc_data_cx3_b80, cpx_spc_data_cx3[79..77],
+      cpx_spc_data_cx3_b76, cpx_spc_data_cx3[75..73], cpx_spc_data_cx3_b72, cpx_spc_data_cx3[71..69],
+      cpx_spc_data_cx3_b68, cpx_spc_data_cx3[67..65], cpx_spc_data_cx3_b64, cpx_spc_data_cx3[63..61],
+      cpx_spc_data_cx3_b60, cpx_spc_data_cx3[59..57], cpx_spc_data_cx3_b56, cpx_spc_data_cx3[55..54],
+      cpx_spc_data_cx3_b53, cpx_spc_data_cx3[52..51], cpx_spc_data_cx3_b50, cpx_spc_data_cx3[49..48],
+      cpx_spc_data_cx3_b47, cpx_spc_data_cx3[46..45], cpx_spc_data_cx3_b44, cpx_spc_data_cx3[43..42],
+      cpx_spc_data_cx3_b41, cpx_spc_data_cx3[40..39], cpx_spc_data_cx3_b38, cpx_spc_data_cx3[37..36],
+      cpx_spc_data_cx3_b35, cpx_spc_data_cx3[34..33], cpx_spc_data_cx3_b32, cpx_spc_data_cx3[31..29],
+      cpx_spc_data_cx3_b28, cpx_spc_data_cx3[27..25], cpx_spc_data_cx3_b24, cpx_spc_data_cx3[23..21],
+      cpx_spc_data_cx3_b20, cpx_spc_data_cx3[19..17], cpx_spc_data_cx3_b16, cpx_spc_data_cx3[15..13],
+      cpx_spc_data_cx3_b12, cpx_spc_data_cx3[11..9], cpx_spc_data_cx3_b8, cpx_spc_data_cx3[7..5],
+      cpx_spc_data_cx3_b4, cpx_spc_data_cx3[3..1], cpx_spc_data_cx3_b0
+    )
     lsu_exu_tlu_wsr_data_m <= exu_tlu_wsr_data_m[7..0]
     exu_tlu_wsr_data_m <= exu_exu_tlu_wsr_data_m
     exu_tlu_ttype_m <= exu_exu_tlu_ttype_m

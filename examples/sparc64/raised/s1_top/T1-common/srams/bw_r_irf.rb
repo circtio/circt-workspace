@@ -318,8 +318,14 @@ class BwRIrf < RHDL::Sim::SequentialComponent
 
   behavior do
     clk <= rclk
-    _rd_g_3 = cat(ifu_exu_ren1_d, ifu_exu_ren2_d, ifu_exu_ren3_d, ifu_exu_rs1_d, ifu_exu_rs2_d, ifu_exu_rs3_d, ifu_exu_thr_d, ecl_irf_tid_w2, ecl_irf_tid_w, ecl_irf_rd_w, ecl_irf_rd_w2)
-    _rd_g_4 = cat(ifu_exu_ren1_s, ifu_exu_ren2_s, ifu_exu_ren3_s, ifu_exu_rs1_s, ifu_exu_rs2_s, ifu_exu_rs3_s, ifu_exu_tid_s2, ecl_irf_tid_g, ecl_irf_tid_m, ecl_irf_rd_m, ecl_irf_rd_g)
+    _rd_g_3 = cat(
+      ifu_exu_ren1_d, ifu_exu_ren2_d, ifu_exu_ren3_d, ifu_exu_rs1_d, ifu_exu_rs2_d, ifu_exu_rs3_d,
+      ifu_exu_thr_d, ecl_irf_tid_w2, ecl_irf_tid_w, ecl_irf_rd_w, ecl_irf_rd_w2
+    )
+    _rd_g_4 = cat(
+      ifu_exu_ren1_s, ifu_exu_ren2_s, ifu_exu_ren3_s, ifu_exu_rs1_s, ifu_exu_rs2_s, ifu_exu_rs3_s,
+      ifu_exu_tid_s2, ecl_irf_tid_g, ecl_irf_tid_m, ecl_irf_rd_m, ecl_irf_rd_g
+    )
     rd_g <= mux(sehold, _rd_g_3, _rd_g_4)[4..0]
     rd_m <= mux(sehold, _rd_g_3, _rd_g_4)[9..5]
     tid_m <= mux(sehold, _rd_g_3, _rd_g_4)[11..10]

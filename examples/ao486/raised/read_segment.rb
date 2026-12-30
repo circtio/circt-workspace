@@ -185,7 +185,13 @@ class ReadSegment < RHDL::Sim::Component
       3 => (ds_base + rd_address_effective).resize(32),
       4 => (fs_base + rd_address_effective).resize(32)
     }, default: (gs_base + rd_address_effective).resize(32), width: 32)
-    __unused_ok_23 = cat(lit(0, width: 1), es_cache[53..52], es_cache[46..44], es_cache[40], cs_cache[53..52], cs_cache[46..44], cs_cache[40], ss_cache[53..52], ss_cache[46..44], ss_cache[40], ds_cache[53..52], ds_cache[46..44], ds_cache[40], fs_cache[53..52], fs_cache[46..44], fs_cache[40], gs_cache[53..52], gs_cache[46..44], gs_cache[40], tr_cache[54..52], tr_cache[47..40], ldtr_cache[54..52], ldtr_cache[47..40], lit(0, width: 1))
+    __unused_ok_23 = cat(
+      lit(0, width: 1), es_cache[53..52], es_cache[46..44], es_cache[40], cs_cache[53..52],
+      cs_cache[46..44], cs_cache[40], ss_cache[53..52], ss_cache[46..44], ss_cache[40],
+      ds_cache[53..52], ds_cache[46..44], ds_cache[40], fs_cache[53..52], fs_cache[46..44],
+      fs_cache[40], gs_cache[53..52], gs_cache[46..44], gs_cache[40], tr_cache[54..52],
+      tr_cache[47..40], ldtr_cache[54..52], ldtr_cache[47..40], lit(0, width: 1)
+    )
     _unused_ok <= reduce_and(__unused_ok_23)
   end
 end

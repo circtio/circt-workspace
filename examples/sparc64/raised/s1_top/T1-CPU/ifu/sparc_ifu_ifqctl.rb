@@ -1573,7 +1573,10 @@ class SparcIfuIfqctl < RHDL::Sim::Component
     ifc_ifd_milreq_sel_d_l_1_1 <= ((~dpcxthr_d[1]) | rst_tri_en)
     ifc_ifd_milreq_sel_d_l_2_2 <= ((~dpcxthr_d[2]) | rst_tri_en)
     ifc_ifd_milreq_sel_d_l_3_3 <= ((~dpcxthr_d[3]) | rst_tri_en)
-    ifc_ifd_milreq_sel_d_l <= cat(ifc_ifd_milreq_sel_d_l_3_3, ifc_ifd_milreq_sel_d_l_2_2, ifc_ifd_milreq_sel_d_l_1_1, ifc_ifd_milreq_sel_d_l_0_0)
+    ifc_ifd_milreq_sel_d_l <= cat(
+      ifc_ifd_milreq_sel_d_l_3_3, ifc_ifd_milreq_sel_d_l_2_2, ifc_ifd_milreq_sel_d_l_1_1,
+      ifc_ifd_milreq_sel_d_l_0_0
+    )
     word_sel_i2_0_0 <= ((~ifd_ifc_asiaddr_i2[1]) & (~ifd_ifc_asiaddr_i2[0]))
     word_sel_i2_1_1 <= ((~ifd_ifc_asiaddr_i2[1]) & ifd_ifc_asiaddr_i2[0])
     word_sel_i2_2_2 <= (ifd_ifc_asiaddr_i2[1] & (~ifd_ifc_asiaddr_i2[0]))
@@ -1581,13 +1584,26 @@ class SparcIfuIfqctl < RHDL::Sim::Component
     word_sel_i2 <= cat(word_sel_i2_3_3, word_sel_i2_2_2, word_sel_i2_1_1, word_sel_i2_0_0)
     err_req <= cat(mil3_fsm_ifc_errreq, mil2_fsm_ifc_errreq, mil1_fsm_ifc_errreq, mil0_fsm_ifc_errreq)
     wrt_tir <= cat(mil3_fsm_ifc_wrt_tir, mil2_fsm_ifc_wrt_tir, mil1_fsm_ifc_wrt_tir, mil0_fsm_ifc_wrt_tir)
-    comp_valid_s <= cat(mil3_fsm_ifc_comp_valid, mil2_fsm_ifc_comp_valid, mil1_fsm_ifc_comp_valid, mil0_fsm_ifc_comp_valid)
-    mil_valid_s <= cat(mil3_fsm_ifc_mil_valid, mil2_fsm_ifc_mil_valid, mil1_fsm_ifc_mil_valid, mil0_fsm_ifc_mil_valid)
-    mil_cancel <= cat(mil3_fsm_ifc_mil_cancel, mil2_fsm_ifc_mil_cancel, mil1_fsm_ifc_mil_cancel, mil0_fsm_ifc_mil_cancel)
-    mil_thr_ready <= cat(mil3_fsm_ifc_thr_ready, mil2_fsm_ifc_thr_ready, mil1_fsm_ifc_thr_ready, mil0_fsm_ifc_thr_ready)
+    comp_valid_s <= cat(
+      mil3_fsm_ifc_comp_valid, mil2_fsm_ifc_comp_valid, mil1_fsm_ifc_comp_valid,
+      mil0_fsm_ifc_comp_valid
+    )
+    mil_valid_s <= cat(
+      mil3_fsm_ifc_mil_valid, mil2_fsm_ifc_mil_valid, mil1_fsm_ifc_mil_valid, mil0_fsm_ifc_mil_valid
+    )
+    mil_cancel <= cat(
+      mil3_fsm_ifc_mil_cancel, mil2_fsm_ifc_mil_cancel, mil1_fsm_ifc_mil_cancel,
+      mil0_fsm_ifc_mil_cancel
+    )
+    mil_thr_ready <= cat(
+      mil3_fsm_ifc_thr_ready, mil2_fsm_ifc_thr_ready, mil1_fsm_ifc_thr_ready, mil0_fsm_ifc_thr_ready
+    )
     pred_rdy_i2 <= cat(mil3_fsm_ifc_pred_rdy, mil2_fsm_ifc_pred_rdy, mil1_fsm_ifc_pred_rdy, mil0_fsm_ifc_pred_rdy)
     pcxreq_s <= cat(mil3_fsm_ifc_pcxreq, mil2_fsm_ifc_pcxreq, mil1_fsm_ifc_pcxreq, mil0_fsm_ifc_pcxreq)
-    fill_addr4_i2 <= cat(mil3_fsm_ifc_addrbit4_i2, mil2_fsm_ifc_addrbit4_i2, mil1_fsm_ifc_addrbit4_i2, mil0_fsm_ifc_addrbit4_i2)
+    fill_addr4_i2 <= cat(
+      mil3_fsm_ifc_addrbit4_i2, mil2_fsm_ifc_addrbit4_i2, mil1_fsm_ifc_addrbit4_i2,
+      mil0_fsm_ifc_addrbit4_i2
+    )
     filltid_i2_l <= cat(self.UZsize_ftid_bf1_z, self.UZsize_ftid_bf0_z)
   end
 end

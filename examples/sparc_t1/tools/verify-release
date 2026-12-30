@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Check Sun's 1.7 archive against the complete pinned Git tree, even in a sparse checkout."""
+import hashlib
+import pathlib
+import subprocess
+import sys
+import tarfile
+
+SHA256 = "6a966b2d5f06665c3cf26f0559c1a8cb1467887492356d2d1482312a04d04451"
+REFERENCE = pathlib.Path(__file__).resolve().parents[1] / "reference"
+TREE = "HEAD:OpenSPARCT1.1.7"
+
+
+def files(stream):
+    # Stream both archives without extracting or executing release binaries.
+    result = {}
+    with tarfile.open(fileobj=stream, mode="r|", bufsize=1024 * 1024) as tar:
+        for entry in tar:
+            if entry.isdir():
+                continue
+            name = str(pathlib.PurePosixPath(entry.name))
+            if not entry.isfile() or name in result:
+                raise SystemExit(f"Unexpected archive entry {entry.name!r}")
+            digest = hashlib.sha256()
+            with tar.extractfile(entry) as source:
+                for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            result[name] = digest.digest(), bool(entry.mode & 0o111)
+    # Consume the final zero blocks before waiting for the archive writer.
+    if any(stream.read()):
+        raise SystemExit("Unexpected data after archive")
+    return result
+
+
+def verify(path):
+    with path.open("rb") as stream:
+        check = hashlib.sha256()
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            check.update(chunk)
+        if check.hexdigest() != SHA256:
+            raise SystemExit("Expected the original OpenSPARCT1.1.7.tar.bz2 archive")
+        stream.seek(0)
+        with subprocess.Popen(["bzip2", "-dc"], stdin=stream, stdout=subprocess.PIPE) as sun:
+            release = files(sun.stdout)
+            if sun.wait():
+                raise SystemExit("Cannot read Sun archive")
+    with subprocess.Popen(["git", "-C", REFERENCE, "archive", "--format=tar", TREE], stdout=subprocess.PIPE) as git:
+        mirror = files(git.stdout)
+        if git.wait():
+            raise SystemExit("Cannot read OpenSPARC submodule")
+    if release.keys() != mirror.keys():
+        raise SystemExit(f"Different release paths {sorted(release.keys() ^ mirror.keys())[:10]}")
+    for name, (digest, executable) in release.items():
+        if digest != mirror[name][0]:
+            raise SystemExit(f"Different release contents in {name}")
+        if executable != mirror[name][1]:
+            print(f"Executable bit differs in {name}")
+    print(f"All {len(release):,} regular files match Sun's archive by name and content.")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        raise SystemExit("usage: verify-release OpenSPARCT1.1.7.tar.bz2")
+    verify(pathlib.Path(sys.argv[1]))

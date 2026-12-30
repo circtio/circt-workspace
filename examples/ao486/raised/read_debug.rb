@@ -96,7 +96,10 @@ class ReadDebug < RHDL::Sim::SequentialComponent
 
   behavior do
     rd_debug_linear_last <= ((rd_debug_linear + cat(lit(0, width: 28), rd_debug_length)).resize(32) - lit(1, width: 32))
-    rd_debug_read <= cat((rd_debug_b3_trigger | rd_debug_b3_reg), (rd_debug_b2_trigger | rd_debug_b2_reg), (rd_debug_b1_trigger | rd_debug_b1_reg), (rd_debug_b0_trigger | rd_debug_b0_reg))
+    rd_debug_read <= cat(
+      (rd_debug_b3_trigger | rd_debug_b3_reg), (rd_debug_b2_trigger | rd_debug_b2_reg),
+      (rd_debug_b1_trigger | rd_debug_b1_reg), (rd_debug_b0_trigger | rd_debug_b0_reg)
+    )
     _rd_debug_b0_trigger_1 = ((rd_debug_trigger & (dr7[17..16] == lit(3, width: 2))) & rd_debug_linear.ule(cat(dr0[31..3], (dr0[2..0] | (~debug_len0)))))
     rd_debug_b0_trigger <= (_rd_debug_b0_trigger_1 & rd_debug_linear_last.uge(cat(dr0[31..3], (dr0[2..0] & debug_len0))))
     _rd_debug_b1_trigger_2 = ((rd_debug_trigger & (dr7[21..20] == lit(3, width: 2))) & rd_debug_linear.ule(cat(dr1[31..3], (dr1[2..0] | (~debug_len1)))))
@@ -105,7 +108,10 @@ class ReadDebug < RHDL::Sim::SequentialComponent
     rd_debug_b2_trigger <= (_rd_debug_b2_trigger_3 & rd_debug_linear_last.uge(cat(dr2[31..3], (dr2[2..0] & debug_len2))))
     _rd_debug_b3_trigger_4 = ((rd_debug_trigger & (dr7[29..28] == lit(3, width: 2))) & rd_debug_linear.ule(cat(dr3[31..3], (dr3[2..0] | (~debug_len3)))))
     rd_debug_b3_trigger <= (_rd_debug_b3_trigger_4 & rd_debug_linear_last.uge(cat(dr3[31..3], (dr3[2..0] & debug_len3))))
-    __unused_ok_5 = cat(lit(0, width: 1), dr7[31..30], dr7[27..26], dr7[23..22], dr7[19..18], dr7[15..0], lit(0, width: 1))
+    __unused_ok_5 = cat(
+      lit(0, width: 1), dr7[31..30], dr7[27..26], dr7[23..22], dr7[19..18], dr7[15..0],
+      lit(0, width: 1)
+    )
     _unused_ok <= reduce_and(__unused_ok_5)
   end
 end

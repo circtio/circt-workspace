@@ -558,6 +558,8 @@ class SpuMared < RHDL::Sim::Component
     spu_mared_data_sel_1_1 <= (((mamulred_op_q | spu_mactl_redop) & (~m_lt_n_q)) & (~m_gt_n_q))
     spu_mared_data_sel_2_2 <= (((mamulred_op_q | spu_mactl_redop) & m_lt_n_q) & (~m_gt_n_q))
     spu_mared_data_sel_3_3 <= ((mamulred_op_q | spu_mactl_redop) & m_gt_n_q)
-    spu_mared_data_sel <= cat(spu_mared_data_sel_3_3, spu_mared_data_sel_2_2, spu_mared_data_sel_1_1, spu_mared_data_sel_0_0)
+    spu_mared_data_sel <= cat(
+      spu_mared_data_sel_3_3, spu_mared_data_sel_2_2, spu_mared_data_sel_1_1, spu_mared_data_sel_0_0
+    )
   end
 end

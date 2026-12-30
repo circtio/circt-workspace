@@ -1058,8 +1058,14 @@ class SparcIfuFdp < RHDL::Sim::Component
     dmp_ctxt_mux_sel3_l <= fcl_fdp_dmpthr_l[3]
     ifu_exu_pcver_e <= ver_mux_dout
     ver_mux_in0 <= cat(pc_e[47].replicate(16), pc_e[47..0])
-    ver_mux_in1 <= cat(lit(62, width: 16), lit(35, width: 16), const_maskid, lit(3, width: 8), lit(6, width: 8), lit(7, width: 8))
-    ver_mux_in2 <= cat(lit(0, width: 12), dtu_fdp_thrconf_e[40..29], lit(0, width: 4), dtu_fdp_thrconf_e[28..9], lit(0, width: 2), dtu_fdp_thrconf_e[8..3], lit(0, width: 5), dtu_fdp_thrconf_e[2..0])
+    ver_mux_in1 <= cat(
+      lit(62, width: 16), lit(35, width: 16), const_maskid, lit(3, width: 8), lit(6, width: 8),
+      lit(7, width: 8)
+    )
+    ver_mux_in2 <= cat(
+      lit(0, width: 12), dtu_fdp_thrconf_e[40..29], lit(0, width: 4), dtu_fdp_thrconf_e[28..9],
+      lit(0, width: 2), dtu_fdp_thrconf_e[8..3], lit(0, width: 5), dtu_fdp_thrconf_e[2..0]
+    )
     t0_pcbf_mux_in0 <= cat(fcl_fdp_pcoor_vec_f[0], t0pc_f[47..0])
     t0_pcbf_mux_in3 <= cat(lit(0, width: 1), exu_ifu_brpc_e)
     t0_pcbf_mux_sel0_l <= fcl_fdp_tpcbf_sel_old_bf_l[0]

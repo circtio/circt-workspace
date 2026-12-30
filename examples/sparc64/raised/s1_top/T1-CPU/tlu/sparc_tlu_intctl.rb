@@ -329,7 +329,10 @@ class SparcTluIntctl < RHDL::Sim::Component
     _tlu_asi_rdata_mxsel_g_2_2_5 = (reduce_or(cat(tlu_asi_rdata_mxsel_g_1_1, tlu_asi_rdata_mxsel_g_0_0)) | tlu_asi_rdata_mxsel_g_3_3)
     tlu_asi_rdata_mxsel_g_2_2 <= (~_tlu_asi_rdata_mxsel_g_2_2_5)
     tlu_asi_rdata_mxsel_g_3_3 <= (tlu_asi_queue_rd_vld_g & (~(((rst_tri_en | asi_invr) | sehold) | inc_ind_asi_inrr)))
-    tlu_asi_rdata_mxsel_g <= cat(tlu_asi_rdata_mxsel_g_3_3, tlu_asi_rdata_mxsel_g_2_2, tlu_asi_rdata_mxsel_g_1_1, tlu_asi_rdata_mxsel_g_0_0)
+    tlu_asi_rdata_mxsel_g <= cat(
+      tlu_asi_rdata_mxsel_g_3_3, tlu_asi_rdata_mxsel_g_2_2, tlu_asi_rdata_mxsel_g_1_1,
+      tlu_asi_rdata_mxsel_g_0_0
+    )
     indr_vld_next_0_0 <= (((asi_indr & asi_write) & asi_thr_0_0) | (indr_vld[0] & (~indr_rst[0])))
     indr_vld_next_1_1 <= (((asi_indr & asi_write) & asi_thr_1_1) | (indr_vld[1] & (~indr_rst[1])))
     indr_vld_next_2_2 <= (((asi_indr & asi_write) & asi_thr_2_2) | (indr_vld[2] & (~indr_rst[2])))
@@ -339,7 +342,9 @@ class SparcTluIntctl < RHDL::Sim::Component
     inc_ind_indr_grant_1_1 <= indr_grant[1]
     inc_ind_indr_grant_2_2 <= (indr_grant[2] & (~indr_grant[1]))
     inc_ind_indr_grant_3_3 <= (indr_grant[3] & (~reduce_or(cat(inc_ind_indr_grant_2_2, inc_ind_indr_grant_1_1))))
-    inc_ind_indr_grant <= cat(inc_ind_indr_grant_3_3, inc_ind_indr_grant_2_2, inc_ind_indr_grant_1_1, inc_ind_indr_grant_0_0)
+    inc_ind_indr_grant <= cat(
+      inc_ind_indr_grant_3_3, inc_ind_indr_grant_2_2, inc_ind_indr_grant_1_1, inc_ind_indr_grant_0_0
+    )
     inc_indr_req_thrid_0_0 <= (indr_grant[3] | indr_grant[1])
     inc_indr_req_thrid_1_1 <= (indr_grant[3] | indr_grant[2])
     inc_indr_req_thrid <= cat(inc_indr_req_thrid_1_1, inc_indr_req_thrid_0_0)

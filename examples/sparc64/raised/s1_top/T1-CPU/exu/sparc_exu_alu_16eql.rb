@@ -80,7 +80,11 @@ class SparcExuAlu16eql < RHDL::Sim::Component
     inxor_13_13 <= (_in[2] ^ _in[1])
     inxor_14_14 <= (_in[1] ^ _in[0])
     inxor_15_15 <= (_in[16] ^ _in[15])
-    inxor <= cat(inxor_15_15, inxor_14_14, inxor_13_13, inxor_12_12, inxor_11_11, inxor_10_10, inxor_9_9, inxor_8_8, inxor_7_7, inxor_6_6, inxor_5_5, inxor_4_4, inxor_3_3, inxor_2_2, inxor_1_1, inxor_0_0)
+    inxor <= cat(
+      inxor_15_15, inxor_14_14, inxor_13_13, inxor_12_12, inxor_11_11, inxor_10_10, inxor_9_9,
+      inxor_8_8, inxor_7_7, inxor_6_6, inxor_5_5, inxor_4_4, inxor_3_3, inxor_2_2, inxor_1_1,
+      inxor_0_0
+    )
     nor1_0_0 <= (~(inxor_15_15 | inxor_14_14))
     nor1_1_1 <= (~(inxor_1_1 | inxor_0_0))
     nor1_2_2 <= (~(inxor_3_3 | inxor_2_2))

@@ -467,7 +467,11 @@ class LsuQdp2 < RHDL::Sim::Component
 
   behavior do
     clk <= rclk
-    stb_dfq_data_in <= cat(lsu_stb_pcx_rvld_d1, stb_rdata_ramd_b74_buf, lit(0, width: 2), lit(0, width: 3), stb_rdata_ramd_buf[69..68], cat(stb_rdata_ramc_buf, stb_rdata_ramd_buf[67..64]), stb_rdata_ramd_buf[63..0])
+    stb_dfq_data_in <= cat(
+      lsu_stb_pcx_rvld_d1, stb_rdata_ramd_b74_buf, lit(0, width: 2), lit(0, width: 3),
+      stb_rdata_ramd_buf[69..68], cat(stb_rdata_ramc_buf, stb_rdata_ramd_buf[67..64]),
+      stb_rdata_ramd_buf[63..0]
+    )
     cpx_fwd_pkt_din <= cat(cpx_spc_data_cx[136], cpx_spc_data_cx[133..131], cpx_spc_data_cx[103..0])
     dcache_iob_addr_e <= lsu_pcx_fwd_pkt[74..67]
     lsu_dcache_iob_way_e <= cat(lsu_pcx_fwd_pkt[76], lsu_pcx_fwd_pkt[75])
@@ -475,7 +479,10 @@ class LsuQdp2 < RHDL::Sim::Component
     lsu_iobrdge_wr_data <= lsu_pcx_fwd_pkt[43..0]
     lsu_iobrdge_tap_rq_type <= cat(lsu_pcx_fwd_pkt[107], lsu_pcx_fwd_pkt[103..96])
     dfq_cpx_raw_wdata <= cat(lsu_cpx_spc_inv_vld, lsu_cpxpkt_type_dcd_cx, cpx_spc_data_cx)
-    dfq_st_data <= cat(lsu_cpx_spc_inv_vld, lsu_cpxpkt_type_dcd_cx, cpx_spc_data_cx[144..87], cpx_st_ack_addr_b54, cpx_st_dcfill_wrway, stb_dcfill_data_mx)
+    dfq_st_data <= cat(
+      lsu_cpx_spc_inv_vld, lsu_cpxpkt_type_dcd_cx, cpx_spc_data_cx[144..87], cpx_st_ack_addr_b54,
+      cpx_st_dcfill_wrway, stb_dcfill_data_mx
+    )
     lsu_dfq_byp_cpx_inv <= dfq_byp_mx_data[151]
     lsu_dfq_byp_tid <= dfq_byp_mx_data[135..134]
     lsu_dfq_byp_flush <= dfq_byp_mx_data[136]
@@ -547,19 +554,43 @@ class LsuQdp2 < RHDL::Sim::Component
     dfq_data_stg_se <= lit(0, width: 1)
     dfq_data_stg_si <= lit(0, width: 151)
     cpx_cpulo_inv_data <= invfld_lo_sel_dout
-    invfld_lo_sel_in0 <= cat(dfq_byp_mx_data[90..88], dfq_byp_mx_data[59..56], dfq_byp_mx_data[34..32], dfq_byp_mx_data[3..0])
-    invfld_lo_sel_in1 <= cat(dfq_byp_mx_data[93..91], dfq_byp_mx_data[63..60], dfq_byp_mx_data[37..35], dfq_byp_mx_data[7..4])
-    invfld_lo_sel_in2 <= cat(dfq_byp_mx_data[96..94], dfq_byp_mx_data[67..64], dfq_byp_mx_data[40..38], dfq_byp_mx_data[11..8])
-    invfld_lo_sel_in3 <= cat(dfq_byp_mx_data[99..97], dfq_byp_mx_data[71..68], dfq_byp_mx_data[43..41], dfq_byp_mx_data[15..12])
+    invfld_lo_sel_in0 <= cat(
+      dfq_byp_mx_data[90..88], dfq_byp_mx_data[59..56], dfq_byp_mx_data[34..32],
+      dfq_byp_mx_data[3..0]
+    )
+    invfld_lo_sel_in1 <= cat(
+      dfq_byp_mx_data[93..91], dfq_byp_mx_data[63..60], dfq_byp_mx_data[37..35],
+      dfq_byp_mx_data[7..4]
+    )
+    invfld_lo_sel_in2 <= cat(
+      dfq_byp_mx_data[96..94], dfq_byp_mx_data[67..64], dfq_byp_mx_data[40..38],
+      dfq_byp_mx_data[11..8]
+    )
+    invfld_lo_sel_in3 <= cat(
+      dfq_byp_mx_data[99..97], dfq_byp_mx_data[71..68], dfq_byp_mx_data[43..41],
+      dfq_byp_mx_data[15..12]
+    )
     invfld_lo_sel_sel0 <= lsu_cpu_dcd_sel[0]
     invfld_lo_sel_sel1 <= lsu_cpu_dcd_sel[1]
     invfld_lo_sel_sel2 <= lsu_cpu_dcd_sel[2]
     invfld_lo_sel_sel3 <= lsu_cpu_dcd_sel[3]
     cpx_cpuhi_inv_data <= invfld_hi_sel_dout
-    invfld_hi_sel_in0 <= cat(dfq_byp_mx_data[102..100], dfq_byp_mx_data[75..72], dfq_byp_mx_data[46..44], dfq_byp_mx_data[19..16])
-    invfld_hi_sel_in1 <= cat(dfq_byp_mx_data[105..103], dfq_byp_mx_data[79..76], dfq_byp_mx_data[49..47], dfq_byp_mx_data[23..20])
-    invfld_hi_sel_in2 <= cat(dfq_byp_mx_data[108..106], dfq_byp_mx_data[83..80], dfq_byp_mx_data[52..50], dfq_byp_mx_data[27..24])
-    invfld_hi_sel_in3 <= cat(dfq_byp_mx_data[111..109], dfq_byp_mx_data[87..84], dfq_byp_mx_data[55..53], dfq_byp_mx_data[31..28])
+    invfld_hi_sel_in0 <= cat(
+      dfq_byp_mx_data[102..100], dfq_byp_mx_data[75..72], dfq_byp_mx_data[46..44],
+      dfq_byp_mx_data[19..16]
+    )
+    invfld_hi_sel_in1 <= cat(
+      dfq_byp_mx_data[105..103], dfq_byp_mx_data[79..76], dfq_byp_mx_data[49..47],
+      dfq_byp_mx_data[23..20]
+    )
+    invfld_hi_sel_in2 <= cat(
+      dfq_byp_mx_data[108..106], dfq_byp_mx_data[83..80], dfq_byp_mx_data[52..50],
+      dfq_byp_mx_data[27..24]
+    )
+    invfld_hi_sel_in3 <= cat(
+      dfq_byp_mx_data[111..109], dfq_byp_mx_data[87..84], dfq_byp_mx_data[55..53],
+      dfq_byp_mx_data[31..28]
+    )
     invfld_hi_sel_sel0 <= lsu_cpu_dcd_sel[4]
     invfld_hi_sel_sel1 <= lsu_cpu_dcd_sel[5]
     invfld_hi_sel_sel2 <= lsu_cpu_dcd_sel[6]
@@ -567,19 +598,43 @@ class LsuQdp2 < RHDL::Sim::Component
     lsu_cpu_inv_data <= invfld_sel_dout
     invfld_sel_sel0 <= (~lsu_cpu_uhlf_sel)
     cpx_cpulo_dcfill_wrway <= st_dcfill_wrway_lo_dout
-    st_dcfill_wrway_lo_in0 <= cat(cpx_spc_data_cx[90..88], cpx_spc_data_cx[59..56], cpx_spc_data_cx[34..32], cpx_spc_data_cx[3..0])
-    st_dcfill_wrway_lo_in1 <= cat(cpx_spc_data_cx[93..91], cpx_spc_data_cx[63..60], cpx_spc_data_cx[37..35], cpx_spc_data_cx[7..4])
-    st_dcfill_wrway_lo_in2 <= cat(cpx_spc_data_cx[96..94], cpx_spc_data_cx[67..64], cpx_spc_data_cx[40..38], cpx_spc_data_cx[11..8])
-    st_dcfill_wrway_lo_in3 <= cat(cpx_spc_data_cx[99..97], cpx_spc_data_cx[71..68], cpx_spc_data_cx[43..41], cpx_spc_data_cx[15..12])
+    st_dcfill_wrway_lo_in0 <= cat(
+      cpx_spc_data_cx[90..88], cpx_spc_data_cx[59..56], cpx_spc_data_cx[34..32],
+      cpx_spc_data_cx[3..0]
+    )
+    st_dcfill_wrway_lo_in1 <= cat(
+      cpx_spc_data_cx[93..91], cpx_spc_data_cx[63..60], cpx_spc_data_cx[37..35],
+      cpx_spc_data_cx[7..4]
+    )
+    st_dcfill_wrway_lo_in2 <= cat(
+      cpx_spc_data_cx[96..94], cpx_spc_data_cx[67..64], cpx_spc_data_cx[40..38],
+      cpx_spc_data_cx[11..8]
+    )
+    st_dcfill_wrway_lo_in3 <= cat(
+      cpx_spc_data_cx[99..97], cpx_spc_data_cx[71..68], cpx_spc_data_cx[43..41],
+      cpx_spc_data_cx[15..12]
+    )
     st_dcfill_wrway_lo_sel0 <= lsu_cpu_dcd_sel[0]
     st_dcfill_wrway_lo_sel1 <= lsu_cpu_dcd_sel[1]
     st_dcfill_wrway_lo_sel2 <= lsu_cpu_dcd_sel[2]
     st_dcfill_wrway_lo_sel3 <= lsu_cpu_dcd_sel[3]
     cpx_cpuhi_dcfill_wrway <= st_dcfill_wrway_hi_dout
-    st_dcfill_wrway_hi_in0 <= cat(cpx_spc_data_cx[102..100], cpx_spc_data_cx[75..72], cpx_spc_data_cx[46..44], cpx_spc_data_cx[19..16])
-    st_dcfill_wrway_hi_in1 <= cat(cpx_spc_data_cx[105..103], cpx_spc_data_cx[79..76], cpx_spc_data_cx[49..47], cpx_spc_data_cx[23..20])
-    st_dcfill_wrway_hi_in2 <= cat(cpx_spc_data_cx[108..106], cpx_spc_data_cx[83..80], cpx_spc_data_cx[52..50], cpx_spc_data_cx[27..24])
-    st_dcfill_wrway_hi_in3 <= cat(cpx_spc_data_cx[111..109], cpx_spc_data_cx[87..84], cpx_spc_data_cx[55..53], cpx_spc_data_cx[31..28])
+    st_dcfill_wrway_hi_in0 <= cat(
+      cpx_spc_data_cx[102..100], cpx_spc_data_cx[75..72], cpx_spc_data_cx[46..44],
+      cpx_spc_data_cx[19..16]
+    )
+    st_dcfill_wrway_hi_in1 <= cat(
+      cpx_spc_data_cx[105..103], cpx_spc_data_cx[79..76], cpx_spc_data_cx[49..47],
+      cpx_spc_data_cx[23..20]
+    )
+    st_dcfill_wrway_hi_in2 <= cat(
+      cpx_spc_data_cx[108..106], cpx_spc_data_cx[83..80], cpx_spc_data_cx[52..50],
+      cpx_spc_data_cx[27..24]
+    )
+    st_dcfill_wrway_hi_in3 <= cat(
+      cpx_spc_data_cx[111..109], cpx_spc_data_cx[87..84], cpx_spc_data_cx[55..53],
+      cpx_spc_data_cx[31..28]
+    )
     st_dcfill_wrway_hi_sel0 <= lsu_cpu_dcd_sel[4]
     st_dcfill_wrway_hi_sel1 <= lsu_cpu_dcd_sel[5]
     st_dcfill_wrway_hi_sel2 <= lsu_cpu_dcd_sel[6]
@@ -631,7 +686,10 @@ class LsuQdp2 < RHDL::Sim::Component
     st_dcfill_wrway_mxsel_2_2 <= ((lsu_cpxpkt_type_dcd_cx[2] & cpx_st_dcfill_wrway_sel[7]) & (~rst_tri_en))
     _st_dcfill_wrway_mxsel_3_3_1 = (~reduce_or(cat(st_dcfill_wrway_mxsel_2_2, st_dcfill_wrway_mxsel_1_1, st_dcfill_wrway_mxsel_0_0)))
     st_dcfill_wrway_mxsel_3_3 <= (_st_dcfill_wrway_mxsel_3_3_1 | rst_tri_en)
-    st_dcfill_wrway_mxsel <= cat(st_dcfill_wrway_mxsel_3_3, st_dcfill_wrway_mxsel_2_2, st_dcfill_wrway_mxsel_1_1, st_dcfill_wrway_mxsel_0_0)
+    st_dcfill_wrway_mxsel <= cat(
+      st_dcfill_wrway_mxsel_3_3, st_dcfill_wrway_mxsel_2_2, st_dcfill_wrway_mxsel_1_1,
+      st_dcfill_wrway_mxsel_0_0
+    )
     cpx_st_ack_addr_b54_0_0 <= (cpx_st_dcfill_wrway_sel[4] | cpx_st_dcfill_wrway_sel[11])
     cpx_st_ack_addr_b54_1_1 <= (cpx_st_dcfill_wrway_sel[7] | cpx_st_dcfill_wrway_sel[11])
     cpx_st_ack_addr_b54 <= cat(cpx_st_ack_addr_b54_1_1, cpx_st_ack_addr_b54_0_0)

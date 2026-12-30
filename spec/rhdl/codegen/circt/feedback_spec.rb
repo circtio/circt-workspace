@@ -111,6 +111,24 @@ RSpec.describe 'CIRCT combinational feedback', timeout: 30 do
       .to raise_error(RHDL::Codegen::CIRCT::TypedView::Unsupported, /combinational cycle/)
   end
 
+  it 'routes disjoint bus slices through named wires and rejects a real loop on one lane' do
+    mlir = <<~MLIR
+      hw.module @scan(in %a: i1, in %b: i1, out out: i1) {
+        %source = comb.extract %bus from 0 : (i2) -> i1
+        %other = comb.xor %source, %b : i1
+        %lanes = comb.concat %other, %a : i1, i1
+        %alias = hw.wire %lanes name "inside" : i2
+        %bus = hw.wire %alias name "outside" : i2
+        %y = comb.extract %bus from 1 : (i2) -> i1
+        hw.output %y : i1
+      }
+    MLIR
+    expect(simulate(mlir, [[0, 0], [0, 1], [1, 0], [1, 1]])).to eq([0, 1, 1, 0])
+    unstable = mlir.sub('%bus from 0', '%bus from 1')
+    expect { RHDL::Codegen::CIRCT::Design.from_mlir(unstable).flat }
+      .to raise_error(RHDL::Codegen::CIRCT::TypedView::Unsupported, /combinational cycle/)
+  end
+
   it 'retains a real hold path through nested muxes when importing an internal wire' do
     mlir = <<~MLIR
       hw.module @latch(in %a: i1, in %b: i1, out out: i1) {

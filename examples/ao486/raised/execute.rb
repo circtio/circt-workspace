@@ -684,7 +684,10 @@ class Execute < RHDL::Sim::SequentialComponent
     exe_consumed_final <= mux(exe_task_switch_finished, glob_param_3[21..18], exe_consumed)
     _exe_eip_final_4 = mux(exe_eip_from_glob_param_2_16bit, cat(lit(0, width: 16), glob_param_2[15..0]), mux(exe_branch, exe_branch_eip, exe_eip))
     exe_eip_final <= mux((exe_eip_from_glob_param_2 & (~exe_task_switch_finished)), glob_param_2, _exe_eip_final_4)
-    __unused_ok_5 = cat(lit(0, width: 1), cs_cache[63..56], cs_cache[54..52], cs_cache[47..16], rd_decoder[87..24], rd_modregrm_imm[31..8], lit(0, width: 1))
+    __unused_ok_5 = cat(
+      lit(0, width: 1), cs_cache[63..56], cs_cache[54..52], cs_cache[47..16], rd_decoder[87..24],
+      rd_modregrm_imm[31..8], lit(0, width: 1)
+    )
     _unused_ok <= reduce_and(__unused_ok_5)
   end
 end

@@ -1,0 +1,29 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require 'optparse'
+require_relative '../utilities/diagnostics'
+
+options = {}
+parser = OptionParser.new do |o|
+  o.banner = 'Usage: diagnostics --out DIR NAME | --check DIR'
+  o.separator "Sun chip8 tests: #{SparcT1::Diagnostics::PROFILES.keys.join(', ')}"
+  o.separator 'For generation, run tools/diagnostics/build PREFIX and set CIRCT_T1_TOOLS=PREFIX.'
+  o.on('--out DIR', 'Assemble into a new or empty directory') { |dir| options[:out] = dir }
+  o.on('--check DIR', 'Verify existing inputs without assembling') { |dir| options[:check] = dir }
+  o.on('-h', '--help', 'Show this help') { puts o; exit }
+end
+
+begin
+  parser.parse!(ARGV)
+  diag = if options.keys == [:out] && ARGV.size == 1
+           SparcT1::Diagnostics.build(ARGV.first, out_dir: options[:out])
+         elsif options.keys == [:check] && ARGV.empty?
+           SparcT1::Diagnostics.load(options[:check])
+         else
+           abort(parser.to_s)
+         end
+  puts JSON.pretty_generate(diag.metadata)
+rescue OptionParser::ParseError, ArgumentError, KeyError, JSON::ParserError, RuntimeError, SystemCallError => e
+  abort "diagnostics: #{e.message}"
+end

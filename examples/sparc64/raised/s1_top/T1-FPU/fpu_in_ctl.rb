@@ -556,7 +556,10 @@ class FpuInCtl < RHDL::Sim::Component
     inq_rdptr_dec_in <= (_inq_rdptr_dec_in_4 | (((~inq_re) & (~reset)).replicate(8) & inq_rdptr_dec))
     _inq_div_rdptr_dec_in_5 = ((reset.replicate(8) & lit(1, width: 8)) | ((inq_div_re & (~reset)).replicate(8) & cat(inq_div_rdptr_dec[6..0], inq_div_rdptr_dec[7])))
     inq_div_rdptr_dec_in <= (_inq_div_rdptr_dec_in_5 | (((~inq_div_re) & (~reset)).replicate(8) & inq_div_rdptr_dec))
-    _inq_rdaddr_del_dec_in_6 = cat((inq_div_rdptr_dec[7..1] & (~reset).replicate(7)), (inq_div_rdptr_dec[0] | reset), lit(0, width: 8))
+    _inq_rdaddr_del_dec_in_6 = cat(
+      (inq_div_rdptr_dec[7..1] & (~reset).replicate(7)), (inq_div_rdptr_dec[0] | reset),
+      lit(0, width: 8)
+    )
     _inq_rdaddr_del_dec_in_7 = ((~(((~inq_div_empty) & d1stg_step) & (~inq_diva))).replicate(16) & cat(lit(0, width: 8), inq_rdptr_dec_in))
     inq_rdaddr_del_dec_in <= (((((~inq_div_empty) & d1stg_step) & (~inq_diva)).replicate(16) & _inq_rdaddr_del_dec_in_6) | _inq_rdaddr_del_dec_in_7)
     inq_pipe0_we <= ((inq_we & (~fp_div_in)) & (inq_wrptr[2..0] == lit(0, width: 3)))

@@ -1884,7 +1884,10 @@ class SparcExuEcl < RHDL::Sim::Component
     early1_ttype_e_3_3 <= ((rml_ecl_fill_e & rml_ecl_wtype_e[1]) | ((((~rml_ecl_fill_e) & (~rml_ecl_clean_window_e)) & (~tag_overflow_trap_e)) & div_e))
     early1_ttype_e_4_4 <= (fill_trap_e & rml_ecl_wtype_e[2])
     early1_ttype_e_5_5 <= ((rml_ecl_fill_e & rml_ecl_other_e) | ((~rml_ecl_fill_e) & ((rml_ecl_clean_window_e | tag_overflow_trap_e) | div_e)))
-    early1_ttype_e <= cat(lit(0, width: 1), fill_trap_e, fill_trap_e, early1_ttype_e_5_5, early1_ttype_e_4_4, early1_ttype_e_3_3, early1_ttype_e_2_2, early1_ttype_e_1_1, early1_ttype_e_0_0)
+    early1_ttype_e <= cat(
+      lit(0, width: 1), fill_trap_e, fill_trap_e, early1_ttype_e_5_5, early1_ttype_e_4_4,
+      early1_ttype_e_3_3, early1_ttype_e_2_2, early1_ttype_e_1_1, early1_ttype_e_0_0
+    )
     so <= lit(0, width: 1)
   end
 end

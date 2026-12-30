@@ -667,22 +667,31 @@ class SparcExuEclWb < RHDL::Sim::Component
     ecl_div_yreg_shift_g_1_1 <= (divthr_dec_g_1_1 & mdqctl_wb_yreg_shift_g)
     ecl_div_yreg_shift_g_2_2 <= (divthr_dec_g_2_2 & mdqctl_wb_yreg_shift_g)
     ecl_div_yreg_shift_g_3_3 <= (divthr_dec_g_3_3 & mdqctl_wb_yreg_shift_g)
-    ecl_div_yreg_shift_g <= cat(ecl_div_yreg_shift_g_3_3, ecl_div_yreg_shift_g_2_2, ecl_div_yreg_shift_g_1_1, ecl_div_yreg_shift_g_0_0)
+    ecl_div_yreg_shift_g <= cat(
+      ecl_div_yreg_shift_g_3_3, ecl_div_yreg_shift_g_2_2, ecl_div_yreg_shift_g_1_1,
+      ecl_div_yreg_shift_g_0_0
+    )
     ecl_div_yreg_wen_w_0_0 <= (((thrdec_w1_0_0 & yreg_wen_w1_vld) & (~ecl_div_yreg_shift_g_0_0)) & (~ecl_div_yreg_wen_g_0_0))
     ecl_div_yreg_wen_w_1_1 <= (((thrdec_w1_1_1 & yreg_wen_w1_vld) & (~ecl_div_yreg_shift_g_1_1)) & (~ecl_div_yreg_wen_g_1_1))
     ecl_div_yreg_wen_w_2_2 <= (((thrdec_w1_2_2 & yreg_wen_w1_vld) & (~ecl_div_yreg_shift_g_2_2)) & (~ecl_div_yreg_wen_g_2_2))
     ecl_div_yreg_wen_w_3_3 <= (((thrdec_w1_3_3 & yreg_wen_w1_vld) & (~ecl_div_yreg_shift_g_3_3)) & (~ecl_div_yreg_wen_g_3_3))
-    ecl_div_yreg_wen_w <= cat(ecl_div_yreg_wen_w_3_3, ecl_div_yreg_wen_w_2_2, ecl_div_yreg_wen_w_1_1, ecl_div_yreg_wen_w_0_0)
+    ecl_div_yreg_wen_w <= cat(
+      ecl_div_yreg_wen_w_3_3, ecl_div_yreg_wen_w_2_2, ecl_div_yreg_wen_w_1_1, ecl_div_yreg_wen_w_0_0
+    )
     ecl_div_yreg_wen_g_0_0 <= ((multhr_dec_g_0_0 & mdqctl_wb_yreg_wen_g) & (~ecl_div_yreg_shift_g_0_0))
     ecl_div_yreg_wen_g_1_1 <= ((multhr_dec_g_1_1 & mdqctl_wb_yreg_wen_g) & (~ecl_div_yreg_shift_g_1_1))
     ecl_div_yreg_wen_g_2_2 <= ((multhr_dec_g_2_2 & mdqctl_wb_yreg_wen_g) & (~ecl_div_yreg_shift_g_2_2))
     ecl_div_yreg_wen_g_3_3 <= ((multhr_dec_g_3_3 & mdqctl_wb_yreg_wen_g) & (~ecl_div_yreg_shift_g_3_3))
-    ecl_div_yreg_wen_g <= cat(ecl_div_yreg_wen_g_3_3, ecl_div_yreg_wen_g_2_2, ecl_div_yreg_wen_g_1_1, ecl_div_yreg_wen_g_0_0)
+    ecl_div_yreg_wen_g <= cat(
+      ecl_div_yreg_wen_g_3_3, ecl_div_yreg_wen_g_2_2, ecl_div_yreg_wen_g_1_1, ecl_div_yreg_wen_g_0_0
+    )
     ecl_div_yreg_wen_l_0_0 <= (~((ecl_div_yreg_wen_w_0_0 | ecl_div_yreg_wen_g_0_0) | ecl_div_yreg_shift_g_0_0))
     ecl_div_yreg_wen_l_1_1 <= (~((ecl_div_yreg_wen_w_1_1 | ecl_div_yreg_wen_g_1_1) | ecl_div_yreg_shift_g_1_1))
     ecl_div_yreg_wen_l_2_2 <= (~((ecl_div_yreg_wen_w_2_2 | ecl_div_yreg_wen_g_2_2) | ecl_div_yreg_shift_g_2_2))
     ecl_div_yreg_wen_l_3_3 <= (~((ecl_div_yreg_wen_w_3_3 | ecl_div_yreg_wen_g_3_3) | ecl_div_yreg_shift_g_3_3))
-    ecl_div_yreg_wen_l <= cat(ecl_div_yreg_wen_l_3_3, ecl_div_yreg_wen_l_2_2, ecl_div_yreg_wen_l_1_1, ecl_div_yreg_wen_l_0_0)
+    ecl_div_yreg_wen_l <= cat(
+      ecl_div_yreg_wen_l_3_3, ecl_div_yreg_wen_l_2_2, ecl_div_yreg_wen_l_1_1, ecl_div_yreg_wen_l_0_0
+    )
     restore_thr_0_0 <= ((~restore_tid[1]) & (~restore_tid[0]))
     restore_thr_1_1 <= ((~restore_tid[1]) & restore_tid[0])
     restore_thr_2_2 <= (restore_tid[1] & (~restore_tid[0]))

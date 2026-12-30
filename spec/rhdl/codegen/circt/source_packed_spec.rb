@@ -32,7 +32,99 @@ RSpec.describe 'Packed SystemVerilog selections', timeout: 60 do
         actual = outputs.map { |pin, size| device.get_output(pin).to_s(2).rjust(size, '0') }.join
         expect(actual).to eq(expected[i]), "Ruby mismatch at #{row.inspect}"
       end
+      result.sources.fetch('Packed')
     end
+  end
+
+  it 'wraps long concatenations at argument boundaries and preserves their bit order in one call' do
+    # The largest OpenSPARC T1 cache concatenation has 624 inputs. Use
+    # distinct slices so a dropped, duplicated or reversed input is visible.
+    bits = (0...624).map { |i| "data[#{i}]" }
+    rtl = <<~SV
+      module Packed(input logic [623:0] data, output logic [623:0] reversed, output logic [1:0] pair);
+        assign reversed = {#{bits.join(', ')}};
+        assign pair = {data[0], data[1]};
+      endmodule
+    SV
+    rows = Array.new(10) { |i| [624.times.sum { |bit| bit[i] << bit }] }
+    source = compare(rtl, { data: 624 }, { reversed: 624, pair: 2 }, rows)
+    expect(source).to include('pair <= cat(data[0], data[1])')
+    expect(source.scan('cat(').size).to eq(2)
+    expect(source).to include("reversed <= cat(\n      data[0], ", "data[623]\n    )")
+    expect(source.lines.map(&:size).max).to be <= 110
+
+    # A debugger must still land at the assignment and at the next
+    # signal after the multi-line expression in the editable source.
+    require 'rhdl/codegen/source/component_tree'
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, 'packed.rb'), source)
+      tree = RHDL::Codegen::Source::ComponentTree.load(dir)
+      design = tree.const_get(:Packed, false).to_circt_design(top_name: 'Packed', fresh: true)
+      %w[reversed pair].each do |pin|
+        line = source.lines.index { |text| text.strip.start_with?("#{pin} <= ") } + 1
+        origins = design.debug_map.resolve(pin)
+        expect(origins.map { |origin| [origin.file, origin.line] }).to include(['packed.rb', line])
+      end
+    end
+  end
+
+  it 'preserves a deliberately initialized zero image through a writable memory' do
+    rtl = <<~SV
+      module Packed(input clk, we, input [1:0] addr, input [7:0] d, output [7:0] q);
+        reg [7:0] words [0:3];
+        initial begin
+          words[0] = 0; words[1] = 0; words[2] = 0; words[3] = 0;
+        end
+        always @(posedge clk) if (we) words[addr] <= d;
+        assign q = words[addr];
+      endmodule
+    SV
+    rows = [[0, 3, 21], [0, 2, 3], [1, 2, 43], [0, 2, 21], [0, 0, 0], [1, 2, 0]]
+    compare(rtl, { we: 1, addr: 2, d: 8 }, { q: 8 }, rows, clocks: [:clk])
+  end
+
+  it 'keeps blocking assignment order after an asynchronous clear' do
+    rtl = <<~SV
+      module Packed(input clk, reset_n, en, input [4:0] d, output reg [4:0] q, step);
+        always @(posedge clk or negedge reset_n) begin
+          if (!reset_n) begin
+            q = 0;
+            step = 0;
+          end else begin
+            if (en) step = d + 1;
+            q = step + 2;
+          end
+        end
+      endmodule
+    SV
+    rows = [[0, 1, 18], [1, 1, 2], [1, 0, 0], [1, 1, 29], [0, 0, 7], [1, 0, 15]]
+    compare(rtl, { reset_n: 1, en: 1, d: 5 }, { q: 5, step: 5 }, rows, clocks: [:clk])
+  end
+
+  it 'forwards preceding blocking writes in order only within the active process' do
+    rtl = <<~SV
+      module Packed(input clk, en0, en1, input [1:0] a, b, r, input [7:0] d0, d1,
+                    output reg [7:0] early, between, late, delayed);
+        reg [7:0] words [0:3], nb [0:3];
+        initial begin
+          words[0] = 10; words[1] = 11; words[2] = 12; words[3] = 13;
+          nb[0] = 10; nb[1] = 11; nb[2] = 12; nb[3] = 13;
+        end
+        always @(posedge clk) begin
+          early <= words[r];
+          if (en0) words[a] = d0;
+          between <= words[r];
+          if (en1) words[b] = d1;
+          late <= words[r];
+          if (en0) nb[a] <= d0;
+          delayed <= nb[r];
+        end
+      endmodule
+    SV
+    rows = [[1, 1, 1, 1, 1, 23, 87], [1, 0, 2, 1, 1, 13, 56], [0, 1, 2, 3, 3, 34, 42],
+            [1, 1, 2, 1, 2, 7, 51], [0, 0, 0, 0, 1, 1, 2], [0, 0, 0, 1, 3, 1, 2]]
+    compare(rtl, { en0: 1, en1: 1, a: 2, b: 2, r: 2, d0: 8, d1: 8 },
+            { early: 8, between: 8, late: 8, delayed: 8 }, rows, clocks: [:clk])
   end
 
   it 'indexes ascending and descending packed elements, ranges and inner bits' do

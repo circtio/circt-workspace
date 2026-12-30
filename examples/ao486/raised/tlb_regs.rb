@@ -630,8 +630,14 @@ class TlbRegs < RHDL::Sim::SequentialComponent
     tlb29_tlbflush <= ((tlbflushsingle_do & (tlbflushsingle_address[31..12] == tlb29[19..0])) | (translate_valid_but_not_dirty & tlb29_sel))
     tlb30_tlbflush <= ((tlbflushsingle_do & (tlbflushsingle_address[31..12] == tlb30[19..0])) | (translate_valid_but_not_dirty & tlb30_sel))
     tlb31_tlbflush <= ((tlbflushsingle_do & (tlbflushsingle_address[31..12] == tlb31[19..0])) | (translate_valid_but_not_dirty & tlb31_sel))
-    write_data <= cat(rw, tlbregs_write_combined_su, tlbregs_write_combined_rw, lit(1, width: 1), tlbregs_write_pcd, tlbregs_write_pwt, tlbregs_write_physical[31..12], tlbregs_write_linear[31..12])
-    __unused_ok_72 = cat(lit(0, width: 1), tlbflushsingle_address[11..0], tlbregs_write_linear[11..0], selected[19..0], tlbregs_write_physical[11..0], lit(0, width: 1))
+    write_data <= cat(
+      rw, tlbregs_write_combined_su, tlbregs_write_combined_rw, lit(1, width: 1), tlbregs_write_pcd,
+      tlbregs_write_pwt, tlbregs_write_physical[31..12], tlbregs_write_linear[31..12]
+    )
+    __unused_ok_72 = cat(
+      lit(0, width: 1), tlbflushsingle_address[11..0], tlbregs_write_linear[11..0], selected[19..0],
+      tlbregs_write_physical[11..0], lit(0, width: 1)
+    )
     _unused_ok <= reduce_and(__unused_ok_72)
   end
 end

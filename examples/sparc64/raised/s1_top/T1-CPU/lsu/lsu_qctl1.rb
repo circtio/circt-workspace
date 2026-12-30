@@ -2895,7 +2895,10 @@ class LsuQctl1 < RHDL::Sim::Component
     ld_pcx_rq_all <= (((ld3_pcx_rq_vld | ld2_pcx_rq_vld) | ld1_pcx_rq_vld) | ld0_pcx_rq_vld)
     st_pcx_rq_all <= (((st3_pcx_rq_vld | st2_pcx_rq_vld) | st1_pcx_rq_vld) | st0_pcx_rq_vld)
     misc_pcx_rq_all <= (((strm_pcx_rq_vld | fpop_pcx_rq_vld) | intrpt_pcx_rq_vld) | fwdpkt_rq_vld)
-    _all_pcx_rq_dest_sel3_38 = cat((all_pcx_rq_pick_no_iqual[2..1] & (~(imiss_pcx_rq_vld | mcycle_squash_d1).replicate(2))), all_pcx_rq_pick_0_0)
+    _all_pcx_rq_dest_sel3_38 = cat(
+      (all_pcx_rq_pick_no_iqual[2..1] & (~(imiss_pcx_rq_vld | mcycle_squash_d1).replicate(2))),
+      all_pcx_rq_pick_0_0
+    )
     all_pcx_rq_dest_sel3 <= (~reduce_or(_all_pcx_rq_dest_sel3_38))
     imiss_pcx_rq_sel <= (imiss_pcx_rq_vld & (~mcycle_squash_d1))
     lsu_ld0_pcx_rq_sel_d1 <= (ld0_pcx_rq_sel_d1 & (~lsu_ld0_spec_vld_kill_w2))
@@ -2922,7 +2925,10 @@ class LsuQctl1 < RHDL::Sim::Component
     pcx_rq_sel <= ((_pcx_rq_sel_40 | intrpt_pcx_rq_sel) | fwdpkt_pcx_rq_sel)
     spc_pcx_req_g <= (current_pkt_dest & pcx_rq_sel.replicate(5))
     spc_pcx_req_update_g <= mux((st_atom_rq_d1 | fpop_atom_rq_pq), spc_pcx_req_pq_buf2, (current_pkt_dest & pcx_rq_sel.replicate(5)))
-    _st0_qmon_2entry_avail_41 = cat(l2bank3_qmon_sel_qentry0, l2bank2_qmon_sel_qentry0, l2bank1_qmon_sel_qentry0, l2bank0_qmon_sel_qentry0)
+    _st0_qmon_2entry_avail_41 = cat(
+      l2bank3_qmon_sel_qentry0, l2bank2_qmon_sel_qentry0, l2bank1_qmon_sel_qentry0,
+      l2bank0_qmon_sel_qentry0
+    )
     _st0_qmon_2entry_avail_42 = (cat(st0_l2bnk_dest_3_3, st0_l2bnk_dest_2_2, st0_l2bnk_dest_1_1, st0_l2bnk_dest_0_0) & _st0_qmon_2entry_avail_41)
     st0_qmon_2entry_avail <= reduce_or(_st0_qmon_2entry_avail_42)
     _st1_qmon_2entry_avail_43 = (cat(st1_l2bnk_dest_3_3, st1_l2bnk_dest_2_2, st1_l2bnk_dest_1_1, st1_l2bnk_dest_0_0) & _st0_qmon_2entry_avail_41)
@@ -3008,7 +3014,10 @@ class LsuQctl1 < RHDL::Sim::Component
     lsu_lmq_byp_misc_sel_tmp <= stgg_lbsel_q
     stgg_lbsel_se <= lit(0, width: 1)
     stgg_lbsel_si <= lit(0, width: 4)
-    stgm_ad_m_din <= cat(ld0_inst_vld_e, ld1_inst_vld_e, ld2_inst_vld_e, ld3_inst_vld_e, ifu_lsu_ldst_fp_e, ifu_lsu_ldst_dbl_e)
+    stgm_ad_m_din <= cat(
+      ld0_inst_vld_e, ld1_inst_vld_e, ld2_inst_vld_e, ld3_inst_vld_e, ifu_lsu_ldst_fp_e,
+      ifu_lsu_ldst_dbl_e
+    )
     ldst_dbl_m <= stgm_ad_m_q[0]
     ldst_fp_m <= stgm_ad_m_q[1]
     ld3_inst_vld_m <= stgm_ad_m_q[2]
@@ -3017,7 +3026,10 @@ class LsuQctl1 < RHDL::Sim::Component
     ld0_inst_vld_m <= stgm_ad_m_q[5]
     stgm_ad_m_se <= lit(0, width: 1)
     stgm_ad_m_si <= lit(0, width: 6)
-    stgm_ad_g_din <= cat(ldst_va_m, ld0_inst_vld_m, ld1_inst_vld_m, ld2_inst_vld_m, ld3_inst_vld_m, ldst_fp_m, ldst_dbl_m)
+    stgm_ad_g_din <= cat(
+      ldst_va_m, ld0_inst_vld_m, ld1_inst_vld_m, ld2_inst_vld_m, ld3_inst_vld_m, ldst_fp_m,
+      ldst_dbl_m
+    )
     ldst_dbl_g <= stgm_ad_g_q[0]
     ldst_fp_g <= stgm_ad_g_q[1]
     ld3_inst_vld_unflushed <= stgm_ad_g_q[2]
@@ -3331,7 +3343,10 @@ class LsuQctl1 < RHDL::Sim::Component
     lmq_enable_w2 <= ff_lmq_enable_w2_q
     ff_lmq_enable_w2_se <= lit(0, width: 1)
     ff_lmq_enable_w2_si <= lit(0, width: 4)
-    avlds_d1_din <= cat(st0_atom_rq, st1_atom_rq, st2_atom_rq, st3_atom_rq, st0_cas_vld, st1_cas_vld, st2_cas_vld, st3_cas_vld)
+    avlds_d1_din <= cat(
+      st0_atom_rq, st1_atom_rq, st2_atom_rq, st3_atom_rq, st0_cas_vld, st1_cas_vld, st2_cas_vld,
+      st3_cas_vld
+    )
     st3_cas_vld_d1 <= avlds_d1_q[0]
     st2_cas_vld_d1 <= avlds_d1_q[1]
     st1_cas_vld_d1 <= avlds_d1_q[2]
@@ -3342,7 +3357,10 @@ class LsuQctl1 < RHDL::Sim::Component
     st0_atom_rq_d1 <= avlds_d1_q[7]
     avlds_d1_se <= lit(0, width: 1)
     avlds_d1_si <= lit(0, width: 8)
-    avlds_d2_din <= cat(st0_atom_rq_d1, st1_atom_rq_d1, st2_atom_rq_d1, st3_atom_rq_d1, st0_cas_vld_d1, st1_cas_vld_d1, st2_cas_vld_d1, st3_cas_vld_d1)
+    avlds_d2_din <= cat(
+      st0_atom_rq_d1, st1_atom_rq_d1, st2_atom_rq_d1, st3_atom_rq_d1, st0_cas_vld_d1, st1_cas_vld_d1,
+      st2_cas_vld_d1, st3_cas_vld_d1
+    )
     st3_cas_vld_d2 <= avlds_d2_q[0]
     st2_cas_vld_d2 <= avlds_d2_q[1]
     st1_cas_vld_d2 <= avlds_d2_q[2]
@@ -3426,7 +3444,9 @@ class LsuQctl1 < RHDL::Sim::Component
     fwdrqs_stgd3_si <= lit(0, width: 1)
     fpop_stgd2_se <= lit(0, width: 1)
     fpop_stgd2_si <= lit(0, width: 1)
-    pick_stgd1_din <= cat(all_pcx_rq_pick_b2, (all_pcx_rq_pick_no_iqual[1] & (~(imiss_pcx_rq_vld | mcycle_squash_d1))))
+    pick_stgd1_din <= cat(
+      all_pcx_rq_pick_b2, (all_pcx_rq_pick_no_iqual[1] & (~(imiss_pcx_rq_vld | mcycle_squash_d1)))
+    )
     ld_pcx_rq_sel_d1 <= pick_stgd1_q[0]
     st_pcx_rq_sel_d1 <= pick_stgd1_q[1]
     pick_stgd1_se <= lit(0, width: 1)
@@ -3512,7 +3532,10 @@ class LsuQctl1 < RHDL::Sim::Component
     lsu_stb_rd_tid <= cat(lsu_stb_rd_tid_1_1, lsu_stb_rd_tid_0_0)
     lsu_sscan_data_3_0 <= cat(ld0_pcx_rq_vld, ld1_pcx_rq_vld, ld2_pcx_rq_vld, ld3_pcx_rq_vld)
     lsu_sscan_data_7_4 <= cat(st0_pcx_rq_vld, st1_pcx_rq_vld, st2_pcx_rq_vld, st3_pcx_rq_vld)
-    lsu_sscan_data <= cat(fpop_pcx_rq_vld, intrpt_pcx_rq_vld, fwdpkt_rq_vld, strm_pcx_rq_vld, imiss_pcx_rq_vld, lsu_sscan_data_7_4, lsu_sscan_data_3_0)
+    lsu_sscan_data <= cat(
+      fpop_pcx_rq_vld, intrpt_pcx_rq_vld, fwdpkt_rq_vld, strm_pcx_rq_vld, imiss_pcx_rq_vld,
+      lsu_sscan_data_7_4, lsu_sscan_data_3_0
+    )
     dfq_byp_tid_sel_0_0 <= (lsu_dfq_byp_tid == lit(0, width: 2))
     dfq_byp_tid_sel_1_1 <= (lsu_dfq_byp_tid == lit(1, width: 2))
     dfq_byp_tid_sel_2_2 <= (lsu_dfq_byp_tid == lit(2, width: 2))
@@ -3525,7 +3548,9 @@ class LsuQctl1 < RHDL::Sim::Component
     lmq_byp_misc_sel_e_1_1 <= (ld_thrd_byp_sel_e[1] | dfq_byp_sel[1])
     lmq_byp_misc_sel_e_2_2 <= (ld_thrd_byp_sel_e[2] | dfq_byp_sel[2])
     lmq_byp_misc_sel_e_3_3 <= (~reduce_or(cat(lmq_byp_misc_sel_e_2_2, lmq_byp_misc_sel_e_1_1, lmq_byp_misc_sel_e_0_0)))
-    lmq_byp_misc_sel_e <= cat(lmq_byp_misc_sel_e_3_3, lmq_byp_misc_sel_e_2_2, lmq_byp_misc_sel_e_1_1, lmq_byp_misc_sel_e_0_0)
+    lmq_byp_misc_sel_e <= cat(
+      lmq_byp_misc_sel_e_3_3, lmq_byp_misc_sel_e_2_2, lmq_byp_misc_sel_e_1_1, lmq_byp_misc_sel_e_0_0
+    )
     lsu_lmq_byp_misc_sel_2_0 <= (lsu_lmq_byp_misc_sel_tmp[2..0] & (~rst_tri_en).replicate(3))
     lsu_lmq_byp_misc_sel_3_3 <= (lsu_lmq_byp_misc_sel_tmp[3] | rst_tri_en)
     lsu_lmq_byp_misc_sel <= cat(lsu_lmq_byp_misc_sel_3_3, lsu_lmq_byp_misc_sel_2_0)
@@ -3534,36 +3559,54 @@ class LsuQctl1 < RHDL::Sim::Component
     imiss_l2bnk_dest_2_2 <= (((~imiss_l2bnk_addr[2]) & imiss_l2bnk_addr[1]) & (~imiss_l2bnk_addr[0]))
     imiss_l2bnk_dest_3_3 <= (((~imiss_l2bnk_addr[2]) & imiss_l2bnk_addr[1]) & imiss_l2bnk_addr[0])
     imiss_l2bnk_dest_4_4 <= imiss_l2bnk_addr[2]
-    imiss_l2bnk_dest <= cat(imiss_l2bnk_dest_4_4, imiss_l2bnk_dest_3_3, imiss_l2bnk_dest_2_2, imiss_l2bnk_dest_1_1, imiss_l2bnk_dest_0_0)
+    imiss_l2bnk_dest <= cat(
+      imiss_l2bnk_dest_4_4, imiss_l2bnk_dest_3_3, imiss_l2bnk_dest_2_2, imiss_l2bnk_dest_1_1,
+      imiss_l2bnk_dest_0_0
+    )
     strm_l2bnk_dest_0_0 <= ((~strm_l2bnk_addr[1]) & (~strm_l2bnk_addr[0]))
     strm_l2bnk_dest_1_1 <= ((~strm_l2bnk_addr[1]) & strm_l2bnk_addr[0])
     strm_l2bnk_dest_2_2 <= (strm_l2bnk_addr[1] & (~strm_l2bnk_addr[0]))
     strm_l2bnk_dest_3_3 <= (strm_l2bnk_addr[1] & strm_l2bnk_addr[0])
-    strm_l2bnk_dest <= cat(lit(0, width: 1), strm_l2bnk_dest_3_3, strm_l2bnk_dest_2_2, strm_l2bnk_dest_1_1, strm_l2bnk_dest_0_0)
+    strm_l2bnk_dest <= cat(
+      lit(0, width: 1), strm_l2bnk_dest_3_3, strm_l2bnk_dest_2_2, strm_l2bnk_dest_1_1,
+      strm_l2bnk_dest_0_0
+    )
     st0_l2bnk_dest_0_0 <= (((~stb0_rqaddr[2]) & (~stb0_rqaddr[1])) & (~stb0_rqaddr[0]))
     st0_l2bnk_dest_1_1 <= (((~stb0_rqaddr[2]) & (~stb0_rqaddr[1])) & stb0_rqaddr[0])
     st0_l2bnk_dest_2_2 <= (((~stb0_rqaddr[2]) & stb0_rqaddr[1]) & (~stb0_rqaddr[0]))
     st0_l2bnk_dest_3_3 <= (((~stb0_rqaddr[2]) & stb0_rqaddr[1]) & stb0_rqaddr[0])
     st0_l2bnk_dest_4_4 <= stb0_rqaddr[2]
-    st0_l2bnk_dest <= cat(st0_l2bnk_dest_4_4, st0_l2bnk_dest_3_3, st0_l2bnk_dest_2_2, st0_l2bnk_dest_1_1, st0_l2bnk_dest_0_0)
+    st0_l2bnk_dest <= cat(
+      st0_l2bnk_dest_4_4, st0_l2bnk_dest_3_3, st0_l2bnk_dest_2_2, st0_l2bnk_dest_1_1,
+      st0_l2bnk_dest_0_0
+    )
     st1_l2bnk_dest_0_0 <= (((~stb1_rqaddr[2]) & (~stb1_rqaddr[1])) & (~stb1_rqaddr[0]))
     st1_l2bnk_dest_1_1 <= (((~stb1_rqaddr[2]) & (~stb1_rqaddr[1])) & stb1_rqaddr[0])
     st1_l2bnk_dest_2_2 <= (((~stb1_rqaddr[2]) & stb1_rqaddr[1]) & (~stb1_rqaddr[0]))
     st1_l2bnk_dest_3_3 <= (((~stb1_rqaddr[2]) & stb1_rqaddr[1]) & stb1_rqaddr[0])
     st1_l2bnk_dest_4_4 <= stb1_rqaddr[2]
-    st1_l2bnk_dest <= cat(st1_l2bnk_dest_4_4, st1_l2bnk_dest_3_3, st1_l2bnk_dest_2_2, st1_l2bnk_dest_1_1, st1_l2bnk_dest_0_0)
+    st1_l2bnk_dest <= cat(
+      st1_l2bnk_dest_4_4, st1_l2bnk_dest_3_3, st1_l2bnk_dest_2_2, st1_l2bnk_dest_1_1,
+      st1_l2bnk_dest_0_0
+    )
     st2_l2bnk_dest_0_0 <= (((~stb2_rqaddr[2]) & (~stb2_rqaddr[1])) & (~stb2_rqaddr[0]))
     st2_l2bnk_dest_1_1 <= (((~stb2_rqaddr[2]) & (~stb2_rqaddr[1])) & stb2_rqaddr[0])
     st2_l2bnk_dest_2_2 <= (((~stb2_rqaddr[2]) & stb2_rqaddr[1]) & (~stb2_rqaddr[0]))
     st2_l2bnk_dest_3_3 <= (((~stb2_rqaddr[2]) & stb2_rqaddr[1]) & stb2_rqaddr[0])
     st2_l2bnk_dest_4_4 <= stb2_rqaddr[2]
-    st2_l2bnk_dest <= cat(st2_l2bnk_dest_4_4, st2_l2bnk_dest_3_3, st2_l2bnk_dest_2_2, st2_l2bnk_dest_1_1, st2_l2bnk_dest_0_0)
+    st2_l2bnk_dest <= cat(
+      st2_l2bnk_dest_4_4, st2_l2bnk_dest_3_3, st2_l2bnk_dest_2_2, st2_l2bnk_dest_1_1,
+      st2_l2bnk_dest_0_0
+    )
     st3_l2bnk_dest_0_0 <= (((~stb3_rqaddr[2]) & (~stb3_rqaddr[1])) & (~stb3_rqaddr[0]))
     st3_l2bnk_dest_1_1 <= (((~stb3_rqaddr[2]) & (~stb3_rqaddr[1])) & stb3_rqaddr[0])
     st3_l2bnk_dest_2_2 <= (((~stb3_rqaddr[2]) & stb3_rqaddr[1]) & (~stb3_rqaddr[0]))
     st3_l2bnk_dest_3_3 <= (((~stb3_rqaddr[2]) & stb3_rqaddr[1]) & stb3_rqaddr[0])
     st3_l2bnk_dest_4_4 <= stb3_rqaddr[2]
-    st3_l2bnk_dest <= cat(st3_l2bnk_dest_4_4, st3_l2bnk_dest_3_3, st3_l2bnk_dest_2_2, st3_l2bnk_dest_1_1, st3_l2bnk_dest_0_0)
+    st3_l2bnk_dest <= cat(
+      st3_l2bnk_dest_4_4, st3_l2bnk_dest_3_3, st3_l2bnk_dest_2_2, st3_l2bnk_dest_1_1,
+      st3_l2bnk_dest_0_0
+    )
     bld_thrd_din_0_0 <= (ld1_inst_vld_unflushed | ld3_inst_vld_unflushed)
     bld_thrd_din_1_1 <= (ld2_inst_vld_unflushed | ld3_inst_vld_unflushed)
     bld_thrd_din <= cat(bld_thrd_din_1_1, bld_thrd_din_0_0)
@@ -3582,25 +3625,37 @@ class LsuQctl1 < RHDL::Sim::Component
     ld0_l2bnk_dest_2_2 <= (((~ld0_l2bnk_addr_mx[2]) & ld0_l2bnk_addr_mx[1]) & (~ld0_l2bnk_addr_mx[0]))
     ld0_l2bnk_dest_3_3 <= (((~ld0_l2bnk_addr_mx[2]) & ld0_l2bnk_addr_mx[1]) & ld0_l2bnk_addr_mx[0])
     ld0_l2bnk_dest_4_4 <= ld0_l2bnk_addr_mx[2]
-    ld0_l2bnk_dest <= cat(ld0_l2bnk_dest_4_4, ld0_l2bnk_dest_3_3, ld0_l2bnk_dest_2_2, ld0_l2bnk_dest_1_1, ld0_l2bnk_dest_0_0)
+    ld0_l2bnk_dest <= cat(
+      ld0_l2bnk_dest_4_4, ld0_l2bnk_dest_3_3, ld0_l2bnk_dest_2_2, ld0_l2bnk_dest_1_1,
+      ld0_l2bnk_dest_0_0
+    )
     ld1_l2bnk_dest_0_0 <= (((~ld1_l2bnk_addr_mx[2]) & (~ld1_l2bnk_addr_mx[1])) & (~ld1_l2bnk_addr_mx[0]))
     ld1_l2bnk_dest_1_1 <= (((~ld1_l2bnk_addr_mx[2]) & (~ld1_l2bnk_addr_mx[1])) & ld1_l2bnk_addr_mx[0])
     ld1_l2bnk_dest_2_2 <= (((~ld1_l2bnk_addr_mx[2]) & ld1_l2bnk_addr_mx[1]) & (~ld1_l2bnk_addr_mx[0]))
     ld1_l2bnk_dest_3_3 <= (((~ld1_l2bnk_addr_mx[2]) & ld1_l2bnk_addr_mx[1]) & ld1_l2bnk_addr_mx[0])
     ld1_l2bnk_dest_4_4 <= ld1_l2bnk_addr_mx[2]
-    ld1_l2bnk_dest <= cat(ld1_l2bnk_dest_4_4, ld1_l2bnk_dest_3_3, ld1_l2bnk_dest_2_2, ld1_l2bnk_dest_1_1, ld1_l2bnk_dest_0_0)
+    ld1_l2bnk_dest <= cat(
+      ld1_l2bnk_dest_4_4, ld1_l2bnk_dest_3_3, ld1_l2bnk_dest_2_2, ld1_l2bnk_dest_1_1,
+      ld1_l2bnk_dest_0_0
+    )
     ld2_l2bnk_dest_0_0 <= (((~ld2_l2bnk_addr_mx[2]) & (~ld2_l2bnk_addr_mx[1])) & (~ld2_l2bnk_addr_mx[0]))
     ld2_l2bnk_dest_1_1 <= (((~ld2_l2bnk_addr_mx[2]) & (~ld2_l2bnk_addr_mx[1])) & ld2_l2bnk_addr_mx[0])
     ld2_l2bnk_dest_2_2 <= (((~ld2_l2bnk_addr_mx[2]) & ld2_l2bnk_addr_mx[1]) & (~ld2_l2bnk_addr_mx[0]))
     ld2_l2bnk_dest_3_3 <= (((~ld2_l2bnk_addr_mx[2]) & ld2_l2bnk_addr_mx[1]) & ld2_l2bnk_addr_mx[0])
     ld2_l2bnk_dest_4_4 <= ld2_l2bnk_addr_mx[2]
-    ld2_l2bnk_dest <= cat(ld2_l2bnk_dest_4_4, ld2_l2bnk_dest_3_3, ld2_l2bnk_dest_2_2, ld2_l2bnk_dest_1_1, ld2_l2bnk_dest_0_0)
+    ld2_l2bnk_dest <= cat(
+      ld2_l2bnk_dest_4_4, ld2_l2bnk_dest_3_3, ld2_l2bnk_dest_2_2, ld2_l2bnk_dest_1_1,
+      ld2_l2bnk_dest_0_0
+    )
     ld3_l2bnk_dest_0_0 <= (((~ld3_l2bnk_addr_mx[2]) & (~ld3_l2bnk_addr_mx[1])) & (~ld3_l2bnk_addr_mx[0]))
     ld3_l2bnk_dest_1_1 <= (((~ld3_l2bnk_addr_mx[2]) & (~ld3_l2bnk_addr_mx[1])) & ld3_l2bnk_addr_mx[0])
     ld3_l2bnk_dest_2_2 <= (((~ld3_l2bnk_addr_mx[2]) & ld3_l2bnk_addr_mx[1]) & (~ld3_l2bnk_addr_mx[0]))
     ld3_l2bnk_dest_3_3 <= (((~ld3_l2bnk_addr_mx[2]) & ld3_l2bnk_addr_mx[1]) & ld3_l2bnk_addr_mx[0])
     ld3_l2bnk_dest_4_4 <= ld3_l2bnk_addr_mx[2]
-    ld3_l2bnk_dest <= cat(ld3_l2bnk_dest_4_4, ld3_l2bnk_dest_3_3, ld3_l2bnk_dest_2_2, ld3_l2bnk_dest_1_1, ld3_l2bnk_dest_0_0)
+    ld3_l2bnk_dest <= cat(
+      ld3_l2bnk_dest_4_4, ld3_l2bnk_dest_3_3, ld3_l2bnk_dest_2_2, ld3_l2bnk_dest_1_1,
+      ld3_l2bnk_dest_0_0
+    )
     intrpt_thread_0_0 <= ((~tlu_lsu_pcxpkt_tid[1]) & (~tlu_lsu_pcxpkt_tid[0]))
     intrpt_thread_1_1 <= ((~tlu_lsu_pcxpkt_tid[1]) & tlu_lsu_pcxpkt_tid[0])
     intrpt_thread_2_2 <= (tlu_lsu_pcxpkt_tid[1] & (~tlu_lsu_pcxpkt_tid[0]))
@@ -3616,7 +3671,10 @@ class LsuQctl1 < RHDL::Sim::Component
     intrpt_l2bnk_dest_2_2 <= (((~intrpt_l2bnk_addr[2]) & intrpt_l2bnk_addr[1]) & (~intrpt_l2bnk_addr[0]))
     intrpt_l2bnk_dest_3_3 <= (((~intrpt_l2bnk_addr[2]) & intrpt_l2bnk_addr[1]) & intrpt_l2bnk_addr[0])
     intrpt_l2bnk_dest_4_4 <= intrpt_l2bnk_addr[2]
-    intrpt_l2bnk_dest <= cat(intrpt_l2bnk_dest_4_4, intrpt_l2bnk_dest_3_3, intrpt_l2bnk_dest_2_2, intrpt_l2bnk_dest_1_1, intrpt_l2bnk_dest_0_0)
+    intrpt_l2bnk_dest <= cat(
+      intrpt_l2bnk_dest_4_4, intrpt_l2bnk_dest_3_3, intrpt_l2bnk_dest_2_2, intrpt_l2bnk_dest_1_1,
+      intrpt_l2bnk_dest_0_0
+    )
     lmq_enable_0_0 <= (((ld0_inst_vld_unflushed | pref_vld0_g) & lsu_inst_vld_tmp) & (~ifu_lsu_flush_w))
     lmq_enable_1_1 <= (((ld1_inst_vld_unflushed | pref_vld1_g) & lsu_inst_vld_tmp) & (~ifu_lsu_flush_w))
     lmq_enable_2_2 <= (((ld2_inst_vld_unflushed | pref_vld2_g) & lsu_inst_vld_tmp) & (~ifu_lsu_flush_w))
@@ -3646,7 +3704,9 @@ class LsuQctl1 < RHDL::Sim::Component
     pcx_rq_for_stb_tmp_2_2 <= (((_pcx_rq_for_stb_tmp_2_2_52 & pcx_rq_for_stb_en) & (~lsu_st_pcx_rq_kill_w2[2])) & (~mcycle_squash_d1))
     _pcx_rq_for_stb_tmp_3_3_53 = ((st3_pcx_rq_pick & st3_pcx_rq_vld) & (all_pcx_rq_pick_no_iqual[2] & (~(imiss_pcx_rq_vld | mcycle_squash_d1))))
     pcx_rq_for_stb_tmp_3_3 <= (((_pcx_rq_for_stb_tmp_3_3_53 & pcx_rq_for_stb_en) & (~lsu_st_pcx_rq_kill_w2[3])) & (~mcycle_squash_d1))
-    pcx_rq_for_stb_tmp <= cat(pcx_rq_for_stb_tmp_3_3, pcx_rq_for_stb_tmp_2_2, pcx_rq_for_stb_tmp_1_1, pcx_rq_for_stb_tmp_0_0)
+    pcx_rq_for_stb_tmp <= cat(
+      pcx_rq_for_stb_tmp_3_3, pcx_rq_for_stb_tmp_2_2, pcx_rq_for_stb_tmp_1_1, pcx_rq_for_stb_tmp_0_0
+    )
     pcx_rq_for_stb_0_0 <= (((st0_atomic_vld & st0_qmon_2entry_avail) | (~st0_atomic_vld)) & pcx_rq_for_stb_tmp_0_0)
     pcx_rq_for_stb_1_1 <= (((st1_atomic_vld & st1_qmon_2entry_avail) | (~st1_atomic_vld)) & pcx_rq_for_stb_tmp_1_1)
     pcx_rq_for_stb_2_2 <= (((st2_atomic_vld & st2_qmon_2entry_avail) | (~st2_atomic_vld)) & pcx_rq_for_stb_tmp_2_2)
@@ -3660,7 +3720,9 @@ class LsuQctl1 < RHDL::Sim::Component
     all_pick_status_set_1_1 <= reduce_or(cat(ld0_pcx_rq_sel, ld1_pcx_rq_sel, ld2_pcx_rq_sel, ld3_pcx_rq_sel))
     all_pick_status_set_2_2 <= reduce_or(pcx_rq_for_stb)
     all_pick_status_set_3_3 <= reduce_or(cat(strm_pcx_rq_sel, intrpt_pcx_rq_sel, fpop_pcx_rq_sel, fwdpkt_pcx_rq_sel))
-    all_pick_status_set <= cat(all_pick_status_set_3_3, all_pick_status_set_2_2, all_pick_status_set_1_1, lit(0, width: 1))
+    all_pick_status_set <= cat(
+      all_pick_status_set_3_3, all_pick_status_set_2_2, all_pick_status_set_1_1, lit(0, width: 1)
+    )
     all_pcx_rq_pick_0_0 <= (imiss_pcx_rq_vld & (~mcycle_squash_d1))
     all_pcx_rq_pick_3_1 <= (all_pcx_rq_pick_no_iqual[3..1] & (~(imiss_pcx_rq_vld | mcycle_squash_d1).replicate(3)))
     all_pcx_rq_pick <= cat(all_pcx_rq_pick_3_1, all_pcx_rq_pick_0_0)
@@ -3680,12 +3742,16 @@ class LsuQctl1 < RHDL::Sim::Component
     dtag_perr_pkt2_vld_1_1 <= (lsu_ld1_pcx_rq_sel_d1 & dtag_perror1)
     dtag_perr_pkt2_vld_2_2 <= (lsu_ld2_pcx_rq_sel_d1 & dtag_perror2)
     dtag_perr_pkt2_vld_3_3 <= (lsu_ld3_pcx_rq_sel_d1 & dtag_perror3)
-    dtag_perr_pkt2_vld <= cat(dtag_perr_pkt2_vld_3_3, dtag_perr_pkt2_vld_2_2, dtag_perr_pkt2_vld_1_1, dtag_perr_pkt2_vld_0_0)
+    dtag_perr_pkt2_vld <= cat(
+      dtag_perr_pkt2_vld_3_3, dtag_perr_pkt2_vld_2_2, dtag_perr_pkt2_vld_1_1, dtag_perr_pkt2_vld_0_0
+    )
     pcx_pkt_src_sel_tmp_0_0 <= (ld_pcx_rq_sel_d1 | st_cas_rq_d2)
     _pcx_pkt_src_sel_tmp_2_2_54 = reduce_or(cat((pcx_pkt_src_sel_tmp_3_3 & (~rst_tri_en)), cat(pcx_pkt_src_sel_1_1, pcx_pkt_src_sel_0_0)))
     pcx_pkt_src_sel_tmp_2_2 <= (~_pcx_pkt_src_sel_tmp_2_2_54)
     pcx_pkt_src_sel_tmp_3_3 <= (((fpop_pcx_rq_sel_d1 | fpop_pcx_rq_sel_d2) | fwdpkt_pcx_rq_sel_d1) | intrpt_pcx_rq_sel_d1)
-    pcx_pkt_src_sel_tmp <= cat(pcx_pkt_src_sel_tmp_3_3, pcx_pkt_src_sel_tmp_2_2, st_pcx_rq_sel_d1, pcx_pkt_src_sel_tmp_0_0)
+    pcx_pkt_src_sel_tmp <= cat(
+      pcx_pkt_src_sel_tmp_3_3, pcx_pkt_src_sel_tmp_2_2, st_pcx_rq_sel_d1, pcx_pkt_src_sel_tmp_0_0
+    )
     pcx_pkt_src_sel_0_0 <= (pcx_pkt_src_sel_tmp_0_0 & (~rst_tri_en))
     pcx_pkt_src_sel_1_1 <= (st_pcx_rq_sel_d1 | rst_tri_en)
     pcx_pkt_src_sel_3_2 <= (cat(pcx_pkt_src_sel_tmp_3_3, pcx_pkt_src_sel_tmp_2_2) & (~rst_tri_en).replicate(2))
@@ -3715,7 +3781,9 @@ class LsuQctl1 < RHDL::Sim::Component
     misc_thrd_pick_din_1_1 <= (misc_thrd_pick_status[1] | lsu_tlu_pcxpkt_ack)
     misc_thrd_pick_din_2_2 <= (misc_thrd_pick_status[2] | (fpop_pcx_rq_sel_d2 & (~pcx_req_squash_d1)))
     misc_thrd_pick_din_3_3 <= (misc_thrd_pick_status[3] | lsu_spu_ldst_ack)
-    misc_thrd_pick_din <= cat(misc_thrd_pick_din_3_3, misc_thrd_pick_din_2_2, misc_thrd_pick_din_1_1, misc_thrd_pick_din_0_0)
+    misc_thrd_pick_din <= cat(
+      misc_thrd_pick_din_3_3, misc_thrd_pick_din_2_2, misc_thrd_pick_din_1_1, misc_thrd_pick_din_0_0
+    )
     ld_thrd_force_vld_0_0 <= (ld_thrd_force_d1[0] & (~(ld0_pcx_rq_sel_d1 | ld0_pcx_rq_sel_d2)))
     ld_thrd_force_vld_1_1 <= (ld_thrd_force_d1[1] & (~(ld1_pcx_rq_sel_d1 | ld1_pcx_rq_sel_d2)))
     ld_thrd_force_vld_2_2 <= (ld_thrd_force_d1[2] & (~(ld2_pcx_rq_sel_d1 | ld2_pcx_rq_sel_d2)))
@@ -3730,15 +3798,32 @@ class LsuQctl1 < RHDL::Sim::Component
     misc_thrd_force_vld_1_1 <= (misc_thrd_force_d1[1] & (~(intrpt_pcx_rq_sel_d1 | intrpt_pcx_rq_sel_d2)))
     misc_thrd_force_vld_2_2 <= (misc_thrd_force_d1[2] & (~(fpop_pcx_rq_sel_d1 | fpop_pcx_rq_sel_d2)))
     misc_thrd_force_vld_3_3 <= (misc_thrd_force_d1[3] & (~(strm_pcx_rq_sel_d1 | strm_pcx_rq_sel_d2)))
-    misc_thrd_force_vld <= cat(misc_thrd_force_vld_3_3, misc_thrd_force_vld_2_2, misc_thrd_force_vld_1_1, misc_thrd_force_vld_0_0)
+    misc_thrd_force_vld <= cat(
+      misc_thrd_force_vld_3_3, misc_thrd_force_vld_2_2, misc_thrd_force_vld_1_1,
+      misc_thrd_force_vld_0_0
+    )
     all_thrd_force_vld_1_1 <= reduce_or((ld_thrd_force_vld & cat(ld3_pcx_rq_vld, ld2_pcx_rq_vld, ld1_pcx_rq_vld, ld0_pcx_rq_vld)))
     all_thrd_force_vld_2_2 <= reduce_or((st_thrd_force_vld & cat(st3_pcx_rq_vld, st2_pcx_rq_vld, st1_pcx_rq_vld, st0_pcx_rq_vld)))
     all_thrd_force_vld_3_3 <= reduce_or((misc_thrd_force_vld & cat(strm_pcx_rq_vld, fpop_pcx_rq_vld, intrpt_pcx_rq_vld, fwdpkt_rq_vld)))
     all_thrd_force_vld <= cat(all_thrd_force_vld_3_3, all_thrd_force_vld_2_2, all_thrd_force_vld_1_1, lit(0, width: 1))
-    spc_pcx_req_pq <= cat(self.UZfix_spc_pcx_req_pq4_buf1_z, self.UZfix_spc_pcx_req_pq3_buf1_z, self.UZfix_spc_pcx_req_pq2_buf1_z, self.UZfix_spc_pcx_req_pq1_buf1_z, self.UZfix_spc_pcx_req_pq0_buf1_z)
-    spc_pcx_req_pq_buf2 <= cat(self.UZsize_spc_pcx_req_pq4_buf2_z, self.UZsize_spc_pcx_req_pq3_buf2_z, self.UZsize_spc_pcx_req_pq2_buf2_z, self.UZsize_spc_pcx_req_pq1_buf2_z, self.UZsize_spc_pcx_req_pq0_buf2_z)
-    pre_qwr <= cat(fpiobridge_qmon_qwrite, l2bank3_qmon_qwrite, l2bank2_qmon_qwrite, l2bank1_qmon_qwrite, l2bank0_qmon_qwrite)
-    sel_qentry0 <= cat(fpiobridge_qmon_sel_qentry0, l2bank3_qmon_sel_qentry0, l2bank2_qmon_sel_qentry0, l2bank1_qmon_sel_qentry0, l2bank0_qmon_sel_qentry0)
+    spc_pcx_req_pq <= cat(
+      self.UZfix_spc_pcx_req_pq4_buf1_z, self.UZfix_spc_pcx_req_pq3_buf1_z,
+      self.UZfix_spc_pcx_req_pq2_buf1_z, self.UZfix_spc_pcx_req_pq1_buf1_z,
+      self.UZfix_spc_pcx_req_pq0_buf1_z
+    )
+    spc_pcx_req_pq_buf2 <= cat(
+      self.UZsize_spc_pcx_req_pq4_buf2_z, self.UZsize_spc_pcx_req_pq3_buf2_z,
+      self.UZsize_spc_pcx_req_pq2_buf2_z, self.UZsize_spc_pcx_req_pq1_buf2_z,
+      self.UZsize_spc_pcx_req_pq0_buf2_z
+    )
+    pre_qwr <= cat(
+      fpiobridge_qmon_qwrite, l2bank3_qmon_qwrite, l2bank2_qmon_qwrite, l2bank1_qmon_qwrite,
+      l2bank0_qmon_qwrite
+    )
+    sel_qentry0 <= cat(
+      fpiobridge_qmon_sel_qentry0, l2bank3_qmon_sel_qentry0, l2bank2_qmon_sel_qentry0,
+      l2bank1_qmon_sel_qentry0, l2bank0_qmon_sel_qentry0
+    )
     so <= lit(0, width: 1)
   end
 end

@@ -14214,6 +14214,12 @@
       "column": 8,
       "definition": "altdpram",
       "configuration": "fixed",
+      "fixed_reason": {
+        "code": "subroutine",
+        "source": "models/altdpram.v",
+        "line": 67,
+        "column": 26
+      },
       "parameters": {
         "indata_aclr": 5195334,
         "indata_reg": 20633724249916235,
@@ -14353,6 +14359,12 @@
       "column": 8,
       "definition": "simple_fifo_mlab",
       "configuration": "fixed",
+      "fixed_reason": {
+        "code": "child_instance",
+        "source": "common/simple_fifo_mlab.v",
+        "line": 82,
+        "column": 10
+      },
       "parameters": {
         "width": 36,
         "widthu": 4
@@ -14884,6 +14896,12 @@
       "column": 8,
       "definition": "altsyncram",
       "configuration": "fixed",
+      "fixed_reason": {
+        "code": "subroutine",
+        "source": "models/altsyncram.v",
+        "line": 72,
+        "column": 30
+      },
       "parameters": {
         "address_aclr_a": 1313820229,
         "address_aclr_b": 1313820229,
@@ -14986,6 +15004,12 @@
       "column": 8,
       "definition": "altdpram",
       "configuration": "fixed",
+      "fixed_reason": {
+        "code": "subroutine",
+        "source": "models/altdpram.v",
+        "line": 67,
+        "column": 26
+      },
       "parameters": {
         "indata_aclr": 5195334,
         "indata_reg": 20633724249916235,
@@ -15125,6 +15149,12 @@
       "column": 8,
       "definition": "altdpram",
       "configuration": "fixed",
+      "fixed_reason": {
+        "code": "subroutine",
+        "source": "models/altdpram.v",
+        "line": 67,
+        "column": 26
+      },
       "parameters": {
         "indata_aclr": 5195334,
         "indata_reg": 20633724249916235,
@@ -15264,6 +15294,12 @@
       "column": 8,
       "definition": "altdpram",
       "configuration": "fixed",
+      "fixed_reason": {
+        "code": "subroutine",
+        "source": "models/altdpram.v",
+        "line": 67,
+        "column": 26
+      },
       "parameters": {
         "indata_aclr": 5195334,
         "indata_reg": 20633724249916235,
@@ -15403,6 +15439,12 @@
       "column": 8,
       "definition": "altdpram",
       "configuration": "fixed",
+      "fixed_reason": {
+        "code": "subroutine",
+        "source": "models/altdpram.v",
+        "line": 67,
+        "column": 26
+      },
       "parameters": {
         "indata_aclr": 5195334,
         "indata_reg": 20633724249916235,
@@ -15542,6 +15584,12 @@
       "column": 8,
       "definition": "simple_fifo_mlab",
       "configuration": "fixed",
+      "fixed_reason": {
+        "code": "child_instance",
+        "source": "common/simple_fifo_mlab.v",
+        "line": 82,
+        "column": 10
+      },
       "parameters": {
         "width": 62,
         "widthu": 4

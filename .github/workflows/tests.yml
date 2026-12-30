@@ -6,7 +6,7 @@ on:
       native_imports:
         type: boolean
         default: false
-        description: Run the cold ao486 and SPARC64 reference comparisons
+        description: Run cold ao486, SPARC64 and eight-core OpenSPARC T1 comparisons
   pull_request:
     types:
       - opened
@@ -16,6 +16,7 @@ on:
     branches:
       - main
       - codex/import-integration
+      - codex/import-sparct1
 
 permissions:
   contents: read
@@ -198,6 +199,56 @@ jobs:
           bundle exec rspec spec/rhdl/sim/session_spec.rb --example "on arcilator" --example "on verilator"
           bundle exec rspec spec/rhdl/codegen/circt/{compiler,mixed_sources}_spec.rb
 
+  chip8:
+    name: Compare Sun chip8 with raised Ruby
+    # PRs exercise regeneration, export and the component tests below.
+    # Run both native systems on integration pushes and explicit full runs.
+    if: inputs.native_imports || github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialize the pinned projects and Sun hardware
+        run: git submodule update --init --depth 1 -- packages examples/sparc_t1/reference
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+      - name: Install CIRCT and Verilator
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y verilator
+          bundle exec rake deps:circt
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$HOME/.local/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+      - name: Compile the host and original Sun diagnostic tools
+        run: |
+          bundle exec rake build:circt_host
+          examples/sparc_t1/bin/setup-diagnostics "$RUNNER_TEMP/t1-tools"
+      - name: Run red_pcr_pic and tso_fs8cvs on both complete systems
+        # Leave time for the tool logs and partial traces on a stalled run.
+        timeout-minutes: 320
+        run: |
+          export CIRCT_T1_TOOLS="$RUNNER_TEMP/t1-tools"
+          bundle exec ruby exe/rhdl examples sparc-t1 compare --out "$RUNNER_TEMP/chip8" --jobs 2
+          for target in red_pcr_pic tso_fs8cvs; do
+            test -s "$RUNNER_TEMP/chip8/runs/$target/comparison.json"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chip8-comparisons
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/chip8/runs/*/comparison.json
+            ${{ runner.temp }}/chip8/runs/*/*/run.log
+            ${{ runner.temp }}/chip8/runs/*/*/retire.tsv
+            ${{ runner.temp }}/chip8/runs/*/*/dram.tsv
+            ${{ runner.temp }}/chip8/runs/*/*/cycles.txt
+            ${{ runner.temp }}/chip8/runs/*/*/readback.txt
+            ${{ runner.temp }}/chip8/build/sha256.json
+            ${{ runner.temp }}/chip8/build/*/*.log
+
   rspec:
     # Playwright 1.58.2 has no Chromium headless shell for Ubuntu 26.04.
     runs-on: ubuntu-24.04
@@ -214,7 +265,8 @@ jobs:
         run: |
           git submodule update --init --depth 1 -- \
             examples/apple2/reference examples/ao486/reference examples/gameboy/reference \
-            examples/sparc64/reference examples/riscv_mini/reference examples/riscv/software/xv6
+            examples/sparc64/reference examples/riscv_mini/reference examples/riscv/software/xv6 \
+            examples/sparc_t1/reference
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
@@ -271,14 +323,25 @@ jobs:
         env:
           RHDL_FAIL_ON_PENDING: "1"
         run: |
-          bundle exec rspec spec/rhdl/cli/{import,source_import}_spec.rb \
-            spec/rhdl/codegen/circt/{source_view,source_verilog,source_packed,source_firrtl,raise}_spec.rb \
+          bundle exec rspec spec/rhdl/cli/{import,source_import}_spec.rb spec/rhdl/codegen/component_tree_spec.rb \
+            spec/rhdl/codegen/circt/{source_view,source_verilog,source_wrapper,source_packed,source_firrtl,raise}_spec.rb \
             spec/rhdl/hdl/sequential_hierarchy_spec.rb spec/rhdl/sim/arcilator_hierarchy_spec.rb \
             spec/examples/riscv_mini/{core,ruby}_spec.rb spec/examples/ao486/import/editable_arithmetic_spec.rb \
             spec/examples/sparc64/import/{source_raising,source_bundle,pcx_fifo,reusable_cells,w1_interconnect}_spec.rb
 
-      - name: Regenerate both SPARC64 profiles and the full ao486 CPU without modifying tracked Ruby
+      - name: Regenerate ao486, both SPARC64 profiles and the complete eight-core Sun chip8
         run: bundle exec ruby packages/circt-workspace/verify_imports.rb
+
+      - name: Compile chip8 from checked-in Ruby and verify the CPU, cache and Sun diagnostic inputs
+        env:
+          INCLUDE_SLOW_TESTS: "1"
+          RHDL_FAIL_ON_PENDING: "1"
+        run: |
+          export CIRCT_T1_TOOLS="$RUNNER_TEMP/t1-tools"
+          examples/sparc_t1/bin/setup-diagnostics "$CIRCT_T1_TOOLS"
+          bundle exec ruby exe/rhdl examples sparc-t1 export --out "$RUNNER_TEMP/raised-chip8"
+          ruby examples/sparc_t1/tools/verify-wrappers "$RUNNER_TEMP/raised-chip8/OpenSPARCT1.sv"
+          bundle exec rspec spec/examples/sparc_t1 --tag slow
 
       - name: Compare both riscv-mini configurations with independently emitted Chisel RTL
         env:

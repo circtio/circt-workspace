@@ -223,20 +223,38 @@ class L1dir < RHDL::Sim::SequentialComponent
     cpu1_idir_tag <= address[39..12]
     cpu1_idir_invalidate <= (invalidate_i & cpu)
     st2_inst_storage_enable <= (((strobe | strobe_d) | strobe_d1) | strobe_d2)
-    inval_vect0_3_0 <= cat(wayval0, (cpu0_ihit[2] & (~address_d[5])), (cpu0_dhit0[2] & (address_d[5..4] == lit(0, width: 2))))
-    inval_vect0_7_4 <= cat(wayval0, (cpu1_ihit[2] & (~address_d[5])), (cpu1_dhit0[2] & (address_d[5..4] == lit(0, width: 2))))
+    inval_vect0_3_0 <= cat(
+      wayval0, (cpu0_ihit[2] & (~address_d[5])),
+      (cpu0_dhit0[2] & (address_d[5..4] == lit(0, width: 2)))
+    )
+    inval_vect0_7_4 <= cat(
+      wayval0, (cpu1_ihit[2] & (~address_d[5])),
+      (cpu1_dhit0[2] & (address_d[5..4] == lit(0, width: 2)))
+    )
     inval_vect0_34_32 <= cat(wayval0, (cpu0_dhit0[2] & (address_d[5..4] == lit(1, width: 2))))
     inval_vect0_37_35 <= cat(wayval0, (cpu1_dhit0[2] & (address_d[5..4] == lit(1, width: 2))))
-    inval_vect0_59_56 <= cat(wayval0, (cpu0_ihit[2] & address_d[5]), (cpu0_dhit0[2] & (address_d[5..4] == lit(2, width: 2))))
-    inval_vect0_63_60 <= cat(wayval0, (cpu1_ihit[2] & address_d[5]), (cpu1_dhit0[2] & (address_d[5..4] == lit(2, width: 2))))
+    inval_vect0_59_56 <= cat(
+      wayval0, (cpu0_ihit[2] & address_d[5]), (cpu0_dhit0[2] & (address_d[5..4] == lit(2, width: 2)))
+    )
+    inval_vect0_63_60 <= cat(
+      wayval0, (cpu1_ihit[2] & address_d[5]), (cpu1_dhit0[2] & (address_d[5..4] == lit(2, width: 2)))
+    )
     inval_vect0_90_88 <= cat(wayval0, (cpu0_dhit0[2] & (address_d[5..4] == lit(3, width: 2))))
     inval_vect0_93_91 <= cat(wayval0, (cpu1_dhit0[2] & (address_d[5..4] == lit(3, width: 2))))
-    inval_vect0 <= cat(lit(0, width: 18), inval_vect0_93_91, inval_vect0_90_88, lit(0, width: 24), inval_vect0_63_60, inval_vect0_59_56, lit(0, width: 18), inval_vect0_37_35, inval_vect0_34_32, lit(0, width: 24), inval_vect0_7_4, inval_vect0_3_0)
+    inval_vect0 <= cat(
+      lit(0, width: 18), inval_vect0_93_91, inval_vect0_90_88, lit(0, width: 24), inval_vect0_63_60,
+      inval_vect0_59_56, lit(0, width: 18), inval_vect0_37_35, inval_vect0_34_32, lit(0, width: 24),
+      inval_vect0_7_4, inval_vect0_3_0
+    )
     inval_vect1_34_32 <= cat(wayval1, (cpu0_dhit1[2] & (address_d[5].resize(32) == lit(0, width: 32))))
     inval_vect1_37_35 <= cat(wayval1, (cpu1_dhit1[2] & (address_d[5].resize(32) == lit(0, width: 32))))
     inval_vect1_90_88 <= cat(wayval1, (cpu0_dhit1[2] & (address_d[5].resize(32) == lit(1, width: 32))))
     inval_vect1_93_91 <= cat(wayval1, (cpu1_dhit1[2] & (address_d[5].resize(32) == lit(1, width: 32))))
-    inval_vect1 <= cat(lit(0, width: 18), inval_vect1_93_91, inval_vect1_90_88, lit(0, width: 24), lit(0, width: 4), lit(0, width: 4), lit(0, width: 18), inval_vect1_37_35, inval_vect1_34_32, lit(0, width: 24), lit(0, width: 4), lit(0, width: 4))
+    inval_vect1 <= cat(
+      lit(0, width: 18), inval_vect1_93_91, inval_vect1_90_88, lit(0, width: 24), lit(0, width: 4),
+      lit(0, width: 4), lit(0, width: 18), inval_vect1_37_35, inval_vect1_34_32, lit(0, width: 24),
+      lit(0, width: 4), lit(0, width: 4)
+    )
     _othercachehit_0_0_7 = (((((~cpu_d) & ifill_d) & cpu0_dhit0[2]) | ((cpu_d & ifill_d) & cpu1_dhit0[2])) | ((((~cpu_d) & load_d) & cacheable_d) & cpu0_ihit[2]))
     othercachehit_0_0 <= (_othercachehit_0_0_7 | (((cpu_d & load_d) & cacheable_d) & cpu1_ihit[2]))
     othercachehit_1_1 <= ((((~cpu_d) & ifill_d) & cpu0_dhit1[2]) | ((cpu_d & ifill_d) & cpu1_dhit1[2]))
@@ -252,7 +270,14 @@ class L1dir < RHDL::Sim::SequentialComponent
     self.ILA_DATA_103_98 <= cat(inval_vect1_37_35, inval_vect1_34_32)
     self.ILA_DATA_111_104 <= lit(0, width: 8)
     self.ILA_DATA_117_112 <= cat(inval_vect1_93_91, inval_vect1_90_88)
-    self.ILA_DATA <= cat(lit(0, width: 20), idealloc1, idealloc0, ialloc1, ialloc0, iquery1, iquery0, ddealloc1, ddealloc0, dalloc1, dalloc0, dquery1, dquery0, self.ILA_DATA_117_112, self.ILA_DATA_111_104, self.ILA_DATA_103_98, self.ILA_DATA_97_90, self.ILA_DATA_89_84, self.ILA_DATA_83_76, self.ILA_DATA_75_70, self.ILA_DATA_69_62, wayval1, wayval0, othercpuhit, othercachehit, blockstore, invalidate, prefetch, cacheable, strstore, strload, swap, cas, store, ifill, load, strobe, way, address)
+    self.ILA_DATA <= cat(
+      lit(0, width: 20), idealloc1, idealloc0, ialloc1, ialloc0, iquery1, iquery0, ddealloc1,
+      ddealloc0, dalloc1, dalloc0, dquery1, dquery0, self.ILA_DATA_117_112, self.ILA_DATA_111_104,
+      self.ILA_DATA_103_98, self.ILA_DATA_97_90, self.ILA_DATA_89_84, self.ILA_DATA_83_76,
+      self.ILA_DATA_75_70, self.ILA_DATA_69_62, wayval1, wayval0, othercpuhit, othercachehit,
+      blockstore, invalidate, prefetch, cacheable, strstore, strload, swap, cas, store, ifill, load,
+      strobe, way, address
+    )
     rdy <= cat(cpu1_idir_ready, cpu0_idir_ready, cpu1_ddir_ready, cpu0_ddir_ready)
   end
 end
