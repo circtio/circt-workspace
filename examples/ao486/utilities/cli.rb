@@ -37,7 +37,8 @@ module RHDL
         module ManualStartupRunner
           def self.new(**options)
             require_relative 'runners/headless_runner'
-            HeadlessRunner.new(**options, startup_key: false)
+            options[:startup_key] = false
+            HeadlessRunner.new(**options)
           end
         end
 
@@ -55,7 +56,7 @@ module RHDL
                 -m, --mode ir|verilog|circt
                 --sim interpret|jit|compile
                 --bios
-                --dos               Load the patched verbose MS-DOS 6.22 boot disk
+                --dos               Boot MS-DOS 6.22 with the workspace BIOS and floppy
                 --no-startup-key    Keep the DOS startup wait without sending Backspace
                 --dos-disk1 FILE
                 --dos-disk2 FILE
@@ -72,7 +73,7 @@ module RHDL
 
               Examples:
                 #{program_name} system --benchmark
-                #{program_name} --bios --dos
+                #{program_name} --dos
                 #{program_name} -m verilog --bios --dos --headless --cycles 100000
                 #{program_name} -m circt --bios --dos -d -s 5000
                 #{program_name} import --out examples/ao486/import
@@ -108,9 +109,7 @@ module RHDL
 
           case subcommand
           when 'system'
-            # Forward once to the standalone console. No per-cycle Ruby callbacks.
-            launcher = File.expand_path('../bin/ao486-system', __dir__)
-            system([launcher, launcher], *args.drop(1), exception: false) ? 0 : ($?.exitstatus || 1)
+            run_system(args.drop(1))
           when 'import'
             args.shift
             run_import(
@@ -159,6 +158,14 @@ module RHDL
           1
         end
 
+        # Forward once to the standalone console. No per-cycle Ruby callbacks.
+        def run_system(args)
+          launcher = File.expand_path('../bin/ao486-system', __dir__)
+          return 0 if system([launcher, launcher], *args, exception: false)
+
+          Process.last_status.exitstatus || 1
+        end
+
         def run_default(args, out:, err:, task_class:, program_name:)
           options = {
             action: :run,
@@ -195,7 +202,7 @@ module RHDL
             opts.on('--bios', 'Load BIOS ROMs from examples/ao486/software/rom') do
               options[:bios] = true
             end
-            opts.on('--dos', 'Load the patched verbose MS-DOS 6.22 boot disk from examples/ao486/software/bin') do
+            opts.on('--dos', 'Boot MS-DOS 6.22 with the workspace BIOS and floppy') do
               options[:dos] = true
             end
             opts.on('--no-startup-key', 'Keep the DOS startup wait without sending Backspace') do

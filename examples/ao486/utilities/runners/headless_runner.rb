@@ -441,15 +441,9 @@ module RHDL
           options = { sim: sim_backend, debug: debug, speed: speed, headless: headless, cycles: cycles,
                       startup_key: startup_key }
           case effective_mode
-          when :ir
-            IrRunner.new(**options)
-          when :verilog
-            VerilatorRunner.new(**options, threads: threads)
-          when :circt
-            ArcilatorRunner.new(**options)
-          else
-            raise ArgumentError,
-                  "Unsupported AO486 mode: #{mode.inspect}. Valid public modes: ir, verilog, circt (aliases: verilator, arcilator)"
+          when :ir then IrRunner.new(**options)
+          when :verilog then VerilatorRunner.new(**options, threads: threads)
+          when :circt then ArcilatorRunner.new(**options)
           end
         end
 

@@ -45,18 +45,92 @@ RSpec.describe 'AO486 native HDL runtime', timeout: 420 do
     end
   end
 
-  def boot_runner(backend)
+  def new_runner(backend, startup_key: true)
     skip 'Arcilator unavailable' if backend == :arcilator && !HdlToolchain.arcilator_available?
     skip 'Verilator unavailable' if backend == :verilator && !HdlToolchain.verilator_available?
     skip 'IR compiler unavailable' if backend == :ir && !RHDL::Sim::Native::IR::COMPILER_AVAILABLE
 
-    ao486_runner_classes.fetch(backend).new(headless: true).tap do |runner|
-      runner.load_bios
+    ao486_runner_classes.fetch(backend).new(headless: true, startup_key: startup_key)
+  end
+
+  def boot_runner(backend)
+    new_runner(backend).tap(&:load_dos)
+  end
+
+  # Exercise both guest BIOS calls without waiting for the full OS to boot.
+  def startup_key_program
+    [
+      0xFA, 0x31, 0xC0, 0x8E, 0xC0, 0x8E, 0xD8, # cli, ES = DS = 0
+      0xB8, 0x01, 0x02, 0xBB, 0x00, 0x80,       # read one sector to 0000:8000
+      0xB9, 0x02, 0x26, 0x31, 0xD2, 0xCD, 0x13, # CONFIG.SYS at CHS 38/0/2
+      0xB4, 0x01, 0xCD, 0x16, 0x74, 0xFA,       # poll until a key is ready
+      0xB4, 0x00, 0xCD, 0x16, 0xA3, 0x00, 0x06, # read key and store AX at 0600
+      0xEB, 0xFE
+    ]
+  end
+
+  def expect_startup_backspace(runner)
+    runner.load_bytes(0x7C00, startup_key_program)
+    expect(runner.run(cycles: 128)).to include(shell_prompt_detected: false, startup_key_sent: false)
+    expect(runner.run(cycles: 20_000)).to include(startup_key_sent: true, keyboard_buffer_size: 0)
+    expect(runner.read_bytes(0x0600, 2, mapped: false)).to eq([0x08, 0x0E])
+  end
+
+  # The compiled IR test below boots the full OS. Run the same guest
+  # keyboard check on both of the slower IR engines.
+  %i[interpret jit].each do |engine|
+    it "delivers Backspace to a DOS keyboard poll on IR #{engine}", slow: true, timeout: 1_200 do
+      ir = RHDL::Sim::Native::IR
+      available = engine == :jit ? ir::JIT_AVAILABLE : ir::INTERPRETER_AVAILABLE
+      skip "IR #{engine} unavailable" unless available
+
+      runner = RHDL::Examples::AO486::IrRunner.new(backend: engine, headless: true)
       runner.load_dos
+      expect_startup_backspace(runner)
+    ensure
+      runner&.close
     end
   end
 
   %i[ir arcilator verilator].each do |backend|
+    it "waits for a real key at the DOS poll when the shortcut is off on #{backend}" do
+      runner = new_runner(backend, startup_key: false)
+      runner.load_dos
+      runner.load_bytes(0x7C00, startup_key_program)
+      expect(runner.run(cycles: 20_000)).to include(startup_key_sent: false)
+      expect(runner.read_bytes(0x0600, 2, mapped: false)).to eq([0, 0])
+      runner.send_keys('d')
+      expect(runner.run(cycles: 5_000)).to include(startup_key_sent: false, keyboard_buffer_size: 0)
+      expect(runner.read_bytes(0x0600, 2, mapped: false)).to eq(['d'.ord, 0x20])
+    ensure
+      runner&.close
+    end
+
+    it "maps firmware into ROM when mounting DOS after inspecting #{backend}" do
+      runner = new_runner(backend)
+      runner.peek('trace_wr_eip')
+      runner.load_dos
+      expect(runner.read_bytes(0xFFFF0, 1)).to eq([0xEA])
+      expect(runner.read_bytes(0xFFFF0, 1, mapped: false)).to eq([0])
+      expect(runner.read_bytes(0x7C00, 512)).to eq(runner.floppy_image.byteslice(0, 512).bytes)
+    ensure
+      runner&.close
+    end
+
+    it "boots a disk mounted during a BIOS-only run on the next #{backend} reset" do
+      runner = new_runner(backend)
+      runner.load_bios
+      runner.run(cycles: 8)
+      runner.load_bytes(0x7C00, [0xF4])
+      runner.load_dos
+      expect(runner.read_bytes(0x7C00, 1)).to eq([0xF4])
+      runner.reset
+      expect(runner.read_bytes(0x7C00, 512)).to eq(runner.floppy_image.byteslice(0, 512).bytes)
+      expect(runner.read_bytes(0xFE0C9, 3)).to eq(RHDL::Examples::AO486::IrRunner::DOS_POST_BOOTSTRAP_PATCH)
+    ensure
+      runner&.close
+    end
+
     it "delivers translated keyboard input once without a duplicate IRQ on #{backend}" do
       runner = boot_runner(backend)
       runner.run(cycles: 12_000)
@@ -67,6 +141,24 @@ RSpec.describe 'AO486 native HDL runtime', timeout: 420 do
       expect(runner.sim.runner_ao486_last_irq_vector).to be_nil
       runner.run(cycles: 64)
       expect(runner.sim.peek('exception_inst__exc_vector')).not_to eq(0)
+    ensure
+      runner&.close
+    end
+
+    it "rearms the DOS startup key after resetting from a prompt on #{backend}" do
+      runner = boot_runner(backend)
+      runner.run(cycles: 1_500)
+      sim = runner.sim
+      video = RHDL::Examples::AO486::DisplayAdapter
+      # DOS can reuse the loader's memory and leave a prompt on the display.
+      sim.runner_write_memory(0x7C00, [0xFA, 0xEB, 0xFE], mapped: false)
+      sim.runner_write_memory(video::TEXT_BASE, 'A:\>'.bytes.flat_map { |c| [c, 7] }, mapped: false)
+      sim.runner_write_memory(video::CURSOR_BDA, [4, 0], mapped: false)
+      expect(runner.run(cycles: 128)).to include(shell_prompt_detected: true)
+
+      runner.reset
+      expect(runner.read_bytes(0x7C00, 512, mapped: false)).to eq(runner.floppy_image.byteslice(0, 512).bytes)
+      expect_startup_backspace(runner)
     ensure
       runner&.close
     end
@@ -135,8 +227,7 @@ RSpec.describe 'AO486 native HDL runtime', timeout: 420 do
       options = { headless: true }
       options[:backend] = :compiler if backend == :ir
       runner = ao486_runner_classes.fetch(backend).new(**options)
-      runner.load_bios
-      runner.load_dos(path: dos622_disk_path)
+      runner.load_dos
       state = boot_dos622(runner)
       expect(state[:startup_key_sent]).to be(true)
       expect(state[:shell_prompt_detected]).to be(true), runner.render_display

@@ -234,30 +234,13 @@ module RHDL
               sync_rom_segment(POST_FAST_PATH_CALL_PATCH, BOOT0_ADDR + offset)
             end
           end
+          prepare_dos_boot! if dos_loaded? && @cycles_run.zero?
           metadata
         end
 
         def load_dos(**kwargs)
           metadata = super
-          if metadata[:active]
-            @dos_bootstrap_mode = :generic
-            seed_dos_boot_sector_memory!(metadata.fetch(:bytes))
-            seed_dos_bootstrap_helper_rom!
-            seed_dos_int19_stub_memory!
-            seed_dos_int10_stub_rom!
-            seed_dos_int11_stub_rom!
-            seed_dos_int12_stub_rom!
-            seed_dos_int13_stub_rom!
-            seed_dos_int15_stub_rom!
-            seed_dos_int2a_stub_rom!
-            seed_dos_int2f_stub_rom!
-            seed_dos_int1a_stub_rom!
-            seed_dos_int16_stub_rom!
-            seed_dos_post_state_memory!
-            seed_floppy_post_state_memory!
-            patch_runner_bios_dos_bootstrap!
-            sync_active_dos_image!(metadata)
-          elsif metadata[:slot].to_i.positive?
+          if !metadata[:active] && metadata[:slot].positive?
             seed_dos_int13_stub_rom!
             seed_dos_post_state_memory!
             seed_floppy_post_state_memory!
@@ -279,9 +262,13 @@ module RHDL
         def load_bytes(base, bytes, target: memory_store)
           normalized_bytes = bytes.is_a?(String) ? bytes.bytes : Array(bytes)
           super(base, normalized_bytes, target: target)
-          return self if imported_parity_mode?
+          return self if imported_parity_mode? || !@sim
 
-          @sim&.runner_load_memory(normalized_bytes, base, false)
+          if target.equal?(rom_store)
+            @sim.runner_load_rom(normalized_bytes, base)
+          else
+            @sim.runner_load_memory(normalized_bytes, base, false)
+          end
           self
         end
 
@@ -321,6 +308,7 @@ module RHDL
           if memory_store.key?(0)
             @sim.runner_load_memory(Array.new(0x400) { |i| memory_store.fetch(i, 0) }, 0, false)
           end
+          restore_dos_boot_memory! if dos_loaded?
           sync_runtime_windows!
           self
         end
@@ -507,8 +495,34 @@ module RHDL
 
         private
 
+        def prepare_dos_boot!(sector = @floppy_image)
+          seed_dos_boot_sector_memory!(sector)
+          seed_dos_bootstrap_helper_rom!
+          seed_dos_int19_stub_memory!
+          seed_dos_interrupt_services!
+          seed_dos_post_state_memory!
+          seed_floppy_post_state_memory!
+          patch_runner_bios_dos_bootstrap!
+        end
+
+        def seed_dos_interrupt_services!
+          seed_dos_int10_stub_rom!
+          seed_dos_int11_stub_rom!
+          seed_dos_int12_stub_rom!
+          seed_dos_int13_stub_rom!
+          seed_dos_int15_stub_rom!
+          seed_dos_int2a_stub_rom!
+          seed_dos_int2f_stub_rom!
+          seed_dos_int1a_stub_rom!
+          seed_dos_int16_stub_rom!
+        end
+
         def activate_dos(slot_index)
+          # Both load_dos and swap_dos select the boot sector before
+          # startup. A live change must leave the running guest alone.
+          load_bios if @cycles_run.zero? && !bios_loaded?
           metadata = super
+          prepare_dos_boot! if @cycles_run.zero?
           arm_startup_key
           metadata
         end
@@ -891,8 +905,18 @@ module RHDL
           load_bytes(0x0000, post_init_ivt_image)
         end
 
+        # The CPU-only BIOS handoff jumps directly to 7C00. Restore it
+        # from drive A (including guest writes) and clear the old prompt
+        # before it can terminate the new boot's startup-key check.
+        def restore_dos_boot_memory!
+          load_bios unless bios_loaded?
+          prepare_dos_boot!(@sim.runner_read_disk(0, 512))
+          load_bytes(DisplayAdapter::TEXT_BASE, Array.new(DisplayAdapter::BUFFER_SIZE, 0))
+        end
+
         def seed_dos_boot_sector_memory!(dos_bytes)
-          byte_slice = dos_bytes.is_a?(String) ? dos_bytes.bytes.first(512) : Array(dos_bytes).first(512)
+          byte_slice = dos_bytes.is_a?(String) ? dos_bytes.byteslice(0, 512).bytes : Array(dos_bytes).first(512)
+          byte_slice.fill(0, byte_slice.size...512)
           load_bytes(DOS_BOOT_SECTOR_ADDR, byte_slice)
           load_bytes(DOS_RELOCATED_BOOT_SECTOR_ADDR, byte_slice)
         end
