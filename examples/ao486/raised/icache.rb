@@ -100,7 +100,7 @@ class Icache < RHDL::Sim::SequentialComponent
   port :snoop_we => [:l1_icache_inst, :snoop_we]
 
   sequential clock: :clk,
-             initial_values: { reset_prefetch_count: 0 } do
+             initial_values: { reset_prefetch: 0, reset_prefetch_count: 0 } do
     prefetch_checknext <= snoop_we
     prefetch_checkaddr <= cat(lit(0, width: 4), snoop_addr, lit(0, width: 2))
     min_check <= delivered_eip

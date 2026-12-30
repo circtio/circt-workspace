@@ -387,8 +387,23 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
     end
   end
 
+  def compare_width(component, source, width, pins, rows, **options)
+    Dir.mktmpdir do |dir|
+      design = component.to_circt_design(top_name: 'Counter', parameters: { WIDTH: width }, fresh: true)
+      expect(design.source_map.values.uniq).to eq([:generated])
+      File.write(File.join(dir, 'original.sv'), source)
+      File.write(File.join(dir, 'raised.sv'), RHDL::Codegen.verilog(design))
+      original = IcarusTrace.sample(dir, 'Counter', ['original.sv'], pins, rows, parameters: { WIDTH: width }, **options)
+      raised = IcarusTrace.sample(dir, 'Counter', ['raised.sv'], pins, rows, **options)
+      raised.each_index do |i|
+        row = rows[options[:both_phases] ? i / 2 : i]
+        expect(raised[i]).to eq(original[i]), "WIDTH=#{width}, #{row} produced #{raised[i]}, expected #{original[i]}"
+      end
+      raised
+    end
+  end
+
   it 'recomputes literal and expression widths when a word grows beyond 32 bits' do
-    require_relative '../../../support/icarus_trace'
     source = <<~SV
       module Counter #(parameter WIDTH=5) (
         input [WIDTH-1:0] a, b, output zero, ones, below, eq, output [WIDTH-1:0] sum, sub, shifted
@@ -405,23 +420,13 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
     with_source(source) do |report|
       expect(report.metadata.dig('modules', 'Counter', 'configuration')).to eq('reusable')
       component = CIRCT::Raise.to_components(report, top: 'Counter').components.fetch('Counter')
-      Dir.mktmpdir do |dir|
-        File.write(File.join(dir, 'original.sv'), source)
-        [3, 5, 37, 65].each do |width|
-          design = component.to_circt_design(top_name: 'Counter', parameters: { WIDTH: width }, fresh: true)
-          File.write(File.join(dir, 'raised.sv'), RHDL::Codegen.verilog(design))
-          mask = (1 << width) - 1
-          rows = [0, 1, 16, 17, 31, 1 << 32, mask - 1, mask].product([0, 1, mask]).map do |row|
-            row.map { |word| word & mask }
-          end
-          pins = [{ a: width, b: width }, { zero: 1, ones: 1, below: 1, eq: 1, sum: width, sub: width, shifted: width }]
-          original = IcarusTrace.sample(dir, 'Counter', ['original.sv'], pins, rows,
-                                        parameters: { WIDTH: width }, clocks: [])
-          raised = IcarusTrace.sample(dir, 'Counter', ['raised.sv'], pins, rows, clocks: [])
-          rows.each_index do |i|
-            expect(raised[i]).to eq(original[i]), "WIDTH=#{width}, #{rows[i]} produced #{raised[i]}, expected #{original[i]}"
-          end
+      [3, 5, 37, 65].each do |width|
+        mask = (1 << width) - 1
+        rows = [0, 1, 16, 17, 31, 1 << 32, mask - 1, mask].product([0, 1, mask]).map do |row|
+          row.map { |word| word & mask }
         end
+        pins = [{ a: width, b: width }, { zero: 1, ones: 1, below: 1, eq: 1, sum: width, sub: width, shifted: width }]
+        compare_width(component, source, width, pins, rows, clocks: [])
       end
     end
   end
@@ -433,6 +438,61 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
       device.set_input(:sv_singleton_method_added, 1)
       device.set_input(:sv_it, 0)
       expect(device.get_output(:y)).to eq(1)
+    end
+  end
+
+  it 'finds an asynchronous reset before the clock and resizes all-ones resets with the register' do
+    source = <<~SV
+      module Counter #(parameter WIDTH=4) (
+        input logic clk, reset_n, input logic [WIDTH-1:0] d, output logic [WIDTH-1:0] q, p
+      );
+        always_ff @(negedge reset_n or posedge clk)
+          if (!reset_n) q <= '1;
+          else q <= d;
+        always_ff @(negedge reset_n or posedge clk)
+          p <= !reset_n ? '0 : d;
+      endmodule
+    SV
+    with_source(source) do |report|
+      expect(report.diagnostics.map(&:message)).to be_empty
+      expect(report.metadata.dig('modules', 'Counter', 'configuration')).to eq('reusable')
+      component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      [2, 4, 39].each do |width|
+        pins = [{ reset_n: 1, d: width }, { q: width, p: width }]
+        rows = [[0, 1], [1, 3], [1, 2], [0, 2], [1, 1]]
+        raised = compare_width(component, source, width, pins, rows, both_phases: true)
+        expect(raised.first).to eq('1' * width + '0' * width)
+      end
+    end
+  end
+
+  it 'preserves the initial value of a variable output and a separate initial block at any width' do
+    source = <<~SV
+      module Counter #(parameter WIDTH=4) (
+        input logic clk, input logic [WIDTH-1:0] d, output logic [WIDTH-1:0] q = '1, r
+      );
+        initial r = '1;
+        always @(posedge clk) begin q <= d; r <= q; end
+      endmodule
+    SV
+    with_source(source) do |report|
+      expect(report.diagnostics.map(&:message)).to be_empty
+      expect(report.metadata.dig('modules', 'Counter', 'startup_unknown')).to eq([])
+      component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      [2, 4, 39].each do |width|
+        child = component.new(nil, WIDTH: width)
+        expect(child.get_output(:q)).to eq((1 << width) - 1)
+        expect(child.get_output(:r)).to eq((1 << width) - 1)
+        child.set_input(:clk, 0)
+        child.set_input(:d, 1)
+        child.propagate
+        child.set_input(:clk, 1)
+        child.propagate
+        expect(child.get_output(:q)).to eq(1)
+        expect(child.get_output(:r)).to eq((1 << width) - 1)
+        pins = [{ d: width }, { q: width, r: width }]
+        compare_width(component, source, width, pins, [[1], [3], [0]], both_phases: true)
+      end
     end
   end
 
