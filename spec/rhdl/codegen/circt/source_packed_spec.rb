@@ -112,6 +112,22 @@ RSpec.describe 'Packed SystemVerilog selections', timeout: 60 do
     compare(rtl, { a: 12, b: 12, lo: 3, hi: 3, d: 6 }, { x: 6, y: 6, q: 12, r: 12 }, rows, reference: reference)
   end
 
+  it 'retains named bounds even when the high bound is folded into a slice width' do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'slice.sv')
+      File.write(path, <<~SV)
+        module Packed(input [3:0][7:0] lanes, output [15:0] middle);
+          localparam UPPER = 2;
+          localparam LOWER = 1;
+          assign middle = lanes[UPPER:LOWER];
+        endmodule
+      SV
+      report = CIRCT::Import.from_source(path, frontend: :verilog, top: 'Packed')
+      expect(report.diagnostics.map(&:message)).to be_empty
+      expect(report.sources.fetch('Packed')).to include('UPPER = 2', 'LOWER = 1', 'lanes[23..8]')
+    end
+  end
+
   it 'rejects out-of-range elements and dynamic continuous assignments with a source location' do
     ['assign y = a[2];', 'assign y[idx] = a[0];'].each do |body|
       Dir.mktmpdir do |dir|
