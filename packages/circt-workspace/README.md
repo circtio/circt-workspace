@@ -37,7 +37,7 @@ runs package, compiler and system checks independently.
 | `bundle exec rake packages:check` | Strict gem builds and isolated SDK and board installs |
 | `bundle exec rake packages:contracts` | Validate live manifests, source maps and execution plans |
 | `bundle exec rake packages:native` | Native builds, exported HDL, source-language round trips and saved models |
-| `bundle exec rake packages:matrix` | Check Ruby, JavaScript and Rust counters with five backends and the Ruby reference |
+| `bundle exec rake packages:matrix` | Check Ruby, FIRRTL, JavaScript and Rust counters with five backends and the Ruby reference |
 | `bundle exec rake spec:short` | Fast project regressions including two checks against the [Apple II reference](../../README.md#rake-tasks) |
 | `bundle exec rake hygiene:check web:check` | Repository layout, model inputs, simulator binaries, checkpoints and browser bundle |
 

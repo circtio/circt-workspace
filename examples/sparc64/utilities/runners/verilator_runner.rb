@@ -467,8 +467,6 @@ module RHDL
           return field.call(name) unless source_kind == :rhdl_verilog
 
           case name
-          when /\Aos2wb_inst__(?:state|cpu|pcx_req_d)\z/
-            field.call("#{name}_q")
           when /\A(sparc_[01]__ifu__swl)__(\w+)\z/
             scope, signal = Regexp.last_match.captures
             case signal

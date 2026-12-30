@@ -54,11 +54,7 @@ RSpec.describe RHDL::Examples::MOS6502::CPU do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = described_class.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @mos6502_cpu')
-      expect(mlir).to include('%clk:')
-      expect(mlir).to include('addr:')
+      expect_circt_interface(described_class, 'mos6502_cpu')
     end
 
     it 'generates hierarchical CIRCT MLIR with all submodules' do

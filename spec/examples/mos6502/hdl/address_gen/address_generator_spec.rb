@@ -76,11 +76,7 @@ RSpec.describe RHDL::Examples::MOS6502::AddressGenerator do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = described_class.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @mos6502_address_generator')
-      expect(mlir).to include('%mode:')
-      expect(mlir).to include('eff_addr:')
+      expect_circt_interface(described_class, 'mos6502_address_generator')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do

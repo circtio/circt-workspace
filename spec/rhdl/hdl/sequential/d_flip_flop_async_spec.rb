@@ -87,12 +87,7 @@ RSpec.describe RHDL::HDL::DFlipFlopAsync do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::DFlipFlopAsync.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @d_flip_flop_async')
-      expect(mlir).to include('%d:')
-      expect(mlir).to include('%clk:')
-      expect(mlir).to include('q:')
+      expect_circt_interface(described_class, 'd_flip_flop_async')
     end
 
     %i[rst_l rstn resetn bus_rstn].each do |reset_name|

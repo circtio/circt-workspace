@@ -265,6 +265,13 @@ end
 # =============================================================================
 
 namespace :build do
+  desc "Compile both pinned CIRCT hosts before running timed specs"
+  task :circt_host do
+    require 'rhdl/codegen/circt/host'
+    host = RHDL::Codegen::CIRCT::Host
+    puts host.executable, host.executable('lower-scf')
+  end
+
   namespace :setup do
     desc "Generate binstubs for all gem executables"
     task :binstubs do
@@ -791,6 +798,7 @@ namespace :web do
     install_web_dependencies.call
     load_cli_tasks
     RHDL::CLI::Tasks::WebGenerateTask.new.run_verify
+    ruby File.join(web_dir, 'tools/rv32_pipeline/generate.rb'), __dir__, '--check'
   end
 
   desc "Verify shipped simulators and compare the production bundle with the checked-in hashes"

@@ -79,6 +79,25 @@ RSpec.describe RHDL::CLI::Tasks::GameBoySchedule do
       expect(expression.args).to eq([design.signal('chip.q')])
     end
 
+    it 'retains the old register on disabled conditional writes in nested clock enables' do
+      toggle = always.fetch('stmtsp')
+      inner = { 'type' => 'IF', 'condp' => [q], 'thensp' => toggle, 'elsesp' => [] }
+      guard = { 'type' => 'VARREF', 'name' => 'joystick', 'dtypep' => 'bit' }
+      tree['modulesp'].first['stmtsp'].unshift(guard.merge('type' => 'VAR'))
+      always['stmtsp'] = [{ 'type' => 'IF', 'condp' => [guard], 'thensp' => [inner], 'elsesp' => [] }]
+      model = described_class::Design.new(tree, 'CData chip__DOT__q; CData joystick;')
+      [0, 1].product([0, 1]).each do |old, enable|
+        bound = model.logic.bind(model.updates, model.signal('chip.q') => old, model.signal('joystick') => enable)
+        expect(bound.fetch('chip.q').constant).to eq(enable == 1 ? 0 : old)
+      end
+    end
+
+    it 'rejects conflicting assignments in the same conditional branch' do
+      writes = always.fetch('stmtsp') * 2
+      always['stmtsp'] = [{ 'type' => 'IF', 'condp' => [q], 'thensp' => writes, 'elsesp' => [] }]
+      expect { design }.to raise_error(/Multiple.*writers.*chip.q/)
+    end
+
     it 'captures old register values before issuing any clocked writes' do
       emitter = described_class::Emitter.new(design)
       source = design.signal('chip.q')
@@ -91,6 +110,37 @@ RSpec.describe RHDL::CLI::Tasks::GameBoySchedule do
       emitter = described_class::Emitter.new(design)
       wide = design.logic.apply(:extend, 96, design.signal('chip.q'))
       expect { emitter.emit(wide) }.to raise_error(/wide.*96/i)
+    end
+
+    it 'accepts a complete 27-bit sprite read from a sixteen-entry table' do
+      entries = Array.new(16) { |n| design.logic.local("sprite_#{n}", 27) }
+      table = entries.reverse.reduce { |left, right| design.logic.apply(:concat, left.width + 27, left, right) }
+      index = design.logic.local('sprite_bit', 9)
+      slice = design.logic.apply(:sel, 27, table, index, design.logic.literal(32, 27))
+      emitter = described_class::Emitter.new(design)
+      emitter.emit(slice)
+      expect(emitter.lines.join).to include('sprite_0', 'sprite_15', 'sprite_bit', '0x7ffffffU')
+    end
+
+    it 'validates and schedules a direct conditional byte write into a packed register' do
+      samples = { 'type' => 'VARREF', 'name' => 'chip.samples', 'dtypep' => 'samples' }
+      items = tree.fetch('modulesp').first.fetch('stmtsp')
+      items.unshift(samples.merge('type' => 'VAR'))
+      { 'samples' => '127:0', 'byte' => '7:0', 'offset' => '6:0' }.each do |id, range|
+        tree.fetch('miscsp').first.fetch('typesp') << { 'type' => 'BASICDTYPE', 'addr' => id, 'range' => range }
+      end
+      byte = { 'type' => 'CONST', 'dtypep' => 'byte', 'name' => "8'hab" }
+      offset = { 'type' => 'SHIFTL', 'dtypep' => 'offset', 'lhsp' => [q], 'rhsp' => [byte.merge('name' => "8'h3")] }
+      dest = { 'type' => 'SEL', 'fromp' => [samples], 'lsbp' => [offset], 'widthp' => [byte.merge('name' => "8'h8")] }
+      store = { 'type' => 'ASSIGNDLY', 'lhsp' => [dest], 'rhsp' => [byte] }
+      condition = { 'type' => 'IF', 'condp' => [q], 'thensp' => [store], 'elsesp' => [] }
+      items.last.fetch('scopep').first.fetch('blocksp') << always.merge('stmtsp' => [condition])
+      header = 'CData chip__DOT__q; VlWide<4> chip__DOT__samples;'
+      model = described_class::Design.new(tree, header)
+      write = described_class::Emitter.new(model).memory_writes.fetch(0)
+      expect(write).to include('r.chip__DOT__q', 'r.chip__DOT__samples', '>> 3', '0xabU')
+      dest['widthp'][0]['name'] = "8'h4"
+      expect { described_class::Design.new(tree, header) }.to raise_error(/packed byte store/)
     end
 
     it 'rejects absent compiled state and unsupported operators' do

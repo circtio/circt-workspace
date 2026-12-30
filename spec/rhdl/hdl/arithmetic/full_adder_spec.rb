@@ -40,12 +40,7 @@ RSpec.describe RHDL::HDL::FullAdder do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::FullAdder.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @full_adder')
-      expect(mlir).to include('%a:')
-      expect(mlir).to include('%b:')
-      expect(mlir).to include('sum:')
+      expect_circt_interface(described_class, 'full_adder')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? && HdlToolchain.iverilog_available? do

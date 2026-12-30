@@ -8,11 +8,13 @@ RSpec.describe RHDL::CLI::Tasks::GenerateTask do
   let(:temp_dir) { Dir.mktmpdir('rhdl_generate_test') }
   let(:diagrams_dir) { File.join(temp_dir, 'diagrams') }
   let(:verilog_dir) { File.join(temp_dir, 'export/verilog') }
+  let(:firrtl_dir) { File.join(temp_dir, 'export/firrtl') }
   let(:gates_dir) { File.join(temp_dir, 'export/gates') }
 
   before do
     allow(RHDL::CLI::Config).to receive(:diagrams_dir).and_return(diagrams_dir)
     allow(RHDL::CLI::Config).to receive(:verilog_dir).and_return(verilog_dir)
+    allow(RHDL::CLI::Config).to receive(:firrtl_dir).and_return(firrtl_dir)
     allow(RHDL::CLI::Config).to receive(:gates_dir).and_return(gates_dir)
   end
 
@@ -52,6 +54,9 @@ RSpec.describe RHDL::CLI::Tasks::GenerateTask do
       it 'starts cleanup without error' do
         FileUtils.mkdir_p(File.join(diagrams_dir, 'component'))
         FileUtils.mkdir_p(verilog_dir)
+        FileUtils.mkdir_p(firrtl_dir)
+        File.write(File.join(firrtl_dir, 'counter.fir'), 'generated')
+        File.write(File.join(firrtl_dir, 'notes.txt'), 'keep')
         FileUtils.mkdir_p(gates_dir)
         FileUtils.mkdir_p(File.join(temp_dir, 'tmp'))
         FileUtils.mkdir_p(File.join(temp_dir, '.tmp'))
@@ -67,6 +72,7 @@ RSpec.describe RHDL::CLI::Tasks::GenerateTask do
         task = described_class.new(action: :clean, root: temp_dir)
 
         expect { task.run }.to output(/Cleaning all generated files/).to_stdout
+        expect(Dir.children(firrtl_dir)).to eq(['notes.txt'])
       end
     end
 

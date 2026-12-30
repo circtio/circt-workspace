@@ -175,7 +175,7 @@ RSpec.describe 'RHDL::Codegen CIRCT fresh export performance' do
       )
 
       expect(mlir).to include('hw.module @spec_fixtures_to_mlir_hierarchy_shared_slice')
-      expect(mlir).to include('comb.concat')
+      expect(mlir).to match(/comb\.(?:concat|replicate)\b/)
       expect(counts[:slice]).to eq(1)
       expect(counts[:signal].fetch('a')).to eq(1)
     end

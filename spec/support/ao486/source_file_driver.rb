@@ -79,6 +79,10 @@ module RHDL
                     expected_signature,
                     actual_signature
                   )
+                  reference = RHDL::Codegen::CIRCT::Design.from_mlir(
+                    File.binread(ao486_runtime_session.import_result.normalized_core_mlir_path), top: module_name
+                  )
+                  SourceFileDriver.check_compiled_outputs!(reference, record.component_class)
                 end
               end
             end
@@ -320,15 +324,135 @@ module RHDL
           end
 
           def raised_component_signature(component_class, module_name)
-            emitted_mlir = if component_class.respond_to?(:to_ir_hierarchy)
-                             component_class.to_ir_hierarchy(top_name: module_name, fresh: true)
-                           else
-                             component_class.to_ir(top_name: module_name)
-                           end
-            normalized_semantic_signature_from_mlir(
-              emitted_mlir,
-              module_names: [module_name]
-            ).to_h.fetch(module_name.to_s)
+            # Trace the raised DSL's drivers before FIRRTL can rewrite them.
+            # Child port declarations provide widths for the instance bridges.
+            children = component_class._instance_defs.to_h do |instance|
+              child = instance.fetch(:component_class).build_circt_module(parameters: instance.fetch(:parameters, {}))
+              [instance.fetch(:name), child]
+            end
+            mod = component_class.build_circt_module(top_name: module_name, children: children)
+            AO486UnitSupport::ModuleSignature.new.signature(mod)
+          end
+
+          def check_compiled_outputs!(reference, component_class)
+            name = reference.top_name
+            fresh = component_class.to_circt_design(top_name: name, fresh: true)
+            raise "#{name} skipped FIRRTL" unless fresh.provenance.fetch('lowering') == 'firrtl'
+
+            layout = AO486UnitSupport::CompiledLayout.new
+            expected = layout.signature(reference.top)
+            actual = layout.signature(fresh.top)
+            changed = expected.keys.reject { |key| expected[key] == actual[key] }
+            raise "#{name} changed hardware layout: #{changed.join(', ')}" unless changed.empty?
+
+            inputs, outputs = reference.top.ports.partition { |port| port.direction == :in }
+            clock = inputs.find { |port| port.name.to_s.casecmp?('clk') }
+            RHDL::Sim::Session.open(reference, backend: :interpreter) do |original|
+              RHDL::Sim::Session.open(fresh, backend: :interpreter) do |regenerated|
+                checkpoints = {}
+                comparison_vectors(name, inputs, checkpoints: checkpoints).each_with_index do |pins, step|
+                  (clock ? [0, 1] : [nil]).each do |level|
+                    pins[clock.name] = level if clock
+                    [original, regenerated].each do |sim|
+                      pins.each { |pin, value| sim.poke(pin, value) }
+                      sim.commit if clock
+                      sim.evaluate
+                    end
+                    outputs.each { |port| regenerated.expect(port.name, original.peek(port.name)) }
+                    if level == 1
+                      checkpoints[step]&.each { |pin, expected| original.expect(pin, expected) }
+                    end
+                  end
+                end
+              end
+            end
+          end
+
+          def comparison_vectors(name, inputs, checkpoints: {})
+            random = Random.new(486)
+            vectors = Array.new(32) do |step|
+              inputs.to_h { |port| [port.name, stimulus(port, step, random)] }
+            end
+            case name
+            when 'tlb_memtype'
+              # A uniform 32-bit address rarely hits the 128 KiB VGA window.
+              [0x9ffff, 0xa0000, 0xbffff, 0xc0000].each { |address| vectors << { 'physical' => address } }
+            when 'condition'
+              flags = %w[oflag cflag sflag zflag pflag]
+              16.times do |index|
+                (1 << flags.size).times do |bits|
+                  pins = { 'index' => index }
+                  flags.each_with_index { |flag, i| pins[flag] = bits[i] }
+                  vectors << pins
+                end
+              end
+            when 'execute_divide', 'execute_multiply'
+              arithmetic_vectors(name, vectors, checkpoints)
+            end
+            vectors
+          end
+
+          # Command numbers follow rtl/ao486/autogen/defines.v. Hold one
+          # operation through completion with reset and exe_ready released.
+          def arithmetic_vectors(name, vectors, checkpoints)
+            divide = name == 'execute_divide'
+            busy = divide ? 'div_busy' : 'mult_busy'
+            operations = divide ? %i[div idiv aam] : %i[mul imul aad]
+            operations.each do |op|
+              widths = %i[aam aad].include?(op) ? [8] : [8, 16, 32]
+              widths.each do |width|
+                inputs, outputs = divide ? divide_case(op, width) : multiply_case(op, width)
+                pins = inputs.merge('rst_n' => 1, 'exe_reset' => 0, 'exe_is_8bit' => width == 8 ? 1 : 0,
+                                    'exe_operand_16bit' => width == 16 ? 1 : 0, 'exe_operand_32bit' => width == 32 ? 1 : 0)
+                vectors << pins.transform_values { 0 }.merge('exe_reset' => 1)
+                # Divide loads width + 2 into the counter on the first edge.
+                cycles = divide ? width + 3 : 2
+                cycles.times do |cycle|
+                  checkpoints[vectors.size] = cycle == cycles - 1 ? outputs.merge(busy => 0) : { busy => 1 }
+                  vectors << pins.dup
+                end
+              end
+            end
+          end
+
+          def divide_case(op, width)
+            # Exercise a nonzero upper half, a negative dividend, and AAM's
+            # low-byte-only dividend. Signed division rounds toward zero.
+            cmd, eax, edx, src, quotient, remainder =
+              case op
+              when :div then [42, width == 8 ? 257 : 1, width == 8 ? 0 : 1, 3, ((1 << width) + 1) / 3, 2]
+              when :idiv then [43, 0xffff_fff3, 0xffff_ffff, 3, 0xffff_fffc, 0xffff_ffff] # -13 / 3
+              when :aam then [32, 0x107b, 0, 10, 12, 3]
+              end
+            [{ 'exe_cmd' => cmd, 'exe_ready' => 0, 'eax' => eax, 'edx' => edx, 'src' => src },
+             { 'div_result_quotient' => quotient, 'div_result_remainder' => remainder, 'exe_div_exception' => 0 }]
+          end
+
+          def multiply_case(op, width)
+            mask = (1 << width) - 1
+            cmd, src, dst, product, overflow =
+              case op
+              when :mul then [59, mask, 3, mask * 3, 1]
+              when :imul then [54, -7 & mask, 3, (1 << 66) - 21, 0]
+              when :aad then [31, 10, 0x0307, 30, 0]
+              end
+            [{ 'exe_cmd' => cmd, 'src' => src, 'dst' => dst },
+             { 'mult_result' => product, 'exe_mult_overflow' => overflow }]
+          end
+
+          def stimulus(port, step, random)
+            case port.name.to_s
+            when 'rst_n' then step.zero? || step == 16 ? 0 : 1
+            when 'RESET' then step.zero? || step == 16 ? 1 : 0
+            else
+              case step
+              when 0 then 0
+              when 1 then (1 << port.width) - 1
+              when 2 then 1 << (port.width - 1)
+              when 3 then 1
+              else random.rand(1 << port.width)
+              end
+            end
           end
 
           def semantic_base_dir_for(session:, source_relative_path:, variant: nil)

@@ -100,12 +100,7 @@ RSpec.describe RHDL::HDL::SRLatch do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::SRLatch.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @sr_latch')
-      expect(mlir).to include('%s:')
-      expect(mlir).to include('%r:')
-      expect(mlir).to include('q:')
+      expect_circt_interface(described_class, 'sr_latch')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do
@@ -134,7 +129,7 @@ RSpec.describe RHDL::HDL::SRLatch do
       expect(ir.inputs.keys).to include('sr_latch.s', 'sr_latch.r', 'sr_latch.en')
       expect(ir.outputs.keys).to include('sr_latch.q', 'sr_latch.qn')
       # SRLatch uses SR latches (level-sensitive memory elements), not gates
-      expect(ir.sr_latches.length).to be >= 1
+      expect(ir.sr_latches.length).to eq(1)
     end
 
     it 'generates valid structure Verilog' do
@@ -189,14 +184,18 @@ RSpec.describe RHDL::HDL::SRLatch do
 
     describe 'simulator comparison' do
       it 'all simulators produce matching results' do
-        # Note: Test cases avoid transition from reset to "hold with s=1, en=0"
-        # because behavior simulation has auto-propagation on input change which
-        # can evaluate intermediate states
+        # After the initial set, change one pin at a time. Ruby propagates
+        # after each input assignment while the netlist sees settled inputs.
         test_cases = [
           { s: 1, r: 0, en: 1 },  # Set (q=1)
           { s: 0, r: 0, en: 1 },  # Hold (q=1)
           { s: 0, r: 1, en: 1 },  # Reset (q=0)
-          { s: 0, r: 0, en: 1 }   # Hold (q=0)
+          { s: 0, r: 0, en: 1 },  # Hold (q=0)
+          { s: 1, r: 0, en: 1 },  # Set (q=1)
+          { s: 1, r: 1, en: 1 },  # Reset wins (q=0)
+          { s: 1, r: 1, en: 0 },  # Disable
+          { s: 1, r: 0, en: 0 },  # Disabled set holds (q=0)
+          { s: 1, r: 0, en: 1 }   # Enable (q=1)
         ]
 
         NetlistHelper.compare_and_validate!(

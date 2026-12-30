@@ -80,7 +80,8 @@ RSpec.describe 'CIRCT core IR pipeline' do
 
       expect(ir).to eq(circt)
       expect(ir_misspelled).to eq(circt)
-      expect(circt).to include('hw.instance "u" @spec_fixtures_circt_wire_child')
+      unit = RHDL::Codegen::CIRCT::Design.from_mlir(circt)
+      expect(unit.definitions.fetch(unit.top_name).children).to eq(['spec_fixtures_circt_wire_child'])
     end
 
     it 'keeps RHDL::Codegen aliases for CIRCT and IR naming' do
@@ -195,7 +196,10 @@ RSpec.describe 'CIRCT core IR pipeline' do
 
     it 'emits hw.instance for hierarchical components' do
       mlir = RHDL::SpecFixtures::CIRCTHierTop.to_ir
-      expect(mlir).to include('hw.instance "u" @spec_fixtures_circt_wire_child')
+      unit = RHDL::Codegen::CIRCT::Design.from_mlir(mlir)
+      expect(unit.definitions.fetch(unit.top_name).instances.map(&:attributes)).to contain_exactly(
+        include('instanceName' => 'u', 'moduleName' => 'spec_fixtures_circt_wire_child')
+      )
     end
   end
 

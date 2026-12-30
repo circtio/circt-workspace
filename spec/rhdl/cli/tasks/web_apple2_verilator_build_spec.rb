@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'open3'
+require 'tmpdir'
 require_relative '../../../../lib/rhdl/cli/tasks/utilities/web_apple2_verilator_build'
 
 RSpec.describe RHDL::CLI::Tasks::WebApple2VerilatorBuild do
@@ -85,6 +87,37 @@ RSpec.describe RHDL::CLI::Tasks::WebApple2VerilatorBuild do
       expect(source).to include('RUNNER_KIND_APPLE2')
       expect(source).to include('RUNNER_MEM_SPACE_MAIN')
       expect(source).to include('RUNNER_CONTROL_SET_RESET_VECTOR')
+    end
+
+    it 'advertises runner mode so the web snapshot loader can set the Apple II reset vector' do
+      skip 'C++ compiler unavailable' unless HdlToolchain.which('c++')
+
+      # The wrapper owns the ROM and probe API. A pin-only model exercises
+      # both without rebuilding the CPU or requiring Emscripten.
+      Dir.mktmpdir('apple2-wrapper') do |dir|
+        pins = mod.build_signal_entries.map { |pin| pin[:name] }.join(', ')
+        File.write(File.join(dir, 'Vapple2.h'), "struct Vapple2 { unsigned #{pins}; void eval() {} };")
+        File.write(File.join(dir, 'verilated.h'), 'namespace Verilated { void commandArgs(int, const char**) {} }')
+        test = <<~CPP
+          #include <cstdio>
+          int main() {
+            void *ctx = sim_create(nullptr, 0, 14, nullptr);
+            auto mode = runner_probe(ctx, RUNNER_PROBE_IS_MODE, 0);
+            auto accepted = runner_control(ctx, RUNNER_CONTROL_SET_RESET_VECTOR, 0xB82A, 0);
+            uint8_t bytes[2] = {};
+            runner_mem(ctx, RUNNER_MEM_OP_READ, RUNNER_MEM_SPACE_MAIN, 0xFFFC, bytes, 2, RUNNER_MEM_FLAG_MAPPED);
+            std::printf("mode=%u accepted=%d vector=%02x%02x", mode, accepted, bytes[1], bytes[0]);
+            sim_destroy(ctx);
+          }
+        CPP
+        exe = File.join(dir, 'probe')
+        log, status = Open3.capture2e('c++', '-std=c++17', '-I', dir, '-x', 'c++', '-', '-o', exe,
+                                     stdin_data: source + test)
+        expect(status).to be_success, log
+        output, status = Open3.capture2e(exe)
+        expect(status).to be_success, output
+        expect(output).to eq('mode=1 accepted=1 vector=b82a')
+      end
     end
 
     it 'includes Verilator top and cycle bridge logic' do

@@ -59,12 +59,7 @@ RSpec.describe RHDL::HDL::TFlipFlop do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::TFlipFlop.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @t_flip_flop')
-      expect(mlir).to include('%t:')
-      expect(mlir).to include('%clk:')
-      expect(mlir).to include('q:')
+      expect_circt_interface(described_class, 't_flip_flop')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? && HdlToolchain.iverilog_available? do

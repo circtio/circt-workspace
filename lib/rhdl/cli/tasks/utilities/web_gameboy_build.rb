@@ -40,7 +40,7 @@ module RHDL
         BUS_OUTPUTS = %w[cart_rd cart_wr cart_di ext_bus_addr ext_bus_a15 boot_rom_addr
                          lcd_ce lcd_clkena lcd_vsync lcd_data_gb].freeze
         RAM = %w[vram0 vram1 zpram wram].freeze
-        LY = 'gb_core/video_unit/v_cnt_q'
+        LY = 'gb_core/video_unit/v_cnt'
 
         def self.build(dest_dir: PKG_DIR)
           require File.join(PROJECT_ROOT, 'examples/gameboy/hdl/gameboy')
@@ -126,7 +126,7 @@ module RHDL
             prefix = "model.rootp->#{TOP_MODULE}__DOT__gb_core__DOT__"
             ram = RAM.map { |name| "memory(#{prefix}#{name}__DOT__mem_ext__DOT__Memory)" }
             header << accessors(ports, ram) do |name, _|
-              name == LY ? "#{prefix}video_unit__DOT__v_cnt_q" : "model.#{name}"
+              name == LY ? "#{prefix}video_unit__DOT__v_cnt" : "model.#{name}"
             end
             File.write(File.join(dir, 'model.hpp'), header)
             objects = compile_objects(dir, optimization: '-O3')

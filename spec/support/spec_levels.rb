@@ -21,7 +21,7 @@ module SpecLevels
     rhdl/cli/tasks/utilities/*
     rhdl/codegen/{build_manifest,schematic_live_signals}
     rhdl/codegen/circt/{api,arc_probes,verified_module,origins,circt_core,feedback,flatten,import,import_cleanup,mlir}
-    rhdl/codegen/circt/{ordered_assignments,raise,runtime_json,to_mlir_hierarchy_performance,typed_array}
+    rhdl/codegen/circt/{firrtl_frontend,firrtl_aggregates,ordered_assignments,raise,runtime_json,to_mlir_hierarchy_performance,typed_array}
     rhdl/sim/native/{abi,debug/*,ir/plan}
     examples/8bit/hdl/cpu/{assembler,behavioral_cpu,instruction_decoder}
     examples/ao486/import/unit/module_signature

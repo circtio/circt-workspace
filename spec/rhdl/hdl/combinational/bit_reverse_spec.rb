@@ -53,11 +53,7 @@ RSpec.describe RHDL::HDL::BitReverse do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::BitReverse.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @bit_reverse')
-      expect(mlir).to include('%a:')
-      expect(mlir).to include('y:')
+      expect_circt_interface(described_class, 'bit_reverse')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do
