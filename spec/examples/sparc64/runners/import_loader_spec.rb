@@ -145,6 +145,77 @@ RSpec.describe RHDL::Examples::SPARC64::Integration::ImportLoader do
     end
   end
 
+  def with_cached_unit
+    importer = Class.new do
+      define_method(:initialize) { |output_dir:, **| @dir = output_dir }
+      define_method(:run) do
+        FileUtils.mkdir_p(File.join(@dir, 'blocks'))
+        File.write(File.join(@dir, 'unit.rb'), 'class Unit; end')
+        File.write(File.join(@dir, 'blocks/child.rb'), 'class Child; end')
+        File.write(File.join(@dir, 'import_report.json'), '{}')
+        Struct.new(:success?).new(true)
+      end
+    end
+    Dir.mktmpdir('sparc64_cache') do |root|
+      reference = File.join(root, 'reference')
+      Dir.mkdir(reference)
+      top = File.join(reference, 'unit.v')
+      File.write(top, 'module unit; endmodule')
+      build = lambda do
+        described_class.build_import_dir(build_cache_root: File.join(root, 'cache'), reference_root: reference,
+                                         import_top: 'unit', import_top_file: top, importer_class: importer)
+      end
+      yield build, root
+    end
+  end
+
+  it 'rebuilds damaged published imports and then reuses the complete replacement' do
+    with_cached_unit do |build, _|
+      [
+        ->(dir) { File.unlink(File.join(dir, 'blocks/child.rb')) },
+        ->(dir) { File.write(File.join(dir, 'unit.rb'), 'class Fake; end') },
+        ->(dir) { File.write(File.join(dir, 'import_report.json'), '[]') },
+        ->(dir) { File.write(File.join(dir, 'extra.rb'), 'unrelated') },
+        ->(dir) { File.write(File.join(dir, '.complete'), 'truncated') }
+      ].each do |damage|
+        old = build.call
+        damage.call(old)
+        replacement = build.call
+        expect(File.read(File.join(replacement, 'blocks/child.rb'))).to eq('class Child; end')
+        expect(File.read(File.join(replacement, 'unit.rb'))).to eq('class Unit; end')
+        expect(File.read(File.join(replacement, 'import_report.json'))).to eq('{}')
+        expect(File).not_to exist(File.join(replacement, 'extra.rb'))
+        expect(build.call).to eq(replacement)
+      end
+    end
+  end
+
+  it 'preserves unrelated files and never reuses a symlinked cache entry' do
+    with_cached_unit do |build, root|
+      old = build.call
+      external = File.join(root, 'other')
+      File.rename(old, external)
+      File.symlink(external, old)
+      current = build.call
+      expect(current).not_to eq(old)
+      expect(File.symlink?(old)).to be(true)
+
+      child = File.join(current, 'blocks/child.rb')
+      File.unlink(child)
+      File.symlink(File.join(external, 'blocks/child.rb'), child)
+      expect(build.call).not_to eq(current)
+      expect(File.symlink?(child)).to be(true)
+      expect(File.read(child)).to eq('class Child; end')
+
+      current = build.call
+      File.unlink(File.join(current, '.complete'))
+      note = File.join(current, 'notes.txt')
+      File.write(note, 'keep me')
+      expect(build.call).not_to eq(current)
+      expect(File.read(note)).to eq('keep me')
+    end
+  end
+
   it 'invalidates the patched build digest when the shared import pipeline changes' do
     shared_import_path = File.realpath('../../../../lib/rhdl/codegen/circt/import.rb', __dir__)
     digests = Hash.new('same-digest')
