@@ -5,6 +5,22 @@ require "fileutils"
 require "tmpdir"
 require "open3"
 
+module CirctInterfaceAssertions
+  # Check the serialized design against all elaborated Ruby ports. MLIR
+  # assembly may freely change whitespace and SSA names between releases.
+  def expect_circt_interface(component_class, top_name)
+    design = RHDL::Codegen::CIRCT::Design.from_mlir(component_class.to_circt)
+    reference = component_class.new('reference')
+    expected = reference.inputs.to_h { |name, pin| [name.to_s, [:in, pin.width]] }
+    expected.merge!(reference.outputs.to_h { |name, pin| [name.to_s, [:out, pin.width]] })
+    actual = design.interface.to_h { |port| [port.name, [port.direction, port.width]] }
+    expect(design.top_name).to eq(top_name)
+    expect(actual).to eq(expected)
+  end
+end
+
+RSpec.configure { |config| config.include CirctInterfaceAssertions }
+
 module CirctHelper
   module_function
 

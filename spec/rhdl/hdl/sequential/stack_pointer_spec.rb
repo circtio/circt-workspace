@@ -102,11 +102,7 @@ RSpec.describe RHDL::HDL::StackPointer do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::StackPointer.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @stack_pointer')
-      expect(mlir).to include('%clk:')
-      expect(mlir).to include('q:')
+      expect_circt_interface(described_class, 'stack_pointer')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do

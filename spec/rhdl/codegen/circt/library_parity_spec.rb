@@ -123,6 +123,64 @@ RSpec.describe 'CIRCT library parity', timeout: 90 do
     end
   end
 
+  # Use the directly named library classes. The 8-bit example also
+  # defines nested RHDL::HDL classes with its own integration tests.
+  library = RHDL::Codegen.discover_components.select { |klass| klass.name.match?(/\ARHDL::HDL::[^:]+\z/) }
+                         .sort_by(&:name)
+
+  # Ruby evaluates the original DSL independently of the generated FIRRTL.
+  # Sample both clock levels so an asynchronous reset cannot pass as synchronous.
+  def compare_trace(klass, *simulators)
+    chip = klass.new('reference')
+    inputs = chip.inputs.transform_values(&:width)
+    outputs = chip.outputs.keys
+    expect(outputs).not_to be_empty
+    random = Random.new(123_444)
+    clocks = inputs.key?(:clk) ? [0, 1] : [nil]
+    64.times do |step|
+      values = inputs.transform_values do |width|
+        case step
+        when 0 then 0
+        when 1 then (1 << width) - 1
+        when 2 then 1
+        when 3 then 1 << (width - 1)
+        else random.rand(1 << width)
+        end
+      end
+      values[:rst] = (step.zero? || step == 32) ? 1 : 0 if inputs.key?(:rst)
+      clocks.each do |clk|
+        values[:clk] = clk unless clk.nil?
+        values.each { |name, value| chip.set_input(name, value) }
+        chip.propagate
+        expected = outputs.to_h { |name| [name, chip.get_output(name)] }
+        simulators.each do |sim|
+          values.each do |name, value|
+            sim.poke(name.to_s, value)
+            # Ruby's unclocked input wires propagate on every change. In a
+            # transparent latch the order of data and enable changes matters.
+            sim.evaluate if clk.nil?
+          end
+          unless clk.nil?
+            sim.tick
+            sim.evaluate
+          end
+          actual = outputs.to_h { |name| [name, sim.peek(name.to_s)] }
+          expect(actual).to eq(expected), "step #{step}, inputs #{values}, Ruby #{expected}, compiled #{actual}"
+        end
+      end
+    end
+  end
+
+  context 'fresh FIRRTL compilation' do
+    library.each do |klass|
+      it "matches every Ruby output of #{klass}" do
+        design = klass.to_circt_design(fresh: true)
+        expect(design.provenance).to include('frontend' => 'ruby', 'lowering' => 'firrtl')
+        with_sim(design) { |sim| compare_trace(klass, sim) }
+      end
+    end
+  end
+
   context 'Verilog round trip', slow: true do
     def round_trip(design)
       top = design.top.name.to_s
@@ -140,44 +198,13 @@ RSpec.describe 'CIRCT library parity', timeout: 90 do
       end
     end
 
-    def compare_trace(original, rebuilt, inputs, outputs)
-      random = Random.new(123_444)
-      clocks = inputs.key?('clk') ? [0, 1] : [nil]
-      64.times do |step|
-        values = inputs.transform_values do |width|
-          case step
-          when 0 then 0
-          when 1 then (1 << width) - 1
-          else random.rand(1 << width)
-          end
-        end
-        values['rst'] = step.zero? ? 1 : 0 if inputs.key?('rst')
-        clocks.each do |clk|
-          values['clk'] = clk unless clk.nil?
-          actual = [original, rebuilt].map do |sim|
-            values.each { |name, value| sim.poke(name, value) }
-            sim.tick unless clk.nil?
-            sim.evaluate
-            outputs.to_h { |name| [name, sim.peek(name)] }
-          end
-          expect(actual.last).to eq(actual.first), "step #{step}, inputs #{values}, outputs #{actual}"
-        end
-      end
-    end
-
-    # Use the directly named library classes. The 8-bit example also
-    # defines nested RHDL::HDL classes with its own integration tests.
-    RHDL::Codegen.discover_components.select { |klass| klass.name.match?(/\ARHDL::HDL::[^:]+\z/) }
-                 .sort_by(&:name).each do |klass|
+    library.each do |klass|
       it "preserves every output of #{klass} after strict import and fresh Ruby elaboration" do
         design = klass.to_circt_design
         fresh = round_trip(design)
         expect(fresh.source_map.values).to all(eq(:generated))
-        inputs, outputs = design.top.ports.partition { |port| port.direction.to_s == 'in' }
-        expect(outputs).not_to be_empty
-        widths = inputs.to_h { |port| [port.name.to_s, port.width] }
         with_sim(design) do |original|
-          with_sim(fresh) { |rebuilt| compare_trace(original, rebuilt, widths, outputs.map { |port| port.name.to_s }) }
+          with_sim(fresh) { |rebuilt| compare_trace(klass, original, rebuilt) }
         end
       end
     end

@@ -8,9 +8,12 @@ RSpec.describe RHDL::Examples::CPU8Bit::ArcilatorGpuRunner do
     expect(RHDL::Codegen::CIRCT::Flatten).not_to receive(:to_flat_module)
     expect(RHDL::HDL::CPU::CPU).not_to receive(:to_flat_circt_nodes)
     text = described_class.allocate.send(:cpu_mlir)
-    expect(text.scan(/hw\.module @cpu8bit\(/).size).to eq(1)
-    expect(text).not_to include('hw.instance', 'firrtl.')
-    expect(RHDL::Codegen::CIRCT::Verifier.verify!(text)).not_to be_empty
+    design = RHDL::Codegen::CIRCT::Design.from_mlir(text)
+    expect(design.definitions.keys).to eq(['cpu8bit'])
+    # Lowered registers may retain FIRRTL attributes such as random_init_start.
+    operations = design.operations.map(&:name)
+    expect(operations).not_to include('hw.instance')
+    expect(operations).not_to include(a_string_starting_with('firrtl.'))
   end
 
   it 'lowers the same input on stock Arcilator and resolves every wrapper port' do

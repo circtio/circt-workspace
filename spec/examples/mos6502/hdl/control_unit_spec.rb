@@ -5,65 +5,70 @@ require_relative '../spec_helper'
 RSpec.describe RHDL::Examples::MOS6502::ControlUnit do
   let(:cu) { described_class.new('test_cu') }
 
+  let(:design) { CIRCT.compile(described_class, frontend: :ruby, fresh: true) }
+  let(:vectors) do
+    idle = cu.inputs.keys.to_h { |pin| [pin, 0] }.except(:clk)
+    idle.merge!(rdy: 1, mem_ready: 1, instr_type: described_class::TYPE_NOP)
+    # The helpers drive one rising edge per row. Stall once during reset.
+    [{ rst: 1 }, {}, { rdy: 0 }, *Array.new(8) { {} }].map { |row| { inputs: idle.merge(row) } }
+  end
+
+  let(:expected) do
+    reset = described_class::STATE_RESET
+    fetch = described_class::STATE_FETCH
+    states = [reset] * 7 + [fetch, described_class::STATE_DECODE, described_class::STATE_EXECUTE, fetch]
+    states.zip([0, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9]).map do |state, cycle|
+      fetching = state == fetch ? 1 : 0
+      { state: state, cycle_count: cycle, reset_step: cycle <= 6 ? cycle : 0,
+        pc_inc: fetching, load_opcode: fetching, done: fetching,
+        mem_read: [reset, fetch].include?(state) ? 1 : 0, mem_write: 0 }
+    end
+  end
+
+  def check_trace(result)
+    expect(result[:success]).to be(true), result[:error]
+    expect(result[:results].map { |row| row.slice(*expected.first.keys) }).to eq(expected)
+  end
+
   describe 'simulation' do
-    before do
-      cu.set_input(:clk, 0)
-      cu.set_input(:rst, 1)
-      cu.set_input(:rdy, 1)
-      cu.set_input(:addr_mode, 0)
-      cu.set_input(:instr_type, 0)
-      cu.set_input(:branch_cond, 0)
-      cu.set_input(:branch_taken, 0)
-      cu.set_input(:is_rmw, 0)
-      cu.set_input(:page_cross, 0)
-      cu.set_input(:irq, 0)
-      cu.set_input(:nmi, 0)
-      cu.propagate
-      # Release reset with rising edge
-      cu.set_input(:clk, 1)
-      cu.propagate
-      cu.set_input(:clk, 0)
-      cu.set_input(:rst, 0)
-      cu.propagate
+    it 'holds during a stall and steps through reset, fetch, decode and an implied NOP' do
+      actual = vectors.map do |vector|
+        cu.set_input(:clk, 0)
+        vector[:inputs].each { |pin, value| cu.set_input(pin, value) }
+        cu.propagate
+        cu.set_input(:clk, 1)
+        cu.propagate
+        expected.first.keys.to_h { |pin| [pin, cu.get_output(pin)] }
+      end
+      expect(actual).to eq(expected)
     end
 
-    it 'starts in RESET state after reset' do
-      # State should be valid after reset
-      expect(cu.get_output(:state)).to be_a(Integer)
-    end
-
-    it 'transitions to FETCH state' do
-      # Clock cycle to transition
-      cu.set_input(:clk, 1)
-      cu.propagate
-      cu.set_input(:clk, 0)
-      cu.propagate
-
-      # Should be in a valid state
-      expect(cu.get_output(:state)).to be_a(Integer)
+    it 'executes the same control sequence after fresh FIRRTL compilation' do
+      CIRCT::Session.open(design, backend: :interpreter) do |sim|
+        vectors.zip(expected).each do |vector, outputs|
+          vector[:inputs].each { |pin, value| sim.poke(pin, value) }
+          sim.step(:clk)
+          outputs.each { |pin, value| sim.expect(pin, value) }
+        end
+      end
     end
   end
 
   describe 'synthesis' do
-    it 'generates valid Verilog' do
-      verilog = described_class.to_verilog
-      expect(verilog).to include('module mos6502_control_unit')
-      expect(verilog).to include('localparam STATE_FETCH')
-      expect(verilog).to include('localparam STATE_EXECUTE')
+    it 'exports the freshly compiled circuit through both the class and public batch APIs' do
+      expect(design.top_name).to eq('mos6502_control_unit')
+      expect(design.provenance.fetch('lowering')).to eq('firrtl')
+      compiled = CIRCT::Codegen.verilog(design)
+      expect(described_class.to_verilog).to eq(compiled)
+      expect(CIRCT::Codegen.export_verilog([described_class]).fetch(described_class)).to eq(compiled)
     end
 
-    it 'has state machine structure' do
-      verilog = described_class.to_verilog
-      expect(verilog).to include('always @(posedge clk')
-      expect(verilog).to include('state')
+    it 'supports a caller-specified top for the control unit' do
+      expect(described_class.to_verilog(top_name: 'ControlTop')).to include('module ControlTop')
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = described_class.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @mos6502_control_unit')
-      expect(mlir).to include('%clk:')
-      expect(mlir).to include('state:')
+      expect_circt_interface(described_class, 'mos6502_control_unit')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do
@@ -78,34 +83,13 @@ RSpec.describe RHDL::Examples::MOS6502::ControlUnit do
     end
 
     context 'when iverilog is available', if: HdlToolchain.iverilog_available? do
-      it 'behavior Verilog compiles and runs' do
-        verilog = described_class.to_verilog
-
-        inputs = { clk: 1, rst: 1, rdy: 1, addr_mode: 4, instr_type: 4, branch_cond: 3,
-                   flag_n: 1, flag_v: 1, flag_z: 1, flag_c: 1, page_cross: 1, mem_ready: 1,
-                   is_read: 1, is_write: 1, is_rmw: 1, writes_reg: 1, is_status_op: 1 }
-        outputs = { state: 8, done: 1, pc_inc: 1, pc_load: 1, load_opcode: 1, mem_read: 1, mem_write: 1 }
-
-        # Control unit is a complex state machine - just verify compilation
-        vectors = [
-          { inputs: { clk: 0, rst: 1, rdy: 1, addr_mode: 0, instr_type: 0, branch_cond: 0,
-                      flag_n: 0, flag_v: 0, flag_z: 0, flag_c: 0, page_cross: 0, mem_ready: 1,
-                      is_read: 0, is_write: 0, is_rmw: 0, writes_reg: 0, is_status_op: 0 } },
-          { inputs: { clk: 1, rst: 1, rdy: 1, addr_mode: 0, instr_type: 0, branch_cond: 0,
-                      flag_n: 0, flag_v: 0, flag_z: 0, flag_c: 0, page_cross: 0, mem_ready: 1,
-                      is_read: 0, is_write: 0, is_rmw: 0, writes_reg: 0, is_status_op: 0 } }
-        ]
-
+      it 'runs the complete reset and NOP sequence in exported Verilog' do
         result = NetlistHelper.run_behavior_simulation(
-          verilog,
-          module_name: 'mos6502_control_unit',
-          inputs: inputs,
-          outputs: outputs,
-          test_vectors: vectors,
-          base_dir: 'tmp/behavior_test/mos6502_control_unit',
-          has_clock: true
+          described_class.to_verilog, module_name: 'mos6502_control_unit',
+          inputs: cu.inputs.transform_values(&:width), outputs: cu.outputs.transform_values(&:width),
+          test_vectors: vectors, base_dir: 'tmp/behavior_test/mos6502_control_unit', has_clock: true
         )
-        expect(result[:success]).to be(true), result[:error]
+        check_trace(result)
       end
     end
   end
@@ -121,8 +105,7 @@ RSpec.describe RHDL::Examples::MOS6502::ControlUnit do
     end
 
     it 'generates gates for state machine logic' do
-      # Control unit has complex state machine logic
-      # Note: Behavior state machines may not produce DFFs through gate lowering
+      expect(ir.dffs).not_to be_empty
       expect(ir.gates.length).to be > 100
     end
 
@@ -135,22 +118,9 @@ RSpec.describe RHDL::Examples::MOS6502::ControlUnit do
     end
 
     context 'when iverilog is available', if: HdlToolchain.iverilog_available? do
-      it 'compiles and simulates structure Verilog' do
-        # Control unit is a complex state machine - just verify it compiles and runs
-        vectors = [
-          { inputs: { clk: 0, rst: 1, rdy: 1, addr_mode: 0, instr_type: 0, branch_cond: 0,
-                      flag_n: 0, flag_v: 0, flag_z: 0, flag_c: 0, page_cross: 0, mem_ready: 1,
-                      is_read: 0, is_write: 0, is_rmw: 0, writes_reg: 0, is_status_op: 0 } },
-          { inputs: { clk: 1, rst: 1, rdy: 1, addr_mode: 0, instr_type: 0, branch_cond: 0,
-                      flag_n: 0, flag_v: 0, flag_z: 0, flag_c: 0, page_cross: 0, mem_ready: 1,
-                      is_read: 0, is_write: 0, is_rmw: 0, writes_reg: 0, is_status_op: 0 } },
-          { inputs: { clk: 0, rst: 0, rdy: 1, addr_mode: 0, instr_type: 0, branch_cond: 0,
-                      flag_n: 0, flag_v: 0, flag_z: 0, flag_c: 0, page_cross: 0, mem_ready: 1,
-                      is_read: 0, is_write: 0, is_rmw: 0, writes_reg: 0, is_status_op: 0 } }
-        ]
-
+      it 'runs the complete reset and NOP sequence in gate-level Verilog' do
         result = NetlistHelper.run_structure_simulation(ir, vectors, base_dir: 'tmp/netlist_test/mos6502_control_unit')
-        expect(result[:success]).to be(true), result[:error]
+        check_trace(result)
       end
     end
   end

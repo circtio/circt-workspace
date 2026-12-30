@@ -747,35 +747,15 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
 
       expect(expr).not_to be_nil
 
-      evaluate_expr = lambda do |node, sel_value|
-        case node
-        when ir::Literal
-          node.value
-        when ir::Signal
-          expect(node.name.to_s).to eq('sel')
-          sel_value
-        when ir::BinaryOp
-          left = evaluate_expr.call(node.left, sel_value)
-          right = evaluate_expr.call(node.right, sel_value)
-          case node.op.to_sym
-          when :==
-            left == right ? 1 : 0
-          else
-            raise "unexpected op #{node.op.inspect}"
-          end
-        when ir::Mux
-          cond = evaluate_expr.call(node.condition, sel_value)
-          branch = cond.to_i.zero? ? node.when_false : node.when_true
-          evaluate_expr.call(branch, sel_value)
-        else
-          raise "unexpected expr #{node.class}"
+      # CIRCT may replace the case muxes with a constant lookup table.
+      # Exercise all selectors on the fresh artifact after this optimization.
+      design = component.to_circt_design(top_name: 'raised_case_roundtrip', fresh: true)
+      RHDL::Sim::Session.open(design, backend: :interpreter) do |sim|
+        [1, 9, 5, 5].each_with_index do |expected, sel|
+          sim.poke(:sel, sel).evaluate
+          expect(sim.peek(:y)).to eq(expected)
         end
       end
-
-      expect(evaluate_expr.call(expr, 0)).to eq(1)
-      expect(evaluate_expr.call(expr, 1)).to eq(9)
-      expect(evaluate_expr.call(expr, 2)).to eq(5)
-      expect(evaluate_expr.call(expr, 3)).to eq(5)
     end
   end
 
@@ -939,9 +919,19 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
       dut.propagate
       expect(dut.get_output(:larger)).to eq(1)
 
-      rebuilt = component.to_ir(top_name: 'wrap')
-      expect(rebuilt).to include('comb.add %a, %b : i4', 'comb.mul %a, %b : i4')
-      expect(rebuilt).not_to include('comb.extract')
+      # Shifts may require an extract. Check wraparound at each use,
+      # including shift amounts greater than the entire operand width.
+      rebuilt = component.to_circt_design(top_name: 'wrap', fresh: true)
+      RHDL::Sim::Session.open(rebuilt, backend: :interpreter) do |sim|
+        (0..15).each do |a|
+          (0..15).each do |b|
+            sim.poke(:a, a).poke(:b, b).evaluate
+            expect(sim.peek(:packed)).to eq((a << 8) | (((a + b) & 15) << 4) | ((a * b) & 15))
+            expect(sim.peek(:larger)).to eq(((a - b) & 15) > a ? 1 : 0)
+            expect(sim.peek(:shifted)).to eq(((9 << b) & 15) < 9 ? 1 : 0)
+          end
+        end
+      end
     end
 
     it 'preserves explicit zero extension inside concatenations' do
@@ -1049,7 +1039,10 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
       expect(instance_def[:module_name]).to eq('child')
 
       emitted_mlir = top.to_ir(top_name: 'top')
-      expect(emitted_mlir).to include('hw.instance "u" @child(')
+      unit = RHDL::Codegen::CIRCT::Design.from_mlir(emitted_mlir)
+      expect(unit.definitions.fetch('top').instances.map(&:attributes)).to contain_exactly(
+        include('instanceName' => 'u', 'moduleName' => 'child')
+      )
     end
 
     it 'supports uppercase signal names in raised behavior when re-emitting MLIR' do
@@ -1092,7 +1085,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
       expect(result.success?).to be(true), result.diagnostics.map(&:message).join("\n")
       top = result.components.fetch('upper_locals')
       first = top.to_mlir_hierarchy(fresh: true)
-      expect(first).to include('comb.concat')
+      expect(first).to match(/comb\.(?:concat|replicate)\b/)
       expect(top.constants(false)).to be_empty
       expect(top.to_mlir_hierarchy(fresh: true)).to eq(first)
     end
@@ -1230,7 +1223,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
       expect do
         emitted_mlir = component_result.components.fetch('cmp_internal').to_ir(top_name: 'cmp_internal')
       end.not_to raise_error
-      expect(emitted_mlir).to include('comb.icmp ule')
+      expect(emitted_mlir).to match(/comb\.icmp (?:bin )?ule\b/)
       expect(emitted_mlir).not_to include('comb.or')
     end
 
@@ -1243,7 +1236,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
         }
       MLIR
       klass = described_class.to_components(mlir, namespace: Module.new, top: 'bounds', strict: true).components.fetch('bounds')
-      expect(klass.to_ir).to include('comb.icmp ule', 'comb.icmp uge')
+      expect(klass.to_ir.scan(/comb\.icmp (?:bin )?(\w+)/).flatten).to contain_exactly('ule', 'uge')
       dut = klass.new('bounds')
       [0, 127, 128, 255].product([0, 128, 255]).each do |a, b|
         dut.set_input(:a, a)

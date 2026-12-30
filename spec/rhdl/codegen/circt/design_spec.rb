@@ -439,7 +439,7 @@ RSpec.describe 'Verified CIRCT designs' do
       expect(component.to_circt_design(core_mlir_path: file).mlir).not_to include('icmp bin slt')
       File.write(file, source)
       component.behavior { y <= (a != b) }
-      expect(component.to_circt_design(core_mlir_path: file).mlir).to include('comb.icmp ne')
+      expect(component.to_circt_design(core_mlir_path: file).mlir).to match(/comb\.icmp (?:bin )?ne\b/)
     end
   end
 

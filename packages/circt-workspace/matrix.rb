@@ -35,12 +35,29 @@ module FrontendMatrix
     end
   end
 
+  # Independent of the Ruby emitter. Use native FIRRTL clock and reset
+  # types so the matrix also exercises external counter designs.
+  def firrtl_counter(bits)
+    <<~FIR
+      FIRRTL version 5.1.0
+      circuit Counter:
+        public module Counter:
+          input clock: Clock
+          input reset: UInt<1>
+          output count: UInt<#{bits}>
+          regreset q: UInt<#{bits}>, clock, reset, UInt<#{bits}>(0)
+          connect q, tail(add(q, UInt<1>(1)), 1)
+          connect count, q
+    FIR
+  end
+
   def designs(bits, component)
     system('node', 'emit.mjs', bits.to_s, exception: true)
     system('cargo', 'run', '--locked', '--offline', '--manifest-path', 'circt-rs-examples/Cargo.toml',
            '--', 'rs.mlirbc', bits.to_s, 'counter', exception: true)
     {
-      rb: CIRCT.compile(component, frontend: :ruby, top: 'Counter'),
+      rb: CIRCT.compile(component, frontend: :ruby, top: 'Counter', fresh: true),
+      firrtl: CIRCT.compile(firrtl_counter(bits), frontend: :firrtl),
       js: CIRCT.compile(File.binread('js.mlirbc'), frontend: :mlir),
       rs: CIRCT.compile(File.binread('rs.mlirbc'), frontend: :mlir)
     }

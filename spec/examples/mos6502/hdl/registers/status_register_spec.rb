@@ -66,11 +66,7 @@ RSpec.describe RHDL::Examples::MOS6502::StatusRegister do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = described_class.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @mos6502_status_register')
-      expect(mlir).to include('%clk:')
-      expect(mlir).to include('p:')
+      expect_circt_interface(described_class, 'mos6502_status_register')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do

@@ -111,12 +111,7 @@ RSpec.describe RHDL::HDL::Stack do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::Stack.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @stack')
-      expect(mlir).to include('%clk:')
-      expect(mlir).to include('%din:')
-      expect(mlir).to include('dout:')
+      expect_circt_interface(described_class, 'stack')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do

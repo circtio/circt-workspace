@@ -39,11 +39,7 @@ RSpec.describe RHDL::HDL::PopCount do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::PopCount.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @pop_count')
-      expect(mlir).to include('%a:')
-      expect(mlir).to include('count:')
+      expect_circt_interface(described_class, 'pop_count')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do

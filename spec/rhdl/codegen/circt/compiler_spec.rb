@@ -274,6 +274,9 @@ RSpec.describe 'CIRCT frontend contract' do
       }
     MLIR
     expect(design.hierarchy.fetch('BlackBox')).to be_external
+    [design, compiler.compile(design.bytecode, frontend: :mlir)].each do |source|
+      expect { source.firrtl }.to raise_error(ArgumentError, /Unbound.*BlackBox/)
+    end
     expect { RHDL::Sim::Session.open(design, backend: :interpreter) }.to raise_error(ArgumentError, /Unbound.*BlackBox/)
   end
 

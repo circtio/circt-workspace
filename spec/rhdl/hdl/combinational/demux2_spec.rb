@@ -43,11 +43,7 @@ RSpec.describe RHDL::HDL::Demux2 do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::Demux2.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @demux2')
-      expect(mlir).to include('%a:')
-      expect(mlir).to include('y0:')
+      expect_circt_interface(described_class, 'demux2')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do

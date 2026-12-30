@@ -60,17 +60,17 @@ module RHDL
             @reset = design.resets.transform_keys { |key| design.signal(key) }
             @bus = OUTPUTS.to_h { |name| [name, design.signal(name)] }
             @cart_data = design.signal('cart_di')
-            @dma = signal('video_unit.dma_active_q')
+            @dma = signal('video_unit.dma_active')
             @write_n = signal('cpu.wr_n_q')
-            @ir = signal('cpu.ir_q')
+            @ir = signal('cpu.ir')
             @dispatch = Dispatch.new(@logic, @ir)
-            @read_data = design.enabled_source(ROOT + 'cpu.di_hold_q', 8)
+            @read_data = design.enabled_source(ROOT + 'cpu.di_hold', 8)
             raise 'Expected a CPU input mux' unless @read_data.op == :cond
             @address = cpu_address
             @draw = signal('video_unit.vram_rd')
-            @scan = scan_enable('search_idx_q')
-            @found = signal('video_unit.sprites_unit.sprites_found_q')
-            @match = scan_enable('sprites_found_q')
+            @scan = scan_enable('search_idx')
+            @found = signal('video_unit.sprites_unit.sprites_found')
+            @match = scan_enable('sprites_found')
             @fetch = fetch_enable
             check_inactive(@match, @scan)
             check_inactive(@fetch, @draw)
@@ -119,7 +119,7 @@ module RHDL
           end
 
           def fetch_enable
-            elapsed = update('video_unit.obj_elapsed_q')
+            elapsed = update('video_unit.obj_elapsed')
             idle = elapsed.args.first
             unless elapsed.op == :cond && idle.op == :or && idle.args.first.op == :not
               raise 'Unexpected sprite fetch enable'
@@ -148,15 +148,15 @@ module RHDL
           end
 
           def idle_conditions
-            conditions = { signal('audio_unit.powered_q') => 1 }
-            %w[cpu.int_cycle_q cpu.locked_q stopped_q video_unit.dma_active_q
-               video_unit.obj_elapsed_q link_unit.transfer_active_q audio_unit.frame_tick_q
-               audio_unit.frame_pending_q].each { |key| conditions[signal(key)] = 0 }
+            conditions = { signal('audio_unit.powered') => 1 }
+            %w[cpu.int_cycle cpu.locked stopped video_unit.dma_active
+               video_unit.obj_elapsed link_unit.transfer_active audio_unit.frame_tick
+               audio_unit.frame_pending].each { |key| conditions[signal(key)] = 0 }
             (1..4).each do |channel|
-              %w[start extra delay].each { |name| conditions[signal("audio_unit.#{name}#{channel}_q")] = 0 }
-              conditions[signal("audio_unit.channel#{channel}.apply_envelope_q")] = 0 unless channel == 3
+              %w[start extra delay].each { |name| conditions[signal("audio_unit.#{name}#{channel}")] = 0 }
+              conditions[signal("audio_unit.channel#{channel}.apply_envelope")] = 0 unless channel == 3
             end
-            8.times { |i| conditions[signal("video_unit.fifo_obj_#{i}_q")] = 0 }
+            8.times { |i| conditions[signal("video_unit.fifo_obj_#{i}")] = 0 }
             @reset.each_key { |node| conditions[node] = 0 }
             conditions
           end
@@ -217,8 +217,8 @@ module RHDL
           end
 
           def cpu_transition(pre, cpu, known)
-            phase = signal('cpu.t_state_q')
-            prefix = signal('cpu.cb_prefix_q')
+            phase = signal('cpu.t_state')
+            prefix = signal('cpu.cb_prefix')
             # For a CB instruction the hardware decodes a separate extended
             # opcode. Emit that logic directly and group only the base opcodes.
             paths = [1, 0].map do |cb|
@@ -276,8 +276,8 @@ module RHDL
           end
 
           def audio_ticks
-            phase = signal('audio_unit.phase_q')
-            %w[channel3.sample_valid_q channel4.noise_bit_q].map do |key|
+            phase = signal('audio_unit.phase')
+            %w[channel3.sample_valid channel4.noise_bit].map do |key|
               tick = cone([update("audio_unit.#{key}")]).find { |v| v.op == :and && v.args.include?(phase) }
               raise "Missing audio clock enable for #{key}" unless tick
 
@@ -372,7 +372,7 @@ module RHDL
 
           def bus_outputs
             post = Emitter.new(@design, 'bus')
-            mc = signal('cpu.m_cycle_q')
+            mc = signal('cpu.m_cycle')
             first = post.emit(bind(@address, mc => 1))
             other = switch({ address: @address }, post) do |arm, values|
               "next_addr = #{arm.emit(values.fetch(:address))};"

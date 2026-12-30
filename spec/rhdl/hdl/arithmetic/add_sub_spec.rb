@@ -42,11 +42,7 @@ RSpec.describe RHDL::HDL::AddSub do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::AddSub.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @add_sub')
-      expect(mlir).to include('%a:')
-      expect(mlir).to include('result:')
+      expect_circt_interface(described_class, 'add_sub')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? && HdlToolchain.iverilog_available? do

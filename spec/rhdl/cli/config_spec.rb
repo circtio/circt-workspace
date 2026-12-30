@@ -26,6 +26,12 @@ RSpec.describe RHDL::CLI::Config do
     end
   end
 
+  describe '.firrtl_dir' do
+    it 'returns the FIRRTL export directory path' do
+      expect(described_class.firrtl_dir).to eq(File.join(described_class.project_root, 'export/firrtl'))
+    end
+  end
+
   describe '.gates_dir' do
     it 'returns the gates export directory path' do
       expect(described_class.gates_dir).to eq(File.join(described_class.project_root, 'export/gates'))

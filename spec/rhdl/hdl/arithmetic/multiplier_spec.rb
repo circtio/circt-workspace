@@ -33,12 +33,7 @@ RSpec.describe RHDL::HDL::Multiplier do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::Multiplier.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @multiplier')
-      expect(mlir).to include('%a:')
-      expect(mlir).to include('%b:')
-      expect(mlir).to include('product:')
+      expect_circt_interface(described_class, 'multiplier')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do

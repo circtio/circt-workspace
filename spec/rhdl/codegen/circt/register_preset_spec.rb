@@ -46,7 +46,7 @@ RSpec.describe 'CIRCT register presets' do
     it "preserves power-on and logical reset values through MLIR, JSON and the raised DSL on #{backend}" do
       design = RHDL::Codegen::CIRCT::Design.from_mlir(mlir)
       fresh = raised.to_circt_design(fresh: true)
-      expect(fresh.mlir).to match(/seq\.firreg .*preset 0x[aA]5/)
+      expect(fresh.top.regs).to contain_exactly(have_attributes(initial_value: 0xa5, reset_value: 3))
       [mlir, design.runtime_json, fresh.mlir, fresh.runtime_json].each do |payload|
         expect(trace(payload, backend)).to eq([165, 17, 3, 17, 165])
       end
@@ -121,11 +121,14 @@ RSpec.describe 'CIRCT register presets' do
         result = RHDL::Codegen.raise_circt_components(source, namespace: Module.new, top: 'capture', strict: true)
         expect(result.success?).to be(true), result.diagnostics.map(&:message).join("\n")
         source = result.components.fetch('capture').to_circt_design(fresh: true).mlir
-        expect(source.scan('reset async').size).to eq(1)
-        expect(source.scan('comb.mux').size).to eq(1)
-        expect(source).to include('comb.mux %en,')
         design = RHDL::Codegen::CIRCT::Design.from_mlir(source)
+        definition = design.definitions.fetch('capture')
+        muxes = definition.operations.select { |op| op.name == 'comb.mux' }
+        expect(muxes.size).to eq(1)
+        expect(definition.ports.fetch(muxes.first.operands.first).name).to eq('en')
+        expect(design.top.processes.size).to eq(1)
         process = design.top.processes.fetch(0)
+        expect(process.reset_kind).to eq(:async)
         expect(process.reset_active_low).to eq(active_low)
         expect(process.reset_values.values.first & 0xff).to eq(255)
         [source, design.runtime_json].each do |payload|

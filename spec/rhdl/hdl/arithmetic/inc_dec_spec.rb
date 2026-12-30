@@ -60,11 +60,7 @@ RSpec.describe RHDL::HDL::IncDec do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::IncDec.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @inc_dec')
-      expect(mlir).to include('%a:')
-      expect(mlir).to include('result:')
+      expect_circt_interface(described_class, 'inc_dec')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do

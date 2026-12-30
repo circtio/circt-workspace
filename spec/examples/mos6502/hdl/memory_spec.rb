@@ -31,11 +31,7 @@ RSpec.describe RHDL::Examples::MOS6502::Memory do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::Examples::MOS6502::Memory.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @mos6502_memory')
-      expect(mlir).to include('%clk:')
-      expect(mlir).to include('%addr:')
+      expect_circt_interface(described_class, 'mos6502_memory')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do

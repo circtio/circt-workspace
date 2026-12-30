@@ -19,9 +19,11 @@ end
 
 RSpec.describe RHDL::CLI::Tasks::ExportTask do
   let(:temp_dir) { Dir.mktmpdir('rhdl_export_test') }
+  let(:firrtl_dir) { File.join(temp_dir, 'export/firrtl') }
   let(:export_tool) { RHDL::Codegen::CIRCT::Tooling::DEFAULT_VERILOG_EXPORT_TOOL }
 
   before do
+    allow(RHDL::CLI::Config).to receive(:firrtl_dir).and_return(firrtl_dir)
     # Keep batch exports independent of the other DSL classes loaded by RSpec.
     allow(RHDL::Codegen).to receive(:discover_components).and_return([RHDL::HDL::NotGate, RHDL::HDL::AndGate])
   end
@@ -112,6 +114,48 @@ RSpec.describe RHDL::CLI::Tasks::ExportTask do
   end
 
   describe '#export_all' do
+    it 'writes fresh FIRRTL to its own default tree for both library and example components' do
+      allow(RHDL::CLI::Config).to receive(:example_components).and_return(
+        'cpu/core' => ['unused', 'RHDL::SpecFixtures::ExportTaskDummy']
+      )
+      expect(RHDL::Codegen).not_to receive(:verilog_via_circt)
+      expect(RHDL::HDL::NotGate).to receive(:to_circt_design).with(top_name: nil, fresh: true).and_call_original
+
+      task = described_class.new(all: true, lang: 'firrtl')
+      expect { task.run }.to output(/Exported 3 components/).to_stdout
+      expect(Dir.glob('**/*.fir', base: firrtl_dir)).to contain_exactly('and_gate.fir', 'not_gate.fir', 'cpu/core.fir')
+      expect(File.read(File.join(firrtl_dir, 'cpu/core.fir'))).to include('circuit spec_fixtures_export_task_dummy:')
+    end
+
+    it 'honors the examples scope and an explicit batch directory for FIRRTL' do
+      allow(RHDL::CLI::Config).to receive(:example_components).and_return(
+        'cpu/core' => ['unused', 'RHDL::SpecFixtures::ExportTaskDummy']
+      )
+      expect(RHDL::Codegen).not_to receive(:list_components)
+      task = described_class.new(all: true, lang: 'firrtl', scope: 'examples', out: temp_dir)
+      expect { task.run }.to output(/Exported 1 components/).to_stdout
+      expect(Dir.glob('**/*.fir', base: temp_dir)).to eq(['cpu/core.fir'])
+    end
+
+    it 'reports one failed FIRRTL compiler preflight before exporting' do
+      allow(RHDL::Codegen::CIRCT::Verifier).to receive(:require_tool!).with('firtool').and_raise('firtool missing')
+      task = described_class.new(all: true, lang: 'firrtl', scope: 'lib')
+      expect { task.run }.to raise_error(RuntimeError, /FIRRTL export failed.*Exported 0 components.*firtool missing/)
+      expect(File.exist?(firrtl_dir)).to be(false)
+    end
+
+    it 'rejects a shared top override for a FIRRTL batch' do
+      task = described_class.new(all: true, lang: 'firrtl', scope: 'lib', top: 'OneName')
+      expect { task.run }.to raise_error(ArgumentError, /--top.*single component/)
+    end
+
+    it 'retains successful FIRRTL outputs and reports each failed component' do
+      allow(RHDL::HDL::AndGate).to receive(:to_circt_design).and_raise('invalid logic')
+      task = described_class.new(all: true, lang: 'firrtl', scope: 'lib')
+      expect { task.run }.to raise_error(RuntimeError, /FIRRTL export failed for 1 component.*AndGate: invalid logic/m)
+      expect(Dir.children(firrtl_dir)).to eq(['not_gate.fir'])
+    end
+
     it 'excludes loaded examples and imported classes from the library scope' do
       example_component = stub_const('RHDL::Examples::ExportFixture', Class.new(RHDL::Sim::Component))
       allow(RHDL::Codegen).to receive(:list_components).and_return([
@@ -197,6 +241,18 @@ RSpec.describe RHDL::CLI::Tasks::ExportTask do
   end
 
   describe '#export_single' do
+    it 'uses the default top and .fir for class references' do
+      task = described_class.new(component: 'CIRCT::HDL::NotGate', lang: 'firrtl', out: temp_dir)
+      expect { task.run }.to output(/Wrote firrtl/).to_stdout
+      expect(File.read(File.join(temp_dir, 'not_gate.fir'))).to include('circuit not_gate:')
+    end
+
+    it 'rejects Verilog exporter arguments before a FIRRTL export' do
+      task = described_class.new(component: 'CIRCT::HDL::NotGate', lang: 'firrtl', out: temp_dir, tool_args: ['--foo'])
+      expect { task.run }.to raise_error(ArgumentError, /--tool-arg.*Verilog/)
+      expect(Dir.children(temp_dir)).to be_empty
+    end
+
     it 'exports via circt tooling for single exports' do
       allow(RHDL::Codegen).to receive(:verilog_via_circt).and_return("module not_gate;\nendmodule\n")
 
@@ -231,6 +287,34 @@ RSpec.describe RHDL::CLI::Tasks::ExportTask do
 
   describe '#clean' do
     let(:task) { described_class.new(clean: true) }
+
+    it 'cleans only generated extensions under their default trees' do
+      verilog_dir = File.join(temp_dir, 'export/verilog')
+      allow(RHDL::CLI::Config).to receive(:verilog_dir).and_return(verilog_dir)
+      %w[export/verilog/output.v export/verilog/source.fir export/firrtl/cpu/core.fir
+         export/firrtl/manual.v export/firrtl/notes.txt elsewhere/input.fir].each do |file|
+        path = File.join(temp_dir, file)
+        FileUtils.mkdir_p(File.dirname(path))
+        File.write(path, 'test')
+      end
+      task.run
+      expect(Dir.children(verilog_dir)).to eq(['source.fir'])
+      expect(Dir.children(firrtl_dir)).to contain_exactly('manual.v', 'notes.txt')
+      expect(File.read(File.join(temp_dir, 'elsewhere/input.fir'))).to eq('test')
+    end
+
+    it 'limits language-specific cleanup to the requested tree and leaves linked files alone' do
+      verilog_dir = File.join(temp_dir, 'export/verilog')
+      allow(RHDL::CLI::Config).to receive(:verilog_dir).and_return(verilog_dir)
+      FileUtils.mkdir_p([firrtl_dir, verilog_dir])
+      verilog = File.join(verilog_dir, 'source.v')
+      File.write(verilog, 'keep')
+      File.symlink(verilog, File.join(firrtl_dir, 'link.fir'))
+      File.write(File.join(firrtl_dir, 'actual.fir'), 'remove')
+      described_class.new(clean: true, lang: 'firrtl').run
+      expect(Dir.children(firrtl_dir)).to eq(['link.fir'])
+      expect(File.read(verilog)).to eq('keep')
+    end
 
     it 'removes all Verilog files' do
       allow(RHDL::CLI::Config).to receive(:verilog_dir).and_return(temp_dir)

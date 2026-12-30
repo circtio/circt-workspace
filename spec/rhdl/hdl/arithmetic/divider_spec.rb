@@ -52,11 +52,7 @@ RSpec.describe RHDL::HDL::Divider do
     end
 
     it 'generates valid CIRCT MLIR' do
-      mlir = RHDL::HDL::Divider.to_circt
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @divider')
-      expect(mlir).to include('%dividend:')
-      expect(mlir).to include('quotient:')
+      expect_circt_interface(described_class, 'divider')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do

@@ -125,12 +125,30 @@ bundle exec rake packages:check
 bundle exec rake deps:circt
 export PATH="$HOME/.local/bin:$PATH"
 export LD_LIBRARY_PATH="$HOME/.local/lib:${LD_LIBRARY_PATH:-}"
-bundle exec rake native:build native:check
+bundle exec rake build:circt_host native:build native:check
 bundle exec ruby packages/circt-docs/examples/frontend.rb interpreter
 ```
 
+In this source checkout the Ruby frontend emits FIRRTL. CIRCT's `firtool`
+lowers it to HW, Comb and Seq MLIR for the backends. You can inspect the
+compiler input with `design.firrtl` or compile FIRRTL from another frontend.
+
+```ruby
+require 'circt'
+design = CIRCT.compile(CIRCT::HDL::HalfAdder, frontend: :ruby, fresh: true)
+replay = CIRCT.compile(design.firrtl, frontend: :firrtl)
+raise 'Hardware changed' unless replay.bytecode == design.bytecode
+```
+
+To export the 16-bit ALU as a FIRRTL circuit, run
+`bundle exec circt export --lang firrtl --out ./output arithmetic/alu_16bit`.
+
+See the [FIRRTL guide](https://github.com/circtio/circt-docs/blob/main/docs/public/reference/compiler.md#compile-firrtl)
+for source locations, memory initialization and feedback. The published
+`0.1.0.pre.1` gems predate this compiler path.
+
 New designs require the pinned [CIRCT](https://circt.llvm.org/) release
-`firtool-1.143.0`. The example emits MLIR from a custom frontend and tests
+`firtool-1.143.0`. The `frontend.rb` example emits MLIR from a custom frontend and tests
 all 16 inputs of a four-bit inverter. Select `jit`, `compiler`, `arcilator`
 or `verilator` to use another engine. Verilator requires its own installation.
 A saved model can run without CIRCT on its matching runtime. The native
@@ -187,7 +205,7 @@ complete hardware matrix, including long imports, boots and gameplay
 tests.
 
 The optional `bundle exec rake packages:matrix` builds the local SDK
-archives and compares three frontends on five backends. The
+archives and compares Ruby, FIRRTL, JavaScript and Rust on five backends. The
 [workspace guide](packages/circt-workspace/README.md) lists prerequisites
 and explains how to update a pin. The [command reference](https://github.com/circtio/circt-docs/blob/main/docs/contributing/verification.md#rake-tasks)
 includes coverage, benchmarks and build tasks.
