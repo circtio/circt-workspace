@@ -330,18 +330,14 @@ module RHDL
 
           while remaining.positive?
             check_startup_key if @startup_key_check && @cycles_run >= @startup_key_check
-            key_data = @keyboard_buffer.getbyte(0) || 0
-            key_ready = !@keyboard_buffer.empty?
-            run_chunk = key_ready ? 1 : remaining
-            run_chunk = [run_chunk, @startup_key_check - @cycles_run].min if @startup_key_check
-            result = @sim.runner_run_cycles(run_chunk, key_data, key_ready)
+            count = @startup_key_check ? [remaining, @startup_key_check - @cycles_run].min : remaining
+            result = run_batch(count)
             cycles_run = result && result.fetch(:cycles_run)
             raise 'AO486 simulator made no progress' unless cycles_run && cycles_run.positive?
 
             remaining -= cycles_run
             @cycles_run += cycles_run
             text_dirty ||= result[:text_dirty]
-            @keyboard_buffer.slice!(0) if result[:key_cleared] && !@keyboard_buffer.empty?
           end
 
           sync_runtime_windows!(display: text_dirty || chunk.to_i != 1 || !headless || @debug)
@@ -494,6 +490,21 @@ module RHDL
         end
 
         private
+
+        def run_batch(count)
+          return @sim.runner_run_cycles(count, 0, false) if @keyboard_buffer.empty?
+
+          if @sim.respond_to?(:runner_run_with_keys)
+            keys = @keyboard_buffer.byteslice(0, count)
+            result = @sim.runner_run_with_keys(count, keys)
+            @keyboard_buffer = @keyboard_buffer.byteslice(keys.bytesize..)
+          else
+            # IR engines expose the single-key ABI.
+            result = @sim.runner_run_cycles(1, @keyboard_buffer.getbyte(0), true)
+            @keyboard_buffer.slice!(0) if result && result[:key_cleared]
+          end
+          result
+        end
 
         def prepare_dos_boot!(sector = @floppy_image)
           seed_dos_boot_sector_memory!(sector)

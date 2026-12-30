@@ -73,14 +73,20 @@ capture a failing input sequence and check the repair.
 Open **Demos** in the [web simulator](https://circt.io/simulator/) to
 watch a running board in the **System** view. Try the
 [486 booting MS-DOS](https://circt.io/simulator/?runner=ao486&demo=dos).
-The simulator loads the BIOS and floppy automatically. Watch the sector
-count advance, then type `VER` at the prompt to check the DOS version.
+The simulator loads the BIOS and floppy automatically. Watch the CPU,
+cache and memory during power-on, then follow the floppy transfers through
+DMA. Select a device to see what its counter measures. Type `VER` at
+the prompt to check the DOS version. The
+[CPU-only demo](https://circt.io/simulator/?runner=ao486_cpu&demo=dos-cpu)
+boots the same disk with host peripherals.
 
 The [full AO486 board](examples/ao486/README.md) in this checkout also
 runs natively. With the pinned submodules, GHDL and Verilator installed,
 run `examples/ao486/bin/ao486-system`. Both builds send a single Backspace
 during the DOS startup key check. Use `--benchmark` to measure a cold
 boot and verify two commands, or `--no-startup-key` for the full wait.
+With Clang and its profiling tools installed, `--pgo` trains an optimized
+native build on a short BIOS run.
 
 To load a board yourself, select a runner and choose **Load**. Open
 **Settings** to change the backend, clock or theme. Navigate the tab bar

@@ -1,0 +1,89 @@
+# AO486 CPU batches and full-board throughput
+
+## Status
+
+In progress on 2026-12-30. Follow-up to the [CPU DOS boot](2026_03_09_ao486_cpu_top_dos_runner_prd.md)
+and [full board](2026_12_30_ao486_full_system_dos_prd.md) work.
+
+## Context
+
+The CPU-only Verilator and Arcilator runners use a Ruby loop to handle both
+edges, memory, and PC devices. A 12,000-clock keyboard and disk test crosses
+the native boundary 26,942 times on each backend. The 6502 runner already
+executes a batch per call. The CPU-only web adapter has a similar loop in
+JavaScript. The separate full board runs in compiled code but its complete
+BIOS startup and peripherals require many more clocks.
+
+## Goals and non-goals
+
+* Give the CPU-only HDL runners the standard native batch interface. Retain
+  the signal API, disks, display, keyboard, host timing and guest behavior.
+* Use the same compiled PC in the CPU-only browser worker. Keep full-system
+  HDL as the default for the DOS demo.
+* Increase full-board simulation throughput without changing the hardware
+  boundary, clock frequencies, reset, firmware, media or startup policy.
+* Offer both AO486 models in the web runner picker. Make all the devices in
+  system.v visible during a run, including devices that DOS leaves idle.
+* Keep the IR engines and the dedicated parity harnesses in their existing roles.
+
+## Phases and exit criteria
+
+1. [x] Capture the failing native call count and a baseline guest run. Move
+   both edges and host devices into one shared compiled runner. Check that
+   a single call through the ABI matches split execution including input,
+   disk, PC history and interrupts. Run the native integration suite.
+2. [x] Demonstrate the missing batch entry point in the CPU-only web model.
+   Exercise the compiled implementation from the worker, verify keyboard
+   timing, boot progress, reset, read-only media and a working guest shell.
+3. [x] Measure the original full board. Evaluate optimized native builds,
+   keep only reproducible improvements and reject any guest checkpoint
+   difference. Test the selected build and its cache.
+4. [ ] Show the missing devices with a test against the generated hierarchy.
+   Count hardware events in the compiled loop. Sample the counters in the
+   existing worker snapshots. Verify all 17 instances and external memory,
+   selection, links, pause, reset and live activity during a DOS boot.
+5. [ ] Repeat cold boots with identical media and sampling, verify command
+   output, record methodology, results and tradeoffs. Check CLI and web
+   workflows, pin the web revision and leave the branches available for review.
+
+## Acceptance criteria
+
+A normal CPU-only batch must not call back into a host language on each
+clock. Both models must run from reset to the post-AUTOEXEC prompt and
+execute VER and ECHO CIRCT. Preserve startup key opt-out and user priority.
+Compare unchanged guest state at fixed checkpoints before and after tuning
+each model separately. Report simulated clocks per wall second and actual
+wall time, with compilation outside timed runs.
+The System view must catch transfers that occur between UI updates without
+recording a waveform. A quiet device remains quiet. Every selectable device
+must lead to its hardware in the schematic. Existing DOS links still boot.
+
+## Risks and mitigations
+
+Keep one authoritative host per HDL backend pair. Test raw and mapped
+memory, byte enables, IRQ acknowledgement timing and the first beat of a
+cache-line fill. Exercise warm reset and custom media. Invalidate native
+objects when any compiled header or optimization option changes. Interleave
+timings on the same vCPU and report variability when the VM is busy.
+Use actual bus strobes and device selects, with wrap-safe cumulative counts.
+Keep the simpler CPU-only map and check both narrow and wide viewports.
+
+## Validation record
+
+* The clock-crossing regression counted 26,942 calls in the original
+  12,000-cycle DOS keyboard and disk test and one in both new runners.
+  Split runs match a complete batch, including RAM, interrupt handling
+  and disk history. Native serial output preserves NUL and FFh bytes.
+* The [CPU-only trial data](../examples/ao486/bench/cpu-boot.json)
+  records six cold boots. Verilator 5.032 improved from 39,824 to 167,747
+  clocks per second at the prompt. Each screen hash and sampled PC agreed.
+  The change combines the compiled PC loop and selective Verilator probes.
+* A synthetic reset ROM reads all 14 controller groups in one worker
+  batch. A four-byte VGA load originally produced eight events because
+  the cache holds the read line high for two clocks per byte. Sampling
+  the controller's accepted reads produces four. Interrupt counts use
+  the controller selection and IRQ bits so a guest can remap its PIC.
+* The System gallery test exercises the full board and CPU-only links.
+  Both models boot with their bundled read-only disk. The browser test
+  checks the VGA console, PS/2 keyboard, DMA, interrupt and sector counts,
+  single-step, reset and schematic navigation.

@@ -64,7 +64,7 @@ RSpec.describe 'rhdl examples ao486 command', timeout: 30 do
     stdout, stderr, status = run_cli('examples', 'ao486', 'system', '--help')
 
     expect(status.success?).to be(true), stderr
-    expect(stdout).to include('system.v', '--benchmark', '--no-startup-key')
+    expect(stdout).to include('system.v', '--benchmark', '--no-startup-key', '--pgo', 'llvm-profdata')
     expect(stdout).not_to include('CPU-top environment')
   end
 

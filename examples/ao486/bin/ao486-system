@@ -5,11 +5,13 @@ from pathlib import Path
 import sys
 
 if "-h" in sys.argv or "--help" in sys.argv:
-    print("""Usage: ao486-system [--benchmark] [--no-startup-key] [--cycles N] [--software DIR]
+    print("""Usage: ao486-system [--pgo] [--benchmark] [--no-startup-key] [--cycles N] [--software DIR]
 
 Boot MS-DOS 6.22 from the workspace floppy with system.v and its HDL devices.
 The native console accepts US ASCII lines. Press Ctrl+D to exit.
 
+  --pgo          Optimize the native binary using a short local boot. Requires
+                 Clang, its profile runtime and matching llvm-profdata.
   --benchmark    Print JSON lines, run VER and ECHO CIRCT, and verify both.
   --no-startup-key  Wait for the DOS timer instead of sending a PS/2 Backspace.
   --cycles N     Stop after N system clocks or bound a benchmark.
@@ -21,5 +23,9 @@ root = Path(__file__).resolve().parents[3]
 builder = root / "packages/circt-web/tools/ao486/system/build.py"
 if not builder.exists():
     sys.exit("Initialize the web component with git submodule update --init packages/circt-web")
-os.execv(sys.executable, [sys.executable, str(builder), "--workspace", str(root),
-                          "--native", "--run", *sys.argv[1:]])
+cmd = [sys.executable, str(builder), "--workspace", str(root), "--native"]
+options = sys.argv[1:]
+if "--pgo" in options:
+    cmd.append("--pgo")
+    options.remove("--pgo")
+os.execv(sys.executable, [*cmd, "--run", *options])

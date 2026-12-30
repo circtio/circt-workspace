@@ -73,6 +73,7 @@ module RHDL
 
               Examples:
                 #{program_name} system --benchmark
+                #{program_name} system --pgo --benchmark
                 #{program_name} --dos
                 #{program_name} -m verilog --bios --dos --headless --cycles 100000
                 #{program_name} -m circt --bios --dos -d -s 5000

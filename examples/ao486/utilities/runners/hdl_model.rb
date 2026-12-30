@@ -19,6 +19,7 @@ module RHDL
         ARC_FLAGS = %w[--async-resets-as-sync --observe-ports --observe-registers].freeze
         BUILD_ROOT = File.expand_path('../../../../tmp/ao486_arcilator', __dir__)
         HEADER = File.join(__dir__, 'hdl_abi.hpp')
+        HEADERS = [HEADER, *Dir[File.join(__dir__, 'pc*.hpp')]].freeze
 
         INPUTS = {
           'clk' => 1, 'rst_n' => 1, 'a20_enable' => 1,
@@ -64,15 +65,18 @@ module RHDL
         def build_arcilator(import_result)
           mlir = arcilator_input(import_result.normalized_core_mlir_path)
           tooling = RHDL::Codegen::CIRCT::Tooling
-          inputs = [mlir, __FILE__, HEADER, *tooling::ARC_SOURCES]
+          # Device-only edits need a new wrapper, not another expensive
+          # lowering and optimization of the unchanged CPU.
+          inputs = [mlir, __FILE__, *tooling::ARC_SOURCES]
           digest = Digest::SHA256.hexdigest(inputs.map { |path| Digest::SHA256.file(path).hexdigest }.join)
           dir = File.join(BUILD_ROOT, digest)
           FileUtils.mkdir_p(dir)
           library = File.join(dir, "ao486.#{RbConfig::CONFIG.fetch('DLEXT')}")
           state_path = File.join(dir, 'cpu.state.json')
+          obj = File.join(dir, 'cpu.o')
           RHDL::Codegen::BuildManifest.build(
-            inputs: inputs, input_names: { mlir => 'ao486.mlir' }, outputs: [library, state_path],
-            tools: %w[circt-opt arcilator clang llc clang++],
+            inputs: inputs, input_names: { mlir => 'ao486.mlir' }, outputs: [obj, state_path],
+            tools: %w[circt-opt arcilator clang llc],
             options: { top: 'ao486', flags: ARC_FLAGS }
           ) do
             prepared = tooling.prepare_arcilator_input_from_circt_mlir(
@@ -83,15 +87,20 @@ module RHDL
               mlir_path: tooling.arcilator_input_path!(prepared), state_file: state_path,
               out_path: llvm, extra_args: ARC_FLAGS
             ))
-            wrapper = File.join(dir, 'model.cpp')
-            File.write(wrapper, arcilator_source(JSON.parse(File.read(state_path))))
-            obj = File.join(dir, 'cpu.o')
             # Keep Clang's IR optimizations for long guest runs. The llc
             # shipped with CIRCT selects instructions much faster on this CPU.
             optimized = File.join(dir, 'cpu.opt.ll')
             run!('clang', '-fPIC', '-O2', '-S', '-emit-llvm', llvm, '-o', optimized)
             run!('llc', '-O2', '-filetype=obj', '-relocation-model=pic', optimized, '-o', obj)
             File.unlink(optimized)
+          end
+
+          RHDL::Codegen::BuildManifest.build(
+            inputs: [obj, state_path, __FILE__, *HEADERS], outputs: [library],
+            tools: %w[clang++], options: { top: 'ao486' }
+          ) do
+            wrapper = File.join(dir, 'model.cpp')
+            File.write(wrapper, arcilator_source(JSON.parse(File.read(state_path))))
             run!('clang++', '-std=c++17', '-O2', '-shared', '-fPIC', wrapper, obj, '-o', "#{library}.tmp")
             File.rename("#{library}.tmp", library)
           end
@@ -198,7 +207,9 @@ module RHDL
             static const char *signal_names[] = {#{index.keys.map(&:dump).join(',')}};
             static const char *input_names = "#{INPUTS.keys.join(',')}";
             static const char *output_names = "#{OUTPUTS.keys.join(',')}";
+            #include #{File.join(__dir__, 'pc.hpp').dump}
             struct Model {
+              ao486::Pc pc;
               #{model}
               uint64_t read(unsigned idx) const {
                 #{root}
