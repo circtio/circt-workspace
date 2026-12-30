@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'json'
+require 'open3'
 require 'digest/sha2'
 require 'pathname'
 require_relative '../../codegen/circt/tooling'
@@ -11,6 +12,7 @@ require 'etc'
 require_relative '../task'
 require_relative '../config'
 require_relative 'utilities/web_compiler_build'
+require_relative 'utilities/web_verilator_build'
 require_relative '../../codegen/atomic_file'
 
 module RHDL
@@ -200,6 +202,7 @@ module RHDL
             inputs[path] = Digest::SHA256.file(File.join(PROJECT_ROOT, path)).hexdigest
           end
           inputs['circt'] = RHDL::Codegen::CIRCT::Verifier::RELEASE
+          inputs['verilator'] = WebVerilatorBuild.release(WEB_ROOT)
           inputs
         end
 
@@ -507,7 +510,12 @@ module RHDL
         end
 
         def run_rustup_target_add!
-          run_command('rustup', 'target', 'add', 'wasm32-unknown-unknown')
+          target = WebCompilerBuild::TARGET
+          return run_command('rustup', 'target', 'add', target) if command_available?('rustup')
+
+          # Standalone Rust distributions can install the target directly.
+          dir, status = Open3.capture2('rustc', '--print', 'target-libdir', '--target', target)
+          status.success? && Dir.glob('libstd-*.rlib', base: dir.strip).any?
         end
 
         def build_wasm_backend(crate_dir:, artifact:)

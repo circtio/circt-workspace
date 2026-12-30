@@ -95,9 +95,9 @@ module RHDL
               "r.#{field} = r.#{@design.field(source)};"
             end
             ["void #{MODEL}___eval_settle(#{MODEL}*);",
-             "void #{MODEL}___eval_triggers__act(#{MODEL}*);",
+             "void #{MODEL}___eval_triggers_vec__act(#{MODEL}*);",
              "inline void synchronize_verilator(#{MODEL}& r) {", mirrors,
-             "#{MODEL}___eval_settle(&r);", "#{MODEL}___eval_triggers__act(&r);", '}']
+             "#{MODEL}___eval_settle(&r);", "#{MODEL}___eval_triggers_vec__act(&r);", '}']
           end
 
           def signal(name)

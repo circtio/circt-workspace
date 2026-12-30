@@ -31,6 +31,19 @@ RSpec.describe 'AO486 runner interface' do
     end
   end
 
+  it 'checks the pinned toolchain before building a parity harness' do
+    runner = ao486_runner_classes.fetch(:verilator)
+    allow(RHDL::Codegen::Verilog::Toolchain).to receive(:check!).and_raise('wrong Verilator')
+    expect(runner).not_to receive(:run_checked)
+    Dir.mktmpdir('ao486_vectors') do |dir|
+      expect do
+        runner.run_system_vectors(wrapper_path: 'unused.v', work_dir: dir, inputs: { a: 1 },
+                                  outputs: { y: 1 }, vectors: [{ a: 0 }])
+      end.to raise_error(RuntimeError, 'wrong Verilator')
+      expect(Dir.children(dir)).to be_empty
+    end
+  end
+
   # Each temporary system includes a cold Verilator and C++ build.
   it 'transfers full unsigned 64-bit vectors through the Verilator system runner', timeout: 120 do
     skip 'Verilator not available' unless HdlToolchain.verilator_available?

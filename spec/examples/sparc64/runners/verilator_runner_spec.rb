@@ -99,6 +99,39 @@ RSpec.describe RHDL::Examples::SPARC64::VerilatorRunner do
     expect(runner.backend).to eq(:verilator)
   end
 
+  %i[staged_verilog rhdl_verilog].each do |kind|
+    it "selects probe visibility for #{kind} before compiling the RTL" do
+      Dir.mktmpdir do |dir|
+        top = File.join(dir, 's1_top.v')
+        bundle = described_class::GeneratedSourceBundle.new(
+          top_module: 's1_top', top_file: top, build_dir: dir, source_files: [], verilator_args: []
+        )
+        runner = described_class.new(source_kind: kind, source_bundle: bundle, compile_now: false)
+        backend = RHDL::Codegen::Verilog::VerilogSimulator
+        sim = instance_double(backend, ensure_backend_available!: true, prepare_build_dirs!: nil,
+                              verilog_dir: dir, shared_library_path: File.join(dir, 'model.so'))
+        allow(backend).to receive(:new) do |**options|
+          expect(options.fetch(:extra_verilator_flags).include?('--public-flat-rw')).to eq(kind == :rhdl_verilog)
+          sim
+        end
+        expect(sim).to receive(:compile_cached) do |verilog_files:, **|
+          if kind == :staged_verilog
+            probes, rtl = verilog_files
+            expect(rtl).to eq(top)
+            config = File.read(probes)
+            expect(config).to include('public_flat_rd -module "os2wb_dual" -var "state"',
+                                      'public_flat_rd -module "sparc_ifu_thrfsm" -var "thr_state"')
+            expect(config).not_to include('public_flat_rw')
+          else
+            expect(verilog_files).to eq([top])
+          end
+        end
+        allow(runner).to receive(:load_shared_library)
+        runner.send(:build_and_load)
+      end
+    end
+  end
+
   it 'delegates run_cycles and load_images through the standard-ABI sim' do
     runner = build_runner_with_mock_sim(mock_sim)
     runner.load_images(boot_image: [0xAA], program_image: [0xBB, 0xCC])

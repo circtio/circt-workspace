@@ -41,6 +41,12 @@ RSpec.describe 'Rakefile interface' do
   end
 
   describe 'deps tasks' do
+    it 'deps:verilator installs the pinned simulator' do
+      task = expect_task_class(RHDL::CLI::Tasks::DepsTask)
+      expect(task).to receive(:install_verilator)
+      Rake::Task['deps:verilator'].invoke
+    end
+
     it 'deps:install invokes DepsTask with no options' do
       expect_task_class(RHDL::CLI::Tasks::DepsTask, {})
       Rake::Task['deps:install'].invoke
@@ -683,7 +689,7 @@ RSpec.describe 'Rakefile interface' do
         spec pspec
         spec:bench spec:bench:timing spec:bench:quick
         pspec:n pspec:prepare pspec:balanced
-        deps deps:install deps:check deps:check_gpu
+        deps deps:install deps:verilator deps:check deps:check_gpu
         bench:native bench:web
         gem:build gem:build:checksum gem:install gem:install:local gem:release
         packages:verify packages:check packages:native packages:contracts packages:matrix

@@ -118,6 +118,22 @@ RSpec.describe RHDL::CLI::Tasks::WebGenerateTask do
   describe 'WASM freshness' do
     let(:task) { described_class.new }
 
+    it 'records the verified project pin without invoking the compiler for prebuilt binaries' do
+      allow(task).to receive(:runner_exports).and_return([])
+      expect(RHDL::Codegen::Verilog::Toolchain).not_to receive(:check!)
+      expect(task.send(:wasm_inputs)['verilator']).to eq('5.048')
+    end
+
+    it 'rejects a browser pin that disagrees with the SDK' do
+      Dir.mktmpdir do |dir|
+        stub_const("#{described_class}::WEB_ROOT", dir)
+        FileUtils.mkdir_p(File.join(dir, 'tools'))
+        File.write(File.join(dir, 'tools/verilator.version'), "5.032\n")
+        allow(task).to receive(:runner_exports).and_return([])
+        expect { task.send(:wasm_inputs) }.to raise_error(/5\.032.*5\.048/)
+      end
+    end
+
     it 'detects changed Rust, CIRCT host, design and binary bytes regardless of mtime' do
       Dir.mktmpdir do |dir|
         stub_const("#{described_class}::PKG_DIR", dir)
@@ -312,6 +328,19 @@ RSpec.describe RHDL::CLI::Tasks::WebGenerateTask do
   end
 
   describe '#build_wasm_backends' do
+    it 'accepts a pre-installed standalone WASM standard library when rustup is absent' do
+      task = described_class.new
+      allow(task).to receive(:command_available?).with('rustup').and_return(false)
+      expect(task).not_to receive(:run_command)
+      Dir.mktmpdir do |dir|
+        allow(Open3).to receive(:capture2).with('rustc', '--print', 'target-libdir', '--target', 'wasm32-unknown-unknown')
+                                        .and_return([dir, double(success?: true)])
+        expect(task.send(:run_rustup_target_add!)).to be(false)
+        File.write(File.join(dir, 'libstd-example.rlib'), 'target')
+        expect(task.send(:run_rustup_target_add!)).to be(true)
+      end
+    end
+
     it 'builds dedicated compiler AOT artifacts for apple2, cpu8bit, mos6502, gameboy, and riscv' do
       task = described_class.new
 

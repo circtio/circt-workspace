@@ -186,7 +186,12 @@ jobs:
       - name: Check standalone RTL adapters
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y ghdl verilator
+          sudo apt-get install -y ghdl ccache
+          bundle exec rake deps:verilator
+          export PATH="$HOME/.local/opt/verilator-$(cat web/tools/verilator.version)/bin:$PATH"
+          bundle exec rspec spec/rhdl/codegen/verilog/toolchain_spec.rb \
+            spec/rhdl/cli/tasks/utilities/{gameboy_schedule,web_gameboy_build}_spec.rb \
+            spec/rhdl/cli/tasks/{web_apple2_verilator_build,web_reproducible_build}_spec.rb
           bundle exec rspec spec/rhdl/sim/session_spec.rb --example "on arcilator" --example "on verilator"
           bundle exec rspec spec/rhdl/codegen/circt/{compiler,mixed_sources}_spec.rb
 
@@ -228,6 +233,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ccache ghdl llvm lld
           bundle exec rake deps:install
+          echo "$HOME/.local/opt/verilator-$(cat web/tools/verilator.version)/bin" >> "$GITHUB_PATH"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           echo "LD_LIBRARY_PATH=$HOME/.local/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
 
@@ -274,6 +280,13 @@ jobs:
           bundle exec rspec spec/examples/sparc64/runners/{ir_runner,import_loader}_spec.rb \
             spec/examples/gameboy/import/{headless_runtime_support,system_importer}_spec.rb \
             spec/rhdl/cli/tasks/{import_task,import_task_mixed}_spec.rb
+
+      - name: Verify native W1 probes and both cores of the SPARC64 demo
+        run: |
+          bundle exec rspec spec/examples/sparc64/runners/{multicore,verilator_runner}_spec.rb
+          INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1 bundle exec rspec \
+            spec/examples/sparc64/runners/verilator_runner_smoke_spec.rb \
+            spec/examples/sparc64/integration/triangle_spec.rb
 
       - name: Compare Synth state and memory across lane engines
         if: ${{ !cancelled() }}

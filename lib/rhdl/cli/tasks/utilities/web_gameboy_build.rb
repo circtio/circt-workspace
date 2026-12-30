@@ -25,7 +25,8 @@ module RHDL
         VERILOG_FILE = File.join(BUILD_DIR, 'gameboy.v')
         WRAPPER_SOURCE = File.join(SOURCE, 'model.cpp')
         COMPAT_SOURCE = File.join(BUILD_DIR, 'compat.cpp')
-        MODEL_FLAGS = %w[--x-initial 0 --savable].freeze
+        # JSON export otherwise enables timing, which is incompatible with --savable.
+        MODEL_FLAGS = %w[--x-initial 0 --no-timing --savable].freeze
         CXX_FLAGS = [].freeze
         LINK_EXPORTS = %w[
           sim_create sim_destroy sim_free_error sim_wasm_alloc sim_wasm_dealloc
@@ -33,7 +34,6 @@ module RHDL
           runner_get_caps runner_mem runner_run runner_control runner_probe
         ].freeze
         INITIAL_MEMORY = 64 * 1024 * 1024
-        DEFAULT_VERILATOR_ROOT = '/usr/share/verilator'
         TOOLS = RHDL::Codegen::CIRCT::Tooling
 
         # Ordering and widths are obtained from the actual top ports.
@@ -42,18 +42,23 @@ module RHDL
         RAM = %w[vram0 vram1 zpram wram].freeze
         LY = 'gb_core/video_unit/v_cnt'
 
-        def self.build(dest_dir: PKG_DIR)
+        def self.build_verilator(dest_dir: PKG_DIR)
+          build(dest_dir: dest_dir, include_arcilator: false)
+        end
+
+        def self.build(dest_dir: PKG_DIR, include_arcilator: true)
           require File.join(PROJECT_ROOT, 'examples/gameboy/hdl/gameboy')
           FileUtils.mkdir_p([BUILD_DIR, dest_dir])
           source = File.join(BUILD_DIR, 'gameboy.mlir')
           mlir = RHDL::Examples::GameBoy::Gameboy.to_mlir_hierarchy(top_name: TOP_MODULE, fresh: true)
           File.write(source, mlir)
           Dir.mktmpdir('arc-', BUILD_DIR) do |dir|
+            # Both hosts index pins using the same Arcilator port layout.
             model = compile_arc(source, dir)
             states = model.fetch('states').to_h { |state| [state.fetch('name'), state] }
             ports = states.select { |_, state| %w[input output].include?(state.fetch('type')) }
             ports[LY] = states.fetch(LY)
-            build_arc_model(dir, dest_dir, model, states, ports)
+            build_arc_model(dir, dest_dir, model, states, ports) if include_arcilator
             build_verilated_model(source, dest_dir, ports)
           end
           true
@@ -70,14 +75,15 @@ module RHDL
             mlir_path: input, state_file: state, out_path: llvm,
             extra_args: %w[--async-resets-as-sync --observe-registers --observe-memories]
           ))
-          File.write(llvm, rewrite_llvm_ir_for_wasm32(File.read(llvm)))
-          run_tool!('clang', '--target=wasm32-unknown-unknown', '-O3', '-c', '-fPIC',
-                    '-Wno-override-module', llvm, '-o', File.join(dir, 'arc.o'))
           JSON.parse(File.read(state)).find { |mod| mod['name'] == TOP_MODULE } ||
             raise("Missing #{TOP_MODULE} in Arcilator state")
         end
 
         def self.build_arc_model(dir, dest_dir, model, states, ports)
+          llvm = File.join(dir, 'gameboy.ll')
+          File.write(llvm, rewrite_llvm_ir_for_wasm32(File.read(llvm)))
+          run_tool!('clang', '--target=wasm32-unknown-unknown', '-O3', '-c', '-fPIC',
+                    '-Wno-override-module', llvm, '-o', File.join(dir, 'arc.o'))
           ram = RAM.map do |name|
             entry = states.fetch("gb_core/#{name}/mem_ext")
             raise "Invalid #{name} layout" unless entry.values_at('numBits', 'stride', 'depth') == [8, 1, 8192]
@@ -119,6 +125,8 @@ module RHDL
             header = +<<~CPP
               #include "Vgameboy.h"
               #include "Vgameboy___024root.h"
+              // Keep the toolchain stamp when the runtime version API is dead-stripped.
+              __attribute__((used, retain)) static const char model_version[] = VERILATOR_VERSION;
               using Model = Vgameboy;
               // The Rust debugger maps each of these arrays as 8192 bytes.
               inline uint8_t* memory(VlUnpacked<uint8_t, 8192>& bytes) { return &bytes[0]; }
@@ -147,7 +155,7 @@ module RHDL
           design = GameBoySchedule::Design.new(tree, header)
           File.write(File.join(dir, 'clock.hpp'), GameBoySchedule::Scheduler.new(design).generate)
         rescue StandardError => e
-          raise "Cannot schedule Game Boy model (requires Verilator 5.032 --json-only): #{e.message}"
+          raise "Cannot schedule Game Boy model from Verilator --json-only: #{e.message}"
         end
 
         def self.accessors(ports, ram)
