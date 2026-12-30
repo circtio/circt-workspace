@@ -168,6 +168,14 @@ The loader expands explicit zero runs and
 uses deterministic way allocation. The supported images fit in L2 with
 no replacement.
 
+Before touching a row, the [L2 loader](../simulation/l2/preload.hpp)
+checks each of the 304 array names, its write access, word range, row
+bounds and storage size. For Verilator 5.048 the registered packed range
+gives the actual word width. The flattened DPI range can read `[0:0]`
+even for a 156-bit word. The [binding tests](../../../spec/examples/sparc_t1/l2/verilator_spec.rb)
+exercise both models through their RTL ports and reject a mismatched
+array width before parsing its data.
+
 Sun's power-on reset sets L2 bypass in all four banks. The board loads
 both the DIMMs and the L2 arrays before releasing reset and leaves that
 bypass bit under hardware control. The first L2 read request must be for PA

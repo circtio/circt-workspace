@@ -94,13 +94,20 @@ RSpec.describe SparcT1::L2::Preload do
           expect { described_class.readback(dump_path, diag) }.to raise_error(ArgumentError)
         end
         input = File.read(load_path)
-        [input.sub('way0_decc', 'bad'), input.sub(' 156 ', ' 108 '), input.sub("\n1023 ", "\n1024 "),
-         input.lines[0...-1].join, input + 'trailing'].each do |bad|
+        # A wrong width must fail on the binding itself, before parsing
+        # any payload using the wrong width or writing a row.
+        {
+          input.sub('way0_decc', 'bad') => 'missing or inaccessible L2 SRAM',
+          input.sub(' 156 ', ' 108 ') => 'invalid L2 SRAM layout',
+          input.sub("\n1023 ", "\n1024 ") => 'invalid L2 row',
+          input.lines[0...-1].join => 'L2',
+          input + 'trailing' => 'L2'
+        }.each do |bad, reason|
           expect(bad).not_to eq(input)
           File.write(load_path, bad)
           _out, err, status = Open3.capture3(binary, load_path, dump_path)
           expect(status.success?).to be(false)
-          expect(err).to include('L2')
+          expect(err).to include(reason)
         end
       end
     end

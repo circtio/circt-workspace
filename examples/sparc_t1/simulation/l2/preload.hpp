@@ -51,12 +51,16 @@ const VerilatedVar* find(Model& dut, const std::string& path, bool raised, int w
     const auto* scope = dut.contextp()->scopeFind(full.substr(0, dot).c_str());
     const auto* var = scope ? scope->varFind(full.substr(dot + 1).c_str()) : nullptr;
     const int depth = width == 108 ? 32 : 1024;
-    if (!var || !var->datap() || !var->isPublicRW() || var->isParam()
+    if (!var || !var->datap() || !var->isPublicRW() || var->isParam())
+        throw std::runtime_error("missing or inaccessible L2 SRAM: " + full);
+    // Verilator 5.048 populates the registered scope's actual packed ranges
+    // but can leave the flattened DPI view (left(0), right(0)) at [0:0].
+    if (var->pdims() != 1 || var->udims() != 1
         || var->vltype() != (width == 28 ? VLVT_UINT32 : VLVT_WDATA)
-        || var->dims() != 2 || var->udims() != 1 || var->left(0) != width - 1
-        || var->right(0) != 0 || var->low(1) != 0 || var->high(1) != depth - 1
+        || var->packedRanges().front().left() != width - 1 || var->packedRanges().front().right() != 0
+        || var->low(1) != 0 || var->high(1) != depth - 1
         || var->entSize() != ((width + 31) / 32) * sizeof(uint32_t))
-        throw std::runtime_error("missing or invalid L2 SRAM: " + full);
+        throw std::runtime_error("invalid L2 SRAM layout: " + full);
     return var;
 }
 }  // namespace detail

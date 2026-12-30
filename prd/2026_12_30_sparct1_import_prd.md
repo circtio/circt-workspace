@@ -129,13 +129,20 @@ low on one side made each comparison fail. This check covers the wrapper
 logic at the selected configuration. It does not establish equivalence
 of all states of the entire system.
 
-The scoped test tasks passed 64 short, 169 medium and 188 full examples.
-The short tasks passed in sequential and parallel mode. A system call
-trace confirmed that the sequential short run opened no Sun source file
-and used no HDL compiler. All eight CLI checks passed separately.
-The full run used the diagnostic toolchain installed in a new private
-prefix, including Verilator 5.032. The installer rejected a corrupted
-simulator archive before publishing a prefix.
+The scoped test tasks passed 67 short, 172 medium and 191 full examples.
+The tiers are cumulative. The short task passed both sequentially and
+in parallel. A system call trace confirmed that the sequential short run
+opened no Sun source file and used no HDL compiler. All eight CLI checks
+passed separately. The full run used a fresh installation of the Sun
+diagnostic tools and the SDK's pinned Verilator 5.048.
+
+The move to 5.048 exposed a problem at cycle zero on both full L2 binding
+tests and on the Sun chip. Verilator reported a flattened DPI range of
+`[0:0]` for a 156-bit SRAM word. The loader now checks the actual packed
+range in the registered scope. Both L2 profiles passed the port and
+live readback tests. A wrong width fails at the binding check. The tests
+also reject a substituted top-level file and changes to the export while
+the build reports progress.
 
 ## Risks and mitigations
 
