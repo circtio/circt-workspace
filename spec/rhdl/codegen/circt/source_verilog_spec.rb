@@ -509,6 +509,73 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
     end
   end
 
+  it 'keeps a full unsigned shift count on narrow arithmetic right shifts' do
+    source = <<~SV
+      module Counter #(parameter WIDTH=4) (
+        input signed [WIDTH-1:0] a, input [7:0] amount,
+        output [WIDTH-1:0] arith, logical, output nonzero
+      );
+        assign arith = a >>> amount;
+        assign logical = a >> amount;
+        assign nonzero = (a + a) >>> amount ? 1 : 0;
+      endmodule
+    SV
+    with_source(source) do |report|
+      component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      [2, 3, 9].each do |width|
+        pins = [{ a: width, amount: 8 }, { arith: width, logical: width, nonzero: 1 }]
+        rows = [0, 1, (1 << (width - 1)), (1 << width) - 2].product([0, 1, width, 8, 16, 255])
+        compare_combinational(component, source, width, pins, rows)
+      end
+    end
+  end
+
+  it 'keeps reduction results one bit when they feed a wider expression' do
+    source = <<~SV
+      module Counter #(parameter WIDTH=4) (
+        input [WIDTH-1:0] a, output [7:0] any_bit, all_bits, parity, none, even
+      );
+        assign any_bit = |a;
+        assign all_bits = &a;
+        assign parity = ^a;
+        assign none = ~(|a);
+        assign even = ~^a;
+      endmodule
+    SV
+    with_source(source) do |report|
+      component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      [3, 8, 35].each do |width|
+        pins = [{ a: width }, { any_bit: 8, all_bits: 8, parity: 8, none: 8, even: 8 }]
+        compare_combinational(component, source, width, pins, [[0], [1], [3], [(1 << width) - 1]])
+      end
+    end
+  end
+
+  it 'casts the self-determined operand before signed or unsigned extension' do
+    source = <<~SV
+      module Counter #(parameter WIDTH=4) (
+        input signed [WIDTH-1:0] a, input [WIDTH-1:0] u,
+        output [7:0] zero_extended, sign_extended, wrapped, shifted, output negative
+      );
+        assign zero_extended = $unsigned(a);
+        assign sign_extended = $signed(u);
+        assign wrapped = $signed(u + u);
+        assign shifted = $signed(u) >>> 1;
+        assign negative = $signed(u) < 0;
+      endmodule
+    SV
+    with_source(source) do |report|
+      expect(report).to be_success, report.diagnostics.map(&:message).join("\n")
+      expect(report.metadata.dig('modules', 'Counter', 'configuration')).to eq('reusable')
+      component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      [3, 4, 8, 11].each do |width|
+        values = [0, 1, (1 << (width - 1)), (1 << width) - 1]
+        pins = [{ a: width, u: width }, { zero_extended: 8, sign_extended: 8, wrapped: 8, shifted: 8, negative: 1 }]
+        compare_combinational(component, source, width, pins, values.product(values))
+      end
+    end
+  end
+
   it 'recomputes the width of a unary expression inside a fixed assignment or reduction' do
     source = <<~SV
       module Counter #(parameter WIDTH=4) (
