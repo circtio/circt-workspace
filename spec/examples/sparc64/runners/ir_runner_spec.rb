@@ -652,6 +652,8 @@ RSpec.describe RHDL::Examples::SPARC64::IrRunner do
   it 'builds and executes a real compiled simulator by default' do
     skip 'IR compiler unavailable' unless RHDL::Sim::Native::IR::COMPILER_AVAILABLE
 
+    expect(RHDL::Sim::Native::IR).to receive(:compiled_plan)
+      .with(anything, backend: :compile, optimize: true, cache: nil).and_call_original
     runner = described_class.new(component_class: RHDL::HDL::BitwiseNot, strict_runner_kind: false)
     expect(runner.compiler_mode).to eq(:rustc)
     expect(runner.sim.backend).to eq(:compile)

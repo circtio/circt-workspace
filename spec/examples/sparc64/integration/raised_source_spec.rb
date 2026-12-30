@@ -15,7 +15,12 @@ RSpec.describe 'SPARC64 raised sources', slow: true do
     skip_unless_firtool!
     loader = RHDL::Examples::SPARC64::Integration::ImportLoader
     dir = loader.source_import_dir
-    fresh = with_raised_s1(dir) { |_, design| Digest::SHA256.hexdigest(design.mlir) }
+    fresh = with_raised_s1(dir) do |root|
+      design = loader.load_component_class(import_dir: root).to_circt_design(fresh: true)
+      expect(design.top_name).to eq('s1_top')
+      expect(design.source_map.values.uniq).to eq([:generated])
+      Digest::SHA256.hexdigest(design.mlir)
+    end
     expect(Dir.glob(File.join(dir, '**', '*.mlir'), File::FNM_DOTMATCH)).to be_empty
 
     arc = RHDL::Examples::SPARC64::ArcilatorRunner.new(

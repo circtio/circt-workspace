@@ -167,7 +167,12 @@ module RHDL
         def build_simulator(component_class, backend, cache)
           # The report describes the import. Always key compilation by the
           # elaborated design, including edits to the raised components.
-          plan = RHDL::Sim::Native::IR.compiled_plan(component_class.to_circt_design(fresh: true), backend: backend, cache: cache)
+          design = component_class.to_circt_design(fresh: true)
+          # Collapse redundant logic before producing Rust for both cores.
+          # Preserve the original probe points for step-by-step backends.
+          plan = RHDL::Sim::Native::IR.compiled_plan(
+            design, backend: backend, cache: cache, optimize: %i[compile compiler].include?(backend)
+          )
           RHDL::Sim::Native::IR::Simulator.new(plan, backend: backend)
         end
 

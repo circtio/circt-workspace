@@ -124,10 +124,7 @@ module Sparc64IntegrationSupport
         FileUtils.cp(File.join(import_dir, name), path)
       end
 
-      top = RHDL::Examples::SPARC64::Integration::ImportLoader.load_component_class(import_dir: root)
-      design = top.to_circt_design(top_name: 's1_top', fresh: true)
-      expect(design.source_map.values.uniq).to eq([:generated])
-      yield top, design
+      yield root
     end
   end
 
@@ -141,12 +138,24 @@ module Sparc64IntegrationSupport
       skip_unless_firtool!
       require_relative '../../../examples/sparc64/utilities/runners/ir_runner'
       dir = RHDL::Examples::SPARC64::Integration::ImportLoader.source_import_dir
-      design = with_raised_s1(dir) { |_, fresh| fresh }
-      plan = RHDL::Sim::Native::IR.compiled_plan(design, backend: :compile, optimize: true)
-      warn("#{artifact} MLIR SHA256=#{Digest::SHA256.hexdigest(design.mlir)} plan=#{plan.model_id}") if ENV['RHDL_IMPORT_PARITY_PROGRESS'] == '1'
-      factory = -> { RHDL::Sim::Native::IR::Simulator.new(plan, backend: :compile) }
-      runner = RHDL::Examples::SPARC64::IrRunner.new(component_class: design, sim_factory: factory)
-      build_headless_runner(mode: :ir, runner: runner)
+      # Observe the production runner's compilation. Supplying a simulator
+      # factory here can hide a different plan or a stale model in the runner.
+      expect(RHDL::Sim::Native::IR).to receive(:compiled_plan).and_wrap_original do |build, design, **options|
+        expect(design.top_name).to eq('s1_top')
+        expect(design.provenance.fetch('lowering')).to eq('firrtl')
+        expect(design.source_map.size).to eq(490)
+        expect(design.source_map.values.uniq).to eq([:generated])
+        expect(options).to include(backend: :compile, optimize: true)
+        plan = build.call(design, **options)
+        if ENV['RHDL_IMPORT_PARITY_PROGRESS'] == '1'
+          warn("#{artifact} MLIR SHA256=#{Digest::SHA256.hexdigest(design.mlir)} plan=#{plan.model_id}")
+        end
+        plan
+      end
+      with_raised_s1(dir) do |root|
+        runner = RHDL::Examples::SPARC64::IrRunner.new(import_dir: root)
+        build_headless_runner(mode: :ir, runner: runner)
+      end
     when :rhdl_mlir_arcilator
       skip_unless_arcilator!
       skip_unless_firtool!
