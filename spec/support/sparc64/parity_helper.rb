@@ -785,8 +785,11 @@ module Sparc64ParityHelper
 
   def original_port_by_component_name(component_class:, original_verilog_path:, staged_verilog_path:, module_name:)
     ports = component_ports(component_class)
-    staged_order = parse_port_order(File.read(staged_verilog_path), module_name) if staged_verilog_path
-    original_order = parse_port_order(File.read(original_verilog_path), module_name, expected: staged_order)
+    names = ports.map { |port| port.fetch(:name) }
+    if staged_verilog_path
+      staged_order = parse_port_order(File.read(staged_verilog_path), module_name, expected: names)
+    end
+    original_order = parse_port_order(File.read(original_verilog_path), module_name, expected: staged_order || names)
     staged_order ||= original_order
 
     index_by_staged_name = staged_order.each_with_index.to_h
@@ -819,19 +822,28 @@ module Sparc64ParityHelper
     end
   end
 
-  def parse_port_order(verilog_source, module_name, expected: nil)
+  def parse_port_order(verilog_source, module_name, expected:)
     stripped = strip_comments(verilog_source)
     headers = stripped.scan(/\bmodule\s+#{Regexp.escape(module_name.to_s)}\b\s*(?:#\s*\(.*?\)\s*)?\((.*?)\)\s*;/m)
     raise "Unable to parse port order for #{module_name.inspect}" if headers.empty?
 
-    # An original source can define multiple versions under different
-    # preprocessor branches. The staged header identifies the selected one.
     orders = headers.map do |(header)|
       header = header.gsub(/\b(?:input|output|inout|wire|reg|logic|signed)\b/, ' ')
       header = header.gsub(/\[[^\]]+\]/, ' ')
       header.split(',').filter_map { |token| token.split.last }
+    end.uniq
+    return orders.first if orders.one?
+
+    # Both RTL copies can retain inactive branches (bw_r_irf_register).
+    # Match every elaborated pin by name, even when Ruby groups ports by
+    # direction. Verilator independently preprocesses the original RTL.
+    pins = expected.map { |name| sanitized_rhdl_identifier(name) }.sort
+    matches = orders.select do |order|
+      order.map { |name| sanitized_rhdl_identifier(name) }.sort == pins
     end
-    orders.find { |order| order == expected } || orders.first
+    return matches.first if matches.one?
+
+    raise ArgumentError, "No unique Verilog header matches the elaborated pins for #{module_name.inspect}"
   end
 
   def unique_mapping(entries)

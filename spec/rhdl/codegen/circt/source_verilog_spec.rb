@@ -468,6 +468,74 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
     end
   end
 
+  def compare_combinational(component, source, width, pins, rows)
+    expected = compare_width(component, source, width, pins, rows, clocks: [])
+    dut = component.new(nil, WIDTH: width)
+    rows.each_with_index do |row, i|
+      pins.first.keys.zip(row) { |name, value| dut.set_input(name, value) }
+      dut.propagate
+      bits = pins.last.map { |name, size| dut.get_output(name).to_s(2).rjust(size, '0') }.join
+      expect(bits).to eq(expected[i]), "Ruby WIDTH=#{width}, #{row} produced #{bits}, expected #{expected[i]}"
+    end
+  end
+
+  it 'sizes signed and unsigned operands before unary arithmetic when the destination width changes' do
+    source = <<~SV
+      module Counter #(parameter WIDTH=4) (
+        input signed [3:0] a, input [3:0] u, input sel,
+        output [WIDTH-1:0] copied, positive, negative, inverted, chosen, mixed, wide_shift,
+        output signed [WIDTH-1:0] signed_negative, signed_inverted
+      );
+        assign copied = a;
+        assign positive = +a;
+        assign negative = -a;
+        assign inverted = ~u;
+        assign chosen = sel ? ~u : ~a;
+        assign mixed = ~a + u;
+        assign wide_shift = (-a) >>> 1;
+        assign signed_negative = -a;
+        assign signed_inverted = ~a;
+      endmodule
+    SV
+    with_source(source) do |report|
+      expect(report.metadata.dig('modules', 'Counter', 'configuration')).to eq('reusable')
+      component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      rows = [0, 1, 7, 8, 15].product([0, 1, 8, 15], [0, 1])
+      [2, 4, 9, 65].each do |width|
+        outputs = %i[copied positive negative inverted chosen mixed wide_shift signed_negative signed_inverted]
+        pins = [{ a: 4, u: 4, sel: 1 }, outputs.to_h { |output| [output, width] }]
+        compare_combinational(component, source, width, pins, rows)
+      end
+    end
+  end
+
+  it 'recomputes the width of a unary expression inside a fixed assignment or reduction' do
+    source = <<~SV
+      module Counter #(parameter WIDTH=4) (
+        input signed [WIDTH-1:0] a, input [WIDTH-1:0] u,
+        output [3:0] fixed_inv, fixed_neg, fixed_copy, output [7:0] widened, output inv_parity, add_parity
+      );
+        assign fixed_inv = ~u;
+        assign fixed_neg = -a;
+        assign fixed_copy = a;
+        assign widened = a;
+        assign inv_parity = ^(~u);
+        assign add_parity = ^(u + 1'b1);
+      endmodule
+    SV
+    with_source(source) do |report|
+      expect(report.metadata.dig('modules', 'Counter', 'configuration')).to eq('reusable')
+      component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      [2, 4, 9, 35].each do |width|
+        mask = (1 << width) - 1
+        rows = [0, 1, mask >> 1, mask, mask - 1].product([0, 1, mask >> 1, mask])
+        pins = [{ a: width, u: width }, { fixed_inv: 4, fixed_neg: 4, fixed_copy: 4, widened: 8,
+                                        inv_parity: 1, add_parity: 1 }]
+        compare_combinational(component, source, width, pins, rows)
+      end
+    end
+  end
+
   it 'recomputes literal and expression widths when a word grows beyond 32 bits' do
     source = <<~SV
       module Counter #(parameter WIDTH=5) (

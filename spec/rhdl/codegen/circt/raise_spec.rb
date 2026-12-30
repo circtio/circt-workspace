@@ -21,6 +21,34 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
     FileUtils.rm_rf(tmp_dir)
   end
 
+  it 'distinguishes an instance output from the wires that use its Ruby spelling' do
+    text = <<~MLIR
+      hw.module @buffer(in %x: i8, out dout: i8) {
+        hw.output %x : i8
+      }
+      hw.module @chain(in %a: i8, in %b: i8, out y: i8, out z: i8) {
+        %u.dout = hw.instance "u" @buffer(x: %a: i8) -> (dout: i8)
+        %u_dout_2 = hw.wire %u.dout : i8
+        %u_dout = hw.wire %u_dout_2 : i8
+        %u_dout_3 = hw.wire %b : i8
+        hw.output %u_dout, %u_dout_3 : i8, i8
+      }
+    MLIR
+
+    result = described_class.to_components(text, namespace: Module.new, top: 'chain', strict: true)
+    expect(result.diagnostics.map(&:message)).to be_empty
+    top = result.components.fetch('chain')
+    design = top.to_circt_design(top_name: 'chain', fresh: true)
+    expect(design.source_map.values.uniq).to eq([:generated])
+    dut = top.new
+    [[0x7f, 0x31], [0xaa, 0x55]].each do |a, b|
+      dut.set_input(:a, a)
+      dut.set_input(:b, b)
+      dut.propagate
+      expect([dut.get_output(:y), dut.get_output(:z)]).to eq([a, b])
+    end
+  end
+
   it 'preserves explicit zero enables regardless of the vendor-like module name' do
     text = <<~MLIR
       hw.module @altsyncram(in %byteena_a: i2, out q: i2) {
