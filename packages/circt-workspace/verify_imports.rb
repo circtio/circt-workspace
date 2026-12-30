@@ -11,7 +11,9 @@ require 'tmpdir'
 module VerifyImports
   ROOT = File.expand_path('../..', __dir__)
   PROJECTS = {
-    'ao486' => ['examples/ao486/raised', %w[ao486 import]]
+    'ao486' => ['examples/ao486/raised', %w[ao486 import]],
+    's1_top' => ['examples/sparc64/raised/s1_top', %w[sparc64 import --top s1_top]],
+    'W1' => ['examples/sparc64/raised/W1', %w[sparc64 import --top W1]]
   }.freeze
   module_function
 

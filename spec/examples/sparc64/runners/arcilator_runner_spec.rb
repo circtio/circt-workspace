@@ -33,6 +33,21 @@ RSpec.describe RHDL::Examples::SPARC64::ArcilatorRunner do
         }
       )
     )
+    if normalized
+      File.write(File.join(import_dir, 's1_top.rb'), <<~RUBY)
+        class S1Top < RHDL::Sim::Component
+          include RHDL::DSL::Behavior
+          def self.verilog_module_name
+            "s1_top"
+          end
+          input :req
+          output :ack
+          behavior do
+            ack <= req
+          end
+        end
+      RUBY
+    end
     [import_dir, mlir_path, normalized_path]
   end
 
@@ -179,166 +194,59 @@ RSpec.describe RHDL::Examples::SPARC64::ArcilatorRunner do
     expect { runner.send(:parse_state_file!, path) }.to raise_error(/wbm_cycle_o/)
   end
 
-  it 'prefers normalized (RHDL-raised) core MLIR over raw import MLIR when both are present' do
-    import_dir, _mlir_path, normalized_path = write_import_tree(normalized: true)
-
-    runner = described_class.new(
-      import_dir: import_dir,
-      build_dir: File.join(@tmp_dir, 'build'),
-      compile_now: false
-    )
-
-    expect(runner.instance_variable_get(:@core_mlir_path)).to eq(normalized_path)
+  it 'recompiles the raised Ruby after edits and ignores stale MLIR and report paths' do
+    import_dir, raw, normalized = write_import_tree
+    ruby = File.join(import_dir, 's1_top.rb')
+    build = File.join(@tmp_dir, 'build')
+    run = lambda do
+      runner = described_class.new(import_dir: import_dir, build_dir: build, compile_now: false)
+      path = runner.send(:resolve_source_mlir_input!)
+      expect(path).to start_with(build)
+      expect(runner.send(:dependency_paths)).to include(ruby)
+      expect(runner.send(:dependency_paths)).not_to include(raw, normalized)
+      File.read(path)
+    end
+    original = run.call
+    expect(original).to include('s1_top', 'req', 'ack')
+    File.write(ruby, File.read(ruby).sub('ack <= req', 'ack <= ~req'))
+    File.write(File.join(import_dir, 'import_report.json'), '{')
+    expect(run.call).not_to eq(original)
   end
 
-  it 'rejects a raw-only tree for the RHDL source with or without an import report' do
-    import_dir, = write_import_tree(normalized: false)
-    build = -> { described_class.new(import_dir: import_dir, source_kind: :rhdl_mlir, compile_now: false) }
-
-    expect(&build).to raise_error(ArgumentError, /raised.*MLIR.*reimport/i)
-    File.unlink(File.join(import_dir, 'import_report.json'))
-    expect(&build).to raise_error(ArgumentError, /raised.*MLIR.*reimport/i)
-  end
-
-  it 'rejects the raw file aliased as normalized MLIR' do
-    import_dir, raw, normalized = write_import_tree(normalized: false)
-    File.link(raw, normalized)
-
+  it 'requires Ruby sources even if both old MLIR artifacts are available' do
+    import_dir, = write_import_tree
+    FileUtils.rm(File.join(import_dir, 's1_top.rb'))
     expect do
       described_class.new(import_dir: import_dir, source_kind: :rhdl_mlir, compile_now: false)
-    end.to raise_error(ArgumentError, /raised.*MLIR.*reimport/i)
+    end.to raise_error(ArgumentError, /missing raised SPARC64 Ruby/i)
   end
 
-  it 'uses the local raised MLIR when the report only names the raw file' do
-    import_dir, _, normalized = write_import_tree(normalized: false)
-    File.write(normalized, "hw.module @s1_top() { hw.output }\n")
-    runner = described_class.new(import_dir: import_dir, source_kind: :rhdl_mlir, compile_now: false)
-
-    expect(runner.send(:resolve_source_mlir_input!)).to eq(normalized)
+  it 'rejects a direct Verilog path for the Ruby Arcilator runner' do
+    expect { described_class.new(source_kind: :staged_verilog, compile_now: false) }
+      .to raise_error(ArgumentError, /Use :rhdl_mlir/)
   end
 
-  it 'can be configured to use staged Verilog as the arcilator source artifact' do
-    staged_root = File.join(@tmp_dir, 'staged')
-    FileUtils.mkdir_p(staged_root)
-    top_file = File.join(staged_root, 's1_top.v')
-    File.write(top_file, "module s1_top;\nendmodule\n")
-    staged_bundle = Struct.new(
-      :build_dir,
-      :staged_root,
-      :top_module,
-      :top_file,
-      :include_dirs,
-      :source_files,
-      :verilator_args,
-      :fast_boot,
-      keyword_init: true
-    ).new(
-      build_dir: File.join(@tmp_dir, 'staged_bundle'),
-      staged_root: staged_root,
-      top_module: 's1_top',
-      top_file: top_file,
-      include_dirs: [staged_root],
-      source_files: [],
-      verilator_args: ['-I' + staged_root],
-      fast_boot: true
-    )
-
-    runner = described_class.new(
-      source_kind: :staged_verilog,
-      source_bundle: staged_bundle,
-      build_dir: File.join(@tmp_dir, 'build'),
-      compile_now: false
-    )
-
-    expect(runner.source_kind).to eq(:staged_verilog)
-    expect(runner.instance_variable_get(:@top_module_name)).to eq('s1_top')
-    expect(runner.instance_variable_get(:@core_mlir_path)).to be_nil
+  it 'keeps generated LLVM and state artifacts out of the source tree' do
+    import_dir, = write_import_tree
+    build = File.join(@tmp_dir, 'build')
+    runner = described_class.new(import_dir: import_dir, compile_now: false, build_dir: build)
+    expect(runner.send(:llvm_ir_path)).to eq(File.join(build, '10.s1_top.arc.ll'))
+    expect(runner.send(:state_file_path)).to eq(File.join(build, '11.s1_top.state.json'))
+    expect(runner.send(:object_file_path)).to eq(File.join(build, '13.s1_top.arc.o'))
+    expect(runner.send(:dependency_paths)).to include(File.join(import_dir, 's1_top.rb'))
   end
 
-  it 'assigns numbered artifact paths for the staged-Verilog arcilator pipeline' do
-    staged_root = File.join(@tmp_dir, 'staged')
-    FileUtils.mkdir_p(staged_root)
-    top_file = File.join(staged_root, 's1_top.v')
-    File.write(top_file, "module s1_top;\nendmodule\n")
-    staged_bundle = Struct.new(
-      :build_dir,
-      :staged_root,
-      :top_module,
-      :top_file,
-      :include_dirs,
-      :source_files,
-      :verilator_args,
-      :fast_boot,
-      keyword_init: true
-    ).new(
-      build_dir: File.join(@tmp_dir, 'staged_bundle'),
-      staged_root: staged_root,
-      top_module: 's1_top',
-      top_file: top_file,
-      include_dirs: [staged_root],
-      source_files: [],
-      verilator_args: ['-I' + staged_root],
-      fast_boot: true
+  it 'tracks the Ruby and FIRRTL compiler, independently of source-only import tooling' do
+    runner = build_runner_with_mock_sim(mock_sim)
+    inputs = runner.send(:dependency_paths).map { |path| File.realpath(path) }
+    root = File.expand_path('../../../../lib/rhdl', __dir__)
+    core = File.dirname(File.realpath(File.join(root, 'codegen/circt/firrtl.rb')))
+    expect(inputs).to include(
+      File.realpath(File.join(root, 'dsl/codegen.rb')),
+      File.realpath(File.join(root, 'codegen/source/component_tree.rb')),
+      File.join(core, 'firrtl/lowering.rb')
     )
-
-    runner = described_class.new(
-      source_kind: :staged_verilog,
-      source_bundle: staged_bundle,
-      build_dir: File.join(@tmp_dir, 'build'),
-      compile_now: false
-    )
-
-    expect(runner.send(:staged_source_mlir_path)).to eq(File.join(@tmp_dir, 'build', '01.s1_top.staged.core.mlir'))
-    expect(runner.send(:arc_stage_index_offset)).to eq(1)
-    expect(runner.send(:llvm_ir_path)).to eq(File.join(@tmp_dir, 'build', '10.s1_top.arc.ll'))
-    expect(runner.send(:state_file_path)).to eq(File.join(@tmp_dir, 'build', '11.s1_top.state.json'))
-    expect(runner.send(:wrapper_cpp_path)).to eq(File.join(@tmp_dir, 'build', '12.s1_top.std_abi_arc_wrapper.cpp'))
-    expect(runner.send(:object_file_path)).to eq(File.join(@tmp_dir, 'build', '13.s1_top.arc.o'))
-    expect(File.basename(runner.send(:shared_lib_path))).to match(/\A14\.libsparc64_arc_std_sim\.(?:dylib|so)\z/)
-  end
-
-  it 'builds the same real staged-Verilog sources as Verilator' do
-    bundle_class = Class.new do
-      class << self
-        attr_reader :last_kwargs
-      end
-
-      def initialize(**kwargs)
-        self.class.instance_variable_set(:@last_kwargs, kwargs)
-      end
-
-      def build
-        Struct.new(
-          :build_dir,
-          :staged_root,
-          :top_module,
-          :top_file,
-          :include_dirs,
-          :source_files,
-          :verilator_args,
-          :fast_boot,
-          keyword_init: true
-        ).new(
-          build_dir: '/tmp/staged_bundle',
-          staged_root: '/tmp/staged_bundle',
-          top_module: 's1_top',
-          top_file: '/tmp/staged_bundle/s1_top.v',
-          include_dirs: [],
-          source_files: [],
-          verilator_args: [],
-          fast_boot: true
-        )
-      end
-    end
-
-    described_class.new(
-      source_kind: :staged_verilog,
-      source_bundle_class: bundle_class,
-      build_dir: File.join(@tmp_dir, 'build'),
-      compile_now: false
-    )
-
-    expect(bundle_class.last_kwargs).to include(fast_boot: true, force_stub_hierarchy_sources: false)
+    expect(inputs.grep(%r{/gems/circt-(?:import|raise)/})).to be_empty
   end
 
   it 'can be configured for JIT mode' do
@@ -363,6 +271,25 @@ RSpec.describe RHDL::Examples::SPARC64::ArcilatorRunner do
     expect(result).to be_a(Hash)
     expect(result[:cycles_run]).to eq(12)
     expect(runner.clock_count).to eq(12)
+  end
+
+  it 'clears the previous program and stack before a shorter image can prefetch stale words' do
+    runner = build_runner_with_mock_sim(mock_sim)
+    config = RHDL::Examples::SPARC64::Integration
+    # The Mandelbrot instruction fetch includes the word at program+0x138
+    # just past its image. This used to return bytes from the sieve benchmark.
+    runner.load_images(boot_image: [0], program_image: "\xCA".b * 0x140)
+    runner.write_u64(config::STACK_TOP - 8, 17)
+    runner.reset!
+    expect(runner.read_u64(config::PROGRAM_BASE + 0x138)).to eq(0xCACA_CACA_CACA_CACA)
+    runner.load_images(boot_image: [0], program_image: "\x52".b * 0x138)
+    expect(runner.read_u64(config::PROGRAM_BASE + 0x130)).to eq(0x5252_5252_5252_5252)
+    expect(runner.read_u64(config::PROGRAM_BASE + 0x138)).to eq(0)
+    expect(runner.read_u64(config::STACK_TOP - 8)).to eq(0)
+  end
+
+  it 'keeps only external Wishbone pins observable by the Arcilator ABI' do
+    expect(described_class::ARC_FLAGS.grep(/^--observe-/)).to eq(['--observe-ports'])
   end
 
   it 'delegates load_images through the standard-ABI sim' do
@@ -425,7 +352,7 @@ RSpec.describe RHDL::Examples::SPARC64::ArcilatorRunner do
     skip 'arcilator not available' unless HdlToolchain.which('arcilator')
     skip 'clang not available' unless HdlToolchain.which('clang') || HdlToolchain.which('llc')
 
-    import_dir = RHDL::Examples::SPARC64::Integration::ImportLoader.build_import_dir(fast_boot: true)
+    import_dir = RHDL::Examples::SPARC64::Integration::ImportLoader.source_import_dir
     runner = described_class.new(import_dir: import_dir, compile_now: true)
 
     expect(runner.compiled?).to eq(true)

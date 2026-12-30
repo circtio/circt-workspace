@@ -13,10 +13,7 @@ RSpec.describe RHDL::Examples::SPARC64::Integration::ImportLoader do
   end
 
   it 'loads the generated SPARC64 import tree and resolves S1Top', timeout: 480 do
-    require_reference_tree!
-    require_import_tool!
-    session = Sparc64UnitSupport::RuntimeImportSession.current
-    stub_const("#{described_class.name}::DEFAULT_IMPORT_DIR", session.output_dir)
+    expect(described_class).not_to receive(:build_import_dir)
     previous = stub_const('S1Top', Class.new)
     klass = described_class.load_component_class(top: 'S1Top')
     expect(klass.name.split('::').last).to eq('S1Top')
@@ -102,7 +99,7 @@ RSpec.describe RHDL::Examples::SPARC64::Integration::ImportLoader do
       expect(fake_importer_class.last_kwargs.fetch(:patches_dir)).to eq(
         RHDL::Examples::SPARC64::Integration::ImportPatchSet::MINIMAL_PATCH_DIR
       )
-      expect(fake_importer_class.last_kwargs.fetch(:emit_runtime_json)).to eq(false)
+      expect(fake_importer_class.last_kwargs).not_to have_key(:emit_runtime_json)
       expect(fake_importer_class.last_kwargs.fetch(:strict)).to be(true)
     ensure
       FileUtils.rm_rf(build_root)
@@ -137,6 +134,7 @@ RSpec.describe RHDL::Examples::SPARC64::Integration::ImportLoader do
         )
       end
       expect { build.call }.to raise_error('interrupted')
+      expect(Dir.glob(File.join(root, 'cache', '**', '*.rb'))).to be_empty
       first = build.call
       expect(attempts).to eq(2)
       expect(build.call).to eq(first)

@@ -36,7 +36,7 @@ RSpec.describe 'SPARC64 IR compiler MLIR optimization matrix', slow: true do
     ])
     failed = variants.reject { |variant| variant['success'] }
     expect(failed.map { |v| [v['id'], v['stage'], v['error_message']] }).to be_empty
-    expect(report.fetch('circt_verilog_command')).to include('--ir-hw')
+    expect(report.fetch('source_dialect')).to eq('moore')
     variants.each do |variant|
       expect(variant.fetch('import_circt_mlir_seconds')).to be >= 0.0
       expect(variant.fetch('raise_circt_components_seconds')).to be >= 0.0

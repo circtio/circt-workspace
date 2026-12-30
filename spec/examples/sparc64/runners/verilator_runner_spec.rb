@@ -140,6 +140,29 @@ RSpec.describe RHDL::Examples::SPARC64::VerilatorRunner do
     end
   end
 
+  it 'uses the editable CPU by default and isolates different Verilog builds after an edit' do
+    component = double('S1Top', verilog_module_name: 's1_top')
+    design = double('FIRRTL hierarchy')
+    allow(component).to receive(:to_circt_design).with(top_name: 's1_top', fresh: true).and_return(design)
+    allow(RHDL::Codegen).to receive(:verilog).with(design).and_return(
+      'module s1_top; wire first; endmodule', 'module s1_top; wire second; endmodule'
+    )
+    expect(RHDL::Examples::SPARC64::Integration::StagedVerilogBundle).not_to receive(:new)
+    Dir.mktmpdir do |dir|
+      allow(ENV).to receive(:fetch).and_call_original
+      allow(ENV).to receive(:fetch).with('CIRCT_SPARC64_VERILATOR_CACHE', anything).and_return(dir)
+      first, second = Array.new(2) do
+        runner = described_class.new(component_class: component, compile_now: false)
+        expect(runner.source_kind).to eq(:rhdl_verilog)
+        runner.instance_variable_get(:@source_bundle)
+      end
+      expect(first.build_dir).to start_with("#{dir}/")
+      expect(second.build_dir).not_to eq(first.build_dir)
+      expect(File.read(first.top_file)).to include('wire first')
+      expect(File.read(second.top_file)).to include('wire second')
+    end
+  end
+
   it 'can prepare RHDL-generated Verilog sources without compiling immediately' do
     component_class = Class.new do
       def self.verilog_module_name
@@ -172,6 +195,57 @@ RSpec.describe RHDL::Examples::SPARC64::VerilatorRunner do
       end
       expect(cpp).to include('thrfsm3__DOT__schedule', 'thr_sched__DOT__req_vec')
       expect(cpp).not_to include('swl__DOT__resum_thread', 'swl__DOT__retr_thr_wakeup')
+    end
+  end
+
+  it 'can publish split browser samples without changing the native ABI' do
+    bundle = described_class::GeneratedSourceBundle.new(top_module: 's1_top')
+    runner = described_class.new(source_bundle: bundle, source_kind: :rhdl_verilog, compile_now: false)
+    Dir.mktmpdir do |dir|
+      cpp = File.join(dir, 'wrapper.cpp')
+      header = File.join(dir, 'wrapper.h')
+      runner.send(:write_std_abi_wrapper, cpp, header,
+                  inputs: { 'sys_clock_i' => 1 }, outputs: { 'wbm_cycle_o' => 1 },
+                  debug_signals: { 'wbm_data_i_hi' => 32 }, trace_inputs: %w[sys_clock_i wbm_data_i_hi]) do |name|
+        expect(name).to eq('wbm_data_i_hi')
+        'ctx->dut->wbm_data_i >> 32'
+      end
+      expect(File.read(cpp)).to include('k_input_names_csv[] = "sys_clock_i,wbm_data_i_hi"',
+                                         'k_output_names_csv[] = "wbm_cycle_o"', 'ctx->dut->wbm_data_i >> 32')
+      runner.send(:write_std_abi_wrapper, cpp, header)
+      native = File.read(cpp)
+      expect(native).not_to include('wbm_data_i_hi')
+      expect(native).to include('os2wb_inst__cpu', 'wbm_data_i')
+    end
+  end
+
+  it 'caches the emitted wrapper and included RTL independently of Ruby staging code', timeout: 60 do
+    Dir.mktmpdir do |dir|
+      top = File.join(dir, 's1_top.sv')
+      dependency = File.join(dir, 'child.v')
+      File.write(top, '`include "child.v"')
+      File.write(dependency, 'module child; endmodule')
+      bundle = described_class::GeneratedSourceBundle.new(
+        build_dir: dir, top_module: 's1_top', top_file: top, source_files: [dependency], verilator_args: []
+      )
+      runner = described_class.new(source_bundle: bundle, compile_now: false)
+      simulator = RHDL::Codegen::Verilog::VerilogSimulator.new(
+        backend: :verilator, build_dir: dir, library_basename: 'sparc_cache', top_module: 's1_top'
+      )
+      allow(runner).to receive(:verilog_simulator).and_return(simulator)
+      allow(runner).to receive(:load_shared_library)
+      allow(simulator).to receive(:compile_backend) { File.write(simulator.shared_library_path, 'compiled') }
+
+      2.times { runner.send(:build_and_load) }
+      expect(simulator).to have_received(:compile_backend).once
+      manifest = JSON.parse(File.read(File.join(dir, '.sparc_cache.build.json')))
+      inputs = manifest.fetch('inputs').map { |path, _digest| File.basename(path) }
+      expect(inputs).to include('s1_top.sv', 'child.v', 'std_abi_wrapper_s1_top.cpp', 'std_abi_wrapper_s1_top.h')
+      expect(inputs).not_to include('verilator_runner.rb', 'staged_verilog_bundle.rb', 'constants.rb')
+
+      File.write(dependency, 'module child; wire extra; endmodule')
+      runner.send(:build_and_load)
+      expect(simulator).to have_received(:compile_backend).twice
     end
   end
 

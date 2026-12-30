@@ -15,7 +15,9 @@ RSpec.describe Sparc64UnitSupport::RuntimeImportSession do
     inventory = session.inventory_records
 
     aggregate_failures do
-      expect(session.emitted_ruby_records.length).to eq(497)
+      emitted = session.emitted_ruby_records.map(&:verilog_module_name)
+      expect(emitted).to match_array(session.report_data.dig('source_import', 'modules').keys)
+      expect(emitted.size).to eq(492) # Original boot omits the extra nine-bit startup counter.
       expect(inventory.length).to eq(RHDL::Examples::SPARC64::Unit::COVERED_MODULE_COUNT)
       expect(session.inventory_by_source_relative_path.length).to eq(RHDL::Examples::SPARC64::Unit::COVERED_SOURCE_FILE_COUNT)
       expect(
@@ -29,7 +31,7 @@ RSpec.describe Sparc64UnitSupport::RuntimeImportSession do
     aggregate_failures 'record metadata' do
       expect(w1.source_relative_path).to eq('Top/W1.v')
       expect(w1.generated_ruby_relative_path).to eq('Top/w1.rb')
-      expect(w1.staged_source_path).to end_with('/mixed_sources/Top/W1.v')
+      expect(w1.staged_source_path).to end_with('/source_rtl/Top/W1.v')
       expect(File.file?(w1.source_path)).to be(true)
       expect(File.file?(w1.staged_source_path)).to be(true)
       expect(File.file?(w1.generated_ruby_path)).to be(true)
@@ -38,7 +40,7 @@ RSpec.describe Sparc64UnitSupport::RuntimeImportSession do
 
       expect(dff_s.source_relative_path).to eq('T1-common/common/swrvr_clib.v')
       expect(dff_s.generated_ruby_relative_path).to eq('T1-common/common/dff_s.rb')
-      expect(dff_s.staged_source_path).to end_with('/mixed_sources/T1-common/common/swrvr_clib.v')
+      expect(dff_s.staged_source_path).to end_with('/source_rtl/T1-common/common/swrvr_clib.v')
       expect(File.file?(dff_s.source_path)).to be(true)
       expect(File.file?(dff_s.staged_source_path)).to be(true)
       expect(File.file?(dff_s.generated_ruby_path)).to be(true)
@@ -67,16 +69,16 @@ RSpec.describe Sparc64UnitSupport::RuntimeImportSession do
         end_with('/examples/sparc64/reference/WB')
       )
       expect(session.staged_include_dirs).to include(
-        end_with('/mixed_sources/T1-common/include'),
-        end_with('/mixed_sources/WB')
+        end_with('/source_rtl/T1-common/include'),
+        end_with('/source_rtl/WB')
       )
       expect(w1_dependencies).to include(
         end_with('/examples/sparc64/reference/Top/W1.v'),
         end_with('/examples/sparc64/reference/WB/wb_conbus_top.v')
       )
       expect(staged_w1_dependencies).to include(
-        end_with('/mixed_sources/Top/W1.v'),
-        end_with('/mixed_sources/WB/wb_conbus_top.v')
+        end_with('/source_rtl/Top/W1.v'),
+        end_with('/source_rtl/WB/wb_conbus_top.v')
       )
       expect(cmp_parity_dependencies).to include(
         end_with('/examples/sparc64/reference/T1-common/common/cmp_sram_redhdr.v'),

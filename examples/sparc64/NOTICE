@@ -1,0 +1,28 @@
+SPARC64 processor sources
+
+On 2026-12-30, the CIRCT project translated the OpenSPARC processor,
+bridge and W1 interconnect to editable Ruby for two-state simulation.
+The source reference is freecores/sparc64soc revision
+9ed5e6cd18839fc5f2c234d99d6696d4813aee1e, pinned in reference/.
+Each Ruby file identifies the source file and line in the staged tree.
+The manifests in raised/ record the input files, modifications and models.
+See README.md for the commands to reproduce the translation.
+
+The OpenSPARC T1 design is copyright (c) 2006 Sun Microsystems, Inc.
+The S1 logic is copyright (c) 2007 Simply RISC LLP. The SoC and bridge
+include work by Athree (2009). Their GPL version 2 terms are retained in
+the source headers and the license is provided in COPYING. The translation
+uses the fast-boot patches, two-state bindings and simulation models under
+patches/ and models/. The Ruby files are modified implementations.
+
+The W1 Wishbone bus includes the following separate notices.
+
+* wb_conbus_top.v is copyright (C) 2000 Authors and OPENCORES.ORG.
+  It is licensed under the GNU Lesser General Public License version
+  2.1 or later. See COPYING.LESSER and the retained source header.
+* wb_conbus_arb.v is copyright (C) 2000-2002 Rudolf Usselmann.
+  Its copyright notice, permission and disclaimer are retained in the
+  generated arbiter.
+
+The inputs are also available at
+https://github.com/freecores/sparc64soc/tree/9ed5e6cd18839fc5f2c234d99d6696d4813aee1e .

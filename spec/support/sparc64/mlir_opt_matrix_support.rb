@@ -61,10 +61,10 @@ module Sparc64MlirOptMatrixSupport
     FileUtils.mkdir_p(work_dir)
 
     import_dir = File.join(work_dir, 'fresh_import')
-    raw_import = run_raw_core_import!(import_dir: import_dir)
-    importer_run_seconds = raw_import.fetch(:elapsed_seconds)
-    core_mlir_path = raw_import.fetch(:core_mlir_path)
-    import_top = (top || raw_import.fetch(:top)).to_s
+    source_import = run_source_import!(import_dir: import_dir)
+    importer_run_seconds = source_import.fetch(:elapsed_seconds)
+    core_mlir_path = source_import.fetch(:core_mlir_path)
+    import_top = (top || source_import.fetch(:top)).to_s
     core_mlir = File.read(core_mlir_path)
     input_mlir_path = File.join(work_dir, '00.input.core.mlir')
     File.write(input_mlir_path, core_mlir)
@@ -90,7 +90,7 @@ module Sparc64MlirOptMatrixSupport
       fresh_import_dir: import_dir,
       importer_run_seconds: importer_run_seconds,
       source_core_mlir_path: core_mlir_path,
-      circt_verilog_command: raw_import.fetch(:circt_verilog_command),
+      source_dialect: source_import.fetch(:source_dialect),
       import_top: import_top,
       input_mlir_path: input_mlir_path,
       input_mlir_bytes: input_mlir_bytes,
@@ -112,10 +112,10 @@ module Sparc64MlirOptMatrixSupport
     FileUtils.mkdir_p(work_dir)
 
     import_dir = File.join(work_dir, 'fresh_import')
-    raw_import = run_raw_core_import!(import_dir: import_dir)
-    importer_run_seconds = raw_import.fetch(:elapsed_seconds)
-    core_mlir_path = raw_import.fetch(:core_mlir_path)
-    import_top = (top || raw_import.fetch(:top)).to_s
+    source_import = run_source_import!(import_dir: import_dir)
+    importer_run_seconds = source_import.fetch(:elapsed_seconds)
+    core_mlir_path = source_import.fetch(:core_mlir_path)
+    import_top = (top || source_import.fetch(:top)).to_s
     input_mlir_path = File.join(work_dir, '00.input.core.mlir')
     core_mlir = File.read(core_mlir_path)
     File.write(input_mlir_path, core_mlir)
@@ -138,7 +138,7 @@ module Sparc64MlirOptMatrixSupport
         fresh_import_dir: import_dir,
         importer_run_seconds: importer_run_seconds,
         source_core_mlir_path: core_mlir_path,
-        circt_verilog_command: raw_import.fetch(:circt_verilog_command),
+        source_dialect: source_import.fetch(:source_dialect),
         import_top: import_top,
         variant: optimized
       }
@@ -159,7 +159,7 @@ module Sparc64MlirOptMatrixSupport
         fresh_import_dir: import_dir,
         importer_run_seconds: importer_run_seconds,
         source_core_mlir_path: core_mlir_path,
-        circt_verilog_command: raw_import.fetch(:circt_verilog_command),
+        source_dialect: source_import.fetch(:source_dialect),
         import_top: import_top,
         import_circt_mlir_seconds: import_circt_mlir_seconds,
         variant: optimized.merge(
@@ -187,7 +187,7 @@ module Sparc64MlirOptMatrixSupport
         fresh_import_dir: import_dir,
         importer_run_seconds: importer_run_seconds,
         source_core_mlir_path: core_mlir_path,
-        circt_verilog_command: raw_import.fetch(:circt_verilog_command),
+        source_dialect: source_import.fetch(:source_dialect),
         import_top: import_top,
         import_circt_mlir_seconds: import_circt_mlir_seconds,
         raise_circt_components_seconds: raise_circt_components_seconds,
@@ -252,7 +252,7 @@ module Sparc64MlirOptMatrixSupport
       fresh_import_dir: import_dir,
       importer_run_seconds: importer_run_seconds,
       source_core_mlir_path: core_mlir_path,
-      circt_verilog_command: raw_import.fetch(:circt_verilog_command),
+      source_dialect: source_import.fetch(:source_dialect),
       import_top: import_top,
       imported_module_count: Array(import_result.modules).length,
       import_circt_mlir_seconds: import_circt_mlir_seconds,
@@ -288,10 +288,10 @@ module Sparc64MlirOptMatrixSupport
     FileUtils.mkdir_p(work_dir)
 
     import_dir = File.join(work_dir, 'fresh_import')
-    raw_import = run_raw_core_import!(import_dir: import_dir)
-    importer_run_seconds = raw_import.fetch(:elapsed_seconds)
-    core_mlir_path = raw_import.fetch(:core_mlir_path)
-    import_top = (top || raw_import.fetch(:top)).to_s
+    source_import = run_source_import!(import_dir: import_dir)
+    importer_run_seconds = source_import.fetch(:elapsed_seconds)
+    core_mlir_path = source_import.fetch(:core_mlir_path)
+    import_top = (top || source_import.fetch(:top)).to_s
     core_mlir = File.read(core_mlir_path)
 
     import_result = nil
@@ -390,67 +390,28 @@ module Sparc64MlirOptMatrixSupport
     JSON.parse(JSON.generate(report))
   end
 
-  def run_raw_core_import!(import_dir:)
-    importer = RHDL::Examples::SPARC64::Import::SystemImporter.new(
-      reference_root: RHDL::Examples::SPARC64::Integration::ImportLoader::DEFAULT_REFERENCE_ROOT,
-      top: RHDL::Examples::SPARC64::Integration::ImportLoader::DEFAULT_IMPORT_TOP,
-      top_file: RHDL::Examples::SPARC64::Integration::ImportLoader::DEFAULT_IMPORT_TOP_FILE,
-      output_dir: import_dir,
-      keep_workspace: false,
-      clean_output: true,
-      strict: false,
-      patches_dir: RHDL::Examples::SPARC64::Integration::ImportPatchSet.patches_dir(fast_boot: false),
-      emit_runtime_json: false,
+  def run_source_import!(import_dir:)
+    namespace = RHDL::Examples::SPARC64
+    importer = namespace::Import::SystemImporter.new(
+      output_dir: import_dir, strict: true,
+      patches_dir: namespace::Integration::ImportPatchSet::MINIMAL_PATCH_DIR,
       progress: ->(_message) {}
     )
-
-    report_path = File.join(import_dir, 'import_report.json')
-    requested_mlir_path = File.join(import_dir, '.mixed_import', "#{importer.top}.core.mlir")
-
-    import_result = nil
-    circt_verilog_command = nil
+    core_mlir_path = File.join(File.dirname(import_dir), 's1_top.raised.mlir')
     elapsed_seconds = measure_seconds do
-      Dir.mktmpdir('rhdl_sparc64_matrix_import') do |workspace|
-        resolved = importer.send(:resolve_sources, workspace: workspace)
-        importer.send(:prepare_output_dir!)
-        source_bundle = importer.send(:write_import_source_bundle, workspace: workspace, resolved: resolved)
-        extra_tool_args = [
-          '--allow-use-before-declare',
-          '--ignore-unknown-modules',
-          '--timescale=1ns/1ps',
-          "--top=#{importer.top}"
-        ] + Array(source_bundle.fetch(:tool_args))
-        circt_verilog_command = RHDL::Codegen::CIRCT::Tooling.circt_verilog_import_command_string(
-          verilog_path: source_bundle.fetch(:input_path),
-          extra_args: extra_tool_args
-        )
-        import_result = importer.send(
-          :run_import_task,
-          mode: :verilog,
-          mlir_path: requested_mlir_path,
-          report_path: report_path,
-          input_path: source_bundle.fetch(:input_path),
-          extra_tool_args: source_bundle.fetch(:tool_args)
-        )
+      result = importer.run
+      unless result.success?
+        detail = format_diagnostics(Array(result.diagnostics) + Array(result.raise_diagnostics))
+        raise "Fresh SPARC64 source import failed: #{detail}"
       end
+
+      component = namespace::Integration::ImportLoader.load_component_class(import_dir: import_dir)
+      File.write(core_mlir_path, export_raised_mlir(component, top_name: importer.top))
     end
-
-    diagnostics = Array(import_result && import_result[:diagnostics])
-    raise_diagnostics = Array(import_result && import_result[:raise_diagnostics])
-    unless import_result && import_result[:success]
-      message = (diagnostics + raise_diagnostics).join("\n")
-      raise "Fresh SPARC64 raw core import failed: #{message}"
-    end
-
-    core_mlir_path = requested_mlir_path
-    core_mlir_path = File.expand_path(core_mlir_path)
-    raise "Missing raw core MLIR at #{core_mlir_path}" unless File.file?(core_mlir_path)
-
     {
       elapsed_seconds: elapsed_seconds,
       core_mlir_path: core_mlir_path,
-      report_path: report_path,
-      circt_verilog_command: circt_verilog_command,
+      source_dialect: read_import_report(import_dir).fetch('source_import').fetch('dialect'),
       top: importer.top
     }
   end

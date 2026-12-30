@@ -1,6 +1,12 @@
 name: Test Suite
 
 on:
+  workflow_dispatch:
+    inputs:
+      native_imports:
+        type: boolean
+        default: false
+        description: Run the cold ao486 and SPARC64 reference comparisons
   pull_request:
     types:
       - opened
@@ -194,7 +200,7 @@ jobs:
   rspec:
     # Playwright 1.58.2 has no Chromium headless shell for Ubuntu 26.04.
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: ${{ inputs.native_imports && 360 || 120 }}
     env:
       OBJCACHE: ccache
 
@@ -259,11 +265,20 @@ jobs:
           set -euo pipefail
           bundle exec rake build:circt_host native:build native:check
 
-      - name: Regenerate the full ao486 CPU and compare all sources
-        run: bundle exec ruby packages/circt-workspace/verify_imports.rb ao486
+      - name: Regenerate both SPARC64 profiles and the full ao486 CPU without modifying tracked Ruby
+        run: bundle exec ruby packages/circt-workspace/verify_imports.rb
 
       - name: Compare both riscv-mini configurations with independently emitted Chisel RTL
         run: bundle exec examples/riscv_mini/bin/riscv-mini verify --suite isa --backend all
+
+      - name: Compare freshly raised CPUs against independent reference RTL
+        if: inputs.native_imports
+        env:
+          INCLUDE_SLOW_TESTS: "1"
+          RHDL_FAIL_ON_PENDING: "1"
+        run: |
+          bundle exec rspec spec/examples/ao486/import
+          bundle exec rspec spec/examples/sparc64/integration/{source_reference,raised_source,multicore,runtime_parity}_spec.rb
 
       - name: Check the FIRRTL frontend and Ruby parity on the component library
         run: |

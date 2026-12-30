@@ -5,6 +5,7 @@ require_relative '../../../../examples/sparc64/utilities/integration/programs'
 
 RSpec.describe 'SPARC64 physical dual-core execution', slow: true, timeout: 3600 do
   include Sparc64IntegrationSupport
+  include Sparc64WishboneProtocol
 
   let(:inputs) { [2, 3, 5, 7, 11, 13, 17, 19] }
 
@@ -90,50 +91,56 @@ RSpec.describe 'SPARC64 physical dual-core execution', slow: true, timeout: 3600
     execute_dual!(runner, corrupt: true)
   end
 
+  def execute_one_core!(runner, active_core)
+    program = RHDL::Examples::SPARC64::Integration::Programs.fetch(:dual_core_sum_squares)
+    images = runner.builder.build(program)
+    # Park one core with ba,a . in its reset vector. Core 0 executes the
+    # high PROM at offset 32. Core 1 starts in the low branch table.
+    boot = images.boot_bytes.dup
+    boot[active_core * 32, 16] = Array.new(4, 0x3080_0000).pack('N*')
+    runner.runner.load_images(boot_image: boot, program_image: images.program_bytes)
+    result = runner.run_until_complete(max_cycles: 5_000, batch_cycles: 211)
+    expect(result.except(:wishbone_trace)).to include(
+      completed: false, timeout: true, cycles: 5_000, boot_handoff_seen: true,
+      single_entry_claimed: false, secondary_core_parked: false,
+      mailbox_status: 0, mailbox_value: 0, unmapped_accesses: []
+    )
+    writes = runner.wishbone_trace.select { |e| e.op == :write && e.addr >= 0x20 }
+    slot = 0x1040 + 32 * active_core
+    expect(writes.map(&:addr)).to eq([slot, slot + 8])
+    expect(writes.first.write_data & 0x3f01).to eq((active_core << 10) | 1)
+    expect(writes.last.write_data).to eq([87, 940][active_core])
+    expect_read!(runner.wishbone_trace, (slot ^ 32) + 8, 0, after: writes.last.cycle, before: result[:cycles])
+    runner.wishbone_trace
+  end
+
   [0, 1].each do |active_core|
     it "cannot complete with only core #{active_core} running" do
-      runner = build_parity_runner(artifact: :staged_verilog_verilator)
-      program = RHDL::Examples::SPARC64::Integration::Programs.fetch(:dual_core_sum_squares)
-      images = runner.builder.build(program)
-      # Park one core with ba,a . in its reset vector. Core 0 executes the
-      # high PROM at offset 32. Core 1 starts in the low branch table.
-      boot = images.boot_bytes.dup
-      boot[active_core * 32, 16] = Array.new(4, 0x3080_0000).pack('N*')
-      runner.runner.load_images(boot_image: boot, program_image: images.program_bytes)
-      result = runner.run_until_complete(max_cycles: 5_000, batch_cycles: 211)
-      expect(result.except(:wishbone_trace)).to include(
-        completed: false, timeout: true, cycles: 5_000, boot_handoff_seen: true,
-        single_entry_claimed: false, secondary_core_parked: false,
-        mailbox_status: 0, mailbox_value: 0, unmapped_accesses: []
-      )
-      writes = runner.wishbone_trace.select { |e| e.op == :write && e.addr >= 0x20 }
-      slot = 0x1040 + 32 * active_core
-      expect(writes.map(&:addr)).to eq([slot, slot + 8])
-      expect(writes.first.write_data & 0x3f01).to eq((active_core << 10) | 1)
-      expect(writes.last.write_data).to eq([87, 940][active_core])
-      expect_read!(runner.wishbone_trace, (slot ^ 32) + 8, 0, after: writes.last.cycle, before: result[:cycles])
+      execute_one_core!(build_parity_runner(artifact: :staged_verilog_verilator), active_core)
     end
   end
 
-  %i[
-    staged_verilog_arcilator rhdl_mlir_arcilator rhdl_verilog_verilator
-    imported_ir_compiler rhdl_ir_compiler
-  ].each do |artifact|
-    # The Ruby-only path elaborates and compiles the full 490-module design
-    # independently of the smaller payload created during HDL import.
+  Sparc64WishboneProtocol::CANDIDATES.each do |artifact|
     budget = artifact == :rhdl_ir_compiler ? 3 * 3600 : 3600
     it "matches every staged RTL Wishbone acknowledgment on #{artifact}", timeout: budget do
       candidate = build_parity_runner(artifact: artifact)
       baseline = build_parity_runner(artifact: :staged_verilog_verilator)
-      actual = execute_dual!(candidate)
-      reference = execute_dual!(baseline, batch: 100_000)
-      expect(actual.length).to eq(reference.length)
-      mismatch = reference.each_index.find { |i| actual[i] != reference[i] }
-      expect(actual[mismatch]).to eq(reference[mismatch]) if mismatch
+      [false, true].each do |corrupt|
+        actual = execute_dual!(candidate, corrupt: corrupt)
+        reference = execute_dual!(baseline, corrupt: corrupt, batch: 100_000)
+        expect_acknowledgments!(reference, actual, "#{artifact} corrupt=#{corrupt}")
+      end
+      [0, 1].each do |core|
+        actual = execute_one_core!(candidate, core)
+        reference = execute_one_core!(baseline, core)
+        expect_acknowledgments!(reference, actual, "#{artifact} active_core=#{core}")
+      end
 
       # Reuse each backend after both strands have run, then elect and
       # park again. This exposes stale completion or privilege state.
-      expect_benchmark_trace!(candidate, :game_of_life)
+      reference = expect_benchmark_trace!(baseline, :game_of_life)
+      actual = expect_benchmark_trace!(candidate, :game_of_life)
+      expect_acknowledgments!(reference, actual, "#{artifact} after reset")
     end
   end
 end

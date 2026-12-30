@@ -13,7 +13,8 @@ RSpec.describe RHDL::Examples::SPARC64::IrRunner do
   # fixtures below deliberately contain literals wider than the native word.
   def wide_component(&block)
     Class.new do
-      define_singleton_method(:to_circt_design) do
+      define_singleton_method(:to_circt_design) do |fresh:|
+        raise 'Expected a fresh design' unless fresh
         circt = RHDL::Codegen::CIRCT
         circt::Design.from_mlir(circt::MLIR.generate(instance_exec(&block)))
       end
@@ -128,6 +129,7 @@ RSpec.describe RHDL::Examples::SPARC64::IrRunner do
         [0x1000, Array.new(0x80, 0)],
         [0, [0xAA, 0xBB]],
         [RHDL::Examples::SPARC64::Integration::BOOT_PROM_ALIAS_BASE, [0xAA, 0xBB]],
+        [RHDL::Examples::SPARC64::Integration::PROGRAM_BASE, Array.new(0x10000, 0)],
         [RHDL::Examples::SPARC64::Integration::PROGRAM_BASE, [0x11, 0x22, 0x33]]
       ]
     )

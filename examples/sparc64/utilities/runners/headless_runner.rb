@@ -19,7 +19,7 @@ module RHDL
                        verilator_runner_class: VerilatorRunner, arcilator_runner_class: ArcilatorRunner, builder: nil,
                        builder_class: Integration::ProgramImageBuilder, fast_boot: true,
                        compile_mode: :rustc,
-                       verilator_source: :staged_verilog,
+                       verilator_source: :rhdl_verilog,
                        arcilator_source: :rhdl_mlir,
                        threads: 1)
           @mode = (mode || :ir).to_sym
@@ -175,7 +175,7 @@ module RHDL
         end
 
         def normalize_verilator_source(value)
-          case (value || :staged_verilog).to_sym
+          case (value || :rhdl_verilog).to_sym
           when :staged, :staged_verilog
             :staged_verilog
           when :rhdl, :rhdl_verilog
@@ -188,13 +188,11 @@ module RHDL
 
         def normalize_arcilator_source(value)
           case (value || :rhdl_mlir).to_sym
-          when :staged, :staged_verilog
-            :staged_verilog
           when :rhdl, :rhdl_mlir
             :rhdl_mlir
           else
             raise ArgumentError,
-                  "Unsupported SPARC64 Arcilator source #{value.inspect}. Use :staged_verilog or :rhdl_mlir."
+                  "Unsupported SPARC64 Arcilator source #{value.inspect}. Use :rhdl_mlir."
           end
         end
       end

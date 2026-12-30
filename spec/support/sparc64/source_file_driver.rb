@@ -79,13 +79,16 @@ module RHDL
                     session: sparc64_runtime_session,
                     module_name: module_name
                   ),
-                  original_verilog_path: record.source_path,
+                  original_verilog_path: sparc64_runtime_session.reference_bundle
+                      .fetch(:staged_source_paths_by_module).fetch(module_name),
+                  parameter_overrides: sparc64_runtime_session.report_data
+                      .fetch('source_import').fetch('modules').fetch(module_name).fetch('parameters'),
                   staged_verilog_path: record.staged_source_path,
                   base_dir: SourceFileDriver.parity_base_dir_for(
                     session: sparc64_runtime_session,
                     module_name: module_name
                   ),
-                  include_dirs: sparc64_runtime_session.staged_include_dirs
+                  include_dirs: sparc64_runtime_session.reference_bundle.fetch(:staged_include_dirs)
                 )
                 expect(parity_report[:match]).to be(true), SourceFileDriver.format_parity_report(
                   module_name,
@@ -95,67 +98,66 @@ module RHDL
             end
           end
 
+          # Audit the entire dependency closure against the original files,
+          # the separately staged Verilator reference and the exact two-state
+          # edits. No synthesis of guessed port stubs or source-only retries.
           def staged_verilog_report_for(session:, source_relative_path:, source_path:, staged_source_path:, module_names:)
             key = [session.temp_root, source_relative_path.to_s]
             source_cache_mutex.synchronize do
               source_report_cache[key] ||= begin
-                original_dependencies = session.dependency_verilog_files_for_source(source_relative_path)
-                staged_dependencies = session.staged_dependency_verilog_files_for_source(source_relative_path)
-                original_paths = [source_path, *original_dependencies.reject { |path| File.expand_path(path) == File.expand_path(source_path) }]
-                staged_paths = [staged_source_path, *staged_dependencies.reject { |path| File.expand_path(path) == File.expand_path(staged_source_path) }]
+                report = session.report_data
+                definitions = report.fetch('source_import').fetch('modules')
+                module_names.each do |name|
+                  next if definitions.fetch(name).fetch('source') == source_relative_path
 
-                Sparc64ParityHelper.staged_verilog_semantic_report(
-                  original_paths: original_paths,
-                  staged_paths: staged_paths,
-                  base_dir: semantic_base_dir_for(session: session, source_relative_path: source_relative_path),
-                  module_names: module_names,
-                  original_include_dirs: session.include_dirs,
-                  staged_include_dirs: session.staged_include_dirs,
-                  top_module: Array(module_names).one? ? Array(module_names).first : nil
-                )
+                  raise ArgumentError, "SPARC64 source mismatch for #{name}"
+                end
+                files = report.fetch('provenance').fetch('files')
+                dependencies = session.dependency_verilog_files_for_source(source_relative_path)
+                mismatches = ([source_path] + dependencies).uniq.filter_map do |path|
+                  file = path.delete_prefix("#{session.reference_root}/")
+                  staged = path == source_path ? staged_source_path : session.staged_path_for_source(path)
+                  metadata = files.fetch(file)
+                  source = Digest::SHA256.file(path).hexdigest
+                  actual = Digest::SHA256.file(staged).hexdigest
+                  reference = File.join(session.reference_bundle.fetch(:staged_root), file)
+                  expected = expected_staged_sha(file, File.binread(reference))
+                  next if metadata['source_sha256'] == source && metadata['staged_sha256'] == actual && expected == actual
+
+                  [file, source, expected, actual]
+                end
+                { match: mismatches.empty?, mismatches: mismatches }
               end
             end
           end
 
-          def semantic_base_dir_for(session:, source_relative_path:)
-            File.join(session.temp_root, 'checks', 'semantic', source_digest_for(source_relative_path))
+          def expected_staged_sha(file, reference)
+            if file == Import::SourceBundle::DFQ
+              unless Digest::SHA256.hexdigest(reference) == Import::SourceBundle::DFQ_BEFORE
+                raise ArgumentError, 'Unexpected fill queue reference'
+              end
+              return Import::SourceBundle::DFQ_AFTER
+            end
+
+            expected = Import::SourceProfile.new.prepare(file, reference)
+            Digest::SHA256.hexdigest(expected)
           end
 
           def parity_base_dir_for(session:, module_name:)
             File.join(session.temp_root, 'checks', 'parity', module_name.to_s)
           end
 
+          # Verilator reads the independently prepared translation unit,
+          # retaining the original X values and clocked register-file race.
           def parity_verilog_files_for(session:, module_name:)
-            base_dir = parity_base_dir_for(session: session, module_name: module_name)
-            FileUtils.mkdir_p(base_dir)
-            staged_files = session.parity_dependency_verilog_files_for(module_name).map do |path|
-              session.staged_path_for_source(path)
-            end.select { |path| File.file?(path) }.uniq
+            unit = session.reference_bundle
+            raise KeyError, "No independent reference for #{module_name}" unless unit.fetch(:staged_source_paths_by_module).key?(module_name)
 
-            importer = RHDL::Examples::SPARC64::Import::SystemImporter.new(
-              clean_output: false,
-              keep_workspace: true
-            )
-            support_stub_path = importer.send(
-              :write_hierarchy_support_stubs,
-              staged_root: base_dir,
-              staged_module_files: staged_files,
-              top_file: session.import_result&.staged_top_file || staged_files.first
-            )
-
-            [support_stub_path, *staged_files].uniq.freeze
-          end
-
-          def source_digest_for(source_relative_path)
-            Digest::SHA256.hexdigest(source_relative_path.to_s)[0, 16]
+            [unit.fetch(:input_path)]
           end
 
           def format_source_report(source_relative_path, report)
-            [
-              "staged Verilog drift for #{source_relative_path}",
-              "original signature: #{report[:original_signature].inspect}",
-              "staged signature: #{report[:staged_signature].inspect}"
-            ].join("\n")
+            "Staged Verilog drift for #{source_relative_path}: #{report.fetch(:mismatches).inspect}"
           end
 
           def format_rhdl_report(module_name, report)

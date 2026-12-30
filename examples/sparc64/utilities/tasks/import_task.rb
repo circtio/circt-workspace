@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../integration/import_patch_set'
+
 module RHDL
   module Examples
     module SPARC64
@@ -15,11 +17,12 @@ module RHDL
             importer = importer_class.new(
               reference_root: options[:reference_root] || importer_class::DEFAULT_REFERENCE_ROOT,
               top: options[:top] || importer_class::DEFAULT_TOP,
-              top_file: options[:top_file] || importer_class::DEFAULT_TOP_FILE,
-              output_dir: options[:output_dir] || importer_class::DEFAULT_OUTPUT_DIR,
+              top_file: options[:top_file],
+              output_dir: options[:output_dir],
+              patches_dir: Integration::ImportPatchSet.patches_dir(fast_boot: options.fetch(:fast_boot, true)),
               workspace_dir: options[:workspace_dir],
               keep_workspace: options.fetch(:keep_workspace, false),
-              clean_output: options.fetch(:clean_output, true),
+              clean_output: options.fetch(:clean_output, false),
               maintain_directory_structure: options.fetch(:maintain_directory_structure, true),
               strict: options.fetch(:strict, true),
               progress: options[:progress]

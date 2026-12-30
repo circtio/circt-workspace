@@ -75,6 +75,7 @@ module Sparc64ParityHelper
   ].freeze
   VERILATOR_DEFAULT_FLAGS = %w[
     -DFPGA_SYN
+    -DNO_SCAN
     -DCMP_CLK_PERIOD=1333
   ].freeze
 
@@ -122,43 +123,6 @@ module Sparc64ParityHelper
     end
   end
 
-  def staged_verilog_semantic_report(original_path: nil, staged_path: nil, original_paths: nil, staged_paths: nil,
-                                     base_dir:, module_names: nil, original_include_dirs: nil,
-                                     staged_include_dirs: nil, top_module: nil)
-    original_inputs = Array(original_paths || original_path).compact
-    staged_inputs = Array(staged_paths || staged_path).compact
-    stem = File.basename(original_inputs.first || staged_inputs.first, File.extname(original_inputs.first || staged_inputs.first))
-
-    # Both dependency closures still go through circt-verilog. If their MLIR
-    # is identical, a second import would rebuild the same hierarchy.
-    signature_cache = {}
-    original_report = semantic_signature_report_for_verilog_paths(
-      inputs: original_inputs,
-      base_dir: File.join(base_dir, 'original'),
-      stem: stem,
-      include_dirs: original_include_dirs,
-      top_module: top_module,
-      module_names: module_names,
-      signature_cache: signature_cache
-    )
-    staged_report = semantic_signature_report_for_verilog_paths(
-      inputs: staged_inputs,
-      base_dir: File.join(base_dir, 'staged'),
-      stem: stem,
-      include_dirs: staged_include_dirs,
-      top_module: top_module,
-      module_names: module_names,
-      signature_cache: signature_cache
-    )
-
-    {
-      match: original_report.fetch(:signature) == staged_report.fetch(:signature),
-      original_signature: original_report.fetch(:signature),
-      staged_signature: staged_report.fetch(:signature),
-      source_only_fallback_used: original_report.fetch(:source_only_fallback_used) || staged_report.fetch(:source_only_fallback_used)
-    }
-  end
-
   def rhdl_level_report(generated_ruby_path:, original_verilog_path:, module_name:, suite_raise_diagnostics: [],
                         component_class: nil, expected_verilog_path: nil)
     source = File.read(generated_ruby_path)
@@ -174,7 +138,6 @@ module Sparc64ParityHelper
       expected_level = :behavioral if actual_level == :behavioral
       expected_level = :structural if actual_level == :structural
     end
-    expected_level = :structural if actual_level == :structural && source.match?(/^\s+instance\s+/)
     issues = []
 
     issues.concat(diagnostic_messages(degrade_diagnostics(suite_raise_diagnostics)).map { |line| "raise degrade: #{line}" })
@@ -356,15 +319,10 @@ module Sparc64ParityHelper
 
   def verilator_runtime_report(component_class:, module_name:, verilog_files:, original_verilog_path: nil,
                                staged_verilog_path: nil, base_dir:, vector_plan:, include_dirs: [],
-                               extra_verilator_flags: [])
+                               extra_verilator_flags: [], parameter_overrides: {})
     verilator_flags = (VERILATOR_DEFAULT_FLAGS + Array(extra_verilator_flags)).uniq
     inputs = component_ports(component_class).reject { |port| port[:direction] == :out }
     outputs = component_ports(component_class).select { |port| port[:direction] == :out }
-    parameter_overrides = infer_verilog_parameter_overrides(
-      component_class: component_class,
-      module_name: module_name,
-      original_verilog_path: original_verilog_path || Array(verilog_files).first
-    )
     cache_key = Digest::SHA256.hexdigest(
       JSON.generate(
         module_name: module_name,
@@ -451,7 +409,8 @@ module Sparc64ParityHelper
   end
 
   def parity_report(component_class:, module_name:, verilog_files:, base_dir:, original_verilog_path: nil,
-                    staged_verilog_path: nil, include_dirs: [], extra_verilator_flags: [], vector_plan: nil)
+                    staged_verilog_path: nil, include_dirs: [], extra_verilator_flags: [], vector_plan: nil,
+                    parameter_overrides: {})
     vector_plan ||= deterministic_vector_plan(component_class: component_class)
     runtime = parity_runtime_report(component_class: component_class, vector_plan: vector_plan)
     return runtime.merge(match: false) unless runtime[:success]
@@ -465,7 +424,8 @@ module Sparc64ParityHelper
       base_dir: base_dir,
       vector_plan: vector_plan,
       include_dirs: include_dirs,
-      extra_verilator_flags: extra_verilator_flags
+      extra_verilator_flags: extra_verilator_flags,
+      parameter_overrides: parameter_overrides
     )
     return verilator.merge(
       match: false,
@@ -752,288 +712,6 @@ module Sparc64ParityHelper
     raise KeyError, "unknown component signal #{name.inspect}"
   end
 
-  def normalized_semantic_signature_from_verilog(verilog_source, base_dir:, stem:)
-    mlir = convert_verilog_to_mlir(verilog_source, base_dir: base_dir, stem: stem)
-    normalized_semantic_signature_from_mlir(mlir)
-  end
-
-  def semantic_signature_report_for_verilog_paths(inputs:, base_dir:, stem:, include_dirs:, top_module:, module_names:,
-                                                 signature_cache: {})
-    primary_path = Array(inputs).first
-    extra_paths = Array(inputs).drop(1)
-    signature = normalized_semantic_signature_from_verilog_path(
-      primary_path,
-      base_dir: base_dir,
-      stem: stem,
-      extra_verilog_paths: extra_paths,
-      include_dirs: include_dirs,
-      top_module: top_module,
-      module_names: module_names,
-      signature_cache: signature_cache
-    )
-    {
-      signature: signature,
-      source_only_fallback_used: false
-    }
-  rescue StandardError
-    raise if extra_paths.empty?
-
-    signature = normalized_semantic_signature_from_verilog_path(
-      primary_path,
-      base_dir: File.join(base_dir, 'source_only'),
-      stem: stem,
-      extra_verilog_paths: [],
-      include_dirs: include_dirs,
-      top_module: top_module,
-      module_names: module_names,
-      signature_cache: signature_cache
-    )
-    {
-      signature: signature,
-      source_only_fallback_used: true
-    }
-  end
-
-  def normalized_semantic_signature_from_verilog_path(verilog_path, base_dir:, stem:, module_names: nil,
-                                                      extra_verilog_paths: [], include_dirs: nil, top_module: nil,
-                                                      signature_cache: {})
-    normalized_source = normalized_verilog_for_semantic_compare(File.read(verilog_path), source_path: verilog_path)
-    selected_modules = Array(module_names || module_names_in_verilog_source(normalized_source)).map(&:to_s).sort
-    mlir = convert_verilog_path_to_mlir(
-      verilog_path,
-      base_dir: base_dir,
-      stem: stem,
-      normalized_source: normalized_source,
-      extra_verilog_paths: extra_verilog_paths,
-      include_dirs: include_dirs,
-      # Cell libraries contain other test and timing primitives. Elaborate
-      # every selected root and its dependencies before resolving LLHD.
-      top_module: top_module || (selected_modules if module_names)
-    )
-    signature_cache[[mlir, selected_modules]] ||=
-      normalized_semantic_signature_from_mlir(mlir, module_names: selected_modules)
-  end
-
-  def convert_verilog_to_mlir(verilog_source, base_dir:, stem:)
-    raise 'circt-verilog not available' unless HdlToolchain.which('circt-verilog')
-
-    FileUtils.mkdir_p(base_dir)
-    verilog_path = File.join(base_dir, "#{stem}.v")
-    core_mlir_path = File.join(base_dir, "#{stem}.core.mlir")
-    File.write(verilog_path, verilog_source)
-
-    result = RHDL::Codegen::CIRCT::Tooling.verilog_to_circt_mlir(
-      verilog_path: verilog_path,
-      out_path: core_mlir_path,
-      tool: 'circt-verilog'
-    )
-    raise "Verilog->CIRCT failed:\n#{result[:command]}\n#{result[:stderr]}" unless result[:success]
-
-    RHDL::Codegen::CIRCT::Compiler.normalize(core_mlir_path).first
-  end
-
-  def convert_verilog_path_to_mlir(verilog_path, base_dir:, stem:, normalized_source: nil, extra_verilog_paths: [],
-                                   include_dirs: nil, top_module: nil)
-    raise 'circt-verilog not available' unless HdlToolchain.which('circt-verilog')
-
-    FileUtils.mkdir_p(base_dir)
-    core_mlir_path = File.join(base_dir, "#{stem}.core.mlir")
-    normalized_path = File.join(base_dir, "#{stem}.normalized.v")
-    source = normalized_source || normalized_verilog_for_semantic_compare(File.read(verilog_path), source_path: verilog_path)
-    File.write(normalized_path, source)
-    normalized_extra_paths = Array(extra_verilog_paths).each_with_index.map do |path, index|
-      extra_source = normalized_verilog_for_semantic_compare(File.read(path), source_path: path)
-      normalized_extra_path = File.join(base_dir, "#{stem}.extra_#{index}.v")
-      File.write(normalized_extra_path, extra_source)
-      normalized_extra_path
-    end
-    known_module_names = normalized_extra_paths.flat_map do |path|
-      module_names_in_verilog_source(File.read(path))
-    end.to_set
-    support_stub_path = write_semantic_support_stubs(
-      sources: [source, *normalized_extra_paths.map { |path| File.read(path) }],
-      base_dir: base_dir,
-      stem: stem,
-      known_module_names: known_module_names
-    )
-
-    result = RHDL::Codegen::CIRCT::Tooling.verilog_to_circt_mlir(
-      verilog_path: normalized_path,
-      out_path: core_mlir_path,
-      tool: 'circt-verilog',
-      extra_args: inferred_verilog_tool_args(
-        verilog_path,
-        extra_verilog_paths: extra_verilog_paths,
-        include_dirs: include_dirs,
-        top_module: top_module
-      ) +
-        [support_stub_path, *normalized_extra_paths]
-    )
-    raise "Verilog->CIRCT failed:\n#{result[:command]}\n#{result[:stderr]}" unless result[:success]
-
-    RHDL::Codegen::CIRCT::Compiler.normalize(core_mlir_path).first
-  end
-
-  def normalized_semantic_signature_from_mlir(mlir, module_names: nil)
-    import_result = RHDL::Codegen.import_circt_mlir(mlir)
-    raise "CIRCT import failed:\n#{diagnostic_messages(import_result.diagnostics).join("\n")}" unless import_result.success?
-
-    selected = Array(module_names).map(&:to_s)
-    modules = if selected.empty?
-                import_result.modules
-              else
-                import_result.modules.select { |mod| selected.include?(mod.name.to_s) }
-              end
-    if selected.any?
-      found = modules.map { |mod| mod.name.to_s }
-      missing = selected - found
-      raise "CIRCT import missing expected modules: #{missing.join(', ')}" if missing.any?
-    end
-    stable_sort(modules.map { |mod| [mod.name.to_s, semantic_signature_for_module(mod)] })
-  end
-
-  def stable_sort(items)
-    items.sort_by { |item| Marshal.dump(item) }
-  end
-
-  def semantic_signature_for_module(mod)
-    ModuleSignature.new.signature(mod)
-  end
-
-  # An expression is a DAG, particularly for the TLB comparator tree.
-  # Fingerprint children once so sorting a parent never re-expands its inputs.
-  class ModuleSignature
-    def initialize
-      @expressions = {}.compare_by_identity
-    end
-
-    def signature(mod)
-      {
-        parameters: stable_sort((mod.parameters || {}).map { |key, value| [key.to_s, value] }),
-        ports: stable_sort(mod.ports.map { |port| [port.direction.to_s, port.width.to_i] }),
-        regs: stable_sort(mod.regs.map { |reg| [reg.width.to_i, reg.reset_value] }),
-        memories: stable_sort(mod.memories.map { |mem| [mem.name.to_s, mem.depth, mem.width, mem.initial_data] }),
-        writes: mod.write_ports.map do |port|
-          [port.memory.to_s, port.clock.to_s, expr_signature(port.addr), expr_signature(port.data), expr_signature(port.enable)]
-        end,
-        assigns: stable_sort(mod.assigns.map { |assign| expr_signature(assign.expr) }),
-        processes: stable_sort(mod.processes.map { |process| process_signature(process) }),
-        instances: stable_sort(mod.instances.map { |inst| instance_signature(inst) })
-      }
-    end
-
-    private
-
-    def process_signature(process)
-      {
-        clocked: !!process.clocked,
-        statements: Array(process.statements).map { |stmt| statement_signature(stmt) }
-      }
-    end
-
-    def statement_signature(stmt)
-      case stmt
-      when RHDL::Codegen::CIRCT::IR::SeqAssign
-        [:seq_assign, expr_signature(stmt.expr)]
-      when RHDL::Codegen::CIRCT::IR::If
-        [
-          :if,
-          expr_signature(stmt.condition),
-          Array(stmt.then_statements).map { |s| statement_signature(s) },
-          Array(stmt.else_statements).map { |s| statement_signature(s) }
-        ]
-      else
-        [:stmt, stmt.class.name]
-      end
-    end
-
-    def instance_signature(inst)
-      {
-        module: inst.module_name.to_s,
-        parameters: stable_sort((inst.parameters || {}).map { |key, value| [key.to_s, value] }),
-        connections: stable_sort(
-          Array(inst.connections).map { |conn| [conn.direction.to_s, conn.port_name.to_s] }
-        )
-      }
-    end
-
-    def expr_signature(expr)
-      @expressions[expr] ||= Digest::SHA256.hexdigest(JSON.generate(expr_fields(expr)))
-    end
-
-    def expr_fields(expr)
-      case expr
-      when RHDL::Codegen::CIRCT::IR::Signal
-        [:signal, expr.width.to_i]
-      when RHDL::Codegen::CIRCT::IR::Literal
-        [:literal, expr.width.to_i, expr.value.to_i & ((1 << expr.width.to_i) - 1)]
-      when RHDL::Codegen::CIRCT::IR::UnaryOp
-        [:unary, expr.op.to_s, expr.width.to_i, expr_signature(expr.operand)]
-      when RHDL::Codegen::CIRCT::IR::BinaryOp
-        left = expr_signature(expr.left)
-        right = expr_signature(expr.right)
-        left, right = stable_sort([left, right]) if commutative_binop?(expr.op)
-        [:binary, expr.op.to_s, expr.width.to_i, left, right]
-      when RHDL::Codegen::CIRCT::IR::Mux
-        [:mux, expr.width.to_i, expr_signature(expr.condition), expr_signature(expr.when_true), expr_signature(expr.when_false)]
-      when RHDL::Codegen::CIRCT::IR::Concat
-        [:concat, expr.width.to_i, expr.parts.map { |part| expr_signature(part) }]
-      when RHDL::Codegen::CIRCT::IR::Slice
-        reduced = reduced_slice_signature(expr)
-        return reduced if reduced
-
-        [:slice, expr.width.to_i, expr_signature(expr.base), expr.range.min, expr.range.max]
-      when RHDL::Codegen::CIRCT::IR::Resize
-        [:resize, expr.width.to_i, expr_signature(expr.expr)]
-      when RHDL::Codegen::CIRCT::IR::Case
-        cases = stable_sort(expr.cases.map { |key, value| [key, expr_signature(value)] })
-        [:case, expr.width.to_i, expr_signature(expr.selector), cases, expr_signature(expr.default)]
-      when RHDL::Codegen::CIRCT::IR::MemoryRead
-        [:memory_read, expr.memory.to_s, expr.width.to_i, expr_signature(expr.addr)]
-      else
-        width = expr.respond_to?(:width) ? expr.width.to_i : nil
-        [:expr, expr.class.name, width]
-      end
-    end
-
-    def reduced_slice_signature(expr)
-      return nil unless expr.range.min == 0
-      return nil unless expr.range.max == (expr.width.to_i - 1)
-      return nil unless expr.base.is_a?(RHDL::Codegen::CIRCT::IR::BinaryOp)
-
-      bin = expr.base
-      left = maybe_unpadded_operand_signature(bin.left, expr.width.to_i)
-      right = maybe_unpadded_operand_signature(bin.right, expr.width.to_i)
-      return nil unless left && right
-
-      left, right = stable_sort([left, right]) if commutative_binop?(bin.op)
-      [:binary, bin.op.to_s, expr.width.to_i, left, right]
-    end
-
-    def maybe_unpadded_operand_signature(expr, width)
-      return expr_signature(expr) if expr.respond_to?(:width) && expr.width.to_i == width
-
-      return nil unless expr.is_a?(RHDL::Codegen::CIRCT::IR::Concat)
-      return nil unless expr.width.to_i == width + 1
-      return nil unless expr.parts.length == 2
-
-      high, low = expr.parts
-      return nil unless high.is_a?(RHDL::Codegen::CIRCT::IR::Literal)
-      return nil unless high.width.to_i == 1 && high.value.to_i.zero?
-      return nil unless low.respond_to?(:width) && low.width.to_i == width
-
-      expr_signature(low)
-    end
-
-    def stable_sort(items)
-      Sparc64ParityHelper.stable_sort(items)
-    end
-
-    def commutative_binop?(op)
-      %i[+ * & | ^ == !=].include?(op.to_sym)
-    end
-  end
-
   def infer_expected_rhdl_level(verilog_source, module_name:, actual_level: nil)
     body = module_body(verilog_source, module_name)
     return :structural if outputless_module?(body)
@@ -1154,25 +832,6 @@ module Sparc64ParityHelper
       header.split(',').filter_map { |token| token.split.last }
     end
     orders.find { |order| order == expected } || orders.first
-  end
-
-  def infer_verilog_parameter_overrides(component_class:, module_name:, original_verilog_path:)
-    source = File.read(original_verilog_path)
-    parameter_names = parse_module_parameter_names(source, module_name)
-    return {} if parameter_names.empty?
-
-    multibit_widths = component_ports(component_class).map { |port| port[:width].to_i }.select { |width| width > 1 }.uniq
-    return {} if multibit_widths.empty?
-
-    return { parameter_names.first => multibit_widths.max } if parameter_names.one?
-
-    {}
-  rescue Errno::ENOENT
-    {}
-  end
-
-  def parse_module_parameter_names(verilog_source, module_name)
-    module_body(verilog_source, module_name).scan(/^\s*parameter\s+([A-Za-z_][A-Za-z0-9_$]*)\s*=/).flatten.uniq
   end
 
   def unique_mapping(entries)
@@ -1389,39 +1048,6 @@ module Sparc64ParityHelper
     (1 << width.to_i) - 1
   end
 
-  def inferred_verilog_tool_args(verilog_path, extra_verilog_paths: [], include_dirs: nil, top_module: nil)
-    paths = [verilog_path, *Array(extra_verilog_paths)].map { |path| File.expand_path(path) }.uniq
-    args = ['--ignore-unknown-modules', '--allow-use-before-declare', '--timescale=1ns/1ps', '-DFPGA_SYN']
-    Array(top_module).uniq.each { |name| args.concat(['--top', name.to_s]) }
-    dirs = if include_dirs
-             Array(include_dirs).map { |dir| File.expand_path(dir) }.uniq.sort
-           else
-             paths.flat_map { |path| inferred_include_dirs(path) }.uniq.sort
-           end
-    args.concat(dirs.flat_map { |dir| ['-I', dir] })
-    args
-  end
-
-  def inferred_include_dirs(verilog_path)
-    path = File.expand_path(verilog_path)
-    dirs = []
-    dirs << File.dirname(path)
-
-    if path.include?('/examples/sparc64/reference/')
-      reference_root = path.split('/examples/sparc64/reference/').first + '/examples/sparc64/reference'
-      include_dir = File.join(reference_root, 'T1-common', 'include')
-      dirs << include_dir if Dir.exist?(include_dir)
-    elsif (idx = path.index('/mixed_sources/'))
-      staged_root = path[0, idx + '/mixed_sources'.length]
-      include_dir = File.join(staged_root, 'T1-common', 'include')
-      dirs << include_dir if Dir.exist?(include_dir)
-      wb_dir = File.join(staged_root, 'WB')
-      dirs << wb_dir if Dir.exist?(wb_dir)
-    end
-
-    dirs.map { |dir| File.expand_path(dir) }.uniq.sort
-  end
-
   def compiler_runtime_probe(component_class)
     compiler_runtime_probe_mutex.synchronize do
       compiler_runtime_probe_cache[component_class] ||= begin
@@ -1444,224 +1070,11 @@ module Sparc64ParityHelper
     end
   end
 
-  def normalized_verilog_for_semantic_compare(verilog_source, source_path:)
-    normalized = semantic_compare_importer.send(:normalize_verilog_for_import, verilog_source.dup, source_path: source_path)
-    normalized = rewrite_escaped_identifiers_for_semantic_compare(normalized)
-    rewrite_simple_gate_primitives_for_semantic_compare(normalized)
-  end
-
-  def semantic_compare_importer
-    @semantic_compare_importer ||= RHDL::Examples::SPARC64::Import::SystemImporter.new(
-      clean_output: false,
-      keep_workspace: true
-    )
-  end
-
   def compiler_runtime_probe_cache
     @compiler_runtime_probe_cache ||= {}
   end
 
   def compiler_runtime_probe_mutex
     @compiler_runtime_probe_mutex ||= Mutex.new
-  end
-
-  def module_names_in_verilog_source(verilog_source)
-    strip_comments(verilog_source).scan(/\bmodule\s+([A-Za-z_][A-Za-z0-9_$]*)\b/).flatten.uniq
-  end
-
-  def rewrite_simple_gate_primitives_for_semantic_compare(verilog_source)
-    verilog_source.gsub(/^(?<indent>\s*)(?<primitive>buf|not|and|nand|or|nor|xor|xnor)\s*\((?<connections>[^;]+)\)\s*;\s*$/) do
-      replacement = primitive_gate_assign_statement_for_semantic_compare(
-        Regexp.last_match[:primitive],
-        Regexp.last_match[:connections],
-        indent: Regexp.last_match[:indent]
-      )
-      replacement || Regexp.last_match[0]
-    end
-  end
-
-  def primitive_gate_assign_statement_for_semantic_compare(primitive, connection_text, indent:)
-    args = split_top_level_csv(connection_text).map(&:strip).reject(&:empty?)
-    return nil if args.length < 2
-
-    case primitive
-    when 'buf', 'not'
-      input = args.pop
-      outputs = args
-      return nil if input.nil? || outputs.empty?
-
-      outputs.map do |output|
-        expr = primitive == 'buf' ? "(#{input})" : "~(#{input})"
-        "#{indent}assign #{output} = #{expr};"
-      end.join("\n")
-    when 'and', 'nand', 'or', 'nor', 'xor', 'xnor'
-      output = args.shift
-      inputs = args
-      return nil if output.nil? || inputs.empty?
-
-      joiner = case primitive
-               when 'and', 'nand' then ' & '
-               when 'or', 'nor' then ' | '
-               when 'xor', 'xnor' then ' ^ '
-               end
-      expr = "(#{inputs.join(joiner)})"
-      expr = "~#{expr}" if %w[nand nor xnor].include?(primitive)
-      "#{indent}assign #{output} = #{expr};"
-    end
-  end
-
-  def rewrite_escaped_identifiers_for_semantic_compare(verilog_source)
-    verilog_source.gsub(/\\([^\s]+)(\s+)/) do
-      "#{sanitized_semantic_identifier(Regexp.last_match[1])}#{Regexp.last_match[2]}"
-    end
-  end
-
-  def sanitized_semantic_identifier(name)
-    value = name.to_s.gsub(/[^A-Za-z0-9_$]/, '_')
-    value = "_#{value}" if value.empty? || value.match?(/\A\d/)
-    value
-  end
-
-  def write_semantic_support_stubs(source: nil, sources: nil, base_dir:, stem:, known_module_names: Set.new)
-    stub_path = File.join(base_dir, "#{stem}.semantic_support_stubs.v")
-    source_texts = Array(sources || source).flatten.compact
-    defined_modules = source_texts.flat_map { |text| module_names_in_verilog_source(text) }.to_set | known_module_names.to_set
-    module_ports = Hash.new { |h, k| h[k] = [] }
-    module_parameters = Hash.new { |h, k| h[k] = [] }
-
-    source_texts.each do |text|
-      semantic_support_stub_instances(text).each do |target, parameter_text, connection_text|
-        next if defined_modules.include?(target)
-
-        named_ports = connection_text.scan(/\.\s*([A-Za-z_][A-Za-z0-9_$]*)\s*\(/).flatten.uniq
-        ports = if named_ports.empty?
-                  split_top_level_csv(connection_text).map(&:strip).reject(&:empty?).each_index.map { |idx| "p#{idx}" }
-                else
-                  named_ports
-                end
-        module_ports[target].concat(ports)
-        module_parameters[target].concat(stub_parameter_names_for_instance(parameter_text))
-      end
-    end
-
-    body = +"`timescale 1ns / 1ps\n\n"
-    module_ports.keys.sort.each do |mod_name|
-      ports = module_ports.fetch(mod_name).uniq
-      parameters = module_parameters.fetch(mod_name).uniq
-      if parameters.empty?
-        body << "module #{mod_name}(#{ports.join(', ')});\n"
-      else
-        params = parameters.map { |name| "parameter #{name} = 0" }.join(', ')
-        body << "module #{mod_name} #(#{params}) (#{ports.join(', ')});\n"
-      end
-      ports.each { |port| body << "  input #{port};\n" }
-      body << "endmodule\n\n"
-    end
-
-    File.write(stub_path, body)
-    stub_path
-  end
-
-  def semantic_support_stub_instances(source)
-    text = strip_comments(source.to_s)
-    text.scan(/\bmodule\s+([A-Za-z_][A-Za-z0-9_$]*)\b(.*?)\bendmodule\b/m).flat_map do |_module_name, body|
-      instances = []
-      body.to_enum(
-        :scan,
-        /\b([A-Za-z_][A-Za-z0-9_$]*)\s*(#\s*(?:\([^;]*?\)|\d+))?\s+([A-Za-z_][A-Za-z0-9_$]*)\s*\(/m
-      ).each do
-        target = Regexp.last_match[1]
-        parameter_text = Regexp.last_match[2]
-        next if RHDL::Examples::SPARC64::Import::SystemImporter::INSTANCE_KEYWORDS.include?(target)
-        next if target == 'endcase'
-
-        connection_text = instance_connection_text(body, Regexp.last_match.end(0))
-        next unless connection_text
-
-        instances << [target, parameter_text, connection_text]
-      end
-      instances
-    end
-  end
-
-  def instance_connection_text(body, start_index)
-    depth = 1
-    cursor = start_index
-
-    while cursor < body.length
-      case body[cursor]
-      when '('
-        depth += 1
-      when ')'
-        depth -= 1
-        if depth.zero?
-          tail = body[(cursor + 1)..]
-          return body[start_index...cursor] if tail&.match?(/\A\s*;/)
-
-          return nil
-        end
-      end
-      cursor += 1
-    end
-
-    nil
-  end
-
-  def stub_parameter_names_for_instance(parameter_text)
-    text = parameter_text.to_s.sub(/\A#\s*/, '').strip
-    return [] if text.empty?
-
-    return ['P0'] if text.match?(/\A\d+\z/)
-
-    inner = if text.start_with?('(') && text.end_with?(')')
-              text[1...-1]
-            else
-              text
-            end
-    segments = split_top_level_csv(inner)
-    named = []
-    positional_count = 0
-
-    segments.each do |segment|
-      stripped = segment.strip
-      next if stripped.empty?
-
-      if (match = stripped.match(/\A\.\s*([A-Za-z_][A-Za-z0-9_$]*)\s*\(/))
-        named << match[1]
-      else
-        positional_count += 1
-      end
-    end
-
-    named.uniq + Array.new(positional_count) { |idx| "P#{idx}" }
-  end
-
-  def split_top_level_csv(text)
-    segments = []
-    current = +''
-    depth = 0
-
-    text.to_s.each_char do |char|
-      case char
-      when '(', '[', '{'
-        depth += 1
-        current << char
-      when ')', ']', '}'
-        depth -= 1 if depth.positive?
-        current << char
-      when ','
-        if depth.zero?
-          segments << current
-          current = +''
-        else
-          current << char
-        end
-      else
-        current << char
-      end
-    end
-
-    segments << current unless current.empty?
-    segments
   end
 end

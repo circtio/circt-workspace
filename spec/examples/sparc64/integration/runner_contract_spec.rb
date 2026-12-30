@@ -26,7 +26,7 @@ RSpec.describe 'SPARC64 integration runner contract', slow: true, timeout: 3600 
     end
   end
 
-  %i[staged_verilog_verilator staged_verilog_arcilator].each do |artifact|
+  %i[staged_verilog_verilator rhdl_mlir_arcilator].each do |artifact|
     it "traces the actual Wishbone ports through #{artifact}" do
       skip_unless_program_toolchain!
       runner = build_parity_runner(artifact: artifact)

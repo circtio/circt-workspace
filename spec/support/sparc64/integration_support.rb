@@ -136,21 +136,12 @@ module Sparc64IntegrationSupport
     when :staged_verilog_verilator
       skip_unless_verilator!
       build_headless_runner(mode: :verilog, verilator_source: :staged_verilog)
-    when :staged_verilog_arcilator
-      skip_unless_arcilator!
-      skip_unless_circt_verilog!
-      build_headless_runner(mode: :arcilator, sim: :compile, arcilator_source: :staged_verilog)
-    when :imported_ir_compiler, :rhdl_ir_compiler
+    when :rhdl_ir_compiler
       skip_unless_ir_compiler!
-      skip_unless_circt_verilog!
+      skip_unless_firtool!
       require_relative '../../../examples/sparc64/utilities/runners/ir_runner'
-      dir = RHDL::Examples::SPARC64::Integration::ImportLoader.build_import_dir(fast_boot: true)
-      design = if artifact.to_sym == :imported_ir_compiler
-                 path = File.join(dir, '.mixed_import', 's1_top.core.mlir')
-                 RHDL::Codegen::CIRCT::Design.from_mlir(File.read(path), top: 's1_top')
-               else
-                 with_raised_s1(dir) { |_, fresh| fresh }
-               end
+      dir = RHDL::Examples::SPARC64::Integration::ImportLoader.source_import_dir
+      design = with_raised_s1(dir) { |_, fresh| fresh }
       plan = RHDL::Sim::Native::IR.compiled_plan(design, backend: :compile, optimize: true)
       warn("#{artifact} MLIR SHA256=#{Digest::SHA256.hexdigest(design.mlir)} plan=#{plan.model_id}") if ENV['RHDL_IMPORT_PARITY_PROGRESS'] == '1'
       factory = -> { RHDL::Sim::Native::IR::Simulator.new(plan, backend: :compile) }
@@ -158,6 +149,7 @@ module Sparc64IntegrationSupport
       build_headless_runner(mode: :ir, runner: runner)
     when :rhdl_mlir_arcilator
       skip_unless_arcilator!
+      skip_unless_firtool!
       build_headless_runner(mode: :arcilator, sim: :compile, arcilator_source: :rhdl_mlir)
     when :rhdl_verilog_verilator
       skip_unless_verilator!

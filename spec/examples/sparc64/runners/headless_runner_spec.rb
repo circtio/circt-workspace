@@ -182,7 +182,7 @@ RSpec.describe RHDL::Examples::SPARC64::HeadlessRunner do
 
     expect(fake_verilog_runner_class.last_kwargs).to include(
       fast_boot: true,
-      source_kind: :staged_verilog,
+      source_kind: :rhdl_verilog,
       threads: 4
     )
   end
@@ -210,16 +210,16 @@ RSpec.describe RHDL::Examples::SPARC64::HeadlessRunner do
     expect(fake_arcilator_runner_class.last_kwargs).to include(fast_boot: true, jit: true)
   end
 
-  it 'forwards staged-Verilog source selection to the Arcilator runner' do
+  it 'forwards Ruby MLIR source selection to the Arcilator runner' do
     described_class.new(
       mode: :arcilator,
       sim: :compile,
       arcilator_runner_class: fake_arcilator_runner_class,
       builder: builder,
-      arcilator_source: :staged_verilog
+      arcilator_source: :rhdl_mlir
     )
 
-    expect(fake_arcilator_runner_class.last_kwargs).to include(fast_boot: true, jit: false, source_kind: :staged_verilog)
+    expect(fake_arcilator_runner_class.last_kwargs).to include(fast_boot: true, jit: false, source_kind: :rhdl_mlir)
   end
 
   it 'forwards fast_boot to the selected runner' do

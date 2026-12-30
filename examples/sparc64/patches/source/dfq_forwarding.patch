@@ -1,0 +1,8 @@
+--- a/T1-common/srams/bw_r_rf32x152b.v
++++ b/T1-common/srams/bw_r_rf32x152b.v
+@@ -73 +73 @@
+-	    dfq_mem[wr_adr] = din;
++	    dfq_mem[wr_adr] <= din;
+@@ -78 +78 @@
+-	    dout[151:0] <= dfq_mem[rd_adr[4:0]];
++	    dout[151:0] <= (wr_vld && wr_adr == rd_adr) ? din : dfq_mem[rd_adr[4:0]];

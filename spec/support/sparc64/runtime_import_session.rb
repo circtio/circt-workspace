@@ -81,7 +81,7 @@ module Sparc64UnitSupport
     end
 
     def staged_root
-      File.join(workspace_dir, 'mixed_sources')
+      File.join(workspace_dir, 'source_rtl')
     end
 
     def report_path
@@ -97,7 +97,7 @@ module Sparc64UnitSupport
         keep_workspace: true,
         clean_output: true,
         maintain_directory_structure: true,
-        emit_runtime_json: false,
+        top: 'W1',
         progress: @progress
       )
 
@@ -175,6 +175,13 @@ module Sparc64UnitSupport
     def include_dirs
       prepare!
       Array(import_result&.include_dirs || @resolved_include_dirs).uniq.freeze
+    end
+
+    def reference_bundle
+      prepare!
+      @reference_bundle ||= @importer.write_import_source_bundle(
+        workspace: File.join(temp_root, 'independent_reference'), reference: true
+      )
     end
 
     def staged_include_dirs
@@ -361,6 +368,19 @@ module Sparc64UnitSupport
       require_reference_tree!
       require_import_tool!
       RuntimeImportSession.current.module_record(module_name).component_class
+    end
+
+    def with_compiled_component(module_name)
+      native = RHDL::Sim::Native::IR
+      skip 'IR compiler backend unavailable' unless native::COMPILER_AVAILABLE
+
+      design = imported_component(module_name).to_circt_design(top_name: module_name, fresh: true)
+      plan = native.compiled_plan(design, backend: :compile)
+      sim = native::Simulator.new(plan, backend: :compile)
+      sim.reset
+      yield sim
+    ensure
+      sim&.close
     end
 
     # FIRRTL may retain named bridge wires or inline their expressions.

@@ -132,7 +132,10 @@ Top-level commands (`rhdl --help`):
 Notes:
 - `rhdl examples apple2` defaults to Ruby. Use `--mode ir --sim compile` for native execution.
 - `rhdl examples gameboy import` and `rhdl examples ao486 import` require `--out DIR`.
-- `rhdl examples sparc64 import` defaults to the W1 top.
+- `rhdl examples sparc64 import` defaults to `s1_top`. Use `--top W1` for the Wishbone interconnect.
+- Regenerate the AO486 and SPARC64 trees in a scratch directory with `bundle exec ruby packages/circt-workspace/verify_imports.rb`.
+  These imports require a Python environment with `pyslang==10.0.0` selected via `CIRCT_SLANG_PYTHON`.
+- `bundle exec examples/riscv_mini/bin/riscv-mini check` verifies the two Chisel Core configurations.
 - `rhdl examples gameboy` execs `examples/gameboy/bin/gameboy`.
 - `rhdl examples riscv` execs `examples/riscv/bin/riscv`.
 - RISC-V defaults to `--mode ir --sim compile`.

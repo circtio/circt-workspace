@@ -27,7 +27,7 @@ module RHDL
 
               Examples:
                 #{program_name} import
-                #{program_name} import --out examples/sparc64/import
+                #{program_name} import --top W1 --out tmp/sparc64/W1
                 #{program_name} import --workspace tmp/sparc64_ws --keep-workspace
 
             Run '#{program_name} <subcommand> --help' for more information.
@@ -61,14 +61,15 @@ module RHDL
 
         def run_import(args, out:, err:, task_class:, program_name:)
           options = {
-            output_dir: RHDL::Examples::SPARC64::Import::SystemImporter::DEFAULT_OUTPUT_DIR,
+            output_dir: nil,
+            fast_boot: true,
             workspace_dir: nil,
             reference_root: nil,
             top: nil,
             top_file: nil,
             maintain_directory_structure: true,
             keep_workspace: false,
-            clean_output: true,
+            clean_output: false,
             strict: true,
             help: false
           }
@@ -77,21 +78,24 @@ module RHDL
             opts.banner = <<~BANNER
               Usage: #{program_name} import [options]
 
-              Import the SPARC64 reference design into raised RHDL.
+              Import the SPARC64 reference design as editable Ruby using Slang and CIRCT Moore.
+              Choose s1_top for the CPUs and bridge, or W1 for the external Wishbone ports.
+              Set CIRCT_SLANG_PYTHON to Python with pyslang 10.0.0 installed.
 
               Options:
             BANNER
 
             opts.on('--out DIR',
-                    "Output directory for raised DSL (default: #{RHDL::Examples::SPARC64::Import::SystemImporter::DEFAULT_OUTPUT_DIR})") do |v|
+                    'Output directory (default: examples/sparc64/import/TOP)') do |v|
               options[:output_dir] = v
             end
-            opts.on('--workspace DIR', 'Workspace directory for intermediate artifacts') { |v| options[:workspace_dir] = v }
+            opts.on('--[no-]fast-boot', 'Apply the minimal boot patches (default: true)') { |v| options[:fast_boot] = v }
+            opts.on('--workspace DIR', 'New or empty directory for intermediate artifacts') { |v| options[:workspace_dir] = v }
             opts.on('--reference-root DIR', 'Override the SPARC64 reference tree root') { |v| options[:reference_root] = v }
             opts.on('--top NAME', "Top module name override (default: #{RHDL::Examples::SPARC64::Import::SystemImporter::DEFAULT_TOP})") do |v|
               options[:top] = v
             end
-            opts.on('--top-file FILE', "Top source file override (default: #{RHDL::Examples::SPARC64::Import::SystemImporter::DEFAULT_TOP_FILE})") do |v|
+            opts.on('--top-file FILE', 'Source override for the selected top') do |v|
               options[:top_file] = v
             end
             opts.on('--[no-]keep-structure',
@@ -100,7 +104,7 @@ module RHDL
             end
             opts.on('--keep-workspace', 'Keep workspace artifacts after import') { options[:keep_workspace] = true }
             opts.on('--[no-]clean', '--[no-]clean-output',
-                    'Clean output directory contents before write (default: true)') do |v|
+                    'Replace a previous import of this top (default: false)') do |v|
               options[:clean_output] = v
             end
             opts.on('--[no-]strict', 'Treat import issues as failures (default: true)') { |v| options[:strict] = v }

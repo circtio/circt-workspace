@@ -19,7 +19,7 @@ module RHDL
 
         def initialize(backend: :compile, import_dir: nil, top: 'S1Top', component_class: nil,
                        sim_factory: nil, strict_runner_kind: true, trace_reader: nil, fault_reader: nil,
-                       fast_boot: false, compiler_mode: :rustc, model_cache: nil)
+                       fast_boot: true, compiler_mode: :rustc, model_cache: nil)
           @backend = backend.to_sym
           @compiler_mode = normalize_compiler_mode(compiler_mode)
           @import_dir = import_dir && Integration::ImportLoader.resolve_import_dir(import_dir: import_dir)
@@ -167,7 +167,7 @@ module RHDL
         def build_simulator(component_class, backend, cache)
           # The report describes the import. Always key compilation by the
           # elaborated design, including edits to the raised components.
-          plan = RHDL::Sim::Native::IR.compiled_plan(component_class.to_circt_design, backend: backend, cache: cache)
+          plan = RHDL::Sim::Native::IR.compiled_plan(component_class.to_circt_design(fresh: true), backend: backend, cache: cache)
           RHDL::Sim::Native::IR::Simulator.new(plan, backend: backend)
         end
 

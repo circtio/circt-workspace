@@ -110,14 +110,14 @@ module RHDL
         ].freeze
 
         VERILATOR_DEFAULT_FLAGS = %w[
-          -DFPGA_SYN
+          -DFPGA_SYN=1
           -DCMP_CLK_PERIOD=1333
         ].freeze
 
         attr_reader :sim, :clock_count, :source_kind
 
         def initialize(fast_boot: true,
-                       source_kind: :staged_verilog,
+                       source_kind: :rhdl_verilog,
                        source_bundle: nil, source_bundle_class: Integration::StagedVerilogBundle,
                        source_bundle_options: {},
                        import_dir: nil,
@@ -234,7 +234,7 @@ module RHDL
         private
 
         def normalize_source_kind(value)
-          case (value || :staged_verilog).to_sym
+          case (value || :rhdl_verilog).to_sym
           when :staged, :staged_verilog
             :staged_verilog
           when :rhdl, :rhdl_verilog
@@ -271,26 +271,27 @@ module RHDL
 
         def build_rhdl_source_bundle!(fast_boot:, import_dir:, build_cache_root:, reference_root:, import_top:, import_top_file:,
                                       top:, component_class:)
-          resolved_import_dir = import_dir && Integration::ImportLoader.resolve_import_dir(import_dir: import_dir)
           component_class ||= Integration::ImportLoader.load_component_class(
             top: top,
-            import_dir: resolved_import_dir,
+            import_dir: import_dir,
             fast_boot: fast_boot,
             build_cache_root: build_cache_root,
             reference_root: reference_root,
             import_top: import_top,
             import_top_file: import_top_file
-          ) { |directory| resolved_import_dir = directory }
-          top_module = component_class.respond_to?(:verilog_module_name) ? component_class.verilog_module_name.to_s : import_top.to_s
-          build_dir = File.join(
-            GENERATED_SOURCE_BUILD_ROOT,
-            "#{sanitize_identifier(top_module)}_#{Digest::SHA256.hexdigest([resolved_import_dir, fast_boot, top_module].join('|'))[0, 12]}"
           )
-          source_dir = File.join(build_dir, 'source_inputs')
-          top_file = File.join(source_dir, "#{sanitize_identifier(top_module)}.v")
-          FileUtils.mkdir_p(source_dir)
+          top_module = component_class.respond_to?(:verilog_module_name) ? component_class.verilog_module_name.to_s : import_top.to_s
           design = component_class.to_circt_design(top_name: top_module, fresh: true)
-          write_file_if_changed(top_file, RHDL::Codegen.verilog(design))
+          verilog = RHDL::Codegen.verilog(design)
+          # Concurrent builds of different Ruby edits must never replace the
+          # source a running compiler is reading, even in the same workspace.
+          cache = ENV.fetch('CIRCT_SPARC64_VERILATOR_CACHE', GENERATED_SOURCE_BUILD_ROOT)
+          name = sanitize_identifier(top_module)
+          build_dir = File.expand_path("#{name}_#{Digest::SHA256.hexdigest(verilog)}", cache)
+          source_dir = File.join(build_dir, 'source_inputs')
+          top_file = File.join(source_dir, "#{name}.v")
+          FileUtils.mkdir_p(source_dir)
+          write_file_if_changed(top_file, verilog)
           GeneratedSourceBundle.new(
             build_dir: build_dir,
             staged_root: source_dir,
@@ -385,18 +386,11 @@ module RHDL
           write_std_abi_wrapper(wrapper_file, header_file)
 
           lib_file = verilog_sim.shared_library_path
-          build_deps = [
-            *@source_bundle.source_files,
-            header_file,
-            __FILE__,
-            File.join(__dir__, 'wishbone_cycle.hpp'),
-            File.expand_path('../integration/constants.rb', __dir__),
-            File.expand_path('../integration/staged_verilog_bundle.rb', __dir__)
-          ].select { |path| File.exist?(path) }
-
+          # The wrapper already contains the Wishbone implementation and
+          # resolved constants. Cache the compilation inputs themselves.
           verilog_sim.compile_cached(
             verilog_files: [@source_bundle.top_file], wrapper_file: wrapper_file,
-            dependencies: build_deps, log_file: verilator_build_log
+            dependencies: [*@source_bundle.source_files, header_file], log_file: verilator_build_log
           )
 
           load_shared_library(lib_file)
@@ -405,6 +399,7 @@ module RHDL
         def verilog_simulator
           @verilog_simulator ||= RHDL::Codegen::Verilog::VerilogSimulator.new(
             backend: :verilator,
+            x_assign: '0',
             build_dir: @source_bundle.build_dir,
             library_basename: "sparc64_std_sim_#{sanitize_identifier(@top_module)}",
             top_module: @top_module,
@@ -489,22 +484,26 @@ module RHDL
           end
         end
 
-        def write_std_abi_wrapper(cpp_file, header_file)
-          input_signal_names = INPUT_SIGNAL_WIDTHS.keys
-          output_signal_names = OUTPUT_SIGNAL_WIDTHS.keys
-          debug_signal_names = DEBUG_SIGNAL_WIDTHS.keys
+        # A browser worker can expose 32-bit halves of wide ports as
+        # read-only samples while keeping the native pin tables unchanged.
+        def write_std_abi_wrapper(cpp_file, header_file, inputs: INPUT_SIGNAL_WIDTHS, outputs: OUTPUT_SIGNAL_WIDTHS,
+                                  debug_signals: DEBUG_SIGNAL_WIDTHS, trace_inputs: inputs.keys, trace_outputs: outputs.keys)
+          input_signal_names = inputs.keys
+          output_signal_names = outputs.keys
+          debug_signal_names = debug_signals.keys
           debug_reads = debug_signal_names.map do |name|
-            %(if (!std::strcmp(n, "#{name}")) return static_cast<unsigned long long>(#{debug_signal_expression(name)});)
+            expression = block_given? ? yield(name) : debug_signal_expression(name)
+            %(if (!std::strcmp(n, "#{name}")) return static_cast<unsigned long long>(#{expression});)
           end
-          input_writes = INPUT_SIGNAL_WIDTHS.map do |name, bits|
+          input_writes = inputs.map do |name, bits|
             value = bits == 64 ? 'v' : "(v & #{(1 << bits) - 1}ULL)"
             %(if (!std::strcmp(n, "#{name}")) { ctx->dut->#{name} = #{value}; return; })
           end
           port_reads = (input_signal_names + output_signal_names).map do |name|
             %(if (!std::strcmp(n, "#{name}")) return ctx->dut->#{name};)
           end
-          input_names_csv = input_signal_names.join(',')
-          output_names_csv = output_signal_names.join(',')
+          input_names_csv = trace_inputs.join(',')
+          output_names_csv = trace_outputs.join(',')
 
           header = <<~H
             #pragma once

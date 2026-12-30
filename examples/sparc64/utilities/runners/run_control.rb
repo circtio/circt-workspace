@@ -8,6 +8,8 @@ module RHDL
       # Both the HDL and native runners count completed clocks. Batching
       # changes the number of host calls without changing the final ACK.
       module RunControl
+        EMPTY_PROGRAM_RAM = ("\x00".b * (Integration::STACK_TOP - Integration::PROGRAM_BASE)).freeze
+
         def load_images(boot_image:, program_image:)
           reset!
           load_boot_prom(boot_image)
@@ -17,6 +19,10 @@ module RHDL
           # The fast-boot startup fetches the low branch table via both aliases.
           load_memory(boot_image, base_addr: 0)
           load_memory(boot_image, base_addr: Integration::BOOT_PROM_ALIAS_BASE)
+          # A speculative line fill can fetch beyond a short executable.
+          # Replace the entire program and stack region when loading a guest
+          # so a previous run cannot change the observed Wishbone read data.
+          load_memory(EMPTY_PROGRAM_RAM, base_addr: Integration::PROGRAM_BASE)
           load_memory(program_image, base_addr: Integration::PROGRAM_BASE)
           self
         end

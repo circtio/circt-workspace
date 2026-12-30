@@ -7,10 +7,6 @@ require 'tmpdir'
 RSpec.describe Sparc64ParityHelper do
   WIDE_XOR_MASK = 0x0123_4567_89AB_CDEF
 
-  def require_semantic_tool!
-    skip 'circt-verilog not available' unless HdlToolchain.which('circt-verilog')
-  end
-
   def require_parity_backends!
     skip 'verilator not available' unless HdlToolchain.verilator_available?
     skip 'IR compiler backend unavailable' unless RHDL::Sim::Native::IR::COMPILER_AVAILABLE
@@ -174,59 +170,6 @@ RSpec.describe Sparc64ParityHelper do
     VERILOG
   end
 
-  let(:dependency_leaf_verilog) do
-    <<~VERILOG
-      module helper_leaf(a, y);
-        input a;
-        output y;
-
-        assign y = ~a;
-      endmodule
-    VERILOG
-  end
-
-  let(:dependency_top_verilog) do
-    <<~VERILOG
-      module helper_top(a, y);
-        input a;
-        output y;
-
-        helper_leaf u_leaf(
-          .a(a),
-          .y(y)
-        );
-      endmodule
-    VERILOG
-  end
-
-  let(:dependency_mid_with_unknown_verilog) do
-    <<~VERILOG
-      module helper_mid_with_unknown(a, y);
-        input a;
-        output y;
-
-        tap_cell u_tap(
-          .a(a),
-          .y(y)
-        );
-      endmodule
-    VERILOG
-  end
-
-  let(:dependency_top_with_unknown_verilog) do
-    <<~VERILOG
-      module helper_top_with_unknown(a, y);
-        input a;
-        output y;
-
-        helper_mid_with_unknown u_mid(
-          .a(a),
-          .y(y)
-        );
-      endmodule
-    VERILOG
-  end
-
   let(:include_header_verilog) do
     <<~VERILOG
       `define XOR_MASK 8'h5a
@@ -273,46 +216,6 @@ RSpec.describe Sparc64ParityHelper do
           end
         end
         // synopsys translate_on
-      endmodule
-    VERILOG
-  end
-
-  let(:legacy_leaf_verilog) do
-    <<~VERILOG
-      module legacy_leaf(din, q);
-        parameter SIZE = 1;
-        input [SIZE-1:0] din;
-        output [SIZE-1:0] q;
-
-        assign q = din;
-      endmodule
-    VERILOG
-  end
-
-  let(:legacy_mid_verilog) do
-    <<~VERILOG
-      module legacy_mid(din, q);
-        input [3:0] din;
-        output [3:0] q;
-
-        legacy_leaf #4 u_leaf(
-          .din(din),
-          .q(q)
-        );
-      endmodule
-    VERILOG
-  end
-
-  let(:legacy_top_verilog) do
-    <<~VERILOG
-      module legacy_top(din, q);
-        input [3:0] din;
-        output [3:0] q;
-
-        legacy_mid u_mid(
-          .din(din),
-          .q(q)
-        );
       endmodule
     VERILOG
   end
@@ -565,219 +468,6 @@ RSpec.describe Sparc64ParityHelper do
         y <= regular
       end
     end)
-  end
-
-  it 'treats staged Verilog as semantically equal to the original after staging normalization', timeout: 120 do
-    require_semantic_tool!
-
-    Dir.mktmpdir('sparc64_parity_helper_semantic') do |dir|
-      original_path = write(File.join(dir, 'original', 'wide_passthrough.v'), original_wide_verilog)
-      staged_path = write(File.join(dir, 'staged', 'wide_passthrough.v'), staged_wide_verilog)
-
-      report = described_class.staged_verilog_semantic_report(
-        original_path: original_path,
-        staged_path: staged_path,
-        base_dir: File.join(dir, 'semantic_report')
-      )
-
-      expect(report[:match]).to be(true), <<~MSG
-        original signature: #{report[:original_signature].inspect}
-        staged signature: #{report[:staged_signature].inspect}
-      MSG
-    end
-  end
-
-  it 'compares staged Verilog using the source dependency closure when the source file is not standalone', timeout: 120 do
-    require_semantic_tool!
-
-    Dir.mktmpdir('sparc64_parity_helper_dependency_semantic') do |dir|
-      original_top_path = write(File.join(dir, 'original', 'helper_top.v'), dependency_top_verilog)
-      original_leaf_path = write(File.join(dir, 'original', 'helper_leaf.v'), dependency_leaf_verilog)
-      staged_top_path = write(File.join(dir, 'staged', 'helper_top.v'), dependency_top_verilog)
-      staged_leaf_path = write(File.join(dir, 'staged', 'helper_leaf.v'), dependency_leaf_verilog)
-
-      report = described_class.staged_verilog_semantic_report(
-        original_paths: [original_top_path, original_leaf_path],
-        staged_paths: [staged_top_path, staged_leaf_path],
-        base_dir: File.join(dir, 'semantic_report'),
-        module_names: %w[helper_top],
-        top_module: 'helper_top'
-      )
-
-      expect(report[:match]).to be(true), <<~MSG
-        original signature: #{report[:original_signature].inspect}
-        staged signature: #{report[:staged_signature].inspect}
-      MSG
-    end
-  end
-
-  it 'compares every selected cell and excludes unused roots from LLHD normalization' do
-    require_semantic_tool!
-
-    Dir.mktmpdir('sparc64_cells') do |dir|
-      cells = <<~VERILOG
-        module keep(input a, output y); assign y = a; endmodule
-        module flip(input a, output y); assign y = ~a; endmodule
-        module ignored(input a, output y); assign y = a; endmodule
-      VERILOG
-      original = write(File.join(dir, 'original', 'cells.v'), cells)
-      staged = write(File.join(dir, 'staged', 'cells.v'), cells.sub('~a', 'a'))
-      report = described_class.staged_verilog_semantic_report(
-        original_path: original, staged_path: staged,
-        base_dir: dir, module_names: %w[keep flip]
-      )
-      expect(report[:match]).to be(false)
-      expect(report.fetch(:original_signature).map(&:first)).to contain_exactly('keep', 'flip')
-      expect(File.read(File.join(dir, 'original', 'cells.core.mlir'))).not_to include('@ignored')
-    end
-  end
-
-  it 'imports identical CIRCT output only once per staged comparison' do
-    require_semantic_tool!
-
-    Dir.mktmpdir('sparc64_parity_helper_same_mlir') do |dir|
-      original = write(File.join(dir, 'original', 'helper.v'), simple_passthrough_verilog)
-      staged = write(File.join(dir, 'staged', 'helper.v'), simple_passthrough_verilog)
-      expect(RHDL::Codegen).to receive(:import_circt_mlir).once.and_call_original
-      report = described_class.staged_verilog_semantic_report(
-        original_path: original, staged_path: staged, base_dir: File.join(dir, 'semantic_report')
-      )
-      expect(report[:match]).to be(true)
-    end
-  end
-
-  it 'normalizes the full dependency closure before staged semantic comparison', timeout: 120 do
-    require_semantic_tool!
-
-    Dir.mktmpdir('sparc64_parity_helper_legacy_dependency_semantic') do |dir|
-      original_top_path = write(File.join(dir, 'original', 'legacy_top.v'), legacy_top_verilog)
-      original_mid_path = write(File.join(dir, 'original', 'legacy_mid.v'), legacy_mid_verilog)
-      original_leaf_path = write(File.join(dir, 'original', 'legacy_leaf.v'), legacy_leaf_verilog)
-      staged_top_path = write(File.join(dir, 'staged', 'legacy_top.v'), legacy_top_verilog)
-      staged_mid_path = write(File.join(dir, 'staged', 'legacy_mid.v'), legacy_mid_verilog)
-      staged_leaf_path = write(File.join(dir, 'staged', 'legacy_leaf.v'), legacy_leaf_verilog)
-
-      report = described_class.staged_verilog_semantic_report(
-        original_paths: [original_top_path, original_mid_path, original_leaf_path],
-        staged_paths: [staged_top_path, staged_mid_path, staged_leaf_path],
-        base_dir: File.join(dir, 'semantic_report'),
-        module_names: %w[legacy_top],
-        top_module: 'legacy_top'
-      )
-
-      expect(report[:match]).to be(true), <<~MSG
-        original signature: #{report[:original_signature].inspect}
-        staged signature: #{report[:staged_signature].inspect}
-      MSG
-    end
-  end
-
-  it 'writes semantic support stubs for unknown modules referenced from dependency files', timeout: 120 do
-    require_semantic_tool!
-
-    Dir.mktmpdir('sparc64_parity_helper_nested_dependency_semantic') do |dir|
-      original_top_path = write(File.join(dir, 'original', 'helper_top_with_unknown.v'), dependency_top_with_unknown_verilog)
-      original_mid_path = write(File.join(dir, 'original', 'helper_mid_with_unknown.v'), dependency_mid_with_unknown_verilog)
-      staged_top_path = write(File.join(dir, 'staged', 'helper_top_with_unknown.v'), dependency_top_with_unknown_verilog)
-      staged_mid_path = write(File.join(dir, 'staged', 'helper_mid_with_unknown.v'), dependency_mid_with_unknown_verilog)
-
-      report = described_class.staged_verilog_semantic_report(
-        original_paths: [original_top_path, original_mid_path],
-        staged_paths: [staged_top_path, staged_mid_path],
-        base_dir: File.join(dir, 'semantic_report'),
-        module_names: %w[helper_top_with_unknown],
-        top_module: 'helper_top_with_unknown'
-      )
-
-      expect(report[:match]).to be(true), <<~MSG
-        original signature: #{report[:original_signature].inspect}
-        staged signature: #{report[:staged_signature].inspect}
-      MSG
-    end
-  end
-
-  it 'writes semantic support stubs that accept parameterized unknown modules' do
-    Dir.mktmpdir('sparc64_parity_helper_stub_params') do |dir|
-      source = <<~VERILOG
-        module top(a, y);
-          input [3:0] a;
-          output y;
-
-          sink #(4) s0(.in(a));
-          custom #(.WIDTH(4), .DEPTH(8)) u0(
-            .din(a),
-            .y(y)
-          );
-        endmodule
-      VERILOG
-
-      stub_path = described_class.send(
-        :write_semantic_support_stubs,
-        source: source,
-        base_dir: dir,
-        stem: 'top',
-        known_module_names: Set.new
-      )
-
-      stub_source = File.read(stub_path)
-
-      expect(stub_source).to include('module sink #(parameter P0 = 0) (in);')
-      expect(stub_source).to include('module custom #(parameter WIDTH = 0, parameter DEPTH = 0) (din, y);')
-    end
-  end
-
-  it 'lowers simple gate primitives into assign statements for semantic compare' do
-    source = <<~VERILOG
-      module primitive_bank(a, b, c, y_buf, y_not, y_nand, y_nor, y_xor);
-        input a, b, c;
-        output y_buf, y_not, y_nand, y_nor, y_xor;
-
-        buf (y_buf, a);
-        not (y_not, a);
-        nand (y_nand, a, b, c);
-        nor (y_nor, a, b, c);
-        xor (y_xor, a, b, c);
-      endmodule
-    VERILOG
-
-    normalized = described_class.send(
-      :normalized_verilog_for_semantic_compare,
-      source,
-      source_path: '/tmp/primitive_bank.v'
-    )
-
-    aggregate_failures do
-      expect(normalized).to include('assign y_buf = (a);')
-      expect(normalized).to include('assign y_not = ~(a);')
-      expect(normalized).to include('assign y_nand = ~(a & b & c);')
-      expect(normalized).to include('assign y_nor = ~(a | b | c);')
-      expect(normalized).to include('assign y_xor = (a ^ b ^ c);')
-      expect(normalized).not_to include('buf (y_buf, a);')
-      expect(normalized).not_to include('not (y_not, a);')
-      expect(normalized).not_to include('nand (y_nand, a, b, c);')
-      expect(normalized).not_to include('nor (y_nor, a, b, c);')
-      expect(normalized).not_to include('xor (y_xor, a, b, c);')
-    end
-  end
-
-  it 'rewrites escaped identifiers into importer-safe names for semantic compare' do
-    source = <<~VERILOG
-      module escaped_fill(\\vdd! );
-        input \\vdd! ;
-      endmodule
-    VERILOG
-
-    normalized = described_class.send(
-      :normalized_verilog_for_semantic_compare,
-      source,
-      source_path: '/tmp/escaped_fill.v'
-    )
-
-    aggregate_failures do
-      expect(normalized).to include('module escaped_fill(vdd_ );')
-      expect(normalized).to include('input vdd_ ;')
-      expect(normalized).not_to include('\\vdd!')
-    end
   end
 
   it 'recognizes highest-DSL expectations for behavioral, sequential, and weak combinational outputs' do
@@ -1268,7 +958,7 @@ RSpec.describe Sparc64ParityHelper do
     end
   end
 
-  it 'matches Verilator against inferred specializations for parameterized source modules', timeout: 180 do
+  it 'matches Verilator against recorded specializations for parameterized source modules', timeout: 180 do
     require_parity_backends!
 
     Dir.mktmpdir('sparc64_parity_helper_parameterized') do |dir|
@@ -1277,6 +967,7 @@ RSpec.describe Sparc64ParityHelper do
       report = described_class.parity_report(
         component_class: parameterized_component_class,
         module_name: 'parameterized_passthrough',
+        parameter_overrides: { 'WIDTH' => 8 },
         verilog_files: [module_path],
         original_verilog_path: module_path,
         base_dir: File.join(dir, 'build')

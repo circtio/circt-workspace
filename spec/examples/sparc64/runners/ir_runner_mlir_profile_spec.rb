@@ -9,7 +9,7 @@ RSpec.describe 'SPARC64 to_mlir_hierarchy profiling', slow: true do
   let(:variant_report_path) { File.expand_path('../../../../tmp/sparc64_ir_compiler_mlir_profile_variant/report.json', __dir__) }
   let(:sample_seconds) { Integer(ENV.fetch('SPARC64_MLIR_PROFILE_SAMPLE_SECONDS', '60')) }
 
-  it 'captures stackprof samples for the raw-core import -> raise -> to_mlir_hierarchy path', timeout: 3600 do
+  it 'captures stackprof samples for the freshly raised hierarchy through core MLIR and Ruby re-export', timeout: 3600 do
     skip 'stackprof not installed' unless Gem::Specification.find_all_by_name('stackprof').any?
 
     report = Sparc64MlirOptMatrixSupport.profile_to_mlir_hierarchy!(
@@ -39,7 +39,7 @@ RSpec.describe 'SPARC64 to_mlir_hierarchy profiling', slow: true do
       sample_seconds: sample_seconds
     )
 
-    expect(report.fetch('circt_verilog_command')).to include('--ir-hw')
+    expect(report.fetch('source_dialect')).to eq('moore')
     expect(report.fetch('import_circt_mlir_seconds')).to be >= 0.0
     expect(report.fetch('raise_circt_components_seconds')).to be >= 0.0
     expect(report.fetch('to_mlir_profiled_seconds')).to be >= 0.0

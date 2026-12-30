@@ -48,7 +48,7 @@ RSpec.describe RHDL::Examples::SPARC64::VerilatorRunner, :slow, timeout: 3600 do
 
     # Build on a cold cache and reuse the same staged RTL as parity tests.
     # The firmware and simulator instance remain private to this example.
-    runner = described_class.new(fast_boot: true)
+    runner = described_class.new(fast_boot: true, source_kind: :staged_verilog)
 
     runner.load_images(
       boot_image: images.boot_bytes,

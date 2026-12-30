@@ -19,12 +19,12 @@ require 'rbconfig'
 
 require 'rhdl/codegen'
 require 'rhdl/codegen/build_manifest'
+require 'rhdl/codegen/atomic_file'
 require 'rhdl/codegen/circt/tooling'
 require 'rhdl/sim/native/mlir/arcilator/runtime'
 
 require_relative 'run_control'
 require_relative '../integration/import_loader'
-require_relative '../integration/staged_verilog_bundle'
 
 module RHDL
   module Examples
@@ -38,7 +38,9 @@ module RHDL
 
         # The S1 harness holds reset over 100 clock edges. Arcilator requires
         # explicit clocked sampling for the asynchronous flops in this netlist.
-        ARC_FLAGS = %w[--observe-ports --observe-wires --observe-registers --async-resets-as-sync].freeze
+        # This ABI drives and samples top-level pins. Retaining every internal
+        # wire and register more than doubles the generated LLVM IR.
+        ARC_FLAGS = %w[--observe-ports --async-resets-as-sync].freeze
         BUILD_BASE = File.expand_path('../../.arcilator_std_build', __dir__).freeze
 
         attr_reader :sim, :clock_count, :build_dir, :source_kind
@@ -52,27 +54,21 @@ module RHDL
                        compile_now: true,
                        jit: false,
                        cleanup_mode: nil,
-                       source_kind: :rhdl_mlir,
-                       source_bundle: nil,
-                       source_bundle_class: Integration::StagedVerilogBundle,
-                       source_bundle_options: {})
-          @source_kind = normalize_source_kind(source_kind)
+                       source_kind: :rhdl_mlir)
+          unless %i[rhdl rhdl_mlir].include?((source_kind || :rhdl_mlir).to_sym)
+            raise ArgumentError, "Unsupported SPARC64 Arcilator source #{source_kind.inspect}. Use :rhdl_mlir."
+          end
+          @source_kind = :rhdl_mlir
           @jit = !!jit
-          # Staged Verilog can still contain LLHD processes. Raised MLIR
-          # already comes from the verified HW/Comb/Seq hierarchy.
-          default_cleanup = @source_kind == :staged_verilog ? :semantic : :syntax_only
-          @cleanup_mode = (cleanup_mode || default_cleanup).to_sym
-          configure_source_artifacts!(
-            fast_boot: fast_boot,
-            import_dir: import_dir,
-            build_cache_root: build_cache_root,
-            reference_root: reference_root,
-            import_top: import_top,
-            import_top_file: import_top_file,
-            source_bundle: source_bundle,
-            source_bundle_class: source_bundle_class,
-            source_bundle_options: source_bundle_options
+          @cleanup_mode = (cleanup_mode || :syntax_only).to_sym
+          @import_dir = Integration::ImportLoader.component_dir(
+            import_dir: import_dir, fast_boot: fast_boot, build_cache_root: build_cache_root,
+            reference_root: reference_root, import_top: import_top, import_top_file: import_top_file
           )
+          @top_module_name = import_top.to_s
+          @ruby_sources = Dir.glob(File.join(@import_dir, '**', '*.rb')).sort
+          raise ArgumentError, "Missing raised SPARC64 Ruby under #{@import_dir}" if @ruby_sources.empty?
+
           @build_dir = File.expand_path(build_dir || default_build_dir)
           @clock_count = 0
 
@@ -156,47 +152,6 @@ module RHDL
 
         private
 
-        def normalize_source_kind(value)
-          case (value || :rhdl_mlir).to_sym
-          when :staged, :staged_verilog
-            :staged_verilog
-          when :rhdl, :rhdl_mlir
-            :rhdl_mlir
-          else
-            raise ArgumentError,
-                  "Unsupported SPARC64 Arcilator source #{value.inspect}. Use :staged_verilog or :rhdl_mlir."
-          end
-        end
-
-        def configure_source_artifacts!(fast_boot:, import_dir:, build_cache_root:, reference_root:, import_top:,
-                                        import_top_file:, source_bundle:, source_bundle_class:, source_bundle_options:)
-          case source_kind
-          when :staged_verilog
-            bundle_options = { force_stub_hierarchy_sources: false }.merge(source_bundle_options)
-            @source_bundle = source_bundle || source_bundle_class.new(
-              fast_boot: fast_boot,
-              **bundle_options
-            ).build
-            @top_module_name = @source_bundle.top_module
-            @core_mlir_path = nil
-            @import_dir = nil
-          when :rhdl_mlir
-            @source_bundle = nil
-            @import_dir = resolve_import_dir(
-              import_dir: import_dir,
-              fast_boot: fast_boot,
-              build_cache_root: build_cache_root,
-              reference_root: reference_root,
-              import_top: import_top,
-              import_top_file: import_top_file
-            )
-            @top_module_name = import_top.to_s
-            @core_mlir_path = resolve_core_mlir_path!
-          else
-            raise ArgumentError, "Unhandled SPARC64 Arcilator source kind #{source_kind.inspect}"
-          end
-        end
-
         def decode_u64_be(bytes)
           arr = Array(bytes)
           return 0 if arr.length < 8
@@ -212,54 +167,21 @@ module RHDL
 
         # ---- Import resolution ----
 
-        def resolve_import_dir(import_dir:, fast_boot:, build_cache_root:, reference_root:, import_top:, import_top_file:)
-          return File.expand_path(import_dir) if import_dir
-
-          return Integration::ImportLoader.build_import_dir(
-            build_cache_root: build_cache_root,
-            reference_root: reference_root,
-            import_top: import_top,
-            import_top_file: import_top_file,
-            fast_boot: true
-          ) if fast_boot
-
-          Integration::ImportLoader.resolve_import_dir
-        end
-
-        def resolve_core_mlir_path!
-          report_path = File.join(@import_dir, 'import_report.json')
-          report = File.file?(report_path) ? JSON.parse(File.read(report_path)) : {}
-          @top_module_name = report['top'].to_s unless report['top'].to_s.empty?
-
-          # A copied tree can have stale absolute paths in its report. Prefer
-          # the local export. Never silently compare the raw import to itself.
-          base = File.join(@import_dir, '.mixed_import', @top_module_name)
-          artifacts = report.fetch('artifacts', {})
-          normalized = artifacts['normalized_core_mlir_path']
-          raw = ["#{base}.core.mlir", artifacts['core_mlir_path']].compact
-          ["#{base}.normalized.core.mlir", normalized].compact.each do |candidate|
-            path = File.expand_path(candidate, @import_dir)
-            next unless File.file?(path) && File.size?(path)
-            next if raw.any? { |source| File.identical?(path, File.expand_path(source, @import_dir)) }
-
-            return path
-          end
-
-          raise ArgumentError, "Missing raised SPARC64 MLIR under #{@import_dir}. Reimport the S1 hierarchy."
-        rescue JSON::ParserError => e
-          raise ArgumentError, "Invalid SPARC64 import report: #{e.message}"
+        # Recompile the editable tree in isolation. Old import reports or
+        # normalized MLIR copies are never inputs to a runtime build.
+        def resolve_source_mlir_input!
+          component = Integration::ImportLoader.load_component_class(import_dir: @import_dir)
+          design = component.to_circt_design(top_name: @top_module_name, fresh: true)
+          FileUtils.mkdir_p(build_dir)
+          path = File.join(build_dir, "#{sanitize_filename(@top_module_name)}.raised.mlir")
+          RHDL::Codegen::AtomicFile.write(path) { |io| io.write(design.mlir) }
+          path
         end
 
         def default_build_dir
-          source_key =
-            case source_kind
-            when :staged_verilog
-              @source_bundle&.build_dir || @source_bundle&.top_file || @top_module_name
-            when :rhdl_mlir
-              @core_mlir_path || @import_dir || @top_module_name
-            end
-          digest = Digest::SHA256.hexdigest("#{source_kind}|#{source_key}|std_abi|#{@cleanup_mode}")[0, 12]
-          File.join(BUILD_BASE, "#{sanitize_filename(@top_module_name)}_#{digest}")
+          digest = Digest::SHA256.hexdigest("#{source_kind}|#{@import_dir}|std_abi|#{@cleanup_mode}")[0, 12]
+          root = ENV.fetch('CIRCT_SPARC64_ARC_CACHE', BUILD_BASE)
+          File.join(root, "#{sanitize_filename(@top_module_name)}_#{digest}")
         end
 
         def sanitize_filename(value)
@@ -294,9 +216,8 @@ module RHDL
 
           RHDL::Codegen::BuildManifest.build(
             inputs: dependency_paths, outputs: [lib_path, state_path],
-            tools: %w[circt-verilog circt-opt arcilator llc clang clang++ g++],
-            options: { top: @top_module_name, source: source_kind, cleanup: @cleanup_mode, flags: ARC_FLAGS,
-                       import_args: (staged_verilog_import_args if source_kind == :staged_verilog) }
+            tools: %w[firtool circt-opt arcilator llc clang clang++ g++],
+            options: { top: @top_module_name, source: source_kind, cleanup: @cleanup_mode, flags: ARC_FLAGS }
           ) do
             source_mlir_path = resolve_source_mlir_input!
             prepared = RHDL::Codegen::CIRCT::Tooling.prepare_arcilator_input_from_circt_mlir(
@@ -304,8 +225,7 @@ module RHDL
               work_dir: arc_work_dir,
               base_name: @top_module_name,
               top: @top_module_name,
-              cleanup_mode: @cleanup_mode,
-              stage_index_offset: arc_stage_index_offset
+              cleanup_mode: @cleanup_mode
             )
             arcilator_mlir = RHDL::Codegen::CIRCT::Tooling.arcilator_input_path!(prepared)
 
@@ -330,59 +250,25 @@ module RHDL
           %w[circt-opt arcilator].each do |tool|
             raise LoadError, "#{tool} not found in PATH" unless command_available?(tool)
           end
-          if source_kind == :staged_verilog
-            raise LoadError, 'circt-verilog not found in PATH' unless command_available?('circt-verilog')
-          end
           raise LoadError, 'No LLVM IR compiler (llc or clang) found' unless command_available?('llc') || command_available?('clang')
         end
 
-        def resolve_source_mlir_input!
-          case source_kind
-          when :rhdl_mlir
-            @core_mlir_path
-          when :staged_verilog
-            staged_mlir_path = staged_source_mlir_path
-            result = RHDL::Codegen::CIRCT::Tooling.verilog_to_circt_mlir(
-              verilog_path: @source_bundle.top_file,
-              out_path: staged_mlir_path,
-              extra_args: staged_verilog_import_args
-            )
-            return staged_mlir_path if result[:success]
-
-            raise "Staged Verilog -> CIRCT MLIR conversion failed:\n#{result[:stdout]}\n#{result[:stderr]}"
-          else
-            raise ArgumentError, "Unhandled SPARC64 Arcilator source kind #{source_kind.inspect}"
-          end
-        end
-
-        def staged_verilog_import_args
-          [
-            '--allow-use-before-declare',
-            '--ignore-unknown-modules',
-            '--timescale=1ns/1ps',
-            "--top=#{@top_module_name}",
-            *@source_bundle.verilator_args
-          ]
-        end
-
         def dependency_paths
+          # Resolve the owning compiler package. The workspace codegen
+          # directory also links to the importer and source-to-Ruby emitters,
+          # which are never executed when building an editable design.
+          library = File.expand_path('../../../../lib/rhdl', __dir__)
+          core = File.dirname(File.realpath(File.join(library, 'codegen/circt/firrtl.rb')))
           paths = [
             __FILE__,
             File.join(__dir__, 'wishbone_cycle.hpp'),
             *RHDL::Codegen::CIRCT::Host::SOURCES,
             File.expand_path('../integration/constants.rb', __dir__),
-            *Dir[File.expand_path('../../../../lib/rhdl/codegen/circt/*.rb', __dir__)]
+            File.join(library, 'codegen/source/component_tree.rb'),
+            *Dir[File.join(core, '*.rb'), File.join(core, 'firrtl/**/*.rb'),
+                 File.join(library, 'dsl/**/*.rb'), File.join(library, 'sim/*.rb')].sort
           ]
-          case source_kind
-          when :staged_verilog
-            paths.concat([
-                           @source_bundle.top_file,
-                           *@source_bundle.source_files,
-                           File.expand_path('../integration/staged_verilog_bundle.rb', __dir__)
-                         ])
-          when :rhdl_mlir
-            paths << @core_mlir_path
-          end
+          paths.concat(@ruby_sources)
           paths.select { |path| path && File.exist?(path) }.uniq
         end
 
@@ -491,10 +377,6 @@ module RHDL
           build_artifact_path(14, "libsparc64_arc_std_sim.#{darwin_host? ? 'dylib' : 'so'}")
         end
 
-        def staged_source_mlir_path
-          build_artifact_path(1, "#{@top_module_name}.staged.core.mlir")
-        end
-
         def llvm_ir_path
           build_artifact_path(10, "#{@top_module_name}.arc.ll")
         end
@@ -509,10 +391,6 @@ module RHDL
 
         def object_file_path
           build_artifact_path(13, "#{@top_module_name}.arc.o")
-        end
-
-        def arc_stage_index_offset
-          source_kind == :staged_verilog ? 1 : 0
         end
 
         def build_artifact_path(step, suffix)

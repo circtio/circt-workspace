@@ -44,6 +44,12 @@ The original RTL remains an independent behavioral reference.
   exercised original and raised CPU outputs across both clock phases.
   Rust, Arcilator and Verilator passed the fetch, register and memory checks.
   Editing the multiplier in the checked-in hierarchy changed the x86 store.
+- Both SPARC profiles regenerate with complete source manifests. The W1
+  hierarchy compiles all 493 modules from Ruby. Icarus matches every output
+  of its Wishbone fabric at 642 sampling points, including all eight masters,
+  all eight targets, simultaneous requests, and reset. The 490-module
+  processor and bridge match 14,533 acknowledgments over seven scenarios on
+  Arcilator. The native Rust and Verilator checks are still running.
 - Berkeley riscv-mini at `3eda724c437c73f3192fcbaaf76ae93b5eb870b0` produces
   eight editable classes for each of the area and simple configurations.
   All 41 upstream ISA programs matched the Chisel-emitted Verilator reference

@@ -6,143 +6,44 @@ require 'rhdl/codegen'
 RSpec.describe 'SPARC64 U1 runtime primitives', timeout: 480 do
   include Sparc64UnitSupport::RuntimeImportRequirements
 
-  def build_sim(module_name)
-    skip 'IR compiler backend unavailable' unless RHDL::Sim::Native::IR::COMPILER_AVAILABLE
-
-    ir_json = RHDL::Sim::Native::IR.sim_json(
-      imported_component(module_name).to_flat_circt_nodes(top_name: module_name),
-      backend: :compiler
-    )
-    RHDL::Sim::Native::IR::Simulator.new(ir_json, backend: :compiler)
+  {
+    'bw_u1_inv_10x' => [%w[a], ->(a) { 1 ^ a }],
+    'bw_u1_buf_10x' => [%w[a], ->(a) { a }],
+    'bw_u1_minbuf_5x' => [%w[a], ->(a) { a }],
+    'bw_u1_nand2_10x' => [%w[a b], ->(a, b) { 1 ^ (a & b) }],
+    'bw_u1_nand3_4x' => [%w[a b c], ->(a, b, c) { 1 ^ (a & b & c) }],
+    'bw_u1_nor3_8x' => [%w[a b c], ->(a, b, c) { 1 ^ (a | b | c) }],
+    'bw_u1_aoi21_4x' => [%w[a b1 b2], ->(a, b1, b2) { 1 ^ (a | (b1 & b2)) }],
+    'bw_u1_aoi22_2x' => [%w[a1 a2 b1 b2], ->(a1, a2, b1, b2) { 1 ^ ((a1 & a2) | (b1 & b2)) }],
+    'bw_u1_muxi21_2x' => [%w[s d0 d1], ->(s, d0, d1) { 1 ^ (s.zero? ? d0 : d1) }]
+  }.each do |name, (pins, truth)|
+    it "matches every input combination of #{name} on the compiler backend" do
+      with_compiled_component(name) do |sim|
+        [0, 1].repeated_permutation(pins.size) do |values|
+          pins.zip(values).each { |pin, bit| sim.poke(pin, bit) }
+          sim.evaluate
+          expect(sim.peek('z')).to eq(truth.call(*values)), "#{name} inputs #{pins.zip(values).to_h.inspect}"
+        end
+      end
+    end
   end
 
-  it 'implements the combinational gate shims on the compiler backend' do
-    inv = build_sim('bw_u1_inv_10x')
-    inv.reset
-    inv.poke('a', 0)
-    inv.evaluate
-    expect(inv.peek('z')).to eq(1)
-    inv.poke('a', 1)
-    inv.evaluate
-    expect(inv.peek('z')).to eq(0)
-
-    buf = build_sim('bw_u1_buf_10x')
-    buf.reset
-    buf.poke('a', 1)
-    buf.evaluate
-    expect(buf.peek('z')).to eq(1)
-
-    minbuf = build_sim('bw_u1_minbuf_5x')
-    minbuf.reset
-    minbuf.poke('a', 0)
-    minbuf.evaluate
-    expect(minbuf.peek('z')).to eq(0)
-    minbuf.poke('a', 1)
-    minbuf.evaluate
-    expect(minbuf.peek('z')).to eq(1)
-
-    nand2 = build_sim('bw_u1_nand2_10x')
-    nand2.reset
-    nand2.poke('a', 1)
-    nand2.poke('b', 1)
-    nand2.evaluate
-    expect(nand2.peek('z')).to eq(0)
-    nand2.poke('b', 0)
-    nand2.evaluate
-    expect(nand2.peek('z')).to eq(1)
-
-    nand3 = build_sim('bw_u1_nand3_4x')
-    nand3.reset
-    nand3.poke('a', 1)
-    nand3.poke('b', 1)
-    nand3.poke('c', 1)
-    nand3.evaluate
-    expect(nand3.peek('z')).to eq(0)
-    nand3.poke('c', 0)
-    nand3.evaluate
-    expect(nand3.peek('z')).to eq(1)
-
-    nor3 = build_sim('bw_u1_nor3_8x')
-    nor3.reset
-    nor3.poke('a', 0)
-    nor3.poke('b', 0)
-    nor3.poke('c', 0)
-    nor3.evaluate
-    expect(nor3.peek('z')).to eq(1)
-    nor3.poke('b', 1)
-    nor3.evaluate
-    expect(nor3.peek('z')).to eq(0)
-
-    aoi21 = build_sim('bw_u1_aoi21_4x')
-    aoi21.reset
-    aoi21.poke('a', 0)
-    aoi21.poke('b1', 0)
-    aoi21.poke('b2', 1)
-    aoi21.evaluate
-    expect(aoi21.peek('z')).to eq(1)
-    aoi21.poke('b1', 1)
-    aoi21.evaluate
-    expect(aoi21.peek('z')).to eq(0)
-
-    aoi22 = build_sim('bw_u1_aoi22_2x')
-    aoi22.reset
-    aoi22.poke('a1', 0)
-    aoi22.poke('a2', 1)
-    aoi22.poke('b1', 0)
-    aoi22.poke('b2', 1)
-    aoi22.evaluate
-    expect(aoi22.peek('z')).to eq(1)
-    aoi22.poke('a1', 1)
-    aoi22.poke('a2', 1)
-    aoi22.evaluate
-    expect(aoi22.peek('z')).to eq(0)
-
-    muxi = build_sim('bw_u1_muxi21_2x')
-    muxi.reset
-    muxi.poke('s', 0)
-    muxi.poke('d0', 0)
-    muxi.poke('d1', 1)
-    muxi.evaluate
-    expect(muxi.peek('z')).to eq(1)
-    muxi.poke('s', 1)
-    muxi.evaluate
-    expect(muxi.peek('z')).to eq(0)
-  end
-
-  it 'implements the scanable mux flop shim on the compiler backend' do
-    sim = build_sim('bw_u1_soffm2_4x')
-    sim.reset
-
-    sim.poke('ck', 0)
-    sim.evaluate
-
-    sim.poke('se', 0)
-    sim.poke('sd', 0)
-    sim.poke('s', 0)
-    sim.poke('d0', 1)
-    sim.poke('d1', 0)
-    sim.poke('ck', 1)
-    sim.tick
-    expect(sim.peek('q')).to eq(1)
-    expect(sim.peek('so')).to eq(1)
-
-    sim.poke('ck', 0)
-    sim.evaluate
-    sim.poke('s', 1)
-    sim.poke('d0', 0)
-    sim.poke('d1', 0)
-    sim.poke('ck', 1)
-    sim.tick
-    expect(sim.peek('q')).to eq(0)
-    expect(sim.peek('so')).to eq(0)
-
-    sim.poke('ck', 0)
-    sim.evaluate
-    sim.poke('se', 1)
-    sim.poke('sd', 1)
-    sim.poke('ck', 1)
-    sim.tick
-    expect(sim.peek('q')).to eq(1)
-    expect(sim.peek('so')).to eq(1)
+  it 'samples scan data or the selected input on each rising edge' do
+    with_compiled_component('bw_u1_soffm2_4x') do |sim|
+      [0, 1].repeated_permutation(5) do |se, sd, s, d0, d1|
+        sim.poke('ck', 0)
+        sim.poke('se', se)
+        sim.poke('sd', sd)
+        sim.poke('s', s)
+        sim.poke('d0', d0)
+        sim.poke('d1', d1)
+        sim.evaluate
+        sim.poke('ck', 1)
+        sim.tick
+        expected = se.zero? ? [d0, d1].fetch(s) : sd
+        expect(sim.peek('q')).to eq(expected)
+        expect(sim.peek('so')).to eq(expected)
+      end
+    end
   end
 end

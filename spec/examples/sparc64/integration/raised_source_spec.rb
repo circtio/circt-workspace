@@ -12,13 +12,11 @@ RSpec.describe 'SPARC64 raised sources', slow: true do
   # The parity matrix runs these artifacts. Check the exact inputs here so
   # a fallback to staged HDL cannot make both sides agree accidentally.
   it 'feeds the freshly raised S1 hierarchy to Arcilator and the Verilator exporter', timeout: 1800 do
-    skip_unless_circt_verilog!
     skip_unless_firtool!
     loader = RHDL::Examples::SPARC64::Integration::ImportLoader
-    dir = loader.build_import_dir(fast_boot: true)
+    dir = loader.source_import_dir
     fresh = with_raised_s1(dir) { |_, design| Digest::SHA256.hexdigest(design.mlir) }
-    original = File.join(dir, '.mixed_import', 's1_top.core.mlir')
-    expect(fresh).not_to eq(Digest::SHA256.file(original).hexdigest)
+    expect(Dir.glob(File.join(dir, '**', '*.mlir'), File::FNM_DOTMATCH)).to be_empty
 
     arc = RHDL::Examples::SPARC64::ArcilatorRunner.new(
       import_dir: dir, source_kind: :rhdl_mlir, compile_now: false
