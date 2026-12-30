@@ -81,7 +81,7 @@ the prompt to check the DOS version. The
 boots the same disk with host peripherals.
 
 The [full AO486 board](examples/ao486/README.md) in this checkout also
-runs natively. With the pinned submodules, GHDL and Verilator installed,
+runs natively. With the pinned submodules, GHDL and Verilator 5.048 installed,
 run `examples/ao486/bin/ao486-system`. Both builds send a single Backspace
 during the DOS startup key check. Use `--benchmark` to measure a cold
 boot and verify two commands, or `--no-startup-key` for the full wait.
@@ -162,7 +162,11 @@ for source locations, memory initialization and feedback. The published
 New designs require the pinned [CIRCT](https://circt.llvm.org/) release
 `firtool-1.143.0`. The `frontend.rb` example emits MLIR from a custom frontend and tests
 all 16 inputs of a four-bit inverter. Select `jit`, `compiler`, `arcilator`
-or `verilator` to use another engine. Verilator requires its own installation.
+or `verilator` to use another engine. For the latter, install Verilator **5.048**
+with `bundle exec rake deps:verilator` and follow its PATH instructions.
+The [setup guide](https://github.com/circtio/circt-docs/blob/main/docs/public/installation/dev-environment.md#install-verilator-5048)
+covers local builds and conflicting versions. The prebuilt browser models
+run without Verilator installed.
 A saved model can run without CIRCT on its matching runtime. The native
 compiler backend also needs Rust and a linker when its code cache is cold.
 

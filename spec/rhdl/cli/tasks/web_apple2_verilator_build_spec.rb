@@ -35,15 +35,17 @@ RSpec.describe RHDL::CLI::Tasks::WebApple2VerilatorBuild do
   end
 
   describe '.resolved_verilator_root' do
-    it 'prefers VERILATOR_ROOT from environment' do
-      ENV['VERILATOR_ROOT'] = '/tmp/verilator-root'
+    it 'uses only the runtime reported by the verified installation' do
+      sdk = RHDL::Codegen::Verilog::Toolchain
+      allow(sdk).to receive(:check!).and_return(sdk::Installation.new('Verilator 5.048', '/tmp/verilator-root'))
+      ENV['VERILATOR_ROOT'] = '/tmp/stale'
       expect(mod.resolved_verilator_root).to eq('/tmp/verilator-root')
     end
   end
 
   describe '.verilated_runtime_sources' do
     it 'returns runtime source paths under resolved VERILATOR_ROOT' do
-      ENV['VERILATOR_ROOT'] = '/tmp/verilator-root'
+      allow(mod).to receive(:resolved_verilator_root).and_return('/tmp/verilator-root')
       expect(mod.verilated_runtime_sources).to eq(
         [
           '/tmp/verilator-root/include/verilated.cpp',

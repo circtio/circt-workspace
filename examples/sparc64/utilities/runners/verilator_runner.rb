@@ -106,7 +106,6 @@ module RHDL
           -Wno-WIDTHTRUNC
           -Wno-UNOPTFLAT
           -Wno-CASEINCOMPLETE
-          --public-flat-rw
         ].freeze
 
         VERILATOR_DEFAULT_FLAGS = %w[
@@ -394,8 +393,12 @@ module RHDL
             File.expand_path('../integration/staged_verilog_bundle.rb', __dir__)
           ].select { |path| File.exist?(path) }
 
+          # Limit visibility to the native wrapper's reads. Making every net
+          # writable forces Verilator to recompute both cores on each eval.
+          sources = [@source_bundle.top_file]
+          sources.unshift(File.join(__dir__, 'staged_probes.vlt')) if source_kind == :staged_verilog
           verilog_sim.compile_cached(
-            verilog_files: [@source_bundle.top_file], wrapper_file: wrapper_file,
+            verilog_files: sources, wrapper_file: wrapper_file,
             dependencies: build_deps, log_file: verilator_build_log
           )
 
@@ -403,13 +406,16 @@ module RHDL
         end
 
         def verilog_simulator
+          # The raised RTL has different module boundaries and probe paths.
+          flags = VERILATOR_WARNING_FLAGS + VERILATOR_DEFAULT_FLAGS + @source_bundle.verilator_args
+          flags << '--public-flat-rw' if source_kind == :rhdl_verilog
           @verilog_simulator ||= RHDL::Codegen::Verilog::VerilogSimulator.new(
             backend: :verilator,
             build_dir: @source_bundle.build_dir,
             library_basename: "sparc64_std_sim_#{sanitize_identifier(@top_module)}",
             top_module: @top_module,
             verilator_prefix: @verilator_prefix,
-            extra_verilator_flags: (VERILATOR_WARNING_FLAGS + VERILATOR_DEFAULT_FLAGS + @source_bundle.verilator_args).uniq,
+            extra_verilator_flags: flags.uniq,
             threads: @threads
           ).tap(&:ensure_backend_available!)
         end

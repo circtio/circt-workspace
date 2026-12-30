@@ -2,6 +2,7 @@
 
 require 'fileutils'
 require 'tmpdir'
+require 'rhdl/codegen/verilog/toolchain'
 
 module RHDL
   module CLI
@@ -23,6 +24,7 @@ module RHDL
         end
 
         def run_verilator(obj_dir, *mode)
+          check_verilator!
           run_tool!(
             'verilator',
             *mode, File.basename(self::VERILOG_FILE),
@@ -130,18 +132,21 @@ module RHDL
           raise "Command failed: #{args.join(' ')}"
         end
 
+        def self.release(web_root)
+          pin = File.read(File.join(web_root, 'tools', 'verilator.version')).strip
+          sdk = RHDL::Codegen::Verilog::Toolchain
+          raise "Web compiler pin #{pin} differs from SDK Verilator #{sdk::VERSION}" unless pin == sdk::VERSION
+
+          pin
+        end
+
+        def check_verilator!
+          WebVerilatorBuild.release(File.join(self::PROJECT_ROOT, 'web'))
+          @resolved_verilator_root = RHDL::Codegen::Verilog::Toolchain.check!.root
+        end
+
         def resolved_verilator_root
-          @resolved_verilator_root ||= begin
-            env_root = ENV.fetch('VERILATOR_ROOT', '').strip
-            if env_root.empty?
-              output = `verilator -V 2>&1`
-              line = output.lines.find { |entry| entry.include?('VERILATOR_ROOT') && entry.include?('=') }
-              parsed = line&.split('=', 2)&.last&.strip
-              parsed.nil? || parsed.empty? ? self::DEFAULT_VERILATOR_ROOT : parsed
-            else
-              env_root
-            end
-          end
+          @resolved_verilator_root || check_verilator!
         end
 
         def verilated_runtime_sources

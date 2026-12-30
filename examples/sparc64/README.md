@@ -2,7 +2,16 @@
 
 The W1 reference contains two physical OpenSPARC cores. The fast-boot
 configuration runs thread zero of each core, hardware strands 0 and 4.
-`dual_core_sum_squares` assigns four distinct inputs to each core. Each computes a
+
+[Run the web demo](https://circt.io/simulator/?runner=sparc64&demo=triangle).
+The [triangle guest](firmware/dual_core_triangle.s) uses Rule 90 to draw
+alternating rows. Each core takes two steps at once by XORing the previous
+row shifted left and right by two bits. The two middle terms cancel.
+Core 0 starts with one bit at column 127. Core 1 starts with columns 126
+and 128. No host calculation supplies the framebuffer.
+
+The native regression guest `dual_core_sum_squares` assigns four distinct
+inputs to each core. Each computes a
 partial sum of squares, reads the peer's partial from shared RAM and writes its
 own reduction. Core 0 waits for the second reduction and checks both answers
 before signaling completion. The expected partials are 87 and 940, and the
@@ -31,7 +40,7 @@ require './examples/sparc64/utilities/runners/headless_runner'
 
 runner = RHDL::Examples::SPARC64::HeadlessRunner.new(mode: :arcilator, arcilator_source: :rhdl_mlir)
 begin
-  program = runner.load_benchmark(:dual_core_sum_squares)
+  program = runner.load_benchmark(:dual_core_triangle)
   result = runner.run_until_complete(max_cycles: program.max_cycles)
   p result.slice(:cycles, :mailbox_status, :mailbox_value, :timeout, :unmapped_accesses)
   abort 'SPARC64 dual-core check failed' unless result[:completed] && !result[:timeout] &&
@@ -43,8 +52,11 @@ end
 RUBY
 ```
 
-Use `mode: :verilog, verilator_source: :staged_verilog` to run the patched
-reference RTL, or `mode: :ir, sim: :compile` for the imported runtime payload
+For the patched reference RTL use `mode: :verilog, verilator_source: :staged_verilog`
+with Verilator 5.048. The [native probe list](utilities/runners/staged_probes.vlt)
+keeps the wrapper’s internal signals readable while allowing the compiler
+to optimize the remaining nets. The raised Verilog path still has its own
+signal layout. Use `mode: :ir, sim: :compile` for the imported runtime payload
 on the native IR compiler. Build the native extensions with
 `bundle exec rake native:build native:check` before running the native
 tests, especially after updating from a version without the W1 PROM mapping.
@@ -72,15 +84,21 @@ the one-byte entry lock.
 | `0x1000`, `0x1008` | Completion status and result. The guest writes the result first. |
 | `0x1010` | Single-entry LDSTUB lock |
 | `0x1020`, `0x1028` | Single-entry owner and parked strand ASR26 values |
-| `0x1040`, `0x1048`, `0x1050` | Core 0 ASR26, partial sum and reduction |
-| `0x1060`, `0x1068`, `0x1070` | Core 1 ASR26, partial sum and reduction |
+| `0x1040`, `0x1048`, `0x1050` | Core 0 ASR26 and two arithmetic results for the sum-of-squares guest |
+| `0x1060`, `0x1068`, `0x1070` | Core 1 ASR26 and two arithmetic results for the sum-of-squares guest |
+
+For the triangle the slots at `0x1040` and `0x1060` each hold four words.
+These are ASR26, the number of complete rows, a running XOR and the number
+of verified rows. The framebuffer at `0x2000–0x2fff` holds 128 rows of
+32 bytes each, with the high bit on the left. The code publishes each row
+count only after all four words and the checksum have been stored.
 
 The existing `prime_sieve`, `mandelbrot` and `game_of_life` programs still
 elect one worker. The runner reports `single_entry_claimed` for a successful
 claim. Reporting `secondary_core_parked` also requires the losing LDSTUB and
 the two distinct hardware witnesses, including the store in the parking
-branch's delay slot. The cooperative guest bypasses that election. Use
-`Programs.all(include_multicore: true)` to include it in program discovery.
+branch's delay slot. Both cooperative guests bypass that election. Use
+`Programs.all(include_multicore: true)` to include them in program discovery.
 
 ## Completion and clock counts
 
@@ -94,7 +112,24 @@ Status 1 means success, all ones means guest failure, and zero means
 the guest has yet to finish. Check `timeout` and `unmapped_accesses`
 alongside status.
 
-The fast-boot guest completed in 3,663 counted cycles with 835
+The triangle completes on clock 94,039 with 22,859 acknowledgments.
+The two processors draw 729 and 1,458 lit cells respectively. The native
+and browser models agree on all 4,096 framebuffer bytes. Both Verilator
+builds use the C++ Wishbone loop for the shared RAM and completion check.
+Ruby initializes the native model and requests clock batches. The browser
+worker calls the loop compiled to WebAssembly.
+
+On a shared Xeon Platinum 8573C, the production Chromium 145 simulator
+drew the triangle in 11.57 seconds at Normal and a median of 11.04 seconds
+over three Max replays (8,519 clocks/s). These runs include the worker
+round trips and live display. Each replay used 160-clock batches. The
+[paired browser benchmark](https://github.com/circtio/circt-web/blob/d723c5e244704d811bcb736c7913b718056c3413/bench/results/verilator-5-048.md)
+ran the whole guest in one call at 16,981 clocks/s on 5.048. The staged
+[native model](../../prd/2026_12_30_verilator_5_048_prd.md#measurements)
+ran at 14,800 clocks per wall second and 21,427 clocks per CPU second
+in a separate series. Host load varied between series.
+
+The sum-of-squares guest completed in 3,663 counted cycles with 835
 acknowledgments. Its final status write occurred at cycle 3,662.
 The test checks both active strand IDs, eight input reads, separate
 partial sums and peer reads, two independent reductions, then a single
@@ -105,11 +140,11 @@ completion after the result store.
 ```bash
 bundle exec rspec spec/examples/sparc64/runners/{arcilator_runner,headless_runner,ir_runner,multicore,program_image_builder,verilator_runner}_spec.rb
 cargo test --manifest-path lib/rhdl/sim/native/ir/ir_interpreter/Cargo.toml --lib sparc64_
-INCLUDE_SLOW_TESTS=1 bundle exec rspec spec/examples/sparc64/integration/multicore_spec.rb
+INCLUDE_SLOW_TESTS=1 bundle exec rspec spec/examples/sparc64/integration/{triangle,multicore}_spec.rb
 INCLUDE_SLOW_TESTS=1 bundle exec rspec spec/examples/sparc64/integration/{raised_source,runtime_correctness,runtime_parity}_spec.rb
 ```
 
-The opt-in multicore checks compare every acknowledged Wishbone transaction
+The opt-in arithmetic checks compare every acknowledged Wishbone transaction
 against staged RTL on Verilator. The five other paths use staged RTL on
 Arcilator, raised MLIR on Arcilator, RHDL-generated Verilog on Verilator
 and two native compiler inputs. `:imported_ir_compiler` uses the runtime

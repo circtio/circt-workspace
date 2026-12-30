@@ -6,11 +6,14 @@ require_relative '../../../../examples/sparc64/utilities/integration/programs'
 
 RSpec.describe 'SPARC64 multicore firmware' do
   let(:programs) { RHDL::Examples::SPARC64::Integration::Programs }
+  let(:triangle) { programs.fetch(:dual_core_triangle) }
   let(:dual) { programs.fetch(:dual_core_sum_squares) }
 
   it 'keeps the single-entry benchmark set as the default and explicitly opts in two cores' do
     expect(programs.all.map(&:cores)).to eq([1, 1, 1])
-    expect(programs.all(include_multicore: true)).to eq(programs.all + [dual])
+    expect(programs.all(include_multicore: true)).to eq(programs.all + [dual, triangle])
+    expect(triangle.cores).to eq(2)
+    expect(triangle.expected_value).to eq(128)
     expect(dual.cores).to eq(2)
     expect(dual.expected_value).to eq([2, 3, 5, 7, 11, 13, 17, 19].sum { |n| n * n })
     expect(programs.fetch('dual_core_sum_squares')).to equal(dual)
@@ -35,6 +38,10 @@ RSpec.describe 'SPARC64 multicore firmware' do
       expect(dual_image.boot_bytes).to eq(parked_image.boot_bytes)
       expect(dual_image.program_bytes).not_to eq(parked_image.program_bytes)
       expect(File.read(parked_image.program_source_path)).to include('ldstub', 'benchmark_parking_loop:')
+      drawing = builder.build(triangle)
+      expect(drawing.boot_bytes).to eq(dual_image.boot_bytes)
+      expect(drawing.program_bytes).not_to eq(dual_image.program_bytes)
+      expect(File.read(drawing.program_source_path)).not_to include('ldstub')
       guest = File.read(dual_image.program_source_path)
       expect(guest).not_to include('ldstub')
       expect(guest).not_to include('benchmark_parking_loop:')

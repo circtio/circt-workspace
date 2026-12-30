@@ -32,7 +32,7 @@ RSpec.describe RHDL::CLI::Tasks::GameBoySchedule do
 
     it 'folds selectors across concatenations and wraps shifts' do
       pair = logic.apply(:concat, 16, opcode, value)
-      expect(logic.apply(:sel, 8, pair, logic.literal(32, 8), logic.literal(32, 8))).to equal(opcode)
+      expect(logic.apply(:sel, 8, pair, logic.literal(32, 8))).to equal(opcode)
       shifted = logic.apply(:shiftl, 8, logic.literal(8, 0xff), logic.literal(8, 40))
       expect(shifted.constant).to eq(0)
     end
@@ -50,28 +50,62 @@ RSpec.describe RHDL::CLI::Tasks::GameBoySchedule do
   end
 
   describe 'Verilator JSON compatibility' do
-    # This projection of --json-only --flatten needs no Verilator installation.
+    # Projection of Verilator 5.048 --json-only --flatten. No compiler is needed.
     let(:clock) { { 'type' => 'VARREF', 'name' => 'clk_sys', 'dtypep' => 'bit' } }
     let(:q) { clock.merge('name' => 'chip.q') }
     let(:edge) { { 'type' => 'SENITEM', 'sensp' => [clock], 'edgeType' => 'POS' } }
     let(:always) do
       {
         'type' => 'ALWAYS',
-        'sensesp' => [{ 'type' => 'SENTREE', 'sensesp' => [edge] }],
+        'sentreep' => [{ 'type' => 'SENTREE', 'sensesp' => [edge] }],
         'stmtsp' => [{ 'type' => 'ASSIGNDLY', 'lhsp' => [q],
                        'rhsp' => [{ 'type' => 'NOT', 'lhsp' => [q], 'dtypep' => 'bit' }] }]
       }
     end
+    let(:variables) { [clock, q].map { |ref| ref.merge('type' => 'VAR') } }
+    let(:blocks) { [always] }
+    let(:zero) { { 'type' => 'CONST', 'dtypep' => 'bit', 'name' => "1'h0" } }
     let(:tree) do
-      scope = { 'type' => 'SCOPE', 'name' => 'TOP', 'blocksp' => [always] }
+      scope = { 'type' => 'SCOPE', 'name' => 'TOP', 'blocksp' => blocks }
       top = { 'type' => 'TOPSCOPE', 'scopep' => [scope] }
-      variables = [clock, q].map { |ref| ref.merge('type' => 'VAR') }
       {
         'type' => 'NETLIST', 'modulesp' => [{ 'name' => '$root', 'type' => 'MODULE', 'stmtsp' => variables + [top] }],
         'miscsp' => [{ 'type' => 'TYPETABLE', 'typesp' => [{ 'type' => 'BASICDTYPE', 'addr' => 'bit' }] }]
       }
     end
     let(:design) { described_class::Design.new(tree, 'CData/*0:0*/ chip__DOT__q;') }
+
+    context 'with a Verilator 5.048 continuous assignment' do
+      let(:wire) { q.merge('name' => 'selected') }
+      let(:bit) { { 'type' => 'SEL', 'dtypep' => 'bit', 'fromp' => [q], 'lsbp' => [zero], 'widthConst' => 1 } }
+      let(:assign) { { 'type' => 'ASSIGNW', 'lhsp' => [wire], 'rhsp' => [bit] } }
+      let(:block) { { 'type' => 'ALWAYS', 'keyword' => 'cont_assign', 'sentreep' => [], 'stmtsp' => [assign] } }
+
+      before do
+        variables.unshift(wire.merge('type' => 'VAR'))
+        blocks << block
+        always.fetch('stmtsp').first.fetch('rhsp').first['lhsp'] = [wire]
+      end
+
+      it 'follows a constant-width select to the previous register value' do
+        expect(design.updates.fetch('chip.q').args).to eq([design.signal('chip.q')])
+      end
+
+      it 'checks the select width against its data type' do
+        bit['widthConst'] = 2
+        expect { design }.to raise_error(/select width/)
+      end
+
+      it 'rejects an unexpected sensitivity list' do
+        block['sentreep'] = always.fetch('sentreep')
+        expect { design }.to raise_error(/continuous assignment/)
+      end
+
+      it 'rejects a wire that also has a clocked writer' do
+        always.fetch('stmtsp').first['lhsp'] = [wire]
+        expect { design }.to raise_error(/Multiple.*writers.*selected/)
+      end
+    end
 
     it 'preserves a positive-edge register and its old value' do
       expression = design.updates.fetch('chip.q')
@@ -83,7 +117,7 @@ RSpec.describe RHDL::CLI::Tasks::GameBoySchedule do
       toggle = always.fetch('stmtsp')
       inner = { 'type' => 'IF', 'condp' => [q], 'thensp' => toggle, 'elsesp' => [] }
       guard = { 'type' => 'VARREF', 'name' => 'joystick', 'dtypep' => 'bit' }
-      tree['modulesp'].first['stmtsp'].unshift(guard.merge('type' => 'VAR'))
+      variables.unshift(guard.merge('type' => 'VAR'))
       always['stmtsp'] = [{ 'type' => 'IF', 'condp' => [guard], 'thensp' => [inner], 'elsesp' => [] }]
       model = described_class::Design.new(tree, 'CData chip__DOT__q; CData joystick;')
       [0, 1].product([0, 1]).each do |old, enable|
@@ -116,7 +150,7 @@ RSpec.describe RHDL::CLI::Tasks::GameBoySchedule do
       entries = Array.new(16) { |n| design.logic.local("sprite_#{n}", 27) }
       table = entries.reverse.reduce { |left, right| design.logic.apply(:concat, left.width + 27, left, right) }
       index = design.logic.local('sprite_bit', 9)
-      slice = design.logic.apply(:sel, 27, table, index, design.logic.literal(32, 27))
+      slice = design.logic.apply(:sel, 27, table, index)
       emitter = described_class::Emitter.new(design)
       emitter.emit(slice)
       expect(emitter.lines.join).to include('sprite_0', 'sprite_15', 'sprite_bit', '0x7ffffffU')
@@ -124,22 +158,21 @@ RSpec.describe RHDL::CLI::Tasks::GameBoySchedule do
 
     it 'validates and schedules a direct conditional byte write into a packed register' do
       samples = { 'type' => 'VARREF', 'name' => 'chip.samples', 'dtypep' => 'samples' }
-      items = tree.fetch('modulesp').first.fetch('stmtsp')
-      items.unshift(samples.merge('type' => 'VAR'))
+      variables.unshift(samples.merge('type' => 'VAR'))
       { 'samples' => '127:0', 'byte' => '7:0', 'offset' => '6:0' }.each do |id, range|
         tree.fetch('miscsp').first.fetch('typesp') << { 'type' => 'BASICDTYPE', 'addr' => id, 'range' => range }
       end
       byte = { 'type' => 'CONST', 'dtypep' => 'byte', 'name' => "8'hab" }
       offset = { 'type' => 'SHIFTL', 'dtypep' => 'offset', 'lhsp' => [q], 'rhsp' => [byte.merge('name' => "8'h3")] }
-      dest = { 'type' => 'SEL', 'fromp' => [samples], 'lsbp' => [offset], 'widthp' => [byte.merge('name' => "8'h8")] }
+      dest = { 'type' => 'SEL', 'fromp' => [samples], 'lsbp' => [offset], 'widthConst' => 8 }
       store = { 'type' => 'ASSIGNDLY', 'lhsp' => [dest], 'rhsp' => [byte] }
       condition = { 'type' => 'IF', 'condp' => [q], 'thensp' => [store], 'elsesp' => [] }
-      items.last.fetch('scopep').first.fetch('blocksp') << always.merge('stmtsp' => [condition])
+      blocks << always.merge('stmtsp' => [condition])
       header = 'CData chip__DOT__q; VlWide<4> chip__DOT__samples;'
       model = described_class::Design.new(tree, header)
       write = described_class::Emitter.new(model).memory_writes.fetch(0)
       expect(write).to include('r.chip__DOT__q', 'r.chip__DOT__samples', '>> 3', '0xabU')
-      dest['widthp'][0]['name'] = "8'h4"
+      dest['widthConst'] = 4
       expect { described_class::Design.new(tree, header) }.to raise_error(/packed byte store/)
     end
 
@@ -153,7 +186,7 @@ RSpec.describe RHDL::CLI::Tasks::GameBoySchedule do
       dest = { 'type' => 'ARRAYSEL', 'fromp' => [q], 'bitp' => [clock] }
       store = { 'type' => 'ASSIGNDLY', 'lhsp' => [dest], 'rhsp' => [clock] }
       always['stmtsp'] = [{ 'type' => 'IF', 'condp' => [clock], 'thensp' => [store], 'elsesp' => [] }]
-      tree['modulesp'].first['stmtsp'].last['scopep'].first['blocksp'] << always.dup
+      blocks << always.dup
       expect { design }.to raise_error(/Multiple.*writers.*chip.q/)
     end
 

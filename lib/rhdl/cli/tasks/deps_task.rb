@@ -3,7 +3,9 @@
 require_relative '../task'
 require_relative '../config'
 require_relative '../../codegen/circt/host'
+require 'rhdl/codegen/verilog/toolchain'
 require 'digest/sha2'
+require 'fileutils'
 require 'open3'
 require 'timeout'
 require 'tmpdir'
@@ -20,6 +22,14 @@ module RHDL
           'circt-full-shared-linux-x64.tar.gz' => '09b4ad49823b8034c8d5906f7530d3c28b610933b7c213241437fa77422b7af6',
           'circt-full-shared-macos-x64.tar.gz' => '05c035e4738f838dcc8a12b2ee0b4deba403143610590888dc04786c410e1a72'
         }.freeze
+
+        VERILATOR = RHDL::Codegen::Verilog::Toolchain
+        # Debian's versioned package leaves the main mirror when superseded.
+        # Use its immutable snapshot and verify the bytes before extraction.
+        VERILATOR_DEB = 'https://snapshot.debian.org/file/86236efac42b01d92aa500dad14d8a5678cf90dc'
+        VERILATOR_DEB_SHA256 = 'e387099b34343ee76d3322e3cc86b3059d65c716e1d3fb2469fc366d52f9b596'
+        VERILATOR_SOURCE = "https://codeload.github.com/verilator/verilator/tar.gz/refs/tags/v#{VERILATOR::VERSION}".freeze
+        VERILATOR_SOURCE_SHA256 = '02d934b3f972c6d9b792350634d81eadfc9e61f347e3f3bdcaad40960b9fcb53'
 
         def run
           if options[:check]
@@ -60,28 +70,8 @@ module RHDL
             end
           end
 
-          # Check for verilator
           puts
-          verilator_available = command_available?('verilator')
-
-          if verilator_available
-            version = `verilator --version 2>&1`.lines.first&.strip
-            puts "[OK] verilator is installed: #{version}"
-          else
-            puts "[MISSING] verilator is not installed"
-            puts
-
-            install_verilator(platform)
-
-            puts
-            if command_available?('verilator')
-              version = `verilator --version 2>&1`.lines.first&.strip
-              puts "[OK] verilator installed successfully: #{version}"
-            else
-              puts "[WARN] verilator installation may have failed. Check above for errors."
-            end
-          end
-
+          install_verilator(platform)
           install_circt(platform)
 
           # Check ArcToGPU / Metal path prerequisites (optional)
@@ -180,6 +170,21 @@ module RHDL
           puts "Dependency check complete."
         end
 
+        def install_verilator(platform = detect_platform)
+          puts "[OK] verilator is installed: #{VERILATOR.check!.banner}"
+        rescue LoadError, RuntimeError => e
+          puts "[MISSING] #{e.message}"
+          unless %i[linux macos].include?(platform)
+            raise "Install Verilator #{VERILATOR::VERSION} manually or run deps:verilator under WSL."
+          end
+
+          prefix = File.join(Dir.home, '.local', 'opt', "verilator-#{VERILATOR::VERSION}")
+          ENV.delete('VERILATOR_ROOT')
+          ENV.delete('VERILATOR_BIN')
+          install_local_verilator(platform, prefix) unless File.exist?(prefix)
+          activate_verilator(prefix)
+        end
+
         # Install just the verified CIRCT distribution for HDL and web builds.
         def install_circt(platform = detect_platform)
           checks = arcilator_tool_health_checks
@@ -212,7 +217,6 @@ module RHDL
 
           deps = {
             'iverilog' => { cmd: 'iverilog -V', optional: true, desc: 'Icarus Verilog (for gate-level simulation tests)' },
-            'verilator' => { cmd: 'verilator --version', optional: true, desc: 'Verilator (for high-performance Verilog simulation)' },
             'firtool' => { cmd: 'firtool --version', optional: false, desc: 'CIRCT firtool (Verilog export)' },
             'arcilator' => { cmd: 'arcilator --version', optional: true, desc: 'CIRCT Arcilator (cycle-based HDL simulator)' },
             'circt-verilog' => { cmd: 'circt-verilog --version', optional: false, desc: 'CIRCT Verilog frontend (core-dialect import)' },
@@ -243,6 +247,12 @@ module RHDL
 
             puts "#{status.ljust(12)} #{name.ljust(12)} - #{info[:desc]}"
             puts "             #{version}" if version
+          end
+
+          begin
+            puts "[OK]         verilator    - #{VERILATOR.check!.banner}"
+          rescue LoadError, RuntimeError => e
+            puts "[OPTIONAL]   verilator    - #{e.message} Run bundle exec rake deps:verilator."
           end
 
           ghdl_synth_capable, ghdl_synth_detail = ghdl_synth_probe
@@ -461,44 +471,58 @@ module RHDL
           end
         end
 
-        def install_verilator(platform)
-          case platform
-          when :linux
-            install_verilator_linux
-          when :macos
-            install_verilator_macos
-          when :windows
-            puts "On Windows, please install verilator manually:"
-            puts "  1. Use WSL and install via apt-get"
-            puts "  2. Or build from source: https://verilator.org/guide/latest/install.html"
-          else
-            puts "Unknown platform. Please install verilator manually."
-          end
+        def activate_verilator(prefix)
+          bin = File.join(prefix, 'bin')
+          raise "Incomplete Verilator installation at #{prefix}" unless File.executable?(File.join(bin, 'verilator'))
+
+          ENV['PATH'] = [bin, ENV.fetch('PATH', '')].join(File::PATH_SEPARATOR)
+          puts "[OK] verilator is installed: #{VERILATOR.check!.banner}"
+          puts 'In your shell run:'
+          puts '  unset VERILATOR_ROOT VERILATOR_BIN'
+          puts %(  export PATH="#{bin}:$PATH")
         end
 
-        def install_verilator_linux
-          if command_available?('apt-get')
-            puts "Installing verilator via apt-get..."
-            if ENV['USER'] == 'root'
-              system('apt-get update && apt-get install -y verilator')
+        def install_local_verilator(platform, prefix)
+          parent = File.dirname(prefix)
+          FileUtils.mkdir_p(parent)
+          Dir.mktmpdir('verilator-', parent) do |tmp|
+            dest = File.join(tmp, 'usr')
+            if use_verilator_deb?(platform)
+              archive = download_verilator(tmp, VERILATOR_DEB, VERILATOR_DEB_SHA256)
+              system('dpkg-deb', '-x', archive, tmp, exception: true)
             else
-              system('sudo apt-get update && sudo apt-get install -y verilator')
+              archive = download_verilator(tmp, VERILATOR_SOURCE, VERILATOR_SOURCE_SHA256)
+              system('tar', '-xzf', archive, '-C', tmp, exception: true)
+              build_verilator(File.join(tmp, "verilator-#{VERILATOR::VERSION}"), dest)
             end
-          else
-            puts "apt-get not found. Please install verilator manually:"
-            puts "  sudo apt-get update && sudo apt-get install -y verilator"
+            File.rename(dest, prefix)
           end
         end
 
-        def install_verilator_macos
-          if command_available?('brew')
-            puts "Installing verilator via Homebrew..."
-            system('brew install verilator')
-          else
-            puts "Homebrew not found. Please install Homebrew first:"
-            puts "  /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
-            puts "Then run: brew install verilator"
-          end
+        def use_verilator_deb?(platform)
+          return false unless platform == :linux && host_arch == :x64 && command_available?('dpkg-deb')
+
+          # The x86-64 binary dynamically links only glibc and libm.
+          libc = `getconf GNU_LIBC_VERSION 2>/dev/null`.match(/glibc (\d+)\.(\d+)/)
+          libc && (libc[1].to_i > 2 || (libc[1].to_i == 2 && libc[2].to_i >= 38))
+        end
+
+        def download_verilator(tmp, url, sha256)
+          archive = File.join(tmp, 'archive')
+          system('curl', '-fsSL', '--retry', '3', url, '-o', archive, exception: true)
+          raise "Verilator archive SHA256 mismatch for #{url}" unless Digest::SHA256.file(archive).hexdigest == sha256
+
+          archive
+        end
+
+        def build_verilator(source, dest)
+          # Build the optimized compiler and runtime. Simulation needs neither
+          # the debug compiler nor the upstream documentation toolchain.
+          system('autoconf', chdir: source, exception: true)
+          system('./configure', "--prefix=#{dest}", chdir: source, exception: true)
+          system('make', '-C', 'src', '-j2', 'opt', chdir: source, exception: true)
+          system('make', '-j1', 'installredirect', 'installdata', 'VL_INST_PUBLIC_BIN_FILES=verilator_bin',
+                 'VL_INST_PUBLIC_SCRIPT_FILES=verilator', chdir: source, exception: true)
         end
 
         def install_graphviz(platform)

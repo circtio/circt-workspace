@@ -25,6 +25,7 @@ RSpec.describe 'Web simulator build inputs' do
 
   [tasks::WebApple2VerilatorBuild, tasks::WebRiscvVerilatorBuild].each do |builder|
     it "excludes checkout and tool paths from #{builder} diagnostics" do
+      allow(builder).to receive(:check_verilator!)
       allow(builder).to receive(:resolved_verilator_root).and_return('/opt/test/verilator')
       expect(builder).to receive(:system) do |tool, *args|
         expect(tool).to eq('verilator')

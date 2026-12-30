@@ -5,6 +5,13 @@ require 'spec_helper'
 require_relative '../../../../../lib/rhdl/codegen/verilog/sim/verilog_simulator'
 
 RSpec.describe RHDL::Codegen::Verilog::VerilogSimulator do
+  # These tests replace compilation with a local stand-in. Exercise the
+  # actual executable and header checks separately in toolchain_spec.
+  before do
+    tools = RHDL::Codegen::Verilog::Toolchain
+    allow(tools).to receive(:check!).and_return(tools::Installation.new("Verilator #{tools::VERSION}", '/tools'))
+  end
+
   describe '#obj_dir' do
     it 'isolates obj_dir per library basename' do
       Dir.mktmpdir('rhdl_verilog_simulator') do |dir|

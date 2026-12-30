@@ -4,13 +4,15 @@ The full-system runner starts at reset and executes the workspace BIOS on
 MiSTer's `rtl/system.v`. The CPU, caches, VGA, floppy controller, DMA, PIC,
 PIT, RTC and keyboard controller all run in HDL. The same C++ code drives
 the external pins in native Verilator and in the browser's WebAssembly
-worker. The two builds share the [board implementation](https://github.com/circtio/circt-web/tree/24c9c0c367103b140a5fc8340deaa7f5a5186f74/tools/ao486/system).
+worker. The two builds share the [board implementation](https://github.com/circtio/circt-web/tree/d723c5e244704d811bcb736c7913b718056c3413/tools/ao486/system).
 
 ## Native console
 
 From the workspace root on Linux, install Python 3.9+, GHDL with Verilog
-synthesis support, Verilator, Make and a C++17 compiler. The tested versions
-are GHDL 5.0.1, Verilator 5.032 and 5.048, and Clang 19. Set `CXX` if needed.
+synthesis support, Verilator 5.048, Make and a C++17 compiler. The tested
+toolchain uses GHDL 5.0.1 and Clang 19. Use `bundle exec rake deps:verilator`
+and follow its PATH instructions. Both the CPU-only runner and the full
+board check the compiler and runtime headers. Set `CXX` if needed.
 
 ```sh
 git submodule update --init packages/circt-web examples/ao486/reference
@@ -80,6 +82,11 @@ bun run bench:ao486 --ui --cpu-only
 
 ## Measured time to the DOS prompt
 
+See the [paired browser runs](https://github.com/circtio/circt-web/blob/d723c5e244704d811bcb736c7913b718056c3413/bench/results/verilator-5-048.md)
+for both 5.048 browser builds and the [native release comparison](../../prd/2026_12_30_verilator_5_048_prd.md#measurements)
+for CPU time, elapsed time and host variability. The table below records
+the earlier board optimization study. Its browser rows use 5.032.
+
 Each row is the median of three full-board cold boots on a Linux VM
 with an Intel Xeon Platinum 8573C. All include the automatic key and
 exclude compilation. The visible browser time includes page navigation.
@@ -103,8 +110,8 @@ With `--no-startup-key`, the full board took 77.98 million clocks to
 reach the same prompt. One control boot took 410.7 seconds on native
 5.048 with PGO and 730.8 seconds in the browser with System visible.
 The normal startup key saves 59.23 million system clocks. See the
-[timings and hardware counters](https://github.com/circtio/circt-web/blob/24c9c0c367103b140a5fc8340deaa7f5a5186f74/tools/ao486/system/README.md#benchmark)
-and [browser screenshot](https://github.com/circtio/circt-web/blob/24c9c0c367103b140a5fc8340deaa7f5a5186f74/bench/results/ao486-system.png).
+[timings and hardware counters](https://github.com/circtio/circt-web/blob/d723c5e244704d811bcb736c7913b718056c3413/tools/ao486/system/README.md#benchmark)
+and [browser screenshot](https://github.com/circtio/circt-web/blob/d723c5e244704d811bcb736c7913b718056c3413/bench/results/ao486-system.png).
 
 ## CPU-only runners
 
@@ -123,6 +130,9 @@ shortcuts and simulated PC devices. It reaches DOS in fewer guest clocks
 than the board running the full power-on tests.
 
 ### CPU-only benchmark
+
+The measurements below record the earlier 5.032 build. Use the same
+commands with 5.048 to measure the current checkout.
 
 From the workspace root, run the following with the configured bundle.
 Append `--arcilator` or `--no-startup-key` to change one setting at a time.

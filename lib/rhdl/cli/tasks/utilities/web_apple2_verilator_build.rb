@@ -23,7 +23,6 @@ module RHDL
         WASM_OUTPUT = File.join(BUILD_DIR, 'apple2_verilator.wasm')
         PKG_DIR = File.join(PROJECT_ROOT, 'web', 'assets', 'pkg')
         PKG_OUTPUT = File.join(PKG_DIR, 'apple2_verilator.wasm')
-        DEFAULT_VERILATOR_ROOT = '/opt/homebrew/Cellar/verilator/5.044/share/verilator'
 
         TOP_MODULE = 'apple2_apple2'
         VERILATOR_PREFIX = 'Vapple2'

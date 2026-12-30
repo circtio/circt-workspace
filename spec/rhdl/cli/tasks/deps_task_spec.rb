@@ -2,6 +2,7 @@
 
 require 'spec_helper'
 require 'rhdl/cli'
+require 'rhdl/codegen/verilog/toolchain'
 
 RSpec.describe RHDL::CLI::Tasks::DepsTask do
   def stub_dependency_environment(task, firtool: true, arcilator: true, circt_verilog: true, llc: true)
@@ -9,7 +10,8 @@ RSpec.describe RHDL::CLI::Tasks::DepsTask do
     allow(task).to receive(:circt_host_missing).and_return([])
     allow(task).to receive(:command_available?).and_return(false)
     allow(task).to receive(:command_available?).with('iverilog').and_return(true)
-    allow(task).to receive(:command_available?).with('verilator').and_return(true)
+    sdk = RHDL::Codegen::Verilog::Toolchain
+    allow(sdk).to receive(:check!).and_return(sdk::Installation.new("Verilator #{sdk::VERSION}", '/opt/verilator'))
     allow(task).to receive(:command_available?).with('dot').and_return(true)
     allow(task).to receive(:command_available?).with('bun').and_return(true)
     allow(task).to receive(:command_available?).with('firtool').and_return(firtool)
@@ -29,7 +31,6 @@ RSpec.describe RHDL::CLI::Tasks::DepsTask do
 
     allow(task).to receive(:`).and_call_original
     allow(task).to receive(:`).with('iverilog -V 2>&1').and_return("Icarus Verilog version 11.0 (stable)\n")
-    allow(task).to receive(:`).with('verilator --version 2>&1').and_return("Verilator 4.038 2020-07-11\n")
     allow(task).to receive(:`).with('firtool --version 2>&1').and_return("firtool-1.62.0\n")
     allow(task).to receive(:`).with('dot -V 2>&1').and_return("dot - graphviz version 2.43.0\n")
     allow(task).to receive(:`).with('bun --version 2>&1').and_return("1.3.0\n")
@@ -201,6 +202,56 @@ RSpec.describe RHDL::CLI::Tasks::DepsTask do
     end
   end
 
+  describe '#install_verilator' do
+    let(:task) { described_class.new }
+    let(:sdk) { RHDL::Codegen::Verilog::Toolchain }
+    let(:bin) { File.join(Dir.home, '.local/opt', "verilator-#{sdk::VERSION}", 'bin') }
+
+    around do |example|
+      keys = %w[HOME PATH VERILATOR_ROOT VERILATOR_BIN]
+      original = ENV.to_h.slice(*keys)
+      Dir.mktmpdir do |home|
+        ENV['HOME'] = home
+        example.run
+      end
+    ensure
+      keys.each { |key| ENV[key] = original[key] }
+    end
+
+    it 'keeps an already compatible toolchain and its environment' do
+      path = ENV.fetch('PATH')
+      allow(sdk).to receive(:check!).and_return(sdk::Installation.new("Verilator #{sdk::VERSION}", '/opt/verilator'))
+      expect(task).not_to receive(:system)
+      expect { task.install_verilator }.to output(/OK.*verilator/).to_stdout
+      expect(ENV.fetch('PATH')).to eq(path)
+    end
+
+    it 'prefers a verified local installation over an incompatible PATH and root' do
+      ENV['VERILATOR_ROOT'] = ENV['VERILATOR_BIN'] = '/old'
+      FileUtils.mkdir_p(bin)
+      File.write(File.join(bin, 'verilator'), '#!/bin/sh')
+      FileUtils.chmod(0o755, File.join(bin, 'verilator'))
+      allow(sdk).to receive(:check!) do
+        raise 'old version' unless ENV.fetch('PATH').split(File::PATH_SEPARATOR).first == bin
+
+        expect(ENV.values_at('VERILATOR_ROOT', 'VERILATOR_BIN')).to eq([nil, nil])
+        sdk::Installation.new("Verilator #{sdk::VERSION}", '/opt/verilator')
+      end
+      expect(task).not_to receive(:system)
+      expect { task.install_verilator }.to output(/export PATH/).to_stdout
+    end
+
+    it 'checks the release hash before extracting or installing anything' do
+      allow(sdk).to receive(:check!).and_raise(LoadError, 'missing')
+      expect(task).to receive(:system).with('curl', any_args, '-o', anything, exception: true) do |*args|
+        File.write(args[-2], 'corrupted')
+        true
+      end
+      expect { task.install_verilator(:macos) }.to raise_error(/SHA256 mismatch/)
+      expect(File).not_to exist(bin)
+    end
+  end
+
   describe '#check_status' do
     let(:task) { described_class.new(check: true) }
 
@@ -223,6 +274,13 @@ RSpec.describe RHDL::CLI::Tasks::DepsTask do
       output = capture_stdout { task.check_status }
       expect(output).to match(/iverilog/)
       expect(output).to match(/\[(OK|OPTIONAL)\]/)
+    end
+
+    it 'reports an incompatible Verilator and how to install the pin' do
+      allow(RHDL::Codegen::Verilog::Toolchain).to receive(:check!).and_raise('Expected Verilator 5.048, found 5.032')
+      output = capture_stdout { task.check_status }
+      expect(output).not_to match(/\[OK\].*verilator/i)
+      expect(output).to include('5.048', '5.032', 'deps:verilator')
     end
 
     it 'shows verilator status' do
