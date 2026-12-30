@@ -24,6 +24,18 @@ RSpec.describe 'OpenSPARC T1 build provenance' do
     end
   end
 
+  it 'checks the compiler and headers for compilation and replays saved binaries without them' do
+    require 'rhdl/codegen/verilog/toolchain'
+    build = sim.record_build(@root, sim.build_inputs(@input), sim.artifacts(@root))
+    expect(RHDL::Codegen::Verilog::Toolchain).to receive(:check!).once.and_raise('mismatched headers')
+    expect(sim).not_to receive(:run_tool)
+    expect do
+      sim.verilate(profile: :raised, out_dir: File.join(@root, 'recompile'),
+                   verilog: File.join(@root, 'export/OpenSPARCT1.sv'))
+    end.to raise_error('mismatched headers')
+    expect(sim.binaries(@root).verify!.hashes).to eq(build.hashes)
+  end
+
   it 'records the actual Ruby sources, every lowering stage and both distinct executables' do
     inputs = sim.build_inputs(@input)
     File.write(File.join(@input, 'import_report.json'), 'unused')

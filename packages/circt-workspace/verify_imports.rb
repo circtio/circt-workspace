@@ -56,6 +56,30 @@ module VerifyImports
                  fixed_reasons: reasons.tally.sort.to_h)
   end
 
+  def report(top, fresh_files: nil)
+    path, = PROJECTS.fetch(top)
+    metadata = JSON.parse(File.read(File.join(ROOT, path, 'import_report.json')))
+    source = metadata.fetch('source_import', metadata)
+    raise "Unexpected source top in #{path}" unless source.fetch('top') == top
+    raise "Missing Moore evidence in #{path}" unless source.fetch('dialect') == 'moore'
+
+    counts = coverage(source.fetch('modules'))
+    if fresh_files
+      unless fresh_files.positive? && fresh_files == counts[:total]
+        raise "Incomplete source tree in #{path}"
+      end
+      puts "#{top} matches the reference import, including #{fresh_files} Ruby files and provenance."
+    else
+      puts "#{top} has #{counts[:total]} Ruby classes in the checked-in report."
+    end
+    puts "  #{counts[:reusable]} reusable, #{counts[:fixed]} fixed specializations, " \
+         "#{counts[:unparameterized]} without parameters."
+    puts "  #{counts[:width_definitions]} of #{counts[:parameterized_definitions]} parameterized source " \
+         "definitions yielded a reusable class."
+    reasons = counts[:fixed_reasons].map { |code, n| "#{code} (#{n})" }
+    puts "  Fixed classes by limiting construct: #{reasons.join(', ')}." unless reasons.empty?
+  end
+
   def check(top)
     path, command = PROJECTS.fetch(top)
     checked = File.join(ROOT, path)
@@ -72,27 +96,17 @@ module VerifyImports
       changed = (built.keys | current.keys).select { |name| built[name] != current[name] }
       raise "#{top} differs in #{changed.size} files\n#{changed.take(20).join("\n")}" unless changed.empty?
 
-      report = JSON.parse(File.read(File.join(dir, 'import_report.json')))
-      source = report.fetch('source_import', report)
-      raise "Unexpected source top in #{path}" unless source.fetch('top') == top
-      raise "Missing Moore evidence in #{path}" unless source.fetch('dialect') == 'moore'
-
-      count = built.keys.count { |name| name.end_with?('.rb') }
-      raise "Incomplete source tree in #{path}" unless count.positive? && count == source.fetch('modules').size
-
-      counts = coverage(source.fetch('modules'))
-      puts "#{top} matches the reference import, including #{count} Ruby files and provenance."
-      puts "  #{counts[:reusable]} reusable, #{counts[:fixed]} fixed specializations, " \
-           "#{counts[:unparameterized]} without parameters."
-      puts "  #{counts[:width_definitions]} of #{counts[:parameterized_definitions]} parameterized source " \
-           "definitions yielded a reusable class."
-      reasons = counts[:fixed_reasons].map { |code, n| "#{code} (#{n})" }
-      puts "  Fixed classes by limiting construct: #{reasons.join(', ')}." unless reasons.empty?
+      report(top, fresh_files: built.keys.count { |name| name.end_with?('.rb') })
     end
   end
 end
 
 if $PROGRAM_NAME == __FILE__
+  report_only = ARGV.first == '--report'
+  ARGV.shift if report_only
   projects = ARGV.empty? ? VerifyImports::PROJECTS.keys : ARGV
-  projects.each { |project| VerifyImports.check(project) }
+  unless (projects - VerifyImports::PROJECTS.keys).empty?
+    abort "Usage: ruby #{__FILE__} [--report] [#{VerifyImports::PROJECTS.keys.join(' | ')} ...]"
+  end
+  projects.each { |project| report_only ? VerifyImports.report(project) : VerifyImports.check(project) }
 end

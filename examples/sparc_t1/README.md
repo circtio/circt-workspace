@@ -41,9 +41,10 @@ appear at many widths.
 | 812 | The source definition has no parameters. You can edit the Ruby logic directly. |
 
 The [import report](raised/import_report.json) records the source defaults
-and flags unknown startup state in 351 classes. For each of the 83 classes
-with fixed parameters, `fixed_reason` identifies a constraint on changing
-the parameters and gives a source file, line and column.
+for reusable cells and flags unknown startup state in 351 classes.
+For each of the 83 classes with fixed parameters, `fixed_reason`
+identifies a constraint on changing the parameters and gives a source
+file, line and column.
 
 The [reusable cell test](../../spec/examples/sparc_t1/reusable_cells_spec.rb)
 runs all 474 classes in the Ruby interpreter at their original widths and

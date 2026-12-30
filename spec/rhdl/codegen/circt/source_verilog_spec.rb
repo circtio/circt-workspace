@@ -694,9 +694,9 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
     end
   end
 
-  def compare_width(component, source, width, pins, rows, **options)
+  def compare_width(component, source, width, pins, rows, ruby_parameters: { WIDTH: width }, **options)
     Dir.mktmpdir do |dir|
-      design = component.to_circt_design(top_name: 'Counter', parameters: { WIDTH: width }, fresh: true)
+      design = component.to_circt_design(top_name: 'Counter', parameters: ruby_parameters, fresh: true)
       expect(design.source_map.values.uniq).to eq([:generated])
       File.write(File.join(dir, 'original.sv'), source)
       File.write(File.join(dir, 'raised.sv'), RHDL::Codegen.verilog(design))
@@ -710,14 +710,122 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
     end
   end
 
-  def compare_combinational(component, source, width, pins, rows)
-    expected = compare_width(component, source, width, pins, rows, clocks: [])
-    dut = component.new(nil, WIDTH: width)
+  def compare_combinational(component, source, width, pins, rows, ruby_parameters: { WIDTH: width })
+    expected = compare_width(component, source, width, pins, rows, ruby_parameters: ruby_parameters, clocks: [])
+    dut = component.new(nil, **ruby_parameters)
     rows.each_with_index do |row, i|
       pins.first.keys.zip(row) { |name, value| dut.set_input(name, value) }
       dut.propagate
       bits = pins.last.map { |name, size| dut.get_output(name).to_s(2).rjust(size, '0') }.join
       expect(bits).to eq(expected[i]), "Ruby WIDTH=#{width}, #{row} produced #{bits}, expected #{expected[i]}"
+    end
+  end
+
+  it 'resizes standalone pre/post increments and decrements with their target word' do
+    source = <<~SV
+      module Counter #(parameter WIDTH=4)(input [WIDTH-1:0] a,
+        output logic [WIDTH-1:0] pre_inc, post_inc, pre_dec, post_dec);
+        always_comb begin
+          logic [WIDTH-1:0] word;
+          word = a; ++word; pre_inc = word;
+          post_inc = a; post_inc++;
+          pre_dec = a;  --pre_dec;
+          post_dec = a; post_dec--;
+        end
+      endmodule
+    SV
+    with_source(source) do |report|
+      expect(report.diagnostics.map(&:message)).to be_empty
+      expect(report.metadata.dig('modules', 'Counter', 'configuration')).to eq('reusable')
+      component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      [1, 4, 8, 65].each do |width|
+        outputs = %i[pre_inc post_inc pre_dec post_dec].to_h { |name| [name, width] }
+        mask = (1 << width) - 1
+        rows = [0, 1, 15 & mask, 1 << (width - 1), mask].uniq.map { |a| [a] }
+        compare_combinational(component, source, width, [{ a: width }, outputs], rows)
+      end
+    end
+  end
+
+  it 'keeps case comparisons fixed when a selector or item changes the comparison width' do
+    [['a', "'1"], ["'1", 'a'], ["WIDTH'(b)", "'1"]].each do |selector, item|
+      source = <<~SV
+        module Counter #(parameter WIDTH=4)(input [WIDTH-1:0] a, input [7:0] b, output logic y);
+          always_comb case (#{selector})
+            #{item}: y = 1;
+            default: y = 0;
+          endcase
+        endmodule
+      SV
+      with_source(source, parameters: { WIDTH: 8 }) do |report|
+        expect(report.diagnostics.map(&:message)).to be_empty
+        meta = report.metadata.dig('modules', 'Counter')
+        expect(meta).to include('configuration' => 'fixed', 'parameters' => { 'WIDTH' => 8 })
+        expect(meta.fetch('fixed_reason')).to include('code' => 'case_width', 'source' => 'source.sv')
+        component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+        rows = [[0x0f, 0xff], [0xff, 0x0f], [0xff, 0xff], [0, 0]]
+        compare_combinational(component, source, 8, [{ a: 8, b: 8 }, { y: 1 }], rows, ruby_parameters: {})
+      end
+    end
+  end
+
+  it 'resizes block-local temporary words including their automatic initializers' do
+    source = <<~SV
+      module automatic Counter #(parameter WIDTH=4)(input [WIDTH-1:0] a, output logic [WIDTH-1:0] y);
+        always_comb begin
+          logic [WIDTH-1:0] mask = '1;
+          logic [WIDTH-1:0] word;
+          word = a ^ mask;
+          word++;
+          y = word;
+        end
+      endmodule
+    SV
+    with_source(source) do |report|
+      expect(report.diagnostics.map(&:message)).to be_empty
+      expect(report.metadata.dig('modules', 'Counter', 'configuration')).to eq('reusable')
+      component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      [2, 8, 65].each do |width|
+        rows = [[0], [1], [(1 << width) - 1]]
+        compare_combinational(component, source, width, [{ a: width }, { y: width }], rows)
+      end
+    end
+  end
+
+  it 'rejects implicit and explicit static block initializers that would reset on every edge' do
+    ['', 'static '].each do |lifetime|
+      with_source(<<~SV) do |report|
+        module Counter #(parameter WIDTH=4)(input clk, output logic [WIDTH-1:0] y);
+          always @(posedge clk) begin
+            #{lifetime}logic [WIDTH-1:0] word = '0;
+            word++;
+            y <= word;
+          end
+        endmodule
+      SV
+        expect(report.sources).to be_empty
+        expect(report.diagnostics.map(&:message).join).to match(/source.sv:3:.*static.*module scope/i)
+      end
+    end
+  end
+
+  it 'keeps a derived block-local temporary width fixed at the selected elaboration' do
+    source = <<~SV
+      module Counter #(parameter WIDTH=4)(input [WIDTH-1:0] a, output logic [WIDTH-1:0] y);
+        always_comb begin
+          logic [WIDTH:0] word;
+          word = a + 1'b1;
+          y = word >> 1;
+        end
+      endmodule
+    SV
+    with_source(source, parameters: { WIDTH: 8 }) do |report|
+      expect(report.diagnostics.map(&:message)).to be_empty
+      meta = report.metadata.dig('modules', 'Counter')
+      expect(meta).to include('configuration' => 'fixed', 'parameters' => { 'WIDTH' => 8 })
+      expect(meta.fetch('fixed_reason')).to include('code' => 'derived_dimension', 'line' => 3)
+      component = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter')
+      compare_combinational(component, source, 8, [{ a: 8 }, { y: 8 }], [[0], [15], [255]], ruby_parameters: {})
     end
   end
 
