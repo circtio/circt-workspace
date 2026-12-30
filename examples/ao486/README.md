@@ -75,6 +75,7 @@ bunx playwright install chromium --only-shell
 bun run build:prod
 bun run bench:ao486 --compare /tmp/ao486-native.jsonl
 bun run bench:ao486 --ui
+bun run bench:ao486 --ui --cpu-only
 ```
 
 ## Measured time to the DOS prompt
@@ -112,24 +113,39 @@ Append `--arcilator` or `--no-startup-key` to change one setting at a time.
 bundle exec ruby -Ilib examples/ao486/bench/boot.rb > /tmp/ao486-cpu.jsonl
 ```
 
-On one pinned vCPU, three paired cold boots with Verilator 5.032 gave
-these [timings and guest checksums](bench/cpu-boot.json). The older
-runner used Ruby for every edge. The new runner batches the PC host and
-retains only the Verilator probes needed by the runner. Both sampled the
-screen every 10,000 clocks, excluding compilation, media loading and reset.
+The CPU-only runner reached the prompt **4.22× faster** in a
+[16-boot comparison](bench/cpu-controls.json). Each row shows four cold
+boots on the same vCPU with Verilator 5.032, Clang 19.1.7 and Ruby 3.3.8.
+The screen was sampled every 10,000 clocks. Times exclude compilation,
+media loading and reset. Each build ran once in each position in a round.
 
-| CPU-only implementation | Median to prompt | Range | Clocks per second |
-| --- | ---: | ---: | ---: |
-| Ruby clock loop | 184.8 s | 175.0–215.9 s | 39,824 |
-| Native batch | 43.9 s | 42.4–49.1 s | 167,747 |
+| PC host | Verilator signal access | Median to prompt | Range | Median rate |
+| --- | --- | ---: | ---: | ---: |
+| Ruby clock loop | All signals | 191.6 s | 177.7–226.1 s | 38.5 kHz |
+| C++ batch | All signals | 125.1 s | 115.7–133.4 s | 58.9 kHz |
+| Ruby clock loop | Selected probes | 101.1 s | 91.1–108.9 s | 72.8 kHz |
+| C++ batch | Selected probes | 45.5 s | 43.8–48.9 s | 161.9 kHz |
 
-That is **4.21×** the throughput. The guest reached the prompt at 7.36
-million clocks, finished `VER` at 7.97 million and finished `ECHO CIRCT`
-at 8.55 million in every run. The PC and display hash matched at all six
-checkpoints. The benchmark measures both changes together. For a comparison
-on the older revision, copy the benchmark script into the same path in
+Using median prompt times, moving the clock loop and PC devices into
+C++ gave **1.53×** with the old signal settings. Limiting Verilator
+to the probes the host uses gave another **2.75×** with C++ batching.
+With the selected probes in both builds, batching alone gave **2.22×**.
+The earlier [three paired trials](bench/cpu-boot.json) measured **4.21×**
+for the two changes together.
+
+Every run reached the prompt at 7.36 million clocks, finished `VER` at
+7.97 million and finished `ECHO CIRCT` at 8.55 million. The program
+counter and display hash matched at all six checkpoints.
+
+To reproduce the controls, keep the same workspace packages and use
+the AO486 runner files from
 [`e39f2229`](https://github.com/circtio/circt-workspace/tree/e39f222917f512ff0b55631a999ee057f75a24b7)
-and run it in a separate checkout with the same toolchain.
+in a separate checkout for the Ruby loop. Copy `bench/boot.rb` to the
+same path there. In each checkout, compare `--public-flat-rw` with the
+[generated probe list](utilities/runners/verilator_probes.rb) as the
+only change to Verilator input. The Ruby control needs the new probe
+generator for that second build. All four builds used identical
+normalized Verilog.
 
 The native CPU runner recognizes the bundled image by its contents. A copy
 selected with `--dos-disk1 FILE` gets the same shortcut. Other images keep

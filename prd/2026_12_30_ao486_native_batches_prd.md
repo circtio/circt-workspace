@@ -78,6 +78,13 @@ Keep the simpler CPU-only map and check both narrow and wide viewports.
   records six cold boots. Verilator 5.032 improved from 39,824 to 167,747
   clocks per second at the prompt. Each screen hash and sampled PC agreed.
   The change combines the compiled PC loop and selective Verilator probes.
+* The [four-way comparison](../examples/ao486/bench/cpu-controls.json)
+  kept the compiler, imported Verilog, benchmark and vCPU fixed. Each
+  build took every run position once. All 16 boots matched at all six
+  checkpoints. The median fell from 191.6 to 125.1 seconds by batching
+  alone with the old Verilator settings, then to 45.5 seconds by limiting
+  probe visibility. The Ruby loop took 101.1 seconds with those same
+  probes. The combined improvement in median boot time was 4.22×.
 * A synthetic reset ROM reads all 14 controller groups in one worker
   batch. A four-byte VGA load originally produced eight events because
   the cache holds the read line high for two clocks per byte. Sampling
