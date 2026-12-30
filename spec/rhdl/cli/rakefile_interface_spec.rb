@@ -555,6 +555,7 @@ RSpec.describe 'Rakefile interface' do
       expect(SPEC_PATHS[:mos6502]).to eq('spec/examples/mos6502/')
       expect(SPEC_PATHS[:apple2]).to eq('spec/examples/apple2/')
       expect(SPEC_PATHS[:riscv]).to eq('spec/examples/riscv/')
+      expect(SPEC_PATHS[:riscv_mini]).to eq('spec/examples/riscv_mini/')
       expect(SPEC_PATHS[:sparc64]).to eq('spec/examples/sparc64/')
     end
   end

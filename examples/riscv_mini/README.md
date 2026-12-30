@@ -33,10 +33,15 @@ clocked updates and explicit memories.
 
 ## Run from a workspace checkout
 
-Use the workspace Ruby and [pinned CIRCT tools](https://github.com/circtio/circt-docs/blob/main/docs/circt.md).
-The fast checks use the checked-in Ruby trees and native Rust interpreter.
-They exercise both ALUs and branch units, register-file timing, and a Ruby-only
-edit that changes the model ID and behavior.
+Start with `bundle exec rake 'spec:short[riscv_mini]'`. It runs both
+imported ALUs in a new Ruby process with an empty tool path and gems disabled.
+It checks the twelve ALU operations, including signed and unsigned comparisons.
+
+For the remaining tests, install the [pinned CIRCT tools](https://github.com/circtio/circt-docs/blob/main/docs/circt.md)
+and native Rust interpreter. `bundle exec rake 'spec:med[riscv_mini]'`
+also checks both branch units, register-file timing and a Ruby-only edit
+that changes the model ID and behavior. To exercise the reader and Arcilator
+alongside the project, run the following tests.
 
 ~~~sh
 bundle exec rspec spec/examples/riscv_mini/core_spec.rb \
