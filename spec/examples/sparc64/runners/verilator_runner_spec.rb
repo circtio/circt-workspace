@@ -166,8 +166,9 @@ RSpec.describe RHDL::Examples::SPARC64::VerilatorRunner do
       wrapper = File.join(dir, 'wrapper.cpp')
       runner.send(:write_std_abi_wrapper, wrapper, File.join(dir, 'wrapper.h'))
       cpp = File.read(wrapper)
+      # FIRRTL preserves the original register names in os2wb_dual.
       %w[state cpu pcx_req_d].each do |signal|
-        expect(cpp).to include("os2wb_inst__DOT__#{signal}_q)")
+        expect(cpp).to include("root->s1_top__DOT__os2wb_inst__DOT__#{signal})")
       end
       expect(cpp).to include('thrfsm3__DOT__schedule', 'thr_sched__DOT__req_vec')
       expect(cpp).not_to include('swl__DOT__resum_thread', 'swl__DOT__retr_thr_wakeup')

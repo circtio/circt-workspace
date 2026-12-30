@@ -42,6 +42,7 @@ The first milestone covers Ruby elaboration, FIRRTL, pinned firtool lowering and
 - The 32 generic ao486 vectors could leave the multiplier idle or the divider in reset. In addition to ordinary pin comparisons, check the busy interval and known results on 14 directed transactions covering unsigned and signed multiplication and division at 8, 16 and 32 bits, plus AAM and AAD. All ten targeted vector and module checks passed.
 - Generating the five board models and twelve widgets again produced identical bytes. The release check validated all twelve Wasm binaries and the source map check resolved 116 widget references to local files and line ranges. All 597 web unit checks and 27 production Chromium tests passed, including cold boot, restored LCD output, backend switching, joypad input, hidden tabs and worker tracing.
 - The short SPARC top-level comparison checks compilation and startup. Its ten input vectors leave the reset controller asserted. Exercise active dual-core execution separately using the existing slow Wishbone comparison between staged Verilog and freshly generated Verilog.
+- The dual-core build found obsolete `_q` suffixes on three Wishbone bridge probes. Verilator's generated header declares `state`, `cpu` and `pcx_req_d` with the names preserved by FIRRTL. A targeted wrapper check first failed, then all six runner examples passed after using the declared names. The C++ compiler checked all 72 debug references against the full S1 headers.
 
 ## Risks and mitigation
 
