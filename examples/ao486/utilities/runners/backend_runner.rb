@@ -30,6 +30,7 @@ module RHDL
           @requested_cycles = cycles
           @memory = Hash.new(0)
           @rom = {}
+          @bios_loaded = false
           @floppy_image = nil
           @floppy_slots = {}
           @active_floppy_slot = nil
@@ -88,6 +89,7 @@ module RHDL
 
           load_bytes(BOOT0_ADDR, boot0_bytes, target: @rom)
           load_bytes(BOOT1_ADDR, boot1_bytes, target: @rom)
+          @bios_loaded = true
 
           {
             boot0: { path: boot0_path, size: boot0_bytes.length },
@@ -166,7 +168,8 @@ module RHDL
         end
 
         def bios_loaded?
-          !@rom.empty?
+          # Runner-local service stubs can be installed before either ROM.
+          @bios_loaded
         end
 
         def dos_loaded?

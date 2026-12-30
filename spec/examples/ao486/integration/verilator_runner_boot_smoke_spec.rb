@@ -562,10 +562,10 @@ RSpec.describe RHDL::Examples::AO486::VerilatorRunner, timeout: 360 do
     skip 'verilator not available' unless HdlToolchain.verilator_available?
 
     runner = described_class.new(headless: true)
-    runner.load_bios
-    runner.load_dos(path: dos622_disk_path)
+    runner.load_dos
 
     state = boot_dos622(runner)
+    expect(state[:startup_key_sent]).to be(true)
     expect(state[:shell_prompt_detected]).to be(true)
 
     runner.send_keys("VER\r")

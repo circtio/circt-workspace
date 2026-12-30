@@ -60,7 +60,6 @@ module RHDL
               x_assign: '0',
               x_initial: '0',
               extra_verilator_flags: [
-                '--public-flat-rw',
                 '-Wno-UNOPTFLAT',
                 '-Wno-PINMISSING',
                 '-Wno-WIDTHEXPAND',
@@ -70,9 +69,11 @@ module RHDL
             )
             simulator.prepare_build_dirs!
             simulator.write_file_if_changed(wrapper_path, wrapper_source)
+            probes = File.join(build_dir, 'verilog', 'probes.vlt')
+            simulator.write_file_if_changed(probes, VerilatorProbes.config)
             rtl = import_result.normalized_verilog_path
             simulator.compile_cached(
-              verilog_files: [rtl], wrapper_file: wrapper_path, dependencies: [__FILE__, HdlModel::HEADER],
+              verilog_files: [probes, rtl], wrapper_file: wrapper_path, dependencies: [__FILE__, *HdlModel::HEADERS],
               input_names: { rtl => 'ao486.sv' }
             )
 

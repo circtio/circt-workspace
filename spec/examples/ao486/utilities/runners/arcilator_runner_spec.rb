@@ -30,6 +30,57 @@ RSpec.describe RHDL::Examples::AO486::ArcilatorRunner do
     expect(original).not_to eq(compile.call(99))
   end
 
+  def stub_cpu_tools(mlir)
+    tooling = RHDL::Codegen::CIRCT::Tooling
+    # The commands below are synthetic. Keep their versions deterministic
+    # without starting the installed LLVM binaries for every cache lookup.
+    allow(RHDL::Codegen::BuildManifest).to receive(:version) { |tool| "#{tool} test version" }
+    allow(tooling).to receive(:prepare_arcilator_input_from_circt_mlir).and_return({})
+    allow(tooling).to receive(:arcilator_input_path!).and_return(mlir)
+    allow(tooling).to receive(:arcilator_command!) do |state_file:, out_path:, **|
+      File.write(state_file, '[]')
+      ['arcilator', '-o', out_path]
+    end
+  end
+
+  def record_commands(model)
+    commands = []
+    allow(model).to receive(:run!) do |cmd, *args|
+      commands << cmd
+      File.write(args.fetch(args.index('-o') + 1), cmd)
+    end
+    commands
+  end
+
+  it 'relinks host changes without compiling the Arcilator CPU again' do
+    model = RHDL::Examples::AO486::HdlModel
+    Dir.mktmpdir('ao486_cache') do |dir|
+      mlir = File.join(dir, 'input.mlir')
+      header = File.join(dir, 'pc.hpp')
+      File.write(mlir, 'cpu')
+      File.write(header, 'host')
+      stub_const("#{model}::BUILD_ROOT", dir)
+      stub_const("#{model}::HEADERS", [header])
+      stub_cpu_tools(mlir)
+      allow(model).to receive(:arcilator_input).and_return(mlir)
+      allow(model).to receive(:arcilator_source).and_return('wrapper')
+      commands = record_commands(model)
+
+      input = double('CPU import', normalized_core_mlir_path: mlir)
+      model.build_arcilator(input)
+      expect(commands).to eq(%w[arcilator clang llc clang++])
+      commands.clear
+      expect { model.build_arcilator(input) }.not_to change(commands, :size)
+      File.write(header, 'new host')
+      model.build_arcilator(input)
+      expect(commands).to eq(['clang++'])
+      commands.clear
+      File.write(mlir, 'changed CPU')
+      model.build_arcilator(input)
+      expect(commands).to eq(%w[arcilator clang llc clang++])
+    end
+  end
+
   it 'passes flattened, canonicalized hardware to Arcilator for lowering' do
     status = instance_double(Process::Status, success?: true)
 

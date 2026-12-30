@@ -4,7 +4,7 @@ module RHDL
   module Examples
     module AO486
       # The public CPU pins have the same names on both HDL backends. These
-      # additional probes reference nodes preserved by --public-flat-rw.
+      # additional probes are the only internal signals preserved for the ABI.
       module VerilatorProbes
         DIRECT = %w[
           pipeline_inst__acflag
@@ -223,6 +223,39 @@ module RHDL
           result = DIRECT.to_h { |name| [name, field(name)] }
           ALIASES.each { |name, source| result[name] = field(source) }
           result
+        end
+
+        # Keep the full inspection surface without forcing every internal
+        # node into the public VPI table. Instance names in the normalized
+        # CPU are <module>_inst except for the four instruction cache RAMs.
+        def self.config
+          access = {}
+          fields.merge(computed_fields).each do |name, path|
+            key = module_signal(path)
+            access[key] = 'rw' if WRITABLE.include?(name)
+            access[key] ||= 'rd'
+          end
+          lines = access.map { |(mod, signal), mode| %(public_flat_#{mode} -module "#{mod}" -var "#{signal}") }
+          ['`verilator_config', *lines, ''].join("\n")
+        end
+
+        def self.module_signal(path)
+          *instances, signal = path.split('__DOT__')
+          mod = instances.last.delete_suffix('_inst').sub(/\Agcache_\d+_ram\z/, 'altsyncram')
+          [mod, signal]
+        end
+
+        def self.computed_fields
+          # Direct inputs of the derived views below.
+          %w[
+            pipeline_inst__decode_inst__decode_ready_inst__decoder
+            pipeline_inst__decode_inst__decode_ready_inst__dec_operand_32bit
+            pipeline_inst__decode_inst__decode_regs_inst__decoder_count
+            pipeline_inst__decode_inst__decode_regs_inst__consume_count
+            pipeline_inst__decode_inst__decoder
+            pipeline_inst__write_inst__write_commands_inst__exe_buffer_shifted
+            pipeline_inst__fetch_inst__prefetchfifo_accept_data
+          ].to_h { |name| [name, field(name)] }
         end
 
         # Verilator represents the wide buses as little-endian 32-bit words.

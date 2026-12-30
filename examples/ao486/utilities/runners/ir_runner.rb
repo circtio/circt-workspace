@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'digest'
 require 'tmpdir'
 require 'thread'
 
@@ -14,6 +15,10 @@ module RHDL
     module AO486
       class IrRunner < BackendRunner
         DEFAULT_UNLIMITED_CHUNK = 100_000
+        # Limit automation to the exact verbose 6.22 image and its CONFIG.SYS read.
+        DOS622_SHA256 = 'f9c1a93c69237b92ddb37e9d96ed843f07961b052fdd7d646b0da43539b66e83'
+        DOS622_CONFIG_READ = { ax: 0x0201, cx: 0x2602, dx: 0, flags: 0 }.freeze
+        STARTUP_KEY_INTERVAL = 16_384
         RESET_VECTOR_PHYSICAL = 0xFFFF0
         DEFAULT_FETCH_BURST_BEATS = 8
         PARITY_DEFAULT_MAX_CYCLES = 200
@@ -197,10 +202,13 @@ module RHDL
           end
         end
 
-        def initialize(backend: nil, sim: nil, runner_backend: :ir, **kwargs)
+        def initialize(backend: nil, sim: nil, runner_backend: :ir, startup_key: true, **kwargs)
           backend ||= sim || :compile
           super(backend: runner_backend, sim: backend, **kwargs)
           @sim = nil
+          @startup_key = startup_key
+          @startup_key_sent = false
+          @startup_key_check = nil
           @runtime_loaded = false
           @imported_parity_mode = false
           @parity_sim_factory = nil
@@ -226,30 +234,13 @@ module RHDL
               sync_rom_segment(POST_FAST_PATH_CALL_PATCH, BOOT0_ADDR + offset)
             end
           end
+          prepare_dos_boot! if dos_loaded? && @cycles_run.zero?
           metadata
         end
 
         def load_dos(**kwargs)
           metadata = super
-          if metadata[:active]
-            @dos_bootstrap_mode = :generic
-            seed_dos_boot_sector_memory!(metadata.fetch(:bytes))
-            seed_dos_bootstrap_helper_rom!
-            seed_dos_int19_stub_memory!
-            seed_dos_int10_stub_rom!
-            seed_dos_int11_stub_rom!
-            seed_dos_int12_stub_rom!
-            seed_dos_int13_stub_rom!
-            seed_dos_int15_stub_rom!
-            seed_dos_int2a_stub_rom!
-            seed_dos_int2f_stub_rom!
-            seed_dos_int1a_stub_rom!
-            seed_dos_int16_stub_rom!
-            seed_dos_post_state_memory!
-            seed_floppy_post_state_memory!
-            patch_runner_bios_dos_bootstrap!
-            sync_active_dos_image!(metadata)
-          elsif metadata[:slot].to_i.positive?
+          if !metadata[:active] && metadata[:slot].positive?
             seed_dos_int13_stub_rom!
             seed_dos_post_state_memory!
             seed_floppy_post_state_memory!
@@ -271,9 +262,13 @@ module RHDL
         def load_bytes(base, bytes, target: memory_store)
           normalized_bytes = bytes.is_a?(String) ? bytes.bytes : Array(bytes)
           super(base, normalized_bytes, target: target)
-          return self if imported_parity_mode?
+          return self if imported_parity_mode? || !@sim
 
-          @sim&.runner_load_memory(normalized_bytes, base, false)
+          if target.equal?(rom_store)
+            @sim.runner_load_rom(normalized_bytes, base)
+          else
+            @sim.runner_load_memory(normalized_bytes, base, false)
+          end
           self
         end
 
@@ -291,6 +286,11 @@ module RHDL
           @sim&.runner_write_memory(addr, [value.to_i & 0xFF], mapped: false)
         end
 
+        def send_keys(text)
+          @startup_key_check = nil unless text.to_s.empty?
+          super
+        end
+
         def reset
           if imported_parity_mode?
             reset_imported_parity_runtime!
@@ -300,6 +300,7 @@ module RHDL
           end
 
           super
+          arm_startup_key
           return self unless @sim
 
           @sim.reset
@@ -307,6 +308,7 @@ module RHDL
           if memory_store.key?(0)
             @sim.runner_load_memory(Array.new(0x400) { |i| memory_store.fetch(i, 0) }, 0, false)
           end
+          restore_dos_boot_memory! if dos_loaded?
           sync_runtime_windows!
           self
         end
@@ -327,23 +329,22 @@ module RHDL
           text_dirty = false
 
           while remaining.positive?
-            key_data = @keyboard_buffer.getbyte(0) || 0
-            key_ready = !@keyboard_buffer.empty?
-            run_chunk = key_ready ? 1 : remaining
-            result = @sim.runner_run_cycles(run_chunk, key_data, key_ready)
+            check_startup_key if @startup_key_check && @cycles_run >= @startup_key_check
+            count = @startup_key_check ? [remaining, @startup_key_check - @cycles_run].min : remaining
+            result = run_batch(count)
             cycles_run = result && result.fetch(:cycles_run)
             raise 'AO486 simulator made no progress' unless cycles_run && cycles_run.positive?
 
             remaining -= cycles_run
             @cycles_run += cycles_run
             text_dirty ||= result[:text_dirty]
-            @keyboard_buffer.slice!(0) if result[:key_cleared] && !@keyboard_buffer.empty?
           end
 
           sync_runtime_windows!(display: text_dirty || chunk.to_i != 1 || !headless || @debug)
           @last_io = @sim.runner_ao486_last_io_write || @sim.runner_ao486_last_io_read
           @last_irq = @sim.runner_ao486_last_irq_vector
           update_shell_prompt_detection!
+          @startup_key_check = nil if @shell_prompt_detected
           record_run_stats(operation: :run, cycles: @cycles_run - start_cycles, started_at: started_at)
           state.merge(cycles: @cycles_run, speed: speed || @speed, headless: headless)
         end
@@ -456,6 +457,7 @@ module RHDL
           return snapshot unless @sim
 
           snapshot.merge(
+            startup_key_sent: @startup_key_sent,
             pc: {
               trace: snapshot_signal('trace_wr_eip'),
               decode: snapshot_signal('pipeline_inst__decode_inst__eip'),
@@ -488,6 +490,80 @@ module RHDL
         end
 
         private
+
+        def run_batch(count)
+          return @sim.runner_run_cycles(count, 0, false) if @keyboard_buffer.empty?
+
+          if @sim.respond_to?(:runner_run_with_keys)
+            keys = @keyboard_buffer.byteslice(0, count)
+            result = @sim.runner_run_with_keys(count, keys)
+            @keyboard_buffer = @keyboard_buffer.byteslice(keys.bytesize..)
+          else
+            # IR engines expose the single-key ABI.
+            result = @sim.runner_run_cycles(1, @keyboard_buffer.getbyte(0), true)
+            @keyboard_buffer.slice!(0) if result && result[:key_cleared]
+          end
+          result
+        end
+
+        def prepare_dos_boot!(sector = @floppy_image)
+          seed_dos_boot_sector_memory!(sector)
+          seed_dos_bootstrap_helper_rom!
+          seed_dos_int19_stub_memory!
+          seed_dos_interrupt_services!
+          seed_dos_post_state_memory!
+          seed_floppy_post_state_memory!
+          patch_runner_bios_dos_bootstrap!
+        end
+
+        def seed_dos_interrupt_services!
+          seed_dos_int10_stub_rom!
+          seed_dos_int11_stub_rom!
+          seed_dos_int12_stub_rom!
+          seed_dos_int13_stub_rom!
+          seed_dos_int15_stub_rom!
+          seed_dos_int2a_stub_rom!
+          seed_dos_int2f_stub_rom!
+          seed_dos_int1a_stub_rom!
+          seed_dos_int16_stub_rom!
+        end
+
+        def activate_dos(slot_index)
+          # Both load_dos and swap_dos select the boot sector before
+          # startup. A live change must leave the running guest alone.
+          load_bios if @cycles_run.zero? && !bios_loaded?
+          metadata = super
+          prepare_dos_boot! if @cycles_run.zero?
+          arm_startup_key
+          metadata
+        end
+
+        def arm_startup_key
+          @startup_key_check = nil
+          return unless @cycles_run.zero?
+
+          @startup_key_sent = false
+          return unless @startup_key && @keyboard_buffer.empty? && @floppy_image
+          return unless Digest::SHA256.hexdigest(@floppy_image) == DOS622_SHA256
+
+          @startup_key_check = STARTUP_KEY_INTERVAL
+        end
+
+        # The bundled MS-DOS 6.22 disk reads CONFIG.SYS at CHS 38/0/2,
+        # then polls INT 16h for keys and shift state during its startup delay.
+        # A single Backspace ends that wait without submitting an empty command.
+        def check_startup_key
+          @startup_key_check += STARTUP_KEY_INTERVAL
+          disk = @sim.runner_ao486_dos_int13_state
+          return unless disk&.slice(:ax, :cx, :dx, :flags) == DOS622_CONFIG_READ
+
+          keyboard = @sim.runner_ao486_dos_int16_state
+          return unless keyboard && [1, 2].include?(keyboard[:ax].to_i >> 8)
+
+          @keyboard_buffer << "\b"
+          @startup_key_sent = true
+          @startup_key_check = nil
+        end
 
         def imported_parity_mode?
           @imported_parity_mode
@@ -840,8 +916,18 @@ module RHDL
           load_bytes(0x0000, post_init_ivt_image)
         end
 
+        # The CPU-only BIOS handoff jumps directly to 7C00. Restore it
+        # from drive A (including guest writes) and clear the old prompt
+        # before it can terminate the new boot's startup-key check.
+        def restore_dos_boot_memory!
+          load_bios unless bios_loaded?
+          prepare_dos_boot!(@sim.runner_read_disk(0, 512))
+          load_bytes(DisplayAdapter::TEXT_BASE, Array.new(DisplayAdapter::BUFFER_SIZE, 0))
+        end
+
         def seed_dos_boot_sector_memory!(dos_bytes)
-          byte_slice = dos_bytes.is_a?(String) ? dos_bytes.bytes.first(512) : Array(dos_bytes).first(512)
+          byte_slice = dos_bytes.is_a?(String) ? dos_bytes.byteslice(0, 512).bytes : Array(dos_bytes).first(512)
+          byte_slice.fill(0, byte_slice.size...512)
           load_bytes(DOS_BOOT_SECTOR_ADDR, byte_slice)
           load_bytes(DOS_RELOCATED_BOOT_SECTOR_ADDR, byte_slice)
         end

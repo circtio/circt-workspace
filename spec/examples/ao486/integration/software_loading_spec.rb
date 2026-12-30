@@ -92,6 +92,41 @@ RSpec.describe 'AO486 software loading' do
     expect(runner.dos_loaded?).to be(true)
   end
 
+  it 'loads the reset vector and video firmware when only DOS was requested' do
+    runner.load_dos
+    reset = File.binread(runner.bios_paths.fetch(:boot0), 16, 0xFFF0).bytes
+    video = File.binread(runner.bios_paths.fetch(:boot1), 16).bytes
+    expect(runner.read_bytes(0xFFFF0, 16)).to eq(reset)
+    expect(runner.read_bytes(0xC0000, 16)).to eq(video)
+  end
+
+  it 'distinguishes an inactive floppy service stub from a loaded BIOS' do
+    runner.load_dos(slot: 1, activate: false)
+    expect(runner.bios_loaded?).to be(false)
+    runner.load_dos
+    expect(runner.read_bytes(0xFFFF0, 1)).to eq([0xEA])
+  end
+
+  it 'keeps an explicitly loaded BIOS when mounting DOS' do
+    runner.load_bios
+    expect(runner).not_to receive(:load_bios)
+    runner.load_dos
+  end
+
+  it 'keeps the DOS handoff if the firmware is reloaded before startup' do
+    runner.load_dos
+    handoff = runner.read_bytes(0xFE0C9, 3)
+    runner.load_bios
+    expect(runner.read_bytes(0xFE0C9, 3)).to eq(handoff)
+  end
+
+  it 'boots a previously inactive disk selected before the first clock' do
+    runner.load_dos(slot: 1, activate: false)
+    runner.swap_dos(1)
+    expect(runner.read_bytes(0xFFFF0, 1)).to eq([0xEA])
+    expect(runner.read_bytes(0x7C00, 512)).to eq(File.binread(runner.dos_path, 512).bytes)
+  end
+
   it 'keeps the checked-in DOS 6.22 AUTOEXEC.BAT verbose for boot tracing' do
     autoexec = read_fat12_root_file(runner.dos_path, 'AUTOEXEC.BAT')
 
@@ -136,6 +171,7 @@ RSpec.describe 'AO486 software loading' do
       expect(swap).to include(slot: 1, path: File.expand_path(disk2_path), active: true)
       expect(runner.state[:active_floppy_slot]).to eq(1)
       expect(runner.floppy_image.byteslice(0, 16)).to eq(File.binread(disk2_path, 16))
+      expect(runner.read_bytes(0x7C00, 16)).to eq(File.binread(disk2_path, 16).bytes)
     end
   end
 
@@ -233,6 +269,7 @@ RSpec.describe 'AO486 software loading' do
       native_runner.swap_dos(1)
 
       expect(native_runner.sim.runner_read_disk(0, 16)).to eq(([0xBB] * 8) + ([0x00] * 8))
+      expect(native_runner.read_bytes(0x7C00, 16)).to eq(([0xBB] * 8) + ([0x00] * 8))
     end
   end
 

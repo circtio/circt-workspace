@@ -70,6 +70,37 @@ RSpec.describe RHDL::Examples::AO486::Unit::SourceFileDriver do
       .to raise_error(RuntimeError, /cycle=.*q expected=.*actual=/)
   end
 
+  it 'advances system and memory clocks and catches a stuck register after lowering', timeout: 60 do
+    source = <<~MLIR
+      hw.module @Register(in %clk_sys : i1, in %inclock : i1, in %clock0 : i1, in %d : i1, out q : i1) {
+        %c1 = seq.to_clock %clk_sys
+        %c2 = seq.to_clock %inclock
+        %c3 = seq.to_clock %clock0
+        %first = seq.compreg %d, %c1 : i1
+        %second = seq.compreg %first, %c2 : i1
+        %third = seq.compreg %second, %c3 : i1
+        hw.output %third : i1
+      }
+    MLIR
+    design = RHDL::Codegen::CIRCT::Design
+    original = design.from_mlir(source)
+    wrong = design.from_mlir(source.sub('compreg %d,', 'compreg %first,'))
+    expect { described_class.check_design_outputs!(original, wrong) }
+      .to raise_error(RuntimeError, /cycle=.*q expected=1 actual=0/)
+  end
+
+  it 'exercises both caches after their 128-clock startup' do
+    %w[l1_icache l2_cache].each do |name|
+      checks = {}
+      vectors = described_class.comparison_vectors(name, [], checkpoints: checks)
+      expect(vectors.fetch(32).fetch('RESET')).to eq(1)
+      expect(vectors[33, 128]).to all(include('RESET' => 0))
+      request, response = name == 'l1_icache' ? %w[CPU_REQ MEM_REQ] : %w[CPU_WE DDRAM_WE]
+      expect(vectors.drop(161)).to include(include(request => 1))
+      expect(checks.values).to include(include(response => 1))
+    end
+  end
+
   it 'detects tied-low TLB outputs that miss the VGA memory window', timeout: 60 do
     reference = RHDL::Codegen::CIRCT::Design.from_mlir(<<~MLIR)
       hw.module @tlb_memtype(in %physical: i32, out cache_disable: i1, out write_transparent: i1) {

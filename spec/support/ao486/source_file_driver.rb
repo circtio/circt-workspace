@@ -339,6 +339,16 @@ module RHDL
             fresh = component_class.to_circt_design(top_name: name, fresh: true)
             raise "#{name} skipped FIRRTL" unless fresh.provenance.fetch('lowering') == 'firrtl'
 
+            check_design_outputs!(reference, fresh)
+          end
+
+          CLOCK_INPUTS = %w[clk clk_sys clk_uart1 clk_uart2 clk_vga clk_mpu clk_audio br_clk
+                            inclock outclock clock0 clock1].freeze
+
+          def check_design_outputs!(reference, fresh)
+            name = reference.top_name
+            raise "#{name} compared to #{fresh.top_name}" unless fresh.top_name == name
+
             layout = AO486UnitSupport::CompiledLayout.new
             expected = layout.signature(reference.top)
             actual = layout.signature(fresh.top)
@@ -346,16 +356,20 @@ module RHDL
             raise "#{name} changed hardware layout: #{changed.join(', ')}" unless changed.empty?
 
             inputs, outputs = reference.top.ports.partition { |port| port.direction == :in }
-            clock = inputs.find { |port| port.name.to_s.casecmp?('clk') }
+            return if outputs.empty? # Input-only declarations still have to match the full layout.
+
+            # Drive board and RAM clocks together. Clock enables, divisors
+            # and PS/2 pins remain independently varied data inputs.
+            clocks = inputs.select { |port| CLOCK_INPUTS.include?(port.name.to_s.downcase) }
             RHDL::Sim::Session.open(reference, backend: :interpreter) do |original|
               RHDL::Sim::Session.open(fresh, backend: :interpreter) do |regenerated|
                 checkpoints = {}
                 comparison_vectors(name, inputs, checkpoints: checkpoints).each_with_index do |pins, step|
-                  (clock ? [0, 1] : [nil]).each do |level|
-                    pins[clock.name] = level if clock
+                  (clocks.empty? ? [nil] : [0, 1]).each do |level|
+                    clocks.each { |clock| pins[clock.name] = level }
                     [original, regenerated].each do |sim|
                       pins.each { |pin, value| sim.poke(pin, value) }
-                      sim.commit if clock
+                      sim.commit if level
                       sim.evaluate
                     end
                     outputs.each { |port| regenerated.expect(port.name, original.peek(port.name)) }
@@ -374,22 +388,50 @@ module RHDL
               inputs.to_h { |port| [port.name, stimulus(port, step, random)] }
             end
             case name
+            when 'l1_icache', 'l2_cache'
+              cache_vectors(name, inputs, vectors, checkpoints)
             when 'tlb_memtype'
               # A uniform 32-bit address rarely hits the 128 KiB VGA window.
               [0x9ffff, 0xa0000, 0xbffff, 0xc0000].each { |address| vectors << { 'physical' => address } }
             when 'condition'
-              flags = %w[oflag cflag sflag zflag pflag]
-              16.times do |index|
-                (1 << flags.size).times do |bits|
-                  pins = { 'index' => index }
-                  flags.each_with_index { |flag, i| pins[flag] = bits[i] }
-                  vectors << pins
-                end
-              end
+              condition_vectors(vectors)
             when 'execute_divide', 'execute_multiply'
               arithmetic_vectors(name, vectors, checkpoints)
             end
             vectors
+          end
+
+          def condition_vectors(vectors)
+            flags = %w[oflag cflag sflag zflag pflag]
+            16.times do |index|
+              (1 << flags.size).times do |bits|
+                pins = { 'index' => index }
+                flags.each_with_index { |flag, i| pins[flag] = bits[i] }
+                vectors << pins
+              end
+            end
+          end
+
+          def cache_startup(inputs, vectors)
+            # Both caches initialize 128 tag rows. Allow two more clocks
+            # for the L2 reset pipeline before checking an external request.
+            idle = inputs.to_h { |port| [port.name.to_s, 0] }.merge('RESET' => 0)
+            vectors << idle.merge('RESET' => 1)
+            130.times { vectors << idle.dup }
+            idle
+          end
+
+          def cache_vectors(name, inputs, vectors, checkpoints)
+            idle = cache_startup(inputs, vectors)
+            if name == 'l1_icache'
+              request = idle.merge('CPU_ADDR' => 0x1234, 'DISABLE' => 1)
+              vectors.push(request.merge('CPU_REQ' => 1), request)
+              checkpoints[vectors.size - 1] = { 'MEM_REQ' => 1, 'MEM_ADDR' => 0x1220 }
+            else
+              vectors << idle.merge('CPU_WE' => 1, 'CPU_ADDR' => 0x101, 'CPU_DIN' => 0x1122_3344, 'CPU_BE' => 15)
+              checkpoints[vectors.size - 1] = { 'DDRAM_WE' => 1, 'DDRAM_ADDR' => 0x80, 'DDRAM_BE' => 0xf0,
+                                                'DDRAM_DIN' => 0x1122_3344_1122_3344, 'DDRAM_BURSTCNT' => 1 }
+            end
           end
 
           # Command numbers follow rtl/ao486/autogen/defines.v. Hold one
@@ -443,7 +485,7 @@ module RHDL
           def stimulus(port, step, random)
             case port.name.to_s
             when 'rst_n' then step.zero? || step == 16 ? 0 : 1
-            when 'RESET' then step.zero? || step == 16 ? 1 : 0
+            when 'RESET', 'reset' then step.zero? || step == 16 ? 1 : 0
             else
               case step
               when 0 then 0

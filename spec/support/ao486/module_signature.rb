@@ -65,11 +65,32 @@ module AO486UnitSupport
 
     def process_signature(process)
       # An absent reset has no sensitivity, regardless of the DSL default.
-      [process.clock&.to_s, process.reset&.to_s, process.reset && process.reset_kind, process.reset_active_low, super]
+      [process.clock&.to_s, process.reset&.to_s, process.reset && process.reset_kind, process.reset_active_low,
+       process.reset_values.sort, super]
     end
 
     def statement_signature(stmt)
+      stmt = conditional_update(stmt) if stmt.is_a?(IR::If)
       stmt.is_a?(IR::SeqAssign) ? [stmt.target.to_s, super] : super
+    end
+
+    # The typed register reader uses a mux. The Ruby DSL can spell the
+    # same update as two assignments. Keep the guard and both values.
+    def conditional_update(stmt)
+      branches = [stmt.then_statements, stmt.else_statements]
+      return stmt unless branches.all?(&:one?)
+
+      taken, other = branches.map(&:first)
+      return stmt unless same_destination?(taken, other)
+
+      value = IR::Mux.new(condition: stmt.condition, when_true: taken.expr, when_false: other.expr,
+                          width: taken.expr.width)
+      IR::SeqAssign.new(target: taken.target, expr: value)
+    end
+
+    def same_destination?(left, right)
+      left.is_a?(IR::SeqAssign) && right.is_a?(IR::SeqAssign) &&
+        left.target.to_s == right.target.to_s && left.expr.width == right.expr.width
     end
 
     def instance_name(inst)

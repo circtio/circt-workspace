@@ -1,0 +1,137 @@
+{
+  "environment": {
+    "date_utc": "2026-12-30",
+    "cpu": "Intel Xeon Platinum 8573C, 5 vCPUs, cgroup quota 4 cores",
+    "platform": "Linux x86_64",
+    "reference": "MiSTer-devel/ao486_MiSTer@7429fac61c51356d88a1caed49d079f7ce439479",
+    "batch_clocks": 10000,
+    "software_sha256": {
+      "boot0.rom": "e70c8843ac9c6485856d360ad6a306934ccc8399fc4c777c930373da84c4331e",
+      "boot1.rom": "fb0d673a4cc3a96c388b4404db262db70bdde0746ee1ef9284923a5661e08296",
+      "msdos622_boot.img": "f9c1a93c69237b92ddb37e9d96ed843f07961b052fdd7d646b0da43539b66e83"
+    },
+    "verilator": "5.032",
+    "ruby": "3.3.8",
+    "vCPU": 1
+  },
+  "method": [
+    "Start with the initialized CPU-only model in reset. Measure wall time to the first prompt after AUTOEXEC.BAT, VER, and ECHO CIRCT. Sample every 10,000 clocks.",
+    "Run one process at a time, pin it to vCPU 1, alternate the order of the old and new runs between pairs, and use the same boot script and startup key. Exclude compilation and mounting.",
+    "All six runs had identical simulated clocks, program counter and DOS screen hashes at every checkpoint. Times are cumulative. VM steal time since the first sample is included in wall time."
+  ],
+  "baseline": "circtio/circt-workspace@e39f222917f512ff0b55631a999ee057f75a24b7",
+  "ruby_loop": {
+    "trials_seconds": [
+      {
+        "reset": 0.318,
+        "dos": 6.72,
+        "startup_key": 40.226,
+        "prompt": 215.9,
+        "ver": 234.438,
+        "echo": 250.465
+      },
+      {
+        "reset": 0.25,
+        "dos": 5.87,
+        "startup_key": 33.877,
+        "prompt": 184.813,
+        "ver": 200.875,
+        "echo": 215.764
+      },
+      {
+        "reset": 0.236,
+        "dos": 5.654,
+        "startup_key": 32.015,
+        "prompt": 174.985,
+        "ver": 189.181,
+        "echo": 202.652
+      }
+    ],
+    "prompt_hz": [
+      34090,
+      39824,
+      42061
+    ],
+    "prompt_steal_seconds": [
+      39.85,
+      18.15,
+      11.14
+    ]
+  },
+  "native_batch": {
+    "trials_seconds": [
+      {
+        "reset": 0.07,
+        "dos": 1.65,
+        "startup_key": 8.896,
+        "prompt": 49.121,
+        "ver": 53.328,
+        "echo": 57.237
+      },
+      {
+        "reset": 0.057,
+        "dos": 1.342,
+        "startup_key": 7.805,
+        "prompt": 43.876,
+        "ver": 47.327,
+        "echo": 50.613
+      },
+      {
+        "reset": 0.061,
+        "dos": 1.465,
+        "startup_key": 7.673,
+        "prompt": 42.403,
+        "ver": 45.831,
+        "echo": 49.115
+      }
+    ],
+    "prompt_hz": [
+      149833,
+      167747,
+      173573
+    ],
+    "prompt_steal_seconds": [
+      8.02,
+      4.11,
+      2.7
+    ]
+  },
+  "guest_checkpoints": {
+    "reset": {
+      "cycles": 10000,
+      "startup_key": false,
+      "pc": 562,
+      "screen_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "dos": {
+      "cycles": 230000,
+      "startup_key": false,
+      "pc": 4855,
+      "screen_sha256": "d0941524055366dd5e302348331a9267294b2fa69698818fe9d957a408b4199c"
+    },
+    "startup_key": {
+      "cycles": 1330000,
+      "startup_key": true,
+      "pc": 18644,
+      "screen_sha256": "2c2b039293c91d1b26154a4bd5e26ce9460bb61cd5d53b7ee9a2ad7db2861a17"
+    },
+    "prompt": {
+      "cycles": 7360000,
+      "startup_key": true,
+      "pc": 23199,
+      "screen_sha256": "9b18265c97ee6e2ec2100cdf7f40338d8892a97da06bf8416b2a4dbe7f9fb308"
+    },
+    "ver": {
+      "cycles": 7970000,
+      "startup_key": true,
+      "pc": 17543,
+      "screen_sha256": "d32147b33551502e304e93e9663e55e79b7afaa0284438e0f4031be219e915cf"
+    },
+    "echo": {
+      "cycles": 8550000,
+      "startup_key": true,
+      "pc": 4488,
+      "screen_sha256": "59f5fe3fa73bbbeb9f51da7a0c1ec144c4d8749b709959099c81589f6fd94e3a"
+    }
+  }
+}

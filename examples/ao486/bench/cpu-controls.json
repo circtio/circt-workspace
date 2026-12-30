@@ -1,0 +1,291 @@
+{
+  "environment": {
+    "date_utc": "2026-12-30",
+    "cpu": "Intel Xeon Platinum 8573C, 5 vCPUs, cgroup quota 4 cores",
+    "platform": "Linux x86_64",
+    "reference": "MiSTer-devel/ao486_MiSTer@7429fac61c51356d88a1caed49d079f7ce439479",
+    "batch_clocks": 10000,
+    "software_sha256": {
+      "boot0.rom": "e70c8843ac9c6485856d360ad6a306934ccc8399fc4c777c930373da84c4331e",
+      "boot1.rom": "fb0d673a4cc3a96c388b4404db262db70bdde0746ee1ef9284923a5661e08296",
+      "msdos622_boot.img": "f9c1a93c69237b92ddb37e9d96ed843f07961b052fdd7d646b0da43539b66e83"
+    },
+    "verilator": "5.032",
+    "ruby": "3.3.8",
+    "vCPU": 1,
+    "clang++": "19.1.7",
+    "verilog_sha256": "1746c9d6114b14c9abbb6bc9313fe15f86158ca124e23226b9cce645f5a940eb",
+    "probe_configuration_sha256": "8680decdb0029b1ec80e51f39cfc15bda955bbe40c907cff9c9e5cda86124276",
+    "bench_sha256": "e057a2ce46cba02bacaea18578cdd11f9e660d6c599f18d7184deb68ac9843a3"
+  },
+  "baseline": "circtio/circt-workspace@e39f222917f512ff0b55631a999ee057f75a24b7",
+  "implementation": "circtio/circt-workspace@a238d534c01a595f369d2ae671627a8f9d228302",
+  "method": [
+    "Start with the initialized CPU-only model in reset. Measure wall time to the first prompt after AUTOEXEC.BAT, VER, and ECHO CIRCT. Sample every 10,000 clocks.",
+    "Use the same bench/boot.rb and workspace dependencies in all cases. Vary the CPU host and probe visibility independently. Mount identical media and enable the automatic startup key. Exclude compilation and loading.",
+    "For the two control builds, switch only the probe configuration in verilator_runner.rb, adding the probe generator to the older runner as needed. All four Verilator builds saw identical normalized Verilog.",
+    "Run one process at a time, pinned to vCPU 1. Each condition runs once in each position in a round and follows every other condition once across rounds. Times include hypervisor steal time measured from the first sample. All six guest checkpoints match across all 16 boots."
+  ],
+  "run_order": [
+    [
+      "ruby-wide",
+      "batch-wide",
+      "batch-select",
+      "ruby-select"
+    ],
+    [
+      "batch-wide",
+      "ruby-select",
+      "ruby-wide",
+      "batch-select"
+    ],
+    [
+      "ruby-select",
+      "batch-select",
+      "batch-wide",
+      "ruby-wide"
+    ],
+    [
+      "batch-select",
+      "ruby-wide",
+      "ruby-select",
+      "batch-wide"
+    ]
+  ],
+  "library_sha256": {
+    "ruby-wide": "5dede549695d9c12c5fa392933c62dd2d3ab4a5f77fc2899b10233ab19e4e2f3",
+    "batch-wide": "5fa510d9e435c30ea60ba3486cc58245f32d3387de1bd1aa0043cd98ed49f3cd",
+    "ruby-select": "4ae890746bca6894840f25fceec66c25e22138d3902218b3d70c2cad81ea8ed6",
+    "batch-select": "321f40b1d6ba7e1f54bb838d89a53e97024324d351794a0505cce39c3111377f"
+  },
+  "guest_checkpoints": {
+    "reset": {
+      "cycles": 10000,
+      "startup_key": false,
+      "pc": 562,
+      "screen_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "dos": {
+      "cycles": 230000,
+      "startup_key": false,
+      "pc": 4855,
+      "screen_sha256": "d0941524055366dd5e302348331a9267294b2fa69698818fe9d957a408b4199c"
+    },
+    "startup_key": {
+      "cycles": 1330000,
+      "startup_key": true,
+      "pc": 18644,
+      "screen_sha256": "2c2b039293c91d1b26154a4bd5e26ce9460bb61cd5d53b7ee9a2ad7db2861a17"
+    },
+    "prompt": {
+      "cycles": 7360000,
+      "startup_key": true,
+      "pc": 23199,
+      "screen_sha256": "9b18265c97ee6e2ec2100cdf7f40338d8892a97da06bf8416b2a4dbe7f9fb308"
+    },
+    "ver": {
+      "cycles": 7970000,
+      "startup_key": true,
+      "pc": 17543,
+      "screen_sha256": "d32147b33551502e304e93e9663e55e79b7afaa0284438e0f4031be219e915cf"
+    },
+    "echo": {
+      "cycles": 8550000,
+      "startup_key": true,
+      "pc": 4488,
+      "screen_sha256": "59f5fe3fa73bbbeb9f51da7a0c1ec144c4d8749b709959099c81589f6fd94e3a"
+    }
+  },
+  "ruby-wide": {
+    "trials_seconds": [
+      {
+        "reset": 0.337,
+        "dos": 7.646,
+        "startup_key": 41.451,
+        "prompt": 226.14,
+        "ver": 242.343,
+        "echo": 257.737
+      },
+      {
+        "reset": 0.324,
+        "dos": 6.597,
+        "startup_key": 36.537,
+        "prompt": 202.174,
+        "ver": 217.199,
+        "echo": 231.532
+      },
+      {
+        "reset": 0.236,
+        "dos": 5.622,
+        "startup_key": 33.332,
+        "prompt": 181.118,
+        "ver": 196.072,
+        "echo": 210.594
+      },
+      {
+        "reset": 0.24,
+        "dos": 5.873,
+        "startup_key": 33.712,
+        "prompt": 177.657,
+        "ver": 191.816,
+        "echo": 205.163
+      }
+    ],
+    "prompt_hz": [
+      32546,
+      36404,
+      40636,
+      41428
+    ],
+    "prompt_steal_seconds": [
+      56.07,
+      35.13,
+      21.04,
+      19.29
+    ]
+  },
+  "batch-wide": {
+    "trials_seconds": [
+      {
+        "reset": 0.17,
+        "dos": 4.024,
+        "startup_key": 22.716,
+        "prompt": 129.572,
+        "ver": 139.63,
+        "echo": 149.15
+      },
+      {
+        "reset": 0.175,
+        "dos": 5.306,
+        "startup_key": 26.257,
+        "prompt": 133.365,
+        "ver": 144.541,
+        "echo": 155.868
+      },
+      {
+        "reset": 0.176,
+        "dos": 3.759,
+        "startup_key": 21.383,
+        "prompt": 120.553,
+        "ver": 130.651,
+        "echo": 140.803
+      },
+      {
+        "reset": 0.146,
+        "dos": 3.541,
+        "startup_key": 20.541,
+        "prompt": 115.679,
+        "ver": 125.09,
+        "echo": 134.053
+      }
+    ],
+    "prompt_hz": [
+      56803,
+      55187,
+      61052,
+      63625
+    ],
+    "prompt_steal_seconds": [
+      20.64,
+      23.38,
+      13.65,
+      9.9
+    ]
+  },
+  "ruby-select": {
+    "trials_seconds": [
+      {
+        "reset": 0.146,
+        "dos": 3.291,
+        "startup_key": 19.001,
+        "prompt": 102.468,
+        "ver": 110.732,
+        "echo": 118.676
+      },
+      {
+        "reset": 0.149,
+        "dos": 3.419,
+        "startup_key": 19.737,
+        "prompt": 108.913,
+        "ver": 118.424,
+        "echo": 127.172
+      },
+      {
+        "reset": 0.136,
+        "dos": 3.068,
+        "startup_key": 17.884,
+        "prompt": 99.699,
+        "ver": 108.334,
+        "echo": 116.155
+      },
+      {
+        "reset": 0.126,
+        "dos": 3.034,
+        "startup_key": 17.124,
+        "prompt": 91.122,
+        "ver": 98.627,
+        "echo": 105.663
+      }
+    ],
+    "prompt_hz": [
+      71827,
+      67577,
+      73822,
+      80770
+    ],
+    "prompt_steal_seconds": [
+      14.91,
+      20.1,
+      13.31,
+      7.28
+    ]
+  },
+  "batch-select": {
+    "trials_seconds": [
+      {
+        "reset": 0.064,
+        "dos": 1.631,
+        "startup_key": 9.014,
+        "prompt": 48.889,
+        "ver": 52.958,
+        "echo": 57.008
+      },
+      {
+        "reset": 0.058,
+        "dos": 1.459,
+        "startup_key": 8.185,
+        "prompt": 44.791,
+        "ver": 48.424,
+        "echo": 51.937
+      },
+      {
+        "reset": 0.06,
+        "dos": 1.491,
+        "startup_key": 8.403,
+        "prompt": 46.142,
+        "ver": 50.007,
+        "echo": 53.775
+      },
+      {
+        "reset": 0.062,
+        "dos": 1.372,
+        "startup_key": 7.893,
+        "prompt": 43.787,
+        "ver": 47.348,
+        "echo": 50.925
+      }
+    ],
+    "prompt_hz": [
+      150546,
+      164317,
+      159509,
+      168086
+    ],
+    "prompt_steal_seconds": [
+      6.72,
+      5.01,
+      6.03,
+      4.33
+    ]
+  }
+}
