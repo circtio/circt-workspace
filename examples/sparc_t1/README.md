@@ -124,14 +124,17 @@ the original files.
 
 ## Run the Sun programs
 
-On x86-64 Linux, install Verilator, a C++ compiler with coroutine support
-and Make. Set up Sun's [diagnostic tools](docs/diagnostics.md) once.
+On x86-64 Linux, install a C++ compiler with coroutine support, Perl and
+Make. The [diagnostic tools](docs/diagnostics.md) include a private
+Verilator 5.032 for the timed chip8 comparison.
 The native compilation is expensive. Start with two build workers and
 reuse the binaries for subsequent executions.
 
 ```sh
 export CIRCT_T1_TOOLS="$WORK/t1-tools"
 examples/sparc_t1/bin/setup-diagnostics "$CIRCT_T1_TOOLS"
+unset VERILATOR_ROOT VERILATOR_BIN
+export PATH="$CIRCT_T1_TOOLS/verilator/bin:$PATH"
 bundle exec ruby exe/rhdl examples sparc-t1 build --jobs 2 --out "$WORK/build"
 bundle exec ruby exe/rhdl examples sparc-t1 replay --build "$WORK/build" --out "$WORK/runs"
 ```
@@ -195,6 +198,7 @@ as a reference for reproducing these runs.
 | Sun test | Strands passed | Cycles | W-stage events | DRAM reads | Checked L2 bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `red_pcr_pic` | 1 | 12,652 | 51 | 57 | 0 |
+| `red_tlb` | 1 | 250,974 | 1,572 | 1,705 | 0 |
 | `tso_fs8cvs` | 32 | 27,168 | 21,053 | 18 | 129 |
 | `fitod_rnd_near` | 1 | 10,835 | 662 | 18 | 16 |
 | `fitos_rnd_near` | 1 | 16,569 | 1,954 | 18 | 16 |
@@ -210,7 +214,7 @@ It costs another full native build.
 bundle exec ruby examples/sparc_t1/tools/verify-edit "$WORK/pcr-edit"
 ```
 
-In [Sun's counter test](reference/OpenSPARCT1.1.7/verif/diag/assembly/arch/prm/rst/red/red_pcr_pic.s#L98-L116),
+In [Sun's counter test](https://github.com/changeyourname/OpenSPARC_T1/blob/cd7329b3334928e865d70918eabaf988c33e7fd6/OpenSPARCT1.1.7/verif/diag/assembly/arch/prm/rst/red/red_pcr_pic.s#L98-L116),
 the processor reads the register and compares it with `0x222`. Both
 traces must match through the branch delay slot. The original enters
 `pic` and reaches the good trap. The edited CPU reads `0x22a`, branches
@@ -246,10 +250,19 @@ vector and one on the RED-mode path.
   not supply an architectural proof, a complete regression of the original
   verification suite or a gate-level timing check.
 
-Run `bundle exec rspec spec/examples/sparc_t1` for the regular checks.
-After setup, add `INCLUDE_SLOW_TESTS=1 RHDL_FAIL_ON_PENDING=1` to run all
-the project specs, including the CPU and live L2 array comparisons.
-The whole-chip replay is a separate command.
+## Choose a test level
+
+From the workspace root, use the smallest suite that covers your change.
+
+| Command | Coverage |
+| --- | --- |
+| `bundle exec rake 'spec:short[sparc_t1]'` | Import guards, build receipts, program steps and trace comparisons using local fixtures. These run without the Sun checkout or HDL tools. |
+| `bundle exec rake 'spec:med[sparc_t1]'` | Adds the pinned source checks, hardware staging, the editable Ruby examples and block comparisons against Sun's RTL. |
+| `RHDL_FAIL_ON_PENDING=1 bundle exec rake 'spec:full[sparc_t1]'` | After diagnostic setup, also runs the processor boot, all reusable cell comparisons, live L2 checks and Sun program generation. |
+
+The whole-chip comparison and the edited-CPU check are separate commands.
+Use [the Sun programs](#run-the-sun-programs) for changes that can affect
+execution across multiple blocks.
 
 ## Source and license
 

@@ -3,6 +3,8 @@
 require 'spec_helper'
 require 'open3'
 require 'rbconfig'
+require 'fileutils'
+require 'tmpdir'
 
 RSpec.describe 'rhdl examples ao486 command', timeout: 30 do
   let(:project_root) { File.expand_path('../../..', __dir__) }
@@ -48,15 +50,41 @@ RSpec.describe 'rhdl examples ao486 command', timeout: 30 do
     expect(stdout).to include('--bios')
     expect(stdout).to include('--dos')
     expect(stdout).to include('--dos-disk1 FILE')
-    expect(stdout).to include('--dos-disk2 FILE')
+    expect(stdout).to include('--dos-disk2 FILE', '--no-startup-key')
     expect(stdout).to include('--headless')
     expect(stdout).to include('--cycles N')
     expect(stdout).to include('-s, --speed CYCLES')
     expect(stdout).to include('-d, --debug')
     expect(stdout).to include('Subcommands:')
-    expect(stdout).to include('import')
+    expect(stdout).to include('system --benchmark', 'system --reference-cpu --benchmark')
+    expect(stdout).to include('import --out tmp/ao486')
+    expect(stdout).not_to include('import --out examples/ao486/raised')
     expect(stdout).to include('parity')
     expect(stdout).to include('verify')
+  end
+
+  it 'explains the native board without loading HDL, ROMs or a Ruby CPU host' do
+    stdout, stderr, status = run_cli('examples', 'ao486', 'system', '--help')
+
+    expect(status.success?).to be(true), stderr
+    expect(stdout).to include('system.v', '--benchmark', '--no-startup-key', '--pgo', 'llvm-profdata', '--reference-cpu')
+    expect(stdout).not_to include('CPU-top environment')
+  end
+
+  it 'keeps upstream CPU selection explicit and separate from guest arguments' do
+    Dir.mktmpdir('ao486-launch') do |dir|
+      launcher = File.join(dir, 'examples/ao486/bin/ao486-system')
+      builder = File.join(dir, 'packages/circt-web/tools/ao486/system/build.py')
+      FileUtils.mkdir_p([File.dirname(launcher), File.dirname(builder)])
+      FileUtils.cp(File.join(project_root, 'examples/ao486/bin/ao486-system'), launcher, preserve: true)
+      File.write(builder, "import sys\nprint(*sys.argv[1:], sep='\\n')\n")
+      [[], %w[--pgo --reference-cpu]].each do |flags|
+        args = %w[--benchmark --no-startup-key --cycles 5000]
+        stdout, stderr, status = Open3.capture3(launcher, *args, *flags)
+        expect(status.success?).to be(true), stderr
+        expect(stdout.lines(chomp: true)).to eq(['--workspace', File.realpath(dir), '--native', *flags, '--run', *args])
+      end
+    end
   end
 
   it 'treats unknown flags as run-mode parser errors instead of unknown subcommands' do
@@ -68,7 +96,7 @@ RSpec.describe 'rhdl examples ao486 command', timeout: 30 do
   end
 
   it 'parses run-mode help without requiring a subcommand' do
-    stdout, stderr, status = run_cli('examples', 'ao486', '-m', 'verilog', '--help')
+    stdout, stderr, status = run_cli('examples', 'ao486', '-m', 'verilog', '--no-startup-key', '--help')
 
     expect(status.success?).to be(true)
     expect(stderr).not_to include('Unknown examples ao486 subcommand')
@@ -76,9 +104,19 @@ RSpec.describe 'rhdl examples ao486 command', timeout: 30 do
     expect(stdout).to include('--bios')
     expect(stdout).to include('--dos')
     expect(stdout).to include('--dos-disk1 FILE')
-    expect(stdout).to include('--dos-disk2 FILE')
+    expect(stdout).to include('--dos-disk2 FILE', '--no-startup-key')
     expect(stdout).to include('-s, --speed CYCLES')
     expect(stdout).to include('-d, --debug')
+  end
+
+  it 'passes the CPU startup key opt-out through to the selected runner' do
+    require_relative '../../../examples/ao486/utilities/cli'
+    require_relative '../../../examples/ao486/utilities/runners/headless_runner'
+
+    host = instance_double(RHDL::Examples::AO486::HeadlessRunner, load_dos: nil, run: nil, close: nil)
+    expect(RHDL::Examples::AO486::HeadlessRunner).to receive(:new)
+      .with(hash_including(mode: :verilog, startup_key: false)).and_return(host)
+    expect(RHDL::Examples::AO486::CLI.run(%w[-m verilog --dos --no-startup-key])).to eq(0)
   end
 
   it 'accepts custom DOS disk flags in default run mode', timeout: 20 do

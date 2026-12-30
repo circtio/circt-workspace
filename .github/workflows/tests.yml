@@ -199,6 +199,51 @@ jobs:
           bundle exec rspec spec/rhdl/sim/session_spec.rb --example "on arcilator" --example "on verilator"
           bundle exec rspec spec/rhdl/codegen/circt/{compiler,mixed_sources}_spec.rb
 
+  ao486-board:
+    name: Boot the MiSTer board with both CPUs
+    if: inputs.native_imports || github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialize the pinned projects and MiSTer reference
+        run: git submodule update --init --depth 1 -- packages examples/ao486/reference
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+      - name: Install the board and compiler dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ghdl verilator
+          bundle exec rake deps:circt
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$HOME/.local/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+      - name: Test the device pins and compile two independent system.v builds
+        run: |
+          set -euo pipefail
+          export CIRCT_WORKSPACE_ROOT="$PWD" BUNDLE_GEMFILE="$PWD/Gemfile"
+          bundle exec rake build:circt_host
+          board=packages/circt-web/tools/ao486/system
+          python3 -B -m unittest discover -s "$board/test"
+          python3 "$board/build.py" --native --test --jobs 2
+          python3 "$board/build.py" --native --reference-cpu --jobs 2
+      - name: Compare guest clocks, devices and VGA through VER and ECHO
+        run: |
+          set -euo pipefail
+          compare=packages/circt-web/tools/ao486/system/test/compare_boot.py
+          python3 "$compare" --workspace "$PWD" | tee "$RUNNER_TEMP/ao486-boot.jsonl"
+          python3 "$compare" --workspace "$PWD" --no-startup-key | tee "$RUNNER_TEMP/ao486-wait.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ao486-board
+          path: |
+            ${{ runner.temp }}/ao486-*.jsonl
+            packages/circt-web/build/verilator/ao486-system/cpu.json
+            packages/circt-web/build/verilator/ao486-system/**/files.f
+            packages/circt-web/build/verilator/ao486-system/**/*.log
+
   chip8:
     name: Compare Sun chip8 with raised Ruby
     # PRs exercise regeneration, export and the component tests below.
@@ -214,14 +259,12 @@ jobs:
         with:
           ruby-version: "3.3"
           bundler-cache: true
-      - name: Install CIRCT and Verilator
+      - name: Install CIRCT
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y verilator
           bundle exec rake deps:circt
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           echo "LD_LIBRARY_PATH=$HOME/.local/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
-      - name: Compile the host and original Sun diagnostic tools
+      - name: Compile the host and install the Sun diagnostic tools and Verilator 5.032
         run: |
           bundle exec rake build:circt_host
           examples/sparc_t1/bin/setup-diagnostics "$RUNNER_TEMP/t1-tools"
@@ -230,6 +273,9 @@ jobs:
         timeout-minutes: 320
         run: |
           export CIRCT_T1_TOOLS="$RUNNER_TEMP/t1-tools"
+          unset VERILATOR_ROOT VERILATOR_BIN
+          export PATH="$CIRCT_T1_TOOLS/verilator/bin:$PATH"
+          verilator --version
           bundle exec ruby exe/rhdl examples sparc-t1 compare --out "$RUNNER_TEMP/chip8" --jobs 2
           for target in red_pcr_pic tso_fs8cvs; do
             test -s "$RUNNER_TEMP/chip8/runs/$target/comparison.json"
@@ -339,6 +385,8 @@ jobs:
         run: |
           export CIRCT_T1_TOOLS="$RUNNER_TEMP/t1-tools"
           examples/sparc_t1/bin/setup-diagnostics "$CIRCT_T1_TOOLS"
+          unset VERILATOR_ROOT VERILATOR_BIN
+          export PATH="$CIRCT_T1_TOOLS/verilator/bin:$PATH"
           bundle exec ruby exe/rhdl examples sparc-t1 export --out "$RUNNER_TEMP/raised-chip8"
           ruby examples/sparc_t1/tools/verify-wrappers "$RUNNER_TEMP/raised-chip8/OpenSPARCT1.sv"
           bundle exec rspec spec/examples/sparc_t1 --tag slow

@@ -33,6 +33,8 @@ module SpecLevels
     examples/riscv/{assembler_fp_encoding,fp_register_file,plic,register_file,uart,virtio_blk}
     examples/sparc64/runners/{arcilator,headless,ir,verilator}_runner
     examples/sparc64/runners/{ir_runner_mlir_opt_matrix,multicore,program_image_builder,toolchain}
+    examples/sparc_t1/{build,import,simulator}
+    examples/sparc_t1/diagnostics/{contract,witness}
   ].freeze
 
   # Cold full-chip builds and boots can take minutes even in examples
@@ -40,7 +42,7 @@ module SpecLevels
   FULL_ONLY = %w[
     examples/{ao486,sparc64}/import/unit/*/**/*
     examples/{ao486,sparc64}/import/{system_importer,unit/runtime_import_session}
-    examples/ao486/import/{cpu*,runtime*,trace_patch_series}
+    examples/ao486/import/{cpu*,parity,roundtrip,runtime*,trace_patch_series,verilator_reference_component_parity}
     examples/ao486/integration/{*_runner,*_runtime,*_boot_smoke,runner_interface,software_loading}
     examples/apple2/integration/**/*
     examples/gameboy/hdl/{gb,ppu/video,ppu/video_pipeline}
@@ -49,6 +51,8 @@ module SpecLevels
     examples/riscv_mini/upstream
     examples/sparc64/integration/**/*
     examples/sparc64/runners/{import_loader,ir_runner_mlir_profile}
+    examples/sparc_t1/{processor/boot,reusable_cells}
+    examples/sparc_t1/diagnostics/{generation,sun_dram}
     rhdl/sim/native/ir/sparc64_runner_extension
   ].freeze
 

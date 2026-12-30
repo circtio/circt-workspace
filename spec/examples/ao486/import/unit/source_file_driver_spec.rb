@@ -127,6 +127,77 @@ RSpec.describe RHDL::Examples::AO486::Unit::SourceFileDriver do
       .to raise_error(RuntimeError, /cycle=.*q expected=.*actual=/)
   end
 
+  it 'checks a register mux against a conditional update, including its guard, value, destination and reset', timeout: 90 do
+    register = Class.new(RHDL::Sim::SequentialComponent) do
+      include RHDL::DSL::Sequential
+      input :inclock
+      input :rst_n
+      input :clear
+      input :enable
+      input :d, width: 4
+      output :q, width: 4
+      output :r, width: 4
+      sequential clock: :inclock, reset: :rst_n, reset_active_low: true, reset_kind: :sync, reset_values: { q: 0, r: 0 } do
+        q <= if_chain(width: 4).when_cond(clear, 0).else_val(d)
+        r <= d
+      end
+    end
+    mux = <<~MLIR
+      hw.module @Register(in %inclock : i1, in %rst_n : i1, in %clear : i1, in %enable : i1, in %d : i4,
+                          out q : i4, out r : i4) {
+        %clk = seq.to_clock %inclock
+        %zero = hw.constant 0 : i4
+        %one = hw.constant 1 : i4
+        %value = comb.mux %clear, %zero, %d : i4
+        %next = comb.mux %rst_n, %value, %zero : i4
+        %other = comb.mux %rst_n, %d, %zero : i4
+        %q = seq.compreg %next, %clk : i4
+        %r = seq.compreg %other, %clk : i4
+        hw.output %q, %r : i4, i4
+      }
+    MLIR
+    design = RHDL::Codegen::CIRCT::Design
+    lowered = register.to_circt_design(top_name: 'Register', fresh: true)
+    expect(lowered.provenance.fetch('lowering')).to eq('firrtl')
+    expect { described_class.check_design_outputs!(design.from_mlir(mux), lowered) }.not_to raise_error
+    [mux.sub('%clear, %zero', '%enable, %zero'), mux.sub('%clear, %zero', '%clear, %one'),
+     mux.sub('%value, %zero', '%value, %one'), mux.sub('%q, %r', '%r, %q')].each do |wrong|
+      expect { described_class.check_design_outputs!(design.from_mlir(wrong), lowered) }
+        .to raise_error(RuntimeError, /cycle=.*q expected=.*actual=/)
+    end
+  end
+
+  it 'advances system and memory clocks and catches a stuck register after lowering', timeout: 60 do
+    source = <<~MLIR
+      hw.module @Register(in %clk_sys : i1, in %inclock : i1, in %clock0 : i1, in %d : i1, out q : i1) {
+        %c1 = seq.to_clock %clk_sys
+        %c2 = seq.to_clock %inclock
+        %c3 = seq.to_clock %clock0
+        %first = seq.compreg %d, %c1 : i1
+        %second = seq.compreg %first, %c2 : i1
+        %third = seq.compreg %second, %c3 : i1
+        hw.output %third : i1
+      }
+    MLIR
+    design = RHDL::Codegen::CIRCT::Design
+    original = design.from_mlir(source)
+    wrong = design.from_mlir(source.sub('compreg %d,', 'compreg %first,'))
+    expect { described_class.check_design_outputs!(original, wrong) }
+      .to raise_error(RuntimeError, /cycle=.*q expected=1 actual=0/)
+  end
+
+  it 'exercises both caches after their 128-clock startup' do
+    %w[l1_icache l2_cache].each do |name|
+      checks = {}
+      vectors = described_class.comparison_vectors(name, [], checkpoints: checks)
+      expect(vectors.fetch(32).fetch('RESET')).to eq(1)
+      expect(vectors[33, 128]).to all(include('RESET' => 0))
+      request, response = name == 'l1_icache' ? %w[CPU_REQ MEM_REQ] : %w[CPU_WE DDRAM_WE]
+      expect(vectors.drop(161)).to include(include(request => 1))
+      expect(checks.values).to include(include(response => 1))
+    end
+  end
+
   it 'detects tied-low TLB outputs that miss the VGA memory window', timeout: 60 do
     reference = RHDL::Codegen::CIRCT::Design.from_mlir(<<~MLIR)
       hw.module @tlb_memtype(in %physical: i32, out cache_disable: i1, out write_transparent: i1) {

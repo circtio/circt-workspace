@@ -95,6 +95,11 @@ events, 18 DDR reads and 129 correct bytes. After enabling the original
 JBI error monitors, the reference repeated both results without a trace
 difference.
 
+On strand 0, `red_tlb` wrote and read back all 64 entries in each of
+the instruction and data TLBs. Both simulators reached the hypervisor
+good trap in 250,974 cycles. All 1,572 W-stage events and 1,705 DDR
+read requests matched.
+
 On strand 0, `fitod_rnd_near` passed seven integer conversions in 10,835
 cycles with 662 W-stage events. `fitos_rnd_near` passed 45 conversions in
 16,569 cycles with 1,954 events. Each run had 18 DDR reads. Sun uses ICC
@@ -123,6 +128,14 @@ combinational comparisons passed. Forcing the first child's data input
 low on one side made each comparison fail. This check covers the wrapper
 logic at the selected configuration. It does not establish equivalence
 of all states of the entire system.
+
+The scoped test tasks passed 64 short, 169 medium and 188 full examples.
+The short tasks passed in sequential and parallel mode. A system call
+trace confirmed that the sequential short run opened no Sun source file
+and used no HDL compiler. All eight CLI checks passed separately.
+The full run used the diagnostic toolchain installed in a new private
+prefix, including Verilator 5.032. The installer rejected a corrupted
+simulator archive before publishing a prefix.
 
 ## Risks and mitigations
 

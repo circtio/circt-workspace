@@ -49,6 +49,9 @@ module RHDL
             end
           end
 
+          CLOCK_INPUTS = %w[clk clk_sys clk_uart1 clk_uart2 clk_vga clk_mpu clk_audio br_clk
+                            inclock outclock clock0 clock1].freeze
+
           def check_compiled_outputs!(reference, component_class, parameters: {}, session: nil)
             name = reference.top_name
             options = { top_name: name, fresh: true }
@@ -56,13 +59,22 @@ module RHDL
             fresh = component_class.to_circt_design(**options)
             raise "#{name} skipped FIRRTL" unless fresh.provenance.fetch('lowering') == 'firrtl'
 
+            check_design_outputs!(reference, fresh, session: session)
+          end
+
+          def check_design_outputs!(reference, fresh, session: nil)
+            name = reference.top_name
+            raise "#{name} compared to #{fresh.top_name}" unless fresh.top_name == name
+
             # Independent frontends may retain different temporary nets and
             # state names. Require identical public interfaces and all outputs.
             interface = ->(design) { design.top.ports.map { |port| [port.name.to_s, port.direction, port.width] }.sort }
             raise "#{name} changed its interface" unless interface.call(reference) == interface.call(fresh)
 
             inputs, outputs = reference.top.ports.partition { |port| port.direction == :in }
-            clocks = inputs.select { |p| %w[clk clock0 clock1 inclock outclock].include?(p.name.to_s.downcase) }
+            return if outputs.empty?
+
+            clocks = inputs.select { |port| CLOCK_INPUTS.include?(port.name.to_s.downcase) }
             checkpoints = {}
             vectors = comparison_vectors(name, inputs, checkpoints: checkpoints)
             # circt-verilog miscompiles some Avalon byte-enable expressions.
@@ -121,7 +133,7 @@ module RHDL
             # Only the first low phase precedes the synchronous reset edge.
             # Qualify data with strobes from the original Icarus sample.
             edges = step + level
-            before_reset = edges.zero? && (inputs['rst_n'] == 0 || inputs['RESET'] == 1)
+            before_reset = edges.zero? && (inputs['rst_n'] == 0 || inputs['RESET'] == 1 || inputs['reset'] == 1)
             idle = lambda do |strobe, inactive = '0'|
               sample[strobe] == inactive || (before_reset && sample[strobe] == 'x')
             end
@@ -184,22 +196,50 @@ module RHDL
               inputs.to_h { |port| [port.name, stimulus(port, step, random)] }
             end
             case name
+            when 'l1_icache', 'l2_cache'
+              cache_vectors(name, inputs, vectors, checkpoints)
             when 'tlb_memtype'
               # A uniform 32-bit address rarely hits the 128 KiB VGA window.
               [0x9ffff, 0xa0000, 0xbffff, 0xc0000].each { |address| vectors << { 'physical' => address } }
             when 'condition'
-              flags = %w[oflag cflag sflag zflag pflag]
-              16.times do |index|
-                (1 << flags.size).times do |bits|
-                  pins = { 'index' => index }
-                  flags.each_with_index { |flag, i| pins[flag] = bits[i] }
-                  vectors << pins
-                end
-              end
+              condition_vectors(vectors)
             when 'execute_divide', 'execute_multiply'
               arithmetic_vectors(name, vectors, checkpoints)
             end
             vectors
+          end
+
+          def condition_vectors(vectors)
+            flags = %w[oflag cflag sflag zflag pflag]
+            16.times do |index|
+              (1 << flags.size).times do |bits|
+                pins = { 'index' => index }
+                flags.each_with_index { |flag, i| pins[flag] = bits[i] }
+                vectors << pins
+              end
+            end
+          end
+
+          def cache_startup(inputs, vectors)
+            # Both caches initialize 128 tag rows. Allow two more clocks
+            # for the L2 reset pipeline before checking an external request.
+            idle = inputs.to_h { |port| [port.name.to_s, 0] }.merge('RESET' => 0)
+            vectors << idle.merge('RESET' => 1)
+            130.times { vectors << idle.dup }
+            idle
+          end
+
+          def cache_vectors(name, inputs, vectors, checkpoints)
+            idle = cache_startup(inputs, vectors)
+            if name == 'l1_icache'
+              request = idle.merge('CPU_ADDR' => 0x1234, 'DISABLE' => 1)
+              vectors.push(request.merge('CPU_REQ' => 1), request)
+              checkpoints[vectors.size - 1] = { 'MEM_REQ' => 1, 'MEM_ADDR' => 0x1220 }
+            else
+              vectors << idle.merge('CPU_WE' => 1, 'CPU_ADDR' => 0x101, 'CPU_DIN' => 0x1122_3344, 'CPU_BE' => 15)
+              checkpoints[vectors.size - 1] = { 'DDRAM_WE' => 1, 'DDRAM_ADDR' => 0x80, 'DDRAM_BE' => 0xf0,
+                                                'DDRAM_DIN' => 0x1122_3344_1122_3344, 'DDRAM_BURSTCNT' => 1 }
+            end
           end
 
           # Command numbers follow rtl/ao486/autogen/defines.v. Hold one
@@ -253,7 +293,7 @@ module RHDL
           def stimulus(port, step, random)
             case port.name.to_s
             when 'rst_n' then step.zero? || step == 16 ? 0 : 1
-            when 'RESET' then step.zero? || step == 16 ? 1 : 0
+            when 'RESET', 'reset' then step.zero? || step == 16 ? 1 : 0
             else
               case step
               when 0 then 0

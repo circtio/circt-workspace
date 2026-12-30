@@ -56,6 +56,11 @@ module SparcT1
         step = path.first
         return check_other_pc(step, strand, va, pa) unless step.matches?(va, pa)
 
+        # Each strict path includes exactly one counter STB. No peer can
+        # fall through the LDUB polling loop until all have published.
+        if step.count == 'barrier_exit' && @counts['barrier_stb'] != @steps.size
+          raise ArgumentError, "strand #{strand} left the barrier after #{@counts['barrier_stb']} counter stores"
+        end
         path.shift
         @counts[step.count] += 1 if step.count
         @completed[strand] = [va, pa, 4] if path.empty?
@@ -154,8 +159,8 @@ module SparcT1
         # it falls through. The shared counter increment and STB occur once.
         inc = '.RED_EXT_SEC.sync_thr_wait_for_inc'
         wait = '.RED_EXT_SEC.sync_thr_wait_for_all'
-        inc_exit = words(inc, 16..20, {})
-        wait_exit = words(wait, 16..16, {})
+        inc_exit = words(inc, 16..20, { 20 => 'barrier_stb' })
+        wait_exit = words(wait, 16..16, { 16 => 'barrier_exit' })
         inc_spin = @spins[inc_exit.first.va] = words(inc, 0..12, {})
         wait_spin = @spins[wait_exit.first.va] = words(wait, 0..12, {})
         words('.RED_EXT_SEC.skip_start_th', 0..40) + inc_spin + inc_exit + wait_spin + wait_exit

@@ -73,8 +73,22 @@ capture a failing input sequence and check the repair.
 Open **Demos** in the [web simulator](https://circt.io/simulator/) to
 watch a running board in the **System** view. Try the
 [486 booting MS-DOS](https://circt.io/simulator/?runner=ao486&demo=dos).
-The simulator loads the BIOS and floppy automatically. Watch the sector
-count advance, then type `VER` at the prompt to check the DOS version.
+The simulator loads the BIOS and floppy automatically. Watch the CPU,
+cache and memory during power-on, then follow the floppy transfers through
+DMA. Select a device to see what its counter measures. Type `VER` at
+the prompt to check the DOS version. The
+[CPU-only demo](https://circt.io/simulator/?runner=ao486_cpu&demo=dos-cpu)
+boots the same disk with host peripherals.
+
+Both demos use the [editable Ruby CPU](examples/ao486/raised/ao486.rb).
+The [full board](examples/ao486/README.md#native-console) connects that
+CPU to MiSTer's HDL peripherals. To run it locally, install the pinned
+CIRCT tools, GHDL and Verilator, initialize `examples/ao486/reference`
+and run `examples/ao486/bin/ao486-system`. Both demos send a single Backspace
+during the DOS startup key check. Use `--benchmark` to measure a cold
+boot and verify two commands, or `--no-startup-key` for the full wait.
+With Clang and its profiling tools installed, `--pgo` trains an optimized
+native build on a short BIOS run.
 
 To load a board yourself, select a runner and choose **Load**. Open
 **Settings** to change the backend, clock or theme. Navigate the tab bar
@@ -186,7 +200,8 @@ and the [web simulator guide](https://circt.io/docs/reference/web-simulator).
 ## Edit imported hardware
 
 Start with the [ao486 multiplier](examples/ao486/raised/simple_mult.rb),
-the [SPARC64 register cell](examples/sparc64/raised/s1_top/T1-common/common/dff_s.rb)
+the [SPARC64 register cell](examples/sparc64/raised/s1_top/T1-common/common/dff_s.rb),
+the [OpenSPARC T1 multiplexer](examples/sparc_t1/raised/common/rtl/mux4ds.rb)
 or [riscv-mini's register file](examples/riscv_mini/hardware/area/reg_file.rb).
 The simulators compile the checked-in Ruby. Change it directly to experiment.
 Each import records source locations, configuration and startup state.
@@ -197,9 +212,9 @@ Use the original design as an independent reference when checking a change.
 
 | Project | Input | Comparison |
 | --- | --- | --- |
-| [ao486](examples/ao486/README.md) | Verilog CPU and RAM models | Both clock phases, fetches, stores and DOS keyboard input |
+| [ao486](examples/ao486/README.md) | Verilog CPU and RAM models | Both clock phases, fetches and stores against RTL. DOS boot and keyboard input on the CPU and full board. |
 | [SPARC64](examples/sparc64/README.md) | OpenSPARC cores, bridge and W1 interconnect | Wishbone transfers, single-worker programs and both hardware strands |
-| [OpenSPARC T1](examples/sparc_t1/README.md) | Sun chip8 with eight cores and 32 strands | Per-strand writebacks, traps and L2 data on Sun's reset and false-sharing tests, plus an optional TLB test |
+| [OpenSPARC T1](examples/sparc_t1/README.md) | Sun chip8 with eight cores and 32 strands | Per-strand writebacks, traps and L2 data on Sun’s reset and false-sharing tests, with optional TLB and floating-point conversions |
 | [riscv-mini](examples/riscv_mini/README.md) | Two elaborated Berkeley Chisel cores | Cycle-by-cycle comparison across the RV32I suite |
 
 Regeneration reads Verilog with Moore and Slang, or Chisel output through

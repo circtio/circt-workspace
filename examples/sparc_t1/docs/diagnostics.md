@@ -8,25 +8,34 @@ consume the same images. The reference submodule stays read-only.
 
 Run the following from the workspace root on an x86-64 Ubuntu 24.04 or newer
 GitHub Actions runner with Ruby set up. The private installer uses the runner's
-compiler and Make, Git, Bash, curl, tar and `dpkg-deb`. Choose a new directory
+compiler and Make, Perl, Git, Bash, curl, tar and `dpkg-deb`. Choose a new directory
 and a simple `TMPDIR` path without spaces for the upstream Midas scripts.
 
 ```bash
 git submodule update --init -- examples/sparc_t1/reference
 export CIRCT_T1_TOOLS="$RUNNER_TEMP/t1-tools"
 examples/sparc_t1/bin/setup-diagnostics "$CIRCT_T1_TOOLS"
+unset VERILATOR_ROOT VERILATOR_BIN
+export PATH="$CIRCT_T1_TOOLS/verilator/bin:$PATH"
+verilator --version
 ```
 
 For a local build, set `RUNNER_TEMP` to a private directory first. On Actions,
 save the prefix for subsequent steps with
 `echo "CIRCT_T1_TOOLS=$CIRCT_T1_TOOLS" >> "$GITHUB_ENV"`.
-Only the diagnostic subprocesses use these tools. The installer runs without
-sudo and does not modify the package database, shell profile or global Perl paths.
+Select the simulator path again in any fresh shell or step running the
+comparison. The installer runs without sudo. It keeps the diagnostic Perl,
+assembler and linker private. It leaves the package database and shell
+profile untouched.
 
-- [debian.sha256](../utilities/diagnostics/debian.sha256) pins the 15 binary
+- [debian.sha256](../utilities/diagnostics/debian.sha256) pins the 16 binary
   packages to Debian 13.8's signed amd64 index. The installer verifies each
   SHA-256 before extracting it. These packages supply GNU SPARC64 binutils 2.44,
-  a matching Perl 5.40 and Bit::Vector, parser generators, GMP and libelf.
+  a matching Perl 5.40 and Bit::Vector, parser generators, GMP, libelf and
+  Verilator 5.032. The simulator has its own `verilator/bin` directory.
+  We observed far more timed events during power-on reset with Ubuntu
+  24.04's Verilator 5.020. CI selects 5.032 for chip8 to keep the original
+  clock delays in the reference and the run within the available time.
 - [The native build](../tools/diagnostics/build) checks the Sun Goldfinger
   sources against the pinned Git tree and builds version 1.11. It builds GNU M4
   revision `9a929c868ac6fbc6afa159b42096248f25de38b5` with GMP for `mpeval`.
@@ -69,13 +78,19 @@ the upstream license and a SHA-256 manifest. The check command validates an
 existing image without rebuilding. It also checks the combined source,
 memory, symbols and hooks against a known build of each pinned program.
 
+The target names below link to the original assembly. Sun's
+[TSO list](https://github.com/changeyourname/OpenSPARC_T1/blob/cd7329b3334928e865d70918eabaf988c33e7fd6/OpenSPARCT1.1.7/verif/diag/cmp8_tso_basic.diaglist#L23)
+names `tso_false_sharing_8c_veryshort.s` as `tso_fs8cvs` and sets the finish
+mask to `ffffffff`. The suffix after the colon identifies a Sun diagnostic
+group. All five tests use the same eight-core chip.
+
 | Original target | Required strands | Cycle limit | `mem.image` SHA-256 |
 | --- | --- | --- | --- |
-| `red_pcr_pic:chip8_mini` | 0 | 100,000 | `a8ce0bbe4fdfa99a6367bbb5b76baa5e6eac6c34a9aaf30a23eb4fe22be6a975` |
-| `red_tlb:chip8_mini` | 0 | 500,000 | `baef306b2f169ee9b2ee7f26cb5be89a5a1d270e8ced43b5de54aa2e849e8f98` |
-| `fitod_rnd_near:chip8_full` | 0 | 500,000 | `266a05d1f0f5838dde9c0ec88b08cc92e3db7f52433040954a1e48ccc1751666` |
-| `fitos_rnd_near:chip8_full` | 0 | 500,000 | `4b421f8c1af8ada42ef3609d8996ee12c2196759e5442ae95df6ecb5dc0d97a8` |
-| `tso_fs8cvs:chip8` | 0–31 | 3,000,000 | `17d13e3e439a679fe780bd7bb681cbf5cdb736e921003274ef30f8fba8fc622b` |
+| [`red_pcr_pic:chip8_mini`](https://github.com/changeyourname/OpenSPARC_T1/blob/cd7329b3334928e865d70918eabaf988c33e7fd6/OpenSPARCT1.1.7/verif/diag/assembly/arch/prm/rst/red/red_pcr_pic.s) | 0 | 100,000 | `a8ce0bbe4fdfa99a6367bbb5b76baa5e6eac6c34a9aaf30a23eb4fe22be6a975` |
+| [`red_tlb:chip8_mini`](https://github.com/changeyourname/OpenSPARC_T1/blob/cd7329b3334928e865d70918eabaf988c33e7fd6/OpenSPARCT1.1.7/verif/diag/assembly/arch/prm/rst/red/red_tlb.s) | 0 | 500,000 | `baef306b2f169ee9b2ee7f26cb5be89a5a1d270e8ced43b5de54aa2e849e8f98` |
+| [`fitod_rnd_near:chip8_full`](https://github.com/changeyourname/OpenSPARC_T1/blob/cd7329b3334928e865d70918eabaf988c33e7fd6/OpenSPARCT1.1.7/verif/diag/assembly/arch/fp/tst2s/fitod_rnd_near.s) | 0 | 500,000 | `266a05d1f0f5838dde9c0ec88b08cc92e3db7f52433040954a1e48ccc1751666` |
+| [`fitos_rnd_near:chip8_full`](https://github.com/changeyourname/OpenSPARC_T1/blob/cd7329b3334928e865d70918eabaf988c33e7fd6/OpenSPARCT1.1.7/verif/diag/assembly/arch/fp/tst2s/fitos_rnd_near.s) | 0 | 500,000 | `4b421f8c1af8ada42ef3609d8996ee12c2196759e5442ae95df6ecb5dc0d97a8` |
+| [`tso_fs8cvs:chip8`](https://github.com/changeyourname/OpenSPARC_T1/blob/cd7329b3334928e865d70918eabaf988c33e7fd6/OpenSPARCT1.1.7/verif/diag/assembly/tso_diags/tso_false_sharing_8c_veryshort.s) | 0–31 | 3,000,000 | `17d13e3e439a679fe780bd7bb681cbf5cdb736e921003274ef30f8fba8fc622b` |
 
 ## Execution checks
 
@@ -127,8 +142,9 @@ slot. Strand 0 alone falls through and executes the 31 `INT_VEC_DIS` stores
 in order. Each peer may first appear only after its corresponding store.
 Peers branch to `skip_start_th`. These checks use the instruction addresses
 from `symbol.tbl`. The barrier loops must execute complete four-instruction
-`LDSTUB` and `LDUB` sequences, with one counter update per strand. The
-checker allows any number of complete retries and interleaving between
+`LDSTUB` and `LDUB` sequences, with one counter update per strand. All 32
+strands must reach the counter store before any strand can leave the polling
+loop. The checker allows any number of complete retries and interleaving between
 strands.
 
 Each TSO strand enters its own `th_main_N`. The first `loop1` event faults.
@@ -153,26 +169,29 @@ no replacement.
 
 Sun's power-on reset sets L2 bypass in all four banks. The board loads
 both the DIMMs and the L2 arrays before releasing reset and leaves that
-bypass bit under hardware control. The first instruction fetch at PA
-`0x40020` must reach the physical pins. Both RED programs use DDR2 throughout.
+bypass bit under hardware control. The first L2 read request must be for PA
+`0x40020` and arrive by the first writeback. Both RED programs use DDR2 throughout.
 TSO and the two floating-point tests write the four L2 control registers
 in their reset handler and can then hit the preloaded lines. The runner records
 the cycle, channel and physical address of each L2 read request in `dram.tsv`
-and compares the trace digests. Only the DDR2 pins supply data. A read from outside
-the image or a writeback to the DIMMs fails the run.
+and compares the trace digests. The chip receives data only through its DDR2
+pins. The driver requires physical read activity and rejects writes to the
+DIMMs. It compares requests at the L2 interface, without tracing every
+command on the physical bus. The loader zero-fills gaps within each populated
+64-byte line. Reading an absent line fails the run.
 
 ### Floating-point conversions
 
-Sun's [chip8_full group](../reference/OpenSPARCT1.1.7/verif/diag/chip8.diaglist#L63-L75)
+Sun's [chip8_full group](https://github.com/changeyourname/OpenSPARC_T1/blob/cd7329b3334928e865d70918eabaf988c33e7fd6/OpenSPARCT1.1.7/verif/diag/chip8.diaglist#L63-L75)
 selects the same eight-core hardware and fast boot. Its
-[diagnostic list](../reference/OpenSPARCT1.1.7/verif/diag/cmp_basic.diaglist#L364-L375)
+[diagnostic list](https://github.com/changeyourname/OpenSPARC_T1/blob/cd7329b3334928e865d70918eabaf988c33e7fd6/OpenSPARCT1.1.7/verif/diag/cmp_basic.diaglist#L364-L375)
 includes both [conversion programs](https://github.com/changeyourname/OpenSPARC_T1/tree/cd7329b3334928e865d70918eabaf988c33e7fd6/OpenSPARCT1.1.7/verif/diag/assembly/arch/fp/tst2s)
-with a [500,000-cycle limit](../reference/OpenSPARCT1.1.7/verif/diag/cmp_basic.diaglist#L244).
+with a [500,000-cycle limit](https://github.com/changeyourname/OpenSPARC_T1/blob/cd7329b3334928e865d70918eabaf988c33e7fd6/OpenSPARCT1.1.7/verif/diag/cmp_basic.diaglist#L244).
 Both run on strand 0. The default single-strand startup dispatches no peers.
 
-* [FITOD](../reference/OpenSPARCT1.1.7/verif/diag/assembly/arch/fp/tst2s/fitod_rnd_near.s)
+* [FITOD](https://github.com/changeyourname/OpenSPARC_T1/blob/cd7329b3334928e865d70918eabaf988c33e7fd6/OpenSPARCT1.1.7/verif/diag/assembly/arch/fp/tst2s/fitod_rnd_near.s)
   converts seven signed 32-bit integers to double precision.
-* [FITOS](../reference/OpenSPARCT1.1.7/verif/diag/assembly/arch/fp/tst2s/fitos_rnd_near.s)
+* [FITOS](https://github.com/changeyourname/OpenSPARC_T1/blob/cd7329b3334928e865d70918eabaf988c33e7fd6/OpenSPARCT1.1.7/verif/diag/assembly/arch/fp/tst2s/fitos_rnd_near.s)
   converts 45 integers to single precision with round-to-nearest.
   Thirty-three conversions set the inexact flag.
 
@@ -250,8 +269,8 @@ first eight bytes on `DQ[127:64]` and DIMM1 carries the rest on
 Sun's `dram_ecc_gen.v` forms four check symbols over 32 nibbles using
 GF(16) with polynomial `x⁴ + x + 1`. Odd parity of `PA[39:8]` inverts
 all 16 check bits. Image loading computes these bits only for a complete
-beat. Uninitialized or partial reads fail. The standalone image tests can
-store supplied check bits to exercise a bad code. The board used for
+beat. The standalone image rejects uninitialized or partial beats. Its tests
+can store supplied check bits to exercise a bad code. The board used for
 these diagnostics rejects external writes. SSI bytes at
 `0xfff0000000` and above belong to the serial boot image.
 

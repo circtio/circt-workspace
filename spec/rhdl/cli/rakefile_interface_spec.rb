@@ -155,15 +155,27 @@ RSpec.describe 'Rakefile interface' do
       fast = %w[
         spec/examples/gameboy/hdl/cpu/alu_spec.rb
         spec/examples/ao486/utilities/runners/runtime_design_spec.rb
+        spec/examples/sparc_t1/diagnostics/witness_spec.rb
+        spec/examples/sparc_t1/build_spec.rb
         spec/rhdl/codegen/circt/typed_array_spec.rb
         spec/rhdl/codegen/schematic_live_signals_spec.rb
         spec/rhdl/dsl_minimal_runtime_spec.rb
       ]
-      regular = %w[spec/examples/gameboy/hdl/cpu/sm83_spec.rb spec/rhdl/sim/session_spec.rb]
+      regular = %w[
+        spec/examples/gameboy/hdl/cpu/sm83_spec.rb
+        spec/rhdl/sim/session_spec.rb
+        spec/examples/sparc_t1/source_spec.rb
+        spec/examples/sparc_t1/processor/register_files_spec.rb
+      ]
       heavy = %w[
         spec/examples/gameboy/import/gameplay_spec.rb
         spec/examples/ao486/integration/runner_interface_spec.rb
+        spec/examples/ao486/import/parity_spec.rb
+        spec/examples/ao486/import/roundtrip_spec.rb
         spec/examples/sparc64/runners/import_loader_spec.rb
+        spec/examples/sparc_t1/processor/boot_spec.rb
+        spec/examples/sparc_t1/reusable_cells_spec.rb
+        spec/examples/sparc_t1/diagnostics/generation_spec.rb
         spec/examples/apple2/integration/apple2_deadtest_spec.rb
       ]
       short = SpecLevels.select(files, :short)
@@ -570,6 +582,7 @@ RSpec.describe 'Rakefile interface' do
       expect(SPEC_PATHS[:riscv]).to eq('spec/examples/riscv/')
       expect(SPEC_PATHS[:riscv_mini]).to eq('spec/examples/riscv_mini/')
       expect(SPEC_PATHS[:sparc64]).to eq('spec/examples/sparc64/')
+      expect(SPEC_PATHS[:sparc_t1]).to eq('spec/examples/sparc_t1/')
     end
   end
 

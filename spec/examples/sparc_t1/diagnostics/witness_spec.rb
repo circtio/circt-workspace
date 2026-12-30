@@ -48,7 +48,12 @@ RSpec.describe SparcT1::Diagnostics::Witness do
   def start_tso(strand, through: nil)
     boot_words(strand, 0x7000, 0x701c)
     boot_words(strand, 0x7100, through || (strand.zero? ? 0x7360 : 0x715c))
-    boot_words(strand, 0x7364, 0x73b8) unless through
+    boot_words(strand, 0x7364, 0x73a4) unless through
+  end
+
+  def start_all
+    32.times { |strand| start_tso(strand) }
+    32.times { |strand| boot_words(strand, 0x73a8, 0x73b8) }
   end
 
   def boot_words(strand, first, last)
@@ -126,7 +131,7 @@ RSpec.describe SparcT1::Diagnostics::Witness do
     expect { start_tso(2) }.to raise_error(ArgumentError, /INT_VEC_DIS/)
     boot_words(0, 0x7184, 0x7190)
     start_tso(2)
-    expect { boot_words(1, 0x7180, 0x7180) }.to raise_error(ArgumentError, /th_main_1/)
+    expect { boot_words(1, 0x7180, 0x7180) }.to raise_error(ArgumentError, /sync_thr_wait_for_all/)
   end
 
   it 'requires only the bootstrap strand to fall through after brnz and its delay slot' do
@@ -143,8 +148,7 @@ RSpec.describe SparcT1::Diagnostics::Witness do
 
   it 'checks the original virtual and translated physical PC and the correct thread entry' do
     expect { tso.observe(strand: 0, va: 0x7000, pa: 0x8004) }.to raise_error(ArgumentError, /VA\/PA/)
-    start_tso(0)
-    start_tso(8)
+    start_all
     expect { tso.observe(strand: 8, va: 0x1f0, pa: 0x1f0) }.to raise_error(ArgumentError, /VA\/PA/)
     expect { tso.observe(strand: 8, va: 0x800, pa: 0x11f0) }.to raise_error(ArgumentError, /VA\/PA/)
     expect { tso.observe(strand: 8, va: 0x1fc, pa: 0x11fc) }.to raise_error(ArgumentError, /th_main_8/)
@@ -157,14 +161,14 @@ RSpec.describe SparcT1::Diagnostics::Witness do
   end
 
   it 'requires all 32 independent paths with exactly four stores each' do
-    [0, 3, 8].each { |strand| start_tso(strand) }
+    start_all
     expect { retire_tso(3, 3) }.to raise_error(ArgumentError, /loop1/)
     expect { retire_tso(8, 5) }.to raise_error(ArgumentError, /loop1/)
     expect { tso.validate! }.to raise_error(ArgumentError, /strand 0/)
   end
 
   it 'separates the first fault from mapped stores and requires the DTLB handler and retry' do
-    start_tso(0)
+    start_all
     retire_handler(0) # A separate kernel miss precedes the test body.
     enter_tso(0)
     expect { tso.observe(strand: 0, va: 0x334, pa: 0x1334) }.to raise_error(ArgumentError, /VA\/PA/)
@@ -180,14 +184,13 @@ RSpec.describe SparcT1::Diagnostics::Witness do
 
   [0x338, 0x344, 0x34c, 0x350, 0x354, 0x358, 0x364, 0x370].each do |pc|
     it "rejects TSO omitting 0x#{pc.to_s(16)} with all stores and the good trap still present" do
-      start_tso(0)
+      start_all
       expect { retire_tso(0, 4, omit: pc) }.to raise_error(ArgumentError, /expected/)
     end
   end
 
   it 'permits a next-instruction bypass only with the exact VA in eligible slots' do
-    start_tso(0)
-    start_tso(1)
+    start_all
     # Identical th_main_N code, different alignment. The delay slot of
     # th_main_1 can use the paired word. That of th_main_0 is a fresh fetch.
     boot_words(1, 0x19c, 0x1a0)
@@ -209,12 +212,22 @@ RSpec.describe SparcT1::Diagnostics::Witness do
     boot_words(0, 0x73a4, 0x73b4)
     boot_words(0, 0x73a8, 0x73ac)
     expect { boot_words(0, 0x73b8, 0x73b8) }.to raise_error(ArgumentError, /sync_thr_wait_for_all/)
+    (1..31).each { |strand| start_tso(strand) }
     boot_words(0, 0x73b0, 0x73b8)
     retire_tso(0, 4)
   end
 
+  it 'keeps peers at the barrier until all 32 strands publish their increments' do
+    31.times { |strand| start_tso(strand) }
+    2.times { boot_words(1, 0x73a8, 0x73b4) }
+    expect { boot_words(1, 0x73b8, 0x73b8) }.to raise_error(ArgumentError, /barrier.*31/)
+    start_tso(31)
+    boot_words(1, 0x73a8, 0x73b8)
+    retire_tso(1, 4)
+  end
+
   it 'counts each completed strand once, permits the good loop during drain and rejects re-entry' do
-    32.times { |strand| start_tso(strand) }
+    start_all
     31.downto(1) { |i| retire_tso(i, 4) }
     expect { tso.validate! }.to raise_error(ArgumentError, /strand 0/)
     expect { tso.observe(strand: 1, va: 0x122008, pa: 0x1000122008) }.to raise_error(ArgumentError, /after good trap/)
@@ -225,6 +238,7 @@ RSpec.describe SparcT1::Diagnostics::Witness do
     expect(tso.validate!).to eq('strands' => 32, 'checkpoints' => {
       'Power_On_Reset' => 32, 'HRedmode_Reset_Handler' => 32, 'coreavail' => 32,
       'brnz' => 32, 'INT_VEC_DIS' => 31, 'skip_start_th' => 32,
+      'barrier_stb' => 32, 'barrier_exit' => 32,
       'loop1_fault' => 32, 'DTLB_miss' => 32, 'retry' => 32,
       'th_main' => 32, 'loop1' => 128, 'check_done' => 32, 'good_trap' => 32
     })

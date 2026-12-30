@@ -15,6 +15,9 @@ RSpec.describe RHDL::Examples::AO486::VerilatorRunner do
 
       versions = { 'verilator' => '1', 'clang++' => '1' }
       allow(RHDL::Codegen::BuildManifest).to receive(:version) { |tool| versions.fetch(tool) }
+      header = File.join(dir, 'pc.hpp')
+      File.write(header, 'device logic')
+      stub_const('RHDL::Examples::AO486::HdlModel::HEADERS', [header])
       wrapper = 'original wrapper'
       allow(RHDL::Examples::AO486::HdlModel).to receive(:verilator_source) { wrapper }
       compilations = 0
@@ -50,6 +53,13 @@ RSpec.describe RHDL::Examples::AO486::VerilatorRunner do
       expect(compilations).to eq(6)
       described_class.runtime_bundle(package: edited)
       expect(compilations).to eq(6)
+
+      File.write(header, 'new device logic')
+      changed_host = described_class.runtime_bundle(package: edited)
+      expect(changed_host.fetch(:library_path)).not_to eq(changed_wrapper.fetch(:library_path))
+      expect(compilations).to eq(7)
+      described_class.runtime_bundle(package: edited)
+      expect(compilations).to eq(7)
     end
   end
 end

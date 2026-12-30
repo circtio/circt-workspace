@@ -42,8 +42,8 @@ RSpec.describe SparcT1::Diagnostics, :slow, timeout: 120 do
     (0..(strand.zero? ? 0x260 : 0x5c)).step(4) do |offset|
       path << ['.RED_EXT_SEC.HRedmode_Reset_Handler', offset]
     end
-    # Both barrier spins succeed on their first attempt in this fixture.
-    (0..0x54).step(4) { |offset| path << ['.RED_EXT_SEC.skip_start_th', offset] }
+    # Stop at the STB. All strands reach it before any can leave the barrier.
+    (0..0x40).step(4) { |offset| path << ['.RED_EXT_SEC.skip_start_th', offset] }
     path
   end
 
@@ -59,12 +59,15 @@ RSpec.describe SparcT1::Diagnostics, :slow, timeout: 120 do
     n = diag.finish_mask.bit_length
     records = []
     index = nil
-    n.times do |strand|
-      path = reset_path(strand, n) + yield(strand)
-      path.each do |label, offset, observed_pa|
-        index = records.size if label == hide && offset.to_i.zero?
-        va, pa = pc_pair(diag, label, offset, observed_pa)
-        records << format("%d\t%d\t%x\t%x\n", records.size + 1, strand, va, pa)
+    boots = n.times.map { |strand| reset_path(strand, n) }
+    bodies = n.times.map { |strand| yield(strand) }
+    [boots, bodies].each do |phase|
+      phase.each_with_index do |path, strand|
+        path.each do |label, offset, observed_pa|
+          index = records.size if label == hide && offset.to_i.zero?
+          va, pa = pc_pair(diag, label, offset, observed_pa)
+          records << format("%d\t%d\t%x\t%x\n", records.size + 1, strand, va, pa)
+        end
       end
     end
     trace = File.join(@root, 'retire.tsv')
@@ -232,6 +235,7 @@ RSpec.describe SparcT1::Diagnostics, :slow, timeout: 120 do
     expect(diag.memory.read(0x1130000370, 4)).to eq(0x91d02000)
     points = { 'Power_On_Reset' => 32, 'HRedmode_Reset_Handler' => 32, 'coreavail' => 32,
                'brnz' => 32, 'INT_VEC_DIS' => 31, 'skip_start_th' => 32,
+               'barrier_stb' => 32, 'barrier_exit' => 32,
                'loop1_fault' => 32, 'DTLB_miss' => 32, 'retry' => 32,
                'th_main' => 32, 'loop1' => 128, 'check_done' => 32, 'good_trap' => 32 }
     miss = (0..32).step(4).map { |offset| ['.HTRAPS.HT0_Fast_Data_Access_MMU_Miss_0x68', offset] }
@@ -239,9 +243,10 @@ RSpec.describe SparcT1::Diagnostics, :slow, timeout: 120 do
     setup = (0..32).step(4).map { |offset| ['.MAIN.go', offset] }
     store_loop = (0..16).step(4).map { |offset| ['.MAIN.loop1', offset] }
     finish = (20..48).step(4).map { |offset| ['.MAIN.loop1', offset] }
+    wait = (0x44..0x54).step(4).map { |offset| ['.RED_EXT_SEC.skip_start_th', offset] }
     check_trace(diag, hide: '.MAIN.th_main_31', expected: points) do |i|
       entry = (0..8).step(4).map { |offset| [".MAIN.th_main_#{i}", offset] }
-      [*entry, *setup, ['.MAIN.loop1', 0, 0x20000334], *miss, *retry_path,
+      [*wait, *entry, *setup, ['.MAIN.loop1', 0, 0x20000334], *miss, *retry_path,
        *(store_loop * 4), *finish, '.MAIN.good_end', '.TRAPS.good_trap']
     end
     expect(diag.memory.read(0x1170000000, 4)).to eq(0xbeef)

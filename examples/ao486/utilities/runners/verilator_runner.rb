@@ -32,9 +32,10 @@ module RHDL
           threads = RHDL::Codegen::Verilog::VerilogSimulator.normalize_threads(threads)
           rtl = package.verilog_path
           wrapper = HdlModel.verilator_source
-          # The wrapper inlines the ABI header. Isolate concurrent edits by
-          # content and let compile_cached check flags, tools and the library.
-          digest = Digest::SHA256.hexdigest(Digest::SHA256.file(rtl).digest + wrapper.b)
+          # Isolate edits to the CPU, wrapper and native device headers.
+          # compile_cached also checks flags, tools and the built library.
+          inputs = [rtl, *HdlModel::HEADERS].map { |file| Digest::SHA256.file(file).digest }
+          digest = Digest::SHA256.hexdigest(inputs.join + wrapper.b)
           build_dir = File.join(BUILD_ROOT, "ao486_runner_#{threads}", digest)
           wrapper_path = File.join(build_dir, 'verilog', 'ao486_runner_wrapper.cpp')
 
@@ -57,7 +58,7 @@ module RHDL
           simulator.prepare_build_dirs!
           simulator.write_file_if_changed(wrapper_path, wrapper)
           simulator.compile_cached(
-            verilog_files: [rtl], wrapper_file: wrapper_path, dependencies: [],
+            verilog_files: [rtl], wrapper_file: wrapper_path, dependencies: HdlModel::HEADERS,
             input_names: { rtl => 'ao486.sv' }
           )
 
