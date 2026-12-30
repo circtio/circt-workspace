@@ -46,12 +46,22 @@ The original RTL remains an independent behavioral reference.
   with an unused four-state default. CLI checks cover report paths that alias
   a source file, a supplied model or a generated Ruby class.
 - Arithmetic tests cover context-sensitive sign and zero extension through
-  unary operators and mixed expressions. The packed-array tests cover
+  unary operators, sign casts and mixed expressions. A narrow arithmetic
+  shift used to discard high count bits. An implicit resize of a reduction
+  raised an exception in Ruby. Both now agree with Icarus using the full
+  count and a one-bit reduction result. The packed-array tests cover
   ascending and descending ranges, variable reads and writes, nested bits
   and non-byte strides. Both the Ruby interpreter and a fresh FIRRTL export
   match Icarus. For variable indexed ranges of packed words, the pinned
   Icarus aborts on the original syntax. The independent test uses equivalent
   bit offsets written directly in Verilog for this case.
+- A separate arithmetic probe combined 40 expressions across nine pairs
+  of input and result widths. Icarus 12 returned zero for the maximum
+  65-bit unsigned dividend divided by one, including in a standalone
+  Verilog reproducer. With 65-bit inputs and 36-bit results it disagreed
+  with Verilator on the same 24 of 154 rows for both designs. Verilator
+  5.032 on the original and fresh exports and the Ruby interpreter all
+  agreed on all 154 rows. This was a manual check.
 - A second round trip through optimized HW dialect exposed an accidental
   feedback loop in the MMU. The Ruby emitter now keeps a dotted instance
   result distinct from every existing wire, including numbered suffixes.
