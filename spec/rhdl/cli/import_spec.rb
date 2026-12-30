@@ -18,7 +18,7 @@ RSpec.describe 'rhdl import command' do
 
     expect(status.success?).to be(true)
     expect(stderr).not_to include('Unknown command')
-    expect(stdout).to include('Import mode: verilog, mixed, or circt')
+    expect(stdout).to include('Import mode: verilog, firrtl, mixed, or circt', '--source-aware', '--parameter NAME=INT')
     expect(stdout).to include('--manifest FILE')
     expect(stdout).to include('Mixed mode')
   end

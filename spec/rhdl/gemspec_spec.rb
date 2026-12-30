@@ -35,6 +35,14 @@ RSpec.describe 'RHDL gem' do
     expect(files).to match_array(RHDL::Codegen::CIRCT::Host::SOURCES.map { |path| File.realpath(path) })
   end
 
+  it 'ships the complete Slang reader in the import gem without Python caches' do
+    dir = File.join(root, 'packages/circt-rb/gems/circt-import')
+    files = Gem::Specification.load(File.join(dir, 'circt-import.gemspec')).files
+    expect(files.grep(/\.pyc?$/)).to match_array(
+      %w[slang_reader source_control source_expr source_module].map { |name| "lib/rhdl/codegen/circt/source/#{name}.py" }
+    )
+  end
+
   it 'resolves every local path gem from within a board checkout with a frozen lockfile' do
     env = { 'BUNDLE_GEMFILE' => File.join(root, 'Gemfile'), 'BUNDLE_FROZEN' => 'true' }
     script = 'puts Gem.loaded_specs.keys.grep(/\Acirct(?:-|$)/).sort'

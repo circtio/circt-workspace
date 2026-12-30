@@ -14,6 +14,9 @@
 	path = examples/riscv/software/linux
 	url = https://github.com/torvalds/linux.git
 	ignore = dirty
+[submodule "examples/riscv_mini/reference"]
+	path = examples/riscv_mini/reference
+	url = https://github.com/ucb-bar/riscv-mini.git
 [submodule "examples/ao486/reference"]
 	path = examples/ao486/reference
 	url = https://github.com/MiSTer-devel/ao486_MiSTer

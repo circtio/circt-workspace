@@ -1,0 +1,40 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require 'optparse'
+require_relative '../project'
+
+suite, backends = 'smoke', 'interpreter'
+destination = nil
+parser = OptionParser.new do |opts|
+  opts.banner = 'Usage: riscv-mini generate --out DIR | check | verify [--suite smoke|isa] [--backend NAME]'
+  opts.on('--out DIR', 'Empty target directory for generate') { |path| destination = File.expand_path(path) }
+  opts.on('--suite NAME', %w[smoke isa], 'Run six directed programs (default) or all 41 ISA programs') { |v| suite = v }
+  opts.on('--backend NAME', %w[interpreter jit compiler arcilator verilator all],
+          'Candidate backend (default interpreter) or all five') { |v| backends = v }
+end
+
+begin
+  parser.parse!(ARGV)
+  command = ARGV.first
+  abort parser.to_s unless ARGV.one? && %w[generate check verify].include?(command)
+  abort parser.to_s unless (command == 'generate') == !destination.nil?
+
+  Dir.mktmpdir('riscv-mini') do |dir|
+    project = RiscvMini::Project.new(dir)
+    project.elaborate
+    if command == 'generate'
+      project.generate(destination)
+      puts "Generated the area and simple Core configurations in #{destination}"
+    else
+      project.check
+      puts 'Both checked-in Ruby trees match the pinned Chisel sources.'
+      if command == 'verify'
+        names = backends == 'all' ? %w[interpreter jit compiler arcilator verilator] : [backends]
+        project.verify(backends: names, tests: suite == 'isa' ? RiscvMini::ISA : RiscvMini::SMOKE)
+      end
+    end
+  end
+rescue OptionParser::ParseError, RuntimeError => e
+  abort e.message
+end

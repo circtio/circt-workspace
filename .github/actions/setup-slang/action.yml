@@ -1,0 +1,13 @@
+name: Install the Verilog source reader
+description: Select the same Slang version for the optional importer and regeneration checks.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - shell: bash
+      run: |
+        python -m venv "$RUNNER_TEMP/slang"
+        "$RUNNER_TEMP/slang/bin/python" -m pip install --only-binary=:all: pyslang==10.0.0
+        echo "CIRCT_SLANG_PYTHON=$RUNNER_TEMP/slang/bin/python" >> "$GITHUB_ENV"

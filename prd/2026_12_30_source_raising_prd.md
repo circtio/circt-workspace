@@ -11,7 +11,7 @@ The original RTL remains an independent behavioral reference.
 
 ## Phases and gates
 
-- [ ] **Source interfaces.** First reproduce the missing SDK method and loss of type,
+- [x] **Source interfaces.** First reproduce the missing SDK method and loss of type,
   source span and control flow. Retain typed Moore and Slang information and typed
   CHIRRTL/FIRRTL before lowering. Reject unsupported behavior with source diagnostics.
   Require fresh generated Ruby and changed behavior after a source edit.
@@ -25,13 +25,25 @@ The original RTL remains an independent behavioral reference.
   hierarchy. Test FIFO capacity, forwarding, resets, all single-worker benchmarks,
   both hardware strand witnesses, the exact shared-memory protocol, corrupted data
   and missing-core failures. Check each acknowledged Wishbone transfer.
-- [ ] **Chisel.** Fail on an untranslated upstream riscv-mini Core first. Raise the
+- [x] **Chisel.** Fail on an untranslated upstream riscv-mini Core first. Raise the
   two elaborated RV32I configurations separately. Exercise register file timing,
   the simple program and all 41 upstream ISA tests against independent simulation.
 - [ ] **Web after native comparisons.** Prove the previous builds bypassed Ruby.
   Rebuild both Verilator binaries from the tracked sources and verify the DOS prompt,
   VER, ECHO, two-core results and deterministic replay. Check the desktop bundle,
   corresponding source, license notices, CLI, guides and CI regeneration.
+
+## Verification record
+
+- The pinned host reads the Moore and FIRRTL dialects through the CIRCT C API.
+  The Verilog tests compare changed widths with the original RTL in Icarus at
+  3, 5, 37 and 65 bits. Edited constant encodings change the state machine.
+  The FIRRTL tests check both read-under-write policies and reject unmodeled IR.
+- Berkeley riscv-mini at `3eda724c437c73f3192fcbaaf76ae93b5eb870b0` produces
+  eight editable classes for each of the area and simple configurations.
+  All 41 upstream ISA programs matched the Chisel-emitted Verilator reference
+  on each of five candidate backends for each configuration (410 comparisons,
+  118,300 cycles). The CLI regenerates both trees before running the comparison.
 
 ## Acceptance, risks and boundaries
 

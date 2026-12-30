@@ -97,6 +97,7 @@ jobs:
           cmake -S packages/circt-host -B "$RUNNER_TEMP/host"
           cmake --build "$RUNNER_TEMP/host" --parallel 2
           ctest --test-dir "$RUNNER_TEMP/host" --output-on-failure
+      - uses: ./.github/actions/setup-slang
       - name: Build, install and exercise Ruby packages outside the checkout
         run: bundle exec rake packages:native packages:contracts
       - name: Test the JavaScript SDK, visualizer and isolated examples
@@ -206,7 +207,7 @@ jobs:
         run: |
           git submodule update --init --depth 1 -- \
             examples/apple2/reference examples/ao486/reference examples/gameboy/reference \
-            examples/sparc64/reference examples/riscv/software/xv6
+            examples/sparc64/reference examples/riscv_mini/reference examples/riscv/software/xv6
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
@@ -221,6 +222,15 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.4.5'
+
+      - uses: ./.github/actions/setup-slang
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+      - uses: coursier/setup-action@v1
+        with:
+          apps: cs
 
       - name: Install all simulator dependencies via rake deps
         run: |
@@ -248,6 +258,9 @@ jobs:
         run: |
           set -euo pipefail
           bundle exec rake build:circt_host native:build native:check
+
+      - name: Compare both riscv-mini configurations with independently emitted Chisel RTL
+        run: bundle exec examples/riscv_mini/bin/riscv-mini verify --suite isa --backend all
 
       - name: Check the FIRRTL frontend and Ruby parity on the component library
         run: |
