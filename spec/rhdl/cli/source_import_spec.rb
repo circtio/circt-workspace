@@ -110,6 +110,25 @@ RSpec.describe 'circt import source frontends' do
     expect(stderr).to include('overwrite source file')
   end
 
+  it 'protects generated Ruby when the FIRRTL report path names the same file' do
+    ruby = File.join(out, 'pass.rb')
+    _, stderr, status = import('design.fir', firrtl, '--mode', 'firrtl', '--report', ruby)
+    expect(status.success?).to be(false)
+    expect(stderr).to include('report destination')
+    expect(File.read(ruby)).to include('class Pass')
+  end
+
+  it 'protects generated Ruby when the Verilog report path uses a directory alias' do
+    aliased = File.join(@dir, 'alias')
+    File.symlink(out, aliased)
+    source = 'module Echo(input logic a, output logic y); assign y = a; endmodule'
+    _, stderr, status = import('echo.sv', source, '--mode', 'verilog', '--source-aware', '--top', 'Echo',
+                               '--report', File.join(aliased, 'echo.rb'))
+    expect(status.success?).to be(false)
+    expect(stderr).to include('report destination')
+    expect(File.read(File.join(out, 'echo.rb'))).to include('class Echo')
+  end
+
   it 'rejects raw tool arguments before invoking either source frontend' do
     %w[firrtl verilog].each do |mode|
       args = mode == 'verilog' ? %w[--source-aware --top Pass] : []

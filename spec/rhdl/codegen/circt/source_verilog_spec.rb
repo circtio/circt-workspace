@@ -246,6 +246,52 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
     end
   end
 
+  {
+    'a folded local parameter' => "localparam bit BAD = 1'bx === 1'bx; assign y = BAD;",
+    'a folded constant function' => "function automatic logic flag(); flag = 1'bz === 1'bz; endfunction " \
+                                    "localparam logic F = flag(); assign y = F;",
+    'a folded enumeration member' => "typedef enum logic { BAD = 1'bz !== 1'b0 } code_t; assign y = BAD;",
+    'an elaborated generate condition' => "if (1'bx === 1'bx) assign y = 1; else assign y = 0;",
+    'an elaborated generate case' => "case (1'b0) 1'bz: assign y = 1; default: assign y = 0; endcase",
+    'a generate loop bound' => "for (genvar i = 0; i < ('x === 'x); i++) assign y = 1;",
+    'a generate system call' => "if ($isunknown(1'b0)) assign y = 1; else assign y = 0;"
+  }.each do |kind, body|
+    it "rejects X/Z hidden in #{kind}" do
+      with_source("module Counter(output wire y);\n  #{body}\nendmodule") do |report|
+        expect(report.sources).to be_empty
+        expect(report.diagnostics.first.message).to match(/four.state|X.Z/i)
+        expect(report.diagnostics.first.line).to eq(2)
+        expect(report.diagnostics.first.column).to be_positive
+      end
+    end
+  end
+
+  it 'checks each instance even if two actual expressions select the same specialization' do
+    with_source(<<~SV) do |report|
+      module Pass #(parameter X=1)(output wire y); assign y=X; endmodule
+      module Counter(output wire y,z);
+        Pass #(.X(1'b1)) p(.y(y));
+        Pass #(.X(1'bx === 1'bx)) q(.y(z));
+      endmodule
+    SV
+      expect(report.sources).to be_empty
+      expect(report.diagnostics.first.message).to match(/four.state|X.Z/i)
+      expect(report.diagnostics.first.line).to eq(4)
+    end
+  end
+
+  it 'checks the selected parameter value and ignores logic in uninstantiated branches' do
+    with_source(<<~SV, parameters: { 'ENABLED' => 1 }) do |report|
+      module Counter #(parameter ENABLED = 1'bx === 1'b1) (output wire y);
+        if (ENABLED) assign y = 1;
+        else assign y = 1'bx;
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to eq([])
+      expect(report.sources.fetch('Counter')).to include('y <=')
+    end
+  end
+
   it 'keeps a small indexed RAM as one memory and applies late initializers to register state' do
     with_source(<<~SV) do |report|
       module Counter(input clk, we, input [1:0] addr, input [7:0] d, output [7:0] q, output reg valid);
