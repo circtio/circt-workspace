@@ -70,9 +70,15 @@ capture a failing input sequence and check the repair.
 
 ## Browser simulation and verification
 
-Select a board in the [web simulator](https://circt.io/simulator/) and
-choose **Load**. **Settings** controls the backend, clock, trace capture
-and **Dark** or **Light** theme. Navigate the tab bar with the arrow keys.
+Open **Demos** in the [web simulator](https://circt.io/simulator/) to
+watch a running board in the **System** view. Try the
+[486 booting MS-DOS](https://circt.io/simulator/?runner=ao486&demo=dos).
+The simulator loads the BIOS and floppy automatically. Watch the sector
+count advance, then type `VER` at the prompt to check the DOS version.
+
+To load a board yourself, select a runner and choose **Load**. Open
+**Settings** to change the backend, clock or theme. Navigate the tab bar
+with the arrow keys.
 Use **Waveforms** for watches and breakpoints, or **Schematic** to find
 a signal and inspect its live value. The [simulator guide](https://circt.io/docs/simulation/browser-simulation)
 covers keyboard controls, hierarchy navigation and VCD export.
