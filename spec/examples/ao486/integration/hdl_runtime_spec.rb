@@ -138,6 +138,7 @@ RSpec.describe 'AO486 native HDL runtime', timeout: 420 do
       runner.load_bios
       runner.load_dos(path: dos622_disk_path)
       state = boot_dos622(runner)
+      expect(state[:startup_key_sent]).to be(true)
       expect(state[:shell_prompt_detected]).to be(true), runner.render_display
       expect(runner.render_display).to include('Booting MS-DOS 6.22')
       expect(runner.read_bytes(0x2A * 4, 4, mapped: false)).to eq([0xD2, 0x40, 0x0F, 0x00])

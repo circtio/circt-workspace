@@ -566,6 +566,7 @@ RSpec.describe RHDL::Examples::AO486::VerilatorRunner, timeout: 360 do
     runner.load_dos(path: dos622_disk_path)
 
     state = boot_dos622(runner)
+    expect(state[:startup_key_sent]).to be(true)
     expect(state[:shell_prompt_detected]).to be(true)
 
     runner.send_keys("VER\r")

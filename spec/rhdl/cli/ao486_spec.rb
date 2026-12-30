@@ -48,15 +48,24 @@ RSpec.describe 'rhdl examples ao486 command', timeout: 30 do
     expect(stdout).to include('--bios')
     expect(stdout).to include('--dos')
     expect(stdout).to include('--dos-disk1 FILE')
-    expect(stdout).to include('--dos-disk2 FILE')
+    expect(stdout).to include('--dos-disk2 FILE', '--no-startup-key')
     expect(stdout).to include('--headless')
     expect(stdout).to include('--cycles N')
     expect(stdout).to include('-s, --speed CYCLES')
     expect(stdout).to include('-d, --debug')
     expect(stdout).to include('Subcommands:')
+    expect(stdout).to include('system')
     expect(stdout).to include('import')
     expect(stdout).to include('parity')
     expect(stdout).to include('verify')
+  end
+
+  it 'explains the native board without loading HDL, ROMs or a Ruby CPU host' do
+    stdout, stderr, status = run_cli('examples', 'ao486', 'system', '--help')
+
+    expect(status.success?).to be(true), stderr
+    expect(stdout).to include('system.v', '--benchmark', '--no-startup-key')
+    expect(stdout).not_to include('CPU-top environment')
   end
 
   it 'treats unknown flags as run-mode parser errors instead of unknown subcommands' do
@@ -68,7 +77,7 @@ RSpec.describe 'rhdl examples ao486 command', timeout: 30 do
   end
 
   it 'parses run-mode help without requiring a subcommand' do
-    stdout, stderr, status = run_cli('examples', 'ao486', '-m', 'verilog', '--help')
+    stdout, stderr, status = run_cli('examples', 'ao486', '-m', 'verilog', '--no-startup-key', '--help')
 
     expect(status.success?).to be(true)
     expect(stderr).not_to include('Unknown examples ao486 subcommand')
@@ -76,9 +85,19 @@ RSpec.describe 'rhdl examples ao486 command', timeout: 30 do
     expect(stdout).to include('--bios')
     expect(stdout).to include('--dos')
     expect(stdout).to include('--dos-disk1 FILE')
-    expect(stdout).to include('--dos-disk2 FILE')
+    expect(stdout).to include('--dos-disk2 FILE', '--no-startup-key')
     expect(stdout).to include('-s, --speed CYCLES')
     expect(stdout).to include('-d, --debug')
+  end
+
+  it 'passes the CPU startup key opt-out through to the selected runner' do
+    require_relative '../../../examples/ao486/utilities/cli'
+    require_relative '../../../examples/ao486/utilities/runners/headless_runner'
+
+    host = instance_double(RHDL::Examples::AO486::HeadlessRunner, load_dos: nil, run: nil, close: nil)
+    expect(RHDL::Examples::AO486::HeadlessRunner).to receive(:new)
+      .with(hash_including(mode: :verilog, startup_key: false)).and_return(host)
+    expect(RHDL::Examples::AO486::CLI.run(%w[-m verilog --dos --no-startup-key])).to eq(0)
   end
 
   it 'accepts custom DOS disk flags in default run mode', timeout: 20 do

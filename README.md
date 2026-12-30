@@ -76,6 +76,12 @@ watch a running board in the **System** view. Try the
 The simulator loads the BIOS and floppy automatically. Watch the sector
 count advance, then type `VER` at the prompt to check the DOS version.
 
+The [full AO486 board](examples/ao486/README.md) in this checkout also
+runs natively. With the pinned submodules, GHDL and Verilator installed,
+run `examples/ao486/bin/ao486-system`. Both builds send a single Backspace
+during the DOS startup key check. Use `--benchmark` to measure a cold
+boot and verify two commands, or `--no-startup-key` for the full wait.
+
 To load a board yourself, select a runner and choose **Load**. Open
 **Settings** to change the backend, clock or theme. Navigate the tab bar
 with the arrow keys.

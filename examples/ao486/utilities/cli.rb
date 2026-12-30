@@ -33,12 +33,20 @@ module RHDL
           'compiler' => :compile
         }.freeze
 
+        # AO486Task accepts a runner factory, keeping this switch local to the example.
+        module ManualStartupRunner
+          def self.new(**options)
+            require_relative 'runners/headless_runner'
+            HeadlessRunner.new(**options, startup_key: false)
+          end
+        end
+
         def show_help(out:, program_name:)
           out.puts <<~HELP
             Usage: #{program_name} [options]
                    #{program_name} <subcommand> [options]
 
-            AO486 CPU-top runner and CIRCT import/parity workflow.
+            AO486 system.v, CPU-top runner and CIRCT import/parity workflow.
 
               Default mode:
                 Running without a subcommand starts the AO486 runner.
@@ -48,6 +56,7 @@ module RHDL
                 --sim interpret|jit|compile
                 --bios
                 --dos               Load the patched verbose MS-DOS 6.22 boot disk
+                --no-startup-key    Keep the DOS startup wait without sending Backspace
                 --dos-disk1 FILE
                 --dos-disk2 FILE
                 --headless
@@ -56,11 +65,13 @@ module RHDL
                 -d, --debug
 
               Subcommands:
+                system       Boot the full Verilator board with MS-DOS 6.22 and HDL peripherals
                 import       Import rtl/ao486/ao486.v via CIRCT and raise DSL output
                 parity       Run bounded Verilog (Verilator) vs raised RHDL parity harness
                 verify       Run AO486 importer + parity + import-path verification specs
 
               Examples:
+                #{program_name} system --benchmark
                 #{program_name} --bios --dos
                 #{program_name} -m verilog --bios --dos --headless --cycles 100000
                 #{program_name} -m circt --bios --dos -d -s 5000
@@ -96,6 +107,10 @@ module RHDL
           subcommand = args.first
 
           case subcommand
+          when 'system'
+            # Forward once to the standalone console. No per-cycle Ruby callbacks.
+            launcher = File.expand_path('../bin/ao486-system', __dir__)
+            system([launcher, launcher], *args.drop(1), exception: false) ? 0 : ($?.exitstatus || 1)
           when 'import'
             args.shift
             run_import(
@@ -182,6 +197,9 @@ module RHDL
             end
             opts.on('--dos', 'Load the patched verbose MS-DOS 6.22 boot disk from examples/ao486/software/bin') do
               options[:dos] = true
+            end
+            opts.on('--no-startup-key', 'Keep the DOS startup wait without sending Backspace') do
+              options[:headless_runner_class] = ManualStartupRunner
             end
             opts.on('--dos-disk1 FILE', String, 'Load FILE as the primary floppy image in slot 0') do |v|
               options[:dos_disk1] = v

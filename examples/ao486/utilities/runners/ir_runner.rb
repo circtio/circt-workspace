@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'digest'
 require 'tmpdir'
 require 'thread'
 
@@ -14,6 +15,10 @@ module RHDL
     module AO486
       class IrRunner < BackendRunner
         DEFAULT_UNLIMITED_CHUNK = 100_000
+        # Limit automation to the exact verbose 6.22 image and its CONFIG.SYS read.
+        DOS622_SHA256 = 'f9c1a93c69237b92ddb37e9d96ed843f07961b052fdd7d646b0da43539b66e83'
+        DOS622_CONFIG_READ = { ax: 0x0201, cx: 0x2602, dx: 0, flags: 0 }.freeze
+        STARTUP_KEY_INTERVAL = 16_384
         RESET_VECTOR_PHYSICAL = 0xFFFF0
         DEFAULT_FETCH_BURST_BEATS = 8
         PARITY_DEFAULT_MAX_CYCLES = 200
@@ -197,10 +202,13 @@ module RHDL
           end
         end
 
-        def initialize(backend: nil, sim: nil, runner_backend: :ir, **kwargs)
+        def initialize(backend: nil, sim: nil, runner_backend: :ir, startup_key: true, **kwargs)
           backend ||= sim || :compile
           super(backend: runner_backend, sim: backend, **kwargs)
           @sim = nil
+          @startup_key = startup_key
+          @startup_key_sent = false
+          @startup_key_check = nil
           @runtime_loaded = false
           @imported_parity_mode = false
           @parity_sim_factory = nil
@@ -291,6 +299,11 @@ module RHDL
           @sim&.runner_write_memory(addr, [value.to_i & 0xFF], mapped: false)
         end
 
+        def send_keys(text)
+          @startup_key_check = nil unless text.to_s.empty?
+          super
+        end
+
         def reset
           if imported_parity_mode?
             reset_imported_parity_runtime!
@@ -300,6 +313,7 @@ module RHDL
           end
 
           super
+          arm_startup_key
           return self unless @sim
 
           @sim.reset
@@ -327,9 +341,11 @@ module RHDL
           text_dirty = false
 
           while remaining.positive?
+            check_startup_key if @startup_key_check && @cycles_run >= @startup_key_check
             key_data = @keyboard_buffer.getbyte(0) || 0
             key_ready = !@keyboard_buffer.empty?
             run_chunk = key_ready ? 1 : remaining
+            run_chunk = [run_chunk, @startup_key_check - @cycles_run].min if @startup_key_check
             result = @sim.runner_run_cycles(run_chunk, key_data, key_ready)
             cycles_run = result && result.fetch(:cycles_run)
             raise 'AO486 simulator made no progress' unless cycles_run && cycles_run.positive?
@@ -344,6 +360,7 @@ module RHDL
           @last_io = @sim.runner_ao486_last_io_write || @sim.runner_ao486_last_io_read
           @last_irq = @sim.runner_ao486_last_irq_vector
           update_shell_prompt_detection!
+          @startup_key_check = nil if @shell_prompt_detected
           record_run_stats(operation: :run, cycles: @cycles_run - start_cycles, started_at: started_at)
           state.merge(cycles: @cycles_run, speed: speed || @speed, headless: headless)
         end
@@ -456,6 +473,7 @@ module RHDL
           return snapshot unless @sim
 
           snapshot.merge(
+            startup_key_sent: @startup_key_sent,
             pc: {
               trace: snapshot_signal('trace_wr_eip'),
               decode: snapshot_signal('pipeline_inst__decode_inst__eip'),
@@ -488,6 +506,39 @@ module RHDL
         end
 
         private
+
+        def activate_dos(slot_index)
+          metadata = super
+          arm_startup_key
+          metadata
+        end
+
+        def arm_startup_key
+          @startup_key_check = nil
+          return unless @cycles_run.zero?
+
+          @startup_key_sent = false
+          return unless @startup_key && @keyboard_buffer.empty? && @floppy_image
+          return unless Digest::SHA256.hexdigest(@floppy_image) == DOS622_SHA256
+
+          @startup_key_check = STARTUP_KEY_INTERVAL
+        end
+
+        # The bundled MS-DOS 6.22 disk reads CONFIG.SYS at CHS 38/0/2,
+        # then polls INT 16h for keys and shift state during its startup delay.
+        # A single Backspace ends that wait without submitting an empty command.
+        def check_startup_key
+          @startup_key_check += STARTUP_KEY_INTERVAL
+          disk = @sim.runner_ao486_dos_int13_state
+          return unless disk&.slice(:ax, :cx, :dx, :flags) == DOS622_CONFIG_READ
+
+          keyboard = @sim.runner_ao486_dos_int16_state
+          return unless keyboard && [1, 2].include?(keyboard[:ax].to_i >> 8)
+
+          @keyboard_buffer << "\b"
+          @startup_key_sent = true
+          @startup_key_check = nil
+        end
 
         def imported_parity_mode?
           @imported_parity_mode

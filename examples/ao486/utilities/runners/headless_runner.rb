@@ -54,7 +54,8 @@ module RHDL
           instance
         end
 
-        def initialize(mode: DEFAULT_MODE, sim: DEFAULT_SIM, debug: false, speed: nil, headless: false, cycles: nil, runner: :auto, threads: 1)
+        def initialize(mode: DEFAULT_MODE, sim: DEFAULT_SIM, debug: false, speed: nil, headless: false, cycles: nil,
+                       runner: :auto, threads: 1, startup_key: true)
           @mode = mode.to_sym
           @sim_backend = sim&.to_sym
           @debug = !!debug
@@ -63,7 +64,7 @@ module RHDL
           @cycles = cycles
           @threads = RHDL::Codegen::Verilog::VerilogSimulator.normalize_threads(threads)
           @display_adapter = DisplayAdapter.new
-          @runner = runner == :auto ? build_runner : runner
+          @runner = runner == :auto ? build_runner(startup_key: startup_key) : runner
         end
 
         def software_path(path = nil)
@@ -436,14 +437,16 @@ module RHDL
           "#{ESC}[#{row};#{col}H"
         end
 
-        def build_runner
+        def build_runner(startup_key:)
+          options = { sim: sim_backend, debug: debug, speed: speed, headless: headless, cycles: cycles,
+                      startup_key: startup_key }
           case effective_mode
           when :ir
-            IrRunner.new(sim: sim_backend, debug: debug, speed: speed, headless: headless, cycles: cycles)
+            IrRunner.new(**options)
           when :verilog
-            VerilatorRunner.new(sim: sim_backend, debug: debug, speed: speed, headless: headless, cycles: cycles, threads: threads)
+            VerilatorRunner.new(**options, threads: threads)
           when :circt
-            ArcilatorRunner.new(sim: sim_backend, debug: debug, speed: speed, headless: headless, cycles: cycles)
+            ArcilatorRunner.new(**options)
           else
             raise ArgumentError,
                   "Unsupported AO486 mode: #{mode.inspect}. Valid public modes: ir, verilog, circt (aliases: verilator, arcilator)"
