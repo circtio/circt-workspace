@@ -38,7 +38,7 @@ BIOS startup and peripherals require many more clocks.
 3. [x] Measure the original full board. Evaluate optimized native builds,
    keep only reproducible improvements and reject any guest checkpoint
    difference. Test the selected build and its cache.
-4. [ ] Show the missing devices with a test against the generated hierarchy.
+4. [x] Show the missing devices with a test against the generated hierarchy.
    Count hardware events in the compiled loop. Sample the counters in the
    existing worker snapshots. Verify all 17 instances and external memory,
    selection, links, pause, reset and live activity during a DOS boot.
@@ -87,3 +87,19 @@ Keep the simpler CPU-only map and check both narrow and wide viewports.
   Both models boot with their bundled read-only disk. The browser test
   checks the VGA console, PS/2 keyboard, DMA, interrupt and sector counts,
   single-step, reset and schematic navigation.
+* In the production build, all 18 map buttons opened the correct
+  schematics and returned with the paused clock and totals unchanged.
+  Checked layouts from 320 to 1440 pixels wide. The WebAssembly modules
+  before and after instrumentation matched PC and VGA checksums at
+  17 checkpoints through the first four million clocks.
+* Verilator and Arcilator reached the same CPU-only prompt at 7,360,000
+  clocks and matched the screen and PC after both commands. With the key
+  disabled, Verilator reached the same screen at 9,270,000 clocks.
+* The slow tree-import check flagged 43 modules when comparing expression
+  trees after FIRRTL optimization. Applied the [FIRRTL test strategy](2026_12_29_firrtl_transition_prd.md)
+  to the whole import. Check every driver before lowering, then compare
+  all 72 layouts and the 60 modules with outputs against the original
+  import in simulation. The other 12 are input-only declarations in that
+  importer. The native and web Verilator runners use the actual board RTL.
+  Regressions cover clocked state, changed reset data and cache requests
+  after the 128-row startup sequence.
