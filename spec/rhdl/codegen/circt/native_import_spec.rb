@@ -66,6 +66,29 @@ RSpec.describe 'Shared native import and raising', timeout: 60 do
     end
   end
 
+  it 'keeps an initializer declared on an ANSI output port through source raising and fresh compilation' do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'BootState.sv')
+      File.write(path, <<~SYSTEMVERILOG)
+        module BootState(input clk, d, output reg q = 1'b1);
+          always @(posedge clk) q <= d;
+        endmodule
+      SYSTEMVERILOG
+      expect do
+        CIRCT.compile(path, frontend: :systemverilog, top: 'BootState')
+      end.to raise_error(RHDL::Codegen::CIRCT::FrontendError, /BootState.sv:1:.*initializer on output port 'q'/)
+      report = CIRCT::Import.from_source(path, frontend: :systemverilog, top: 'BootState')
+      expect(report).to be_success
+      expect(report.metadata.dig('modules', 'BootState', 'startup_unknown')).to be_empty
+      components = CIRCT::Raise.to_components(report, strict: true)
+      design = components.components.fetch('BootState').to_circt_design(fresh: true)
+      CIRCT::Session.open(design, backend: :interpreter) do |sim|
+        sim.poke(:clk, 0).poke(:d, 0).evaluate.expect(:q, 1)
+        sim.step(:clk).expect(:q, 0)
+      end
+    end
+  end
+
   it 'rejects a malformed hardware graph, invalid overrides and competing output modes before running tools' do
     expect do
       core.request('raise.hw', module: { name: 'Cycle', exprs: [{ resize: [1, 0] }] })
