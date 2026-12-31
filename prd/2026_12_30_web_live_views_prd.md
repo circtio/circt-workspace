@@ -188,3 +188,14 @@ screens, navigation, switches between runners and the standard build.
   left the probe definitions unchanged. All 194 links resolve to existing
   source lines across 19 files. The workspace check
   `bundle exec ruby web/tools/compile_widgets.rb --check` passed.
+- On the public site, all 685 files matched the Pages artifact. Browser
+  checks covered all ten machine presets, all 63 device links, both DOS
+  boot paths and 608 accessibility scans. The xv6 shell accepted keyboard
+  input and the 12 gallery demos started.
+- Although each new tab name worked, Terminal help listed the older names
+  and advertised JIT instead of the engines in the browser. A regression
+  test failed on the missing names. Help and usage errors now share the
+  tab list and the runner modes. The backend list comes from the same
+  source as the menu. All 879 unit tests passed. Chromium verified the
+  displayed commands against the tab bar and backend menu and checked
+  the older aliases and the Ruby console.
