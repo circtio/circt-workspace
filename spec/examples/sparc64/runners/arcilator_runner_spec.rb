@@ -251,6 +251,16 @@ RSpec.describe RHDL::Examples::SPARC64::ArcilatorRunner do
     expect(inputs.grep(%r{/gems/circt-(?:import|raise)/})).to be_empty
   end
 
+  it 'uses CIRCT llc on Apple Silicon even when system clang is available' do
+    runner = described_class.allocate
+    allow(runner).to receive(:darwin_host?).and_return(true)
+    allow(runner).to receive(:command_available?).and_return(true)
+    allow(runner).to receive(:llc_target_triple).and_return('arm64-apple-macosx')
+    expect(runner).to receive(:system).with(a_string_matching(/\Allc .* -mtriple=arm64-apple-macosx /)).and_return(true)
+
+    runner.send(:compile_llvm_ir_object!, ll_path: 's1.ll', obj_path: 's1.o')
+  end
+
   it 'can be configured for JIT mode' do
     import_dir, = write_import_tree
 

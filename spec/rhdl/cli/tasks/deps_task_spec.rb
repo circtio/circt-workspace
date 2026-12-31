@@ -350,14 +350,14 @@ RSpec.describe RHDL::CLI::Tasks::DepsTask do
       expect { task.send(:install_arcilator, :macos) }.to output(/Intel.*source/).to_stdout
     end
 
-    it 'detects missing verification tools in a previously installed archive' do
+    it 'detects missing LLVM and verification tools in a previously installed archive' do
       Dir.mktmpdir do |root|
         host = RHDL::Codegen::CIRCT::Host
         allow(host).to receive(:prefix).and_return(root)
         allow(host).to receive(:missing_files).with(root).and_return([])
-        expect(task.send(:circt_host_missing)).to contain_exactly('FileCheck', 'circt-bmc')
+        expect(task.send(:circt_host_missing)).to contain_exactly('FileCheck', 'circt-bmc', 'opt', 'llc')
         FileUtils.mkdir_p(File.join(root, 'bin'))
-        %w[FileCheck circt-bmc].each do |tool|
+        %w[FileCheck circt-bmc opt llc].each do |tool|
           file = File.join(root, 'bin', tool)
           File.write(file, '')
           FileUtils.chmod(0o755, file)
@@ -389,7 +389,7 @@ RSpec.describe RHDL::CLI::Tasks::DepsTask do
       end
 
       it 'installs the pinned CIRCT tools and matching LLVM binaries together' do
-        tools = %w[firtool arcilator circt-verilog circt-opt llc mlir-opt circt-translate llvm-link lli FileCheck circt-bmc]
+        tools = %w[firtool arcilator circt-verilog circt-opt opt llc mlir-opt circt-translate llvm-link lli FileCheck circt-bmc]
         stub_const("#{described_class}::CIRCT_SHA256", { asset => Digest::SHA256.hexdigest('test archive') })
         expect(task).to receive(:system).with('tar', '-xzf', anything, '-C', anything) do |*args|
           root = File.join(args.last, 'circt-obfuscator-1.162.0')

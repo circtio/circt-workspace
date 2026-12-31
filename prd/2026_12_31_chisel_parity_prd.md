@@ -1,6 +1,6 @@
 # Typed Ruby hardware and Chisel SDK conformance
 
-**Status** In progress on `codex/chisel-parity`. The native-core revisions are the baseline. All repositories stay on feature branches pending merge approval.
+**Status** Completed 2026-12-31 on `codex/chisel-parity` against the native-core baseline. The full workspace workflow and merge approval are separate release gates. All changes remain on feature branches.
 
 ## Context and goals
 
@@ -39,7 +39,7 @@ Track each stable public capability with its corresponding API and executable ev
 
 - [ChiselSim](https://github.com/circtio/circt-conformance/actions/runs/52968030934) generated 2,210 observations across ten circuits using Chisel 7.17.0, Scala 2.13.18 and Verilator. All six engines matched, including the signed minimum, wrapping negation, mixed signed products, pipeline fill, conditional locks, explicit release and a reset pulse between independent clock edges. The reference circuits have no dependency on the Ruby implementations. A separate replay with the reset pulse removed failed at the first affected row with 104 instead of 165.
 - Comparisons exposed reversed MixedVec packing, wrong mux-cell input order and a Verilator keyword collision. Kept regressions for each. Diagnostics also cover undriven leaves, incomplete interfaces, invalid enum codes, clock kinds, truncation and unknown constants.
-- A separate arithmetic sweep covered 1,736 combinations of nonzero three-bit and five-bit signed operands and eight shift amounts on every engine. Compared division, remainders, wrapping, widening, bit operations and shifts with integer results.
+- A separate arithmetic sweep covered 1,736 combinations of nonzero three-bit and five-bit signed operands and eight shift amounts on every engine. Compared division, remainders, wrapping, widening, bit operations and shifts with integer results. A second sweep tested 1-, 3-, 6- and 13-bit data paths across all 16 rotation amounts, including one-hot conversions, Gray encoding, scans, counts and carry-save addition. Each engine matched all 14,719 specified results.
 - Router scoreboards delivered 185 and 158 packets in order in the two configurations on all engines. A local queue sweep exercised 56 combinations of depth, pipelining, empty bypass and storage in Ruby and eight single-entry configurations on each compiled engine.
 - A clock raised during a settle-only evaluation exposed different sampling behavior in the engines. The test harness now preserves clock-as-data while controlling storage edges. The independent comparisons use ordinary, uninstrumented FIRRTL exports.
 
@@ -60,7 +60,7 @@ Track each stable public capability with its corresponding API and executable ev
 
 ## Integration
 
-`bundle exec rake packages:verify` checked all 14 pinned projects together. The [workspace workflow](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml?query=branch%3Acodex%2Fchisel-parity) runs the long system tests on the feature branch. Its compiler job checks the handwritten generators alongside the CPU jobs. The [standalone web workflow](https://github.com/circtio/circt-web/actions/runs/52978176634) uses the same browser assets. Check the results for the proposed revisions before merging.
+`bundle exec rake packages:verify` checked all 14 pinned projects together. The [workspace workflow](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml?query=branch%3Acodex%2Fchisel-parity) runs the long system tests on the feature branch. Its compiler job checks the handwritten generators alongside the CPU jobs. The [standalone web workflow](https://github.com/circtio/circt-web/actions/runs/52980787545) uses the same browser assets. Check the results for the proposed revisions before merging.
 
 ### Integration follow-up
 
@@ -76,12 +76,18 @@ The [second integration run](https://github.com/circtio/circt-workspace/actions/
 
 The same run stopped 51 ao486 comparisons while compiling their shared, independent Verilog reference. Replaying the identical intermediate bytecode with automatic clock port inference enabled reproduced 12 invalid casts of multi-bit data to a clock. Keeping the declared Verilog port types allowed the reference to compile while the registers retained explicit internal clock conversions. The test suite now checks a leaf with 80 data inputs and a clock, as well as callers that explicitly request clock ports. The local compiler job replay passed all 278 examples with seed 47148. All 176 ao486 import examples, including the slow comparisons, then passed locally with seed 36607. The independent program checks ran Game of Life, Mandelbrot, prime sieve and both multiply-and-store programs on Arcilator, the Rust compiler and Verilator.
 
+The full ao486 DOS test separately exposed a compiler mismatch in the standalone Arcilator runner. Clang 19 could not parse the `nocreateundeforpoison` attribute emitted by the pinned toolchain. The installer now checks for `opt` and `llc` in the CIRCT distribution, and the runner uses those exact binaries for optimization and code generation. The Rust compiler, Verilator and Arcilator all booted MS-DOS 6.22 and accepted keyboard input. Arcilator also passed the reset vector and BIOS check. The 64 focused dependency and ao486 examples passed.
+
+Apple II and SPARC64 also preferred the system compiler on macOS. A cross-compile of the Apple II model with Clang 19 failed at the same attribute. Both runners now select `llc` first and pass the Apple Silicon target triple. All 25 runner and build examples passed, including the macOS command checks. Linux also passed the full S1 Arcilator build and 19 Apple II examples, including the program counter and register comparison against Verilator.
+
+The browser provenance check caught the change to the ao486 runner. Rebuilding the board produced the same WebAssembly, port map and hierarchy and updated only the source hash and the corresponding provenance digest. The fresh compilation of all 54 modules matched. All 15 provenance and 56 ao486 browser component checks passed.
+
 ### Processor integration
 
 The upstream workspace added processor and accelerator examples while the native core and typed API were in development. The original Python implementation of the importer gained ten regression tests after that implementation moved into the native core. Running those tests at workspace revision `305dac4f` against the branch exposed five failures. Generated procedure locations did not match Moore, independent partial writes produced a false latch, a packed connection introduced a false combinational loop and constant division in a loop bound was unsupported.
 
 - [x] Match the ten new importer regressions through the native path. Keep the original source and diagnostics checks.
-- [ ] Check compatibility with the current processor examples and the latest web and documentation changes. Keep the proposed revisions separate from `main`.
+- [x] Check compatibility with the current processor examples and the latest web and documentation changes. Keep the proposed revisions separate from `main`.
 
 The Slang adapter records the enclosing generate blocks and source span of each procedure. Rust checks that a Moore event or write belongs to the procedure before matching a shared block location. Combinational assignments distinguish bits written on every path from bits written on any path. Overlapping drivers, holes in a used range and inferred latches still fail. Packed child connections retain their names unless the importer has to trace individual lanes to resolve feedback. Signed loop constants truncate division toward zero.
 
@@ -90,3 +96,5 @@ A larger 8,193-entry table overflowed the stack in the native request. The impor
 A temporary integration checkout combines the feature branches with `circt-workspace` at `305dac4f`, `circt-rb` at `ca9cc59`, `circt-web` at `334732b` and `circt-docs` at `b437ed6`. It passed 49 processor examples and checked 2,560 links across 176 guides. The unit comparisons with independent RTL covered 8,192 BOOM branch and rename cycles, 65,536 A2O tag vectors, 8,192 OpenSPARC T2 picker transactions, instruction fills in all four ways, both T2 register-file ports and 69,632 NVDLA CMAC pipeline slots.
 
 The full BOOM, T2 and NVDLA regenerations reproduced all 218, 2,755 and 339 modules, respectively. The A2O comparison identified five different specialization numbers in the `tri_rlmreg_p` family. Running both compilers on the same staged input showed that the numbers changed in the Moore modules. For example, `cp2_async_int_latch` instantiates `tri_rlmreg_p_290` on firtool 1.143 and `tri_rlmreg_p_289` on 1.162. Substituting just the five names for diagnosis accounted for every byte in the 932 Ruby modules and every entry in the sorted hierarchy. The importer keeps the compiler's names. Only the temporary checkout received new A2O source files. A clean `verify --system` on the staged reference then matched every byte including the hierarchy, with the usual importer and no substitutions.
+
+The staged A2O build used different binaries for the upstream source and the full Ruby export. Both matched on the two smoke tests and on 18,711 events across all 63 sweep cases. The staged browser input matched this export in both FIRRTL and SystemVerilog. Chromium also ran the BOOM and NVDLA experiments and the complete eight-core T1 barrier test in the temporary checkout. The T1 worker reported 32 good traps and 128 stores at 27,168 clocks. All 129 L2 byte checks passed. These additional projects and their generated assets remain in the integration checkout until the branches are reconciled.
