@@ -74,3 +74,7 @@
 	path = examples/sparc_t2/reference
 	url = https://github.com/hml1006/OpenSPARC-t2-comment.git
 	shallow = true
+[submodule "examples/a2o/reference"]
+	path = examples/a2o/reference
+	url = https://github.com/OpenPOWERFoundation/a2o.git
+	shallow = true
