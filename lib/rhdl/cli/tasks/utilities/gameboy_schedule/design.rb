@@ -16,7 +16,52 @@ module RHDL
             cond: %w[condp thenp elsep], arraysel: %w[fromp bitp], sel: %w[fromp lsbp],
             replicate: %w[srcp countp]
           }.freeze
-          Write = Struct.new(:enable, :index, :data, :packed)
+          Write = Struct.new(:enable, :index, :data, :packed) do
+            # A packed preset can turn RAM into one register with an enabled
+            # mux for each byte. Only substitute a single store if every lane
+            # selects the same data, keeps its own previous byte otherwise,
+            # and has exactly one matching address. Offsets are in bits.
+            def self.from_lanes(logic, storage, update)
+              bytes = unpack(update)
+              return unless bytes.all? { |n| n.op == :cond && n.width == 8 }
+              return unless storage.width == bytes.size * 8
+
+              gate, data = bytes.first.args
+              return unless gate.op == :and && gate.width == 1 && data.width == 8
+
+              zero = gate.args.find { |n| n.op == :eq && n.args.any? { |a| a.constant == 0 } }
+              return unless zero
+
+              address = zero.args.find { |a| a.constant.nil? }
+              enable = gate.args.find { |a| a != zero }
+              return unless enable&.width == 1 && address && address.width == (bytes.size - 1).bit_length
+              return unless bytes.size == (1 << address.width)
+
+              bytes.each_with_index do |byte, i|
+                test, source, hold = byte.args
+                return unless source == data && hold.op == :sel && hold.args.first == storage &&
+                              hold.args.last.constant == i * 8
+                return unless test.op == :and && test.width == 1 && test.args.include?(enable)
+
+                select = test.args.find { |n| n != enable }
+                next if i == bytes.size - 1 && select&.op == :redand && select.args == [address]
+                return unless select&.op == :eq && select.args.include?(address) &&
+                              select.args.any? { |n| n.constant == i }
+              end
+
+              offset = logic.apply(:shiftl, address.width + 3, address, logic.literal(2, 3))
+              new(enable, offset, data, true)
+            end
+
+            def self.unpack(value)
+              return [value] unless value.op == :concat
+
+              high, low = value.args
+              unpack(low) + unpack(high)
+            end
+            private_class_method :unpack
+          end
+
           attr_reader :logic, :updates, :writes, :resets, :fields
 
           def initialize(tree, header)
@@ -313,6 +358,15 @@ module RHDL
               raise 'Expected an enabled byte write' unless enable.width == 1 && data.width == 8
 
               Write.new(enable, expression(w.index), data, w.packed)
+            end
+            @updates.delete_if do |name, value|
+              next false unless value.width > 64 && value.op == :concat
+
+              write = Write.from_lanes(@logic, signal(name), value)
+              next false unless write
+
+              @writes[name] = write
+              true
             end
           end
         end

@@ -1,6 +1,6 @@
 # Typed Ruby hardware and Chisel SDK conformance
 
-**Status** Completed 2026-12-31 on `codex/chisel-parity`. The native-core revisions are the baseline. All repositories stay on feature branches pending merge approval.
+**Status** In progress on `codex/chisel-parity`. The native-core revisions are the baseline. All repositories stay on feature branches pending merge approval.
 
 ## Context and goals
 
@@ -31,14 +31,15 @@ Track each stable public capability with its corresponding API and executable ev
 
 ### Compiler and packaging
 
-- The [native core](https://github.com/circtio/circt-host/actions/runs/52946193320) and [Ruby SDK](https://github.com/circtio/circt-rb/actions/runs/52946604228) passed on Linux x64 and Apple Silicon. A clean Linux install included `FileCheck` and `circt-bmc` and passed the advanced suite. The pinned release has no shared Intel Mac archive. Documented the source build and checked platform selection. An Intel build remains unverified.
-- The Rust workspace passed 91 tests including the normally ignored tests. Regenerated C bindings matched, Clippy passed, and a 193-bit model saved by C replayed in Ruby on each of the five native engines. The old builder, all 15 worker operations and both construction formats remain covered.
-- Installed 17 SDK gems and eight example gems in isolation, checked a Linux platform gem and exercised the Ruby interpreter without compiler tools. The existing cross-language matrix passed 40 frontend and backend combinations across 520 vectors.
+- The [native core](https://github.com/circtio/circt-host/actions/runs/52954303629) and [Ruby SDK](https://github.com/circtio/circt-rb/actions/runs/52954337964) passed on Linux x64 and Apple Silicon. A clean Linux install included `FileCheck` and `circt-bmc` and passed the advanced suite. The pinned release has no shared Intel Mac archive. Documented the source build and checked platform selection. An Intel build remains unverified.
+- The Rust workspace passed 92 tests including the normally ignored tests. Regenerated C bindings matched, Clippy passed, and a 193-bit model saved by C replayed in Ruby on each of the five native engines. The old builder, all 20 worker operations and both construction formats remain covered.
+- Installed 17 SDK gems and eight example gems in isolation, checked a Linux platform gem and exercised the Ruby interpreter without compiler tools. A separate Ruby 3.1.2 run with an empty tool path passed the portable scripts, the buffered adder, the queue and both packet routers. The existing cross-language matrix passed 40 frontend and backend combinations across 520 vectors.
 
 ### Independent behavior
 
-- [ChiselSim](https://github.com/circtio/circt-conformance/actions/runs/52949948914) generated 2,210 observations across ten circuits using Chisel 7.17.0, Scala 2.13.18 and Verilator. All six engines matched, including the signed minimum, wrapping negation, mixed signed products, pipeline fill, conditional locks, explicit release and a reset pulse between independent clock edges. The reference circuits have no dependency on the Ruby implementations. A separate replay with the reset pulse removed failed at the first affected row with 104 instead of 165.
+- [ChiselSim](https://github.com/circtio/circt-conformance/actions/runs/52954299994) generated 2,210 observations across ten circuits using Chisel 7.17.0, Scala 2.13.18 and Verilator. All six engines matched, including the signed minimum, wrapping negation, mixed signed products, pipeline fill, conditional locks, explicit release and a reset pulse between independent clock edges. The reference circuits have no dependency on the Ruby implementations. A separate replay with the reset pulse removed failed at the first affected row with 104 instead of 165.
 - Comparisons exposed reversed MixedVec packing, wrong mux-cell input order and a Verilator keyword collision. Kept regressions for each. Diagnostics also cover undriven leaves, incomplete interfaces, invalid enum codes, clock kinds, truncation and unknown constants.
+- A separate arithmetic sweep covered 1,736 combinations of nonzero three-bit and five-bit signed operands and eight shift amounts on every engine. Compared division, remainders, wrapping, widening, bit operations and shifts with integer results.
 - Router scoreboards delivered 185 and 158 packets in order in the two configurations on all engines. A local queue sweep exercised 56 combinations of depth, pipelining, empty bypass and storage in Ruby and eight single-entry configurations on each compiled engine.
 - A clock raised during a settle-only evaluation exposed different sampling behavior in the engines. The test harness now preserves clock-as-data while controlling storage edges. The independent comparisons use ordinary, uninstrumented FIRRTL exports.
 
@@ -51,11 +52,28 @@ Track each stable public capability with its corresponding API and executable ev
 
 ### Existing systems
 
-- Regeneration matched the checked-in sources and provenance for ao486 (54 Ruby files), S1 (490), W1 (493) and eight-core OpenSPARC T1 (1,369). Both riscv-mini configurations matched their pinned upstream generator with the project's own Chisel and Java versions.
+- Regeneration matched the checked-in sources and provenance for ao486 (54 Ruby files), S1 (490), W1 (493) and eight-core OpenSPARC T1 (1,369). Both riscv-mini configurations matched their pinned upstream generator with the project's own Chisel and Java versions. Six directed ISA programs per configuration produced 1,743 identical cycles in each Verilator comparison.
 - The new FIRRTL reader rejected variadic concatenation in version 5.1. The legacy producer now emits balanced binary concatenations. Browser tests also exposed a newer LLVM optimizer hint and an extra standalone Arcilator driver. Native and browser model builds now select the same embedded evaluation interface.
-- Both standalone source archives rebuilt their checked-in WebAssembly binaries byte for byte. Checked the source locations for 176 widget links and reproduced the five browser models and metadata with a release build.
+- Both standalone source archives rebuilt their checked-in WebAssembly binaries byte for byte. All 15 board provenance examples, 62 board component tests and six RV32 pipeline tests passed. Checked the source locations for 176 widget links and reproduced the five browser models and metadata with a release build.
 - The production bundle check verified 12 simulator binaries and the Game Boy firmware, cartridge and checkpoint set. The compiler, Arcilator and Verilator reached the same title, menu and first level. Each checkpoint restored on a separate simulator and reproduced the next 1,024 dots.
 
 ## Integration
 
-`bundle exec rake packages:verify` checked all 14 pinned projects together. The [workspace workflow](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml?query=branch%3Acodex%2Fchisel-parity) runs the long system tests on the feature branch. Its compiler job checks the handwritten generators alongside the CPU jobs. The [standalone web workflow](https://github.com/circtio/circt-web/actions/runs/52951166210) uses the same browser assets. Check the results for the proposed revisions before merging.
+`bundle exec rake packages:verify` checked all 14 pinned projects together. The [workspace workflow](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml?query=branch%3Acodex%2Fchisel-parity) runs the long system tests on the feature branch. Its compiler job checks the handwritten generators alongside the CPU jobs. The [standalone web workflow](https://github.com/circtio/circt-web/actions/runs/52960262674) uses the same browser assets. Check the results for the proposed revisions before merging.
+
+### Integration follow-up
+
+The first [integration run](https://github.com/circtio/circt-workspace/actions/runs/52951260980) exposed three packed SystemVerilog regressions. On FIRRTL 5.1, a balanced concatenation introduced a common subexpression with another output and CSE dropped the latter's source location. In the memory cases the new SystemVerilog emitter spilled a constant array initializer to a wire. Icarus rejected the aggregate syntax. Disabling optimization only exposed an undriven value at time zero.
+
+The native exporter now keeps source locations on output declarations and reads result locations after common subexpression elimination. SystemVerilog generation packs initialized array registers on an export copy. The canonical hardware keeps its array types. The entire affected integration group passed locally with 237 examples and no failures.
+
+Regenerating the browser models then exposed a 128-bit register update for Game Boy wave RAM. The scheduler now checks the enable, address, data and hold behavior of every lane before replacing the update with a byte write. All 28 scheduler examples passed, including the 16 addresses with writes enabled and disabled and four incorrect layouts that must be rejected. A small boot program reads the preset bytes from FF30 through FF3F, updates all 16 in a permuted order and reads them back on each of the three WebAssembly engines. Five state captures matched between scheduled and ordinary Verilator evaluation. A negative check swapped adjacent addresses and failed on all three engines.
+
+The broader code generation run exposed one more exact FIRRTL fixture and three timeouts during concurrent builds. Updated the fixture to require the output location as well as the connection location. Separate text and bytecode examples kept all the checks and passed in 2.1 and 6.1 seconds under the original ten-second limit. The three-word memory test and the test with 50,000 unused assignments also passed separately under their original limits. The same-seed rerun against the release build passed all 825 code generation examples in 11 minutes and 46 seconds.
+
+### Processor integration
+
+The upstream workspace added processor and accelerator examples while the native core and typed API were in development. The original Python implementation of the importer gained ten regression tests after that implementation moved into the native core. Running those tests at workspace revision `305dac4f` against the branch exposed five failures. Generated procedure locations did not match Moore, independent partial writes produced a false latch, a packed connection introduced a false combinational loop and constant division in a loop bound was unsupported.
+
+- [ ] Match the ten new importer regressions through the native path. Keep the original source and diagnostics checks.
+- [ ] Check compatibility with the current processor examples and the latest web and documentation changes. Keep the proposed revisions separate from `main`.

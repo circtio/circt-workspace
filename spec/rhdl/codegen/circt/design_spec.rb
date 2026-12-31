@@ -360,8 +360,8 @@ RSpec.describe 'Verified CIRCT designs' do
     expect(updated.modules.first.assigns.first.expr.value).to eq(1)
   end
 
-  it 'reuses a complete verified scope with locations from text and bytecode' do
-    source = <<~MLIR
+  let(:verified_scope_mlir) do
+    <<~MLIR
       #pin = loc("chip.sv":12:4)
       module attributes {test.part = "cell"} {
         hw.module @leaf(in %a: i8, out y: i8) {
@@ -376,10 +376,14 @@ RSpec.describe 'Verified CIRCT designs' do
         hw.module @sibling() { hw.output }
       }
     MLIR
-    bytecode = circt::Design.from_mlir(source, top: 'chip').bytecode
-    Dir.mktmpdir do |dir|
-      file = File.join(dir, 'chip.mlir')
-      [source, bytecode].each do |unit|
+  end
+
+  %i[text bytecode].each do |format|
+    it "reuses a complete verified scope with locations from #{format}" do
+      unit = verified_scope_mlir
+      unit = circt::Design.from_mlir(unit, top: 'chip').bytecode if format == :bytecode
+      Dir.mktmpdir do |dir|
+        file = File.join(dir, 'chip.mlir')
         File.binwrite(file, unit)
         result = RHDL::Codegen.raise_circt_components(unit, top: 'chip', strict: true)
         expect(result).to be_success

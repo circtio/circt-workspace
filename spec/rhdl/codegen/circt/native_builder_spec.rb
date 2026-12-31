@@ -40,7 +40,7 @@ RSpec.describe RHDL::Codegen::CIRCT::NativeBuilder do
       circuit Pass:
         public module Pass:
           input a: UInt<8>
-          output q: UInt<8>
+          output q: UInt<8> @[#{file} 24:1]
           connect q, bits(add(a, UInt<8>(1)), 7, 0) @[#{file} 24:1]
     FIR
   end
