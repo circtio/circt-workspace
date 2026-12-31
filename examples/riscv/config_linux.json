@@ -1,7 +1,7 @@
 {
   "runner": {
     "id": "riscv_linux",
-    "label": "RISC-V Linux Runner",
+    "label": "RISC-V · Linux",
     "order": 61,
     "topClassName": "RHDL::Examples::RISCV::CPU",
     "requires": [

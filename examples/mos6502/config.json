@@ -1,7 +1,7 @@
 {
   "runner": {
     "id": "mos6502",
-    "label": "MOS 6502 CPU Runner",
+    "label": "MOS 6502",
     "order": 30,
     "topClassName": "RHDL::Examples::MOS6502::CPU",
     "requires": [
