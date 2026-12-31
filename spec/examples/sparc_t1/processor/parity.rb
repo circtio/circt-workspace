@@ -33,7 +33,7 @@ module SparcT1
       expect(simulate(['-g2012', generated], bench.sub('.do(', '.sun_do('))).to eq(original)
     end
 
-    def raise_verilog(top, paths, wrapper: '', extra_args: [])
+    def raise_verilog(top, paths, wrapper: '', simulator: :iverilog)
       unit = File.join(@directory, "#{top}_unit.sv")
       File.write(unit, "`timescale 1ps/1ps\n" + paths.map { |path| %(`include "#{path}"\n) }.join + wrapper)
       report = ::CIRCT::Import.from_source(unit, frontend: :verilog, top: top, source_root: @directory,
@@ -46,8 +46,15 @@ module SparcT1
       expect(design.source_map.values.uniq).to eq([:generated])
       expect(design.provenance.fetch('lowering')).to eq('firrtl')
       design.executable!
+      args = []
+      if simulator == :iverilog
+        # Icarus 12 aborts on packed assignment patterns in the cache
+        # valid bits and MBIST ROM. Verilator uses the normal export.
+        options = RHDL::Codegen::CIRCT::Tooling::DEFAULT_FIRTOOL_LOWERING_OPTIONS
+        args << "--lowering-options=#{options},disallowPackedArrays"
+      end
       File.join(@directory, "#{top}.sv").tap do |file|
-        File.write(file, RHDL::Codegen.verilog_from_mlir(design.mlir, extra_args: extra_args))
+        File.write(file, RHDL::Codegen.verilog_from_mlir(design.mlir, extra_args: args))
       end
     end
 

@@ -12,6 +12,14 @@ require 'circt/test'
 require_relative '../circt-rb/test/typed_suite'
 
 module ChiselMatrix
+  # The grade describes the verification target. A new or untested feature
+  # must still pass the inventory, public API and evidence checks below.
+  RATINGS = {
+    '🟢 Green' => %w[Portable Ruby Compiler],
+    '🟡 Yellow' => %w[RTL MLIR BMC],
+    '🔴 Red' => []
+  }.freeze
+
   module_function
 
   def inventory(dir)
@@ -63,14 +71,20 @@ module ChiselMatrix
     raise 'Missing packet router test' unless File.file?(File.join(packages, 'circt-rb-examples/test/packet_router.rb'))
     expected = (scripts + oracle + ['packet_router']).sort
     rows, evidence, apis = [], [], []
-    File.foreach(guide, encoding: 'UTF-8') do |line|
+    counts = Hash.new(0)
+    page = File.read(guide, encoding: 'UTF-8')
+    page.each_line do |line|
       next unless line.start_with?('| `')
-      key, description, api, target, tests, extra = line[1..].strip.delete_suffix('|').split('|').map(&:strip)
+      key, marked, description, api, tests, extra = line[1..].strip.delete_suffix('|').split('|').map(&:strip)
       id = members(key).fetch(0)
-      unless required.include?(id) && description && !description.empty? && !extra &&
-             %w[Portable Ruby RTL MLIR BMC Compiler].include?(target)
+      unless required.include?(id) && description && !description.empty? && tests && !extra
         raise "Invalid Chisel capability row #{line}"
       end
+      color, target = marked.split(' ', 2)
+      rating = RATINGS.find { |_, targets| targets.include?(target) }&.first
+      raise "Invalid target or rating for #{id}: #{marked}" unless rating&.start_with?("#{color} ")
+
+      counts[rating] += 1
       methods, checks = members(api), members(tests)
       raise "Missing evidence for #{id}" if methods.empty? || checks.empty?
       methods.each { |method| check_api(method) }
@@ -84,6 +98,11 @@ module ChiselMatrix
     unless rows.sort == required
       duplicates = rows.tally.select { |_, count| count > 1 }.keys
       raise "Chisel capability matrix incomplete. Missing #{required - rows}, duplicates #{duplicates}"
+    end
+    RATINGS.each_key do |rating|
+      next if page.include?("\n| #{rating} | #{counts[rating]} |")
+
+      raise "Expected #{counts[rating]} capability groups for #{rating}"
     end
     unless evidence.uniq.sort == expected
       raise "Check the linked tests. Missing #{expected - evidence}, unknown #{evidence - expected}"
