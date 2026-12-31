@@ -1,0 +1,631 @@
+{
+  "top": "BoomTile",
+  "revision": "700ee91a2c604969668521fdf702450b12e280eb",
+  "modules": 218,
+  "definitions": 218,
+  "instances_including_root": 327,
+  "modules_by_source": {
+    "memories.sv": [
+      "array_0_0_0_ext",
+      "btb_0_ext",
+      "dataArrayWay_0_ext",
+      "data_ext",
+      "ebtb_ext",
+      "ghist_0_ext",
+      "hi_us_0_ext",
+      "hi_us_ext",
+      "l2_tlb_ram_0_ext",
+      "meta_0_0_ext",
+      "meta_0_ext",
+      "rob_debug_inst_mem_0_ext",
+      "table_0_ext",
+      "table_1_ext",
+      "table_ext",
+      "tag_array_0_ext",
+      "tag_array_ext"
+    ],
+    "rtl/ALUExeUnit.sv": [
+      "ALUExeUnit"
+    ],
+    "rtl/ALUExeUnit_1.sv": [
+      "ALUExeUnit_1"
+    ],
+    "rtl/ALUUnit.sv": [
+      "ALUUnit"
+    ],
+    "rtl/AMOALU.sv": [
+      "AMOALU"
+    ],
+    "rtl/Arbiter1_Bool.sv": [
+      "Arbiter1_Bool"
+    ],
+    "rtl/Arbiter2_BoomDCacheReqInternal.sv": [
+      "Arbiter2_BoomDCacheReqInternal"
+    ],
+    "rtl/Arbiter2_BranchPredictionUpdate.sv": [
+      "Arbiter2_BranchPredictionUpdate"
+    ],
+    "rtl/Arbiter2_ExeUnitResp.sv": [
+      "Arbiter2_ExeUnitResp"
+    ],
+    "rtl/Arbiter2_ExeUnitResp_2.sv": [
+      "Arbiter2_ExeUnitResp_2"
+    ],
+    "rtl/Arbiter2_L1DataWriteReq.sv": [
+      "Arbiter2_L1DataWriteReq"
+    ],
+    "rtl/Arbiter2_L1MetaReadReq.sv": [
+      "Arbiter2_L1MetaReadReq"
+    ],
+    "rtl/Arbiter2_L1MetaWriteReq.sv": [
+      "Arbiter2_L1MetaWriteReq"
+    ],
+    "rtl/Arbiter2_LineBufferReadReq.sv": [
+      "Arbiter2_LineBufferReadReq"
+    ],
+    "rtl/Arbiter2_LineBufferWriteReq.sv": [
+      "Arbiter2_LineBufferWriteReq"
+    ],
+    "rtl/Arbiter2_TLBundleC_a32d64s2k3z4c.sv": [
+      "Arbiter2_TLBundleC_a32d64s2k3z4c"
+    ],
+    "rtl/Arbiter2_WritebackReq.sv": [
+      "Arbiter2_WritebackReq"
+    ],
+    "rtl/Arbiter3_BoomDCacheResp.sv": [
+      "Arbiter3_BoomDCacheResp"
+    ],
+    "rtl/Arbiter3_BoomL1DataReadReq.sv": [
+      "Arbiter3_BoomL1DataReadReq"
+    ],
+    "rtl/Arbiter3_UInt4.sv": [
+      "Arbiter3_UInt4"
+    ],
+    "rtl/Arbiter3_Valid_PTWReq.sv": [
+      "Arbiter3_Valid_PTWReq"
+    ],
+    "rtl/Arbiter6_BoomL1MetaReadReq.sv": [
+      "Arbiter6_BoomL1MetaReadReq"
+    ],
+    "rtl/BIMBranchPredictorBank.sv": [
+      "BIMBranchPredictorBank"
+    ],
+    "rtl/BTBBranchPredictorBank.sv": [
+      "BTBBranchPredictorBank"
+    ],
+    "rtl/BasicDispatcher.sv": [
+      "BasicDispatcher"
+    ],
+    "rtl/BoomCore.sv": [
+      "BoomCore"
+    ],
+    "rtl/BoomDuplicatedDataArray.sv": [
+      "BoomDuplicatedDataArray"
+    ],
+    "rtl/BoomFrontend.sv": [
+      "BoomFrontend"
+    ],
+    "rtl/BoomIOMSHR.sv": [
+      "BoomIOMSHR"
+    ],
+    "rtl/BoomMSHR.sv": [
+      "BoomMSHR"
+    ],
+    "rtl/BoomMSHRFile.sv": [
+      "BoomMSHRFile"
+    ],
+    "rtl/BoomNonBlockingDCache.sv": [
+      "BoomNonBlockingDCache"
+    ],
+    "rtl/BoomProbeUnit.sv": [
+      "BoomProbeUnit"
+    ],
+    "rtl/BoomRAS.sv": [
+      "BoomRAS"
+    ],
+    "rtl/BoomTile.sv": [
+      "BoomTile"
+    ],
+    "rtl/BoomWritebackUnit.sv": [
+      "BoomWritebackUnit"
+    ],
+    "rtl/BranchDecode.sv": [
+      "BranchDecode"
+    ],
+    "rtl/BranchKillableQueue.sv": [
+      "BranchKillableQueue"
+    ],
+    "rtl/BranchKillableQueue_2.sv": [
+      "BranchKillableQueue_2"
+    ],
+    "rtl/BranchKillableQueue_3.sv": [
+      "BranchKillableQueue_3"
+    ],
+    "rtl/BranchKillableQueue_4.sv": [
+      "BranchKillableQueue_4"
+    ],
+    "rtl/BranchKillableQueue_5.sv": [
+      "BranchKillableQueue_5"
+    ],
+    "rtl/BranchMaskGenerationLogic.sv": [
+      "BranchMaskGenerationLogic"
+    ],
+    "rtl/BranchPredictor.sv": [
+      "BranchPredictor"
+    ],
+    "rtl/CSRFile.sv": [
+      "CSRFile"
+    ],
+    "rtl/CompareRecFN.sv": [
+      "CompareRecFN"
+    ],
+    "rtl/ComposedBranchPredictorBank.sv": [
+      "ComposedBranchPredictorBank"
+    ],
+    "rtl/DecodeUnit.sv": [
+      "DecodeUnit"
+    ],
+    "rtl/DivSqrtRecF64.sv": [
+      "DivSqrtRecF64"
+    ],
+    "rtl/DivSqrtRecF64ToRaw_mulAddZ31.sv": [
+      "DivSqrtRecF64ToRaw_mulAddZ31"
+    ],
+    "rtl/DivSqrtRecF64_mulAddZ31.sv": [
+      "DivSqrtRecF64_mulAddZ31"
+    ],
+    "rtl/DivUnit.sv": [
+      "DivUnit"
+    ],
+    "rtl/FAMicroBTBBranchPredictorBank.sv": [
+      "FAMicroBTBBranchPredictorBank"
+    ],
+    "rtl/FDivSqrtUnit.sv": [
+      "FDivSqrtUnit"
+    ],
+    "rtl/FMADecoder.sv": [
+      "FMADecoder"
+    ],
+    "rtl/FPToFP.sv": [
+      "FPToFP"
+    ],
+    "rtl/FPToInt.sv": [
+      "FPToInt"
+    ],
+    "rtl/FPU.sv": [
+      "FPU"
+    ],
+    "rtl/FPUExeUnit.sv": [
+      "FPUExeUnit"
+    ],
+    "rtl/FPUFMAPipe_l4_f32.sv": [
+      "FPUFMAPipe_l4_f32"
+    ],
+    "rtl/FPUFMAPipe_l4_f64.sv": [
+      "FPUFMAPipe_l4_f64"
+    ],
+    "rtl/FPUUnit.sv": [
+      "FPUUnit"
+    ],
+    "rtl/FetchBuffer.sv": [
+      "FetchBuffer"
+    ],
+    "rtl/FetchTargetQueue.sv": [
+      "FetchTargetQueue"
+    ],
+    "rtl/ForwardingAgeLogic.sv": [
+      "ForwardingAgeLogic"
+    ],
+    "rtl/FpPipeline.sv": [
+      "FpPipeline"
+    ],
+    "rtl/HellaCacheArbiter.sv": [
+      "HellaCacheArbiter"
+    ],
+    "rtl/ICache.sv": [
+      "ICache"
+    ],
+    "rtl/INToRecFN_i64_e11_s53.sv": [
+      "INToRecFN_i64_e11_s53"
+    ],
+    "rtl/INToRecFN_i64_e8_s24.sv": [
+      "INToRecFN_i64_e8_s24"
+    ],
+    "rtl/ITLB.sv": [
+      "ITLB"
+    ],
+    "rtl/IntToFP.sv": [
+      "IntToFP"
+    ],
+    "rtl/IntToFPUnit.sv": [
+      "IntToFPUnit"
+    ],
+    "rtl/IntXbar_i4_o1.sv": [
+      "IntXbar_i4_o1"
+    ],
+    "rtl/IssueSlot.sv": [
+      "IssueSlot"
+    ],
+    "rtl/IssueSlot_8.sv": [
+      "IssueSlot_8"
+    ],
+    "rtl/IssueUnitCollapsing.sv": [
+      "IssueUnitCollapsing"
+    ],
+    "rtl/IssueUnitCollapsing_1.sv": [
+      "IssueUnitCollapsing_1"
+    ],
+    "rtl/IssueUnitCollapsing_2.sv": [
+      "IssueUnitCollapsing_2"
+    ],
+    "rtl/L1MetadataArray.sv": [
+      "L1MetadataArray"
+    ],
+    "rtl/LSU.sv": [
+      "LSU"
+    ],
+    "rtl/LoopBranchPredictorBank.sv": [
+      "LoopBranchPredictorBank"
+    ],
+    "rtl/LoopBranchPredictorColumn.sv": [
+      "LoopBranchPredictorColumn"
+    ],
+    "rtl/MaxPeriodFibonacciLFSR.sv": [
+      "MaxPeriodFibonacciLFSR"
+    ],
+    "rtl/MaxPeriodFibonacciLFSR_3.sv": [
+      "MaxPeriodFibonacciLFSR_3"
+    ],
+    "rtl/MemAddrCalcUnit.sv": [
+      "MemAddrCalcUnit"
+    ],
+    "rtl/Mul54.sv": [
+      "Mul54"
+    ],
+    "rtl/MulAddRecFNPipe_l2_e11_s53.sv": [
+      "MulAddRecFNPipe_l2_e11_s53"
+    ],
+    "rtl/MulAddRecFNPipe_l2_e8_s24.sv": [
+      "MulAddRecFNPipe_l2_e8_s24"
+    ],
+    "rtl/MulAddRecFNToRaw_postMul_e11_s53.sv": [
+      "MulAddRecFNToRaw_postMul_e11_s53"
+    ],
+    "rtl/MulAddRecFNToRaw_postMul_e8_s24.sv": [
+      "MulAddRecFNToRaw_postMul_e8_s24"
+    ],
+    "rtl/MulAddRecFNToRaw_preMul_e11_s53.sv": [
+      "MulAddRecFNToRaw_preMul_e11_s53"
+    ],
+    "rtl/MulAddRecFNToRaw_preMul_e8_s24.sv": [
+      "MulAddRecFNToRaw_preMul_e8_s24"
+    ],
+    "rtl/MulDiv.sv": [
+      "MulDiv"
+    ],
+    "rtl/NBDTLB.sv": [
+      "NBDTLB"
+    ],
+    "rtl/OptimizationBarrier_EntryData.sv": [
+      "OptimizationBarrier_EntryData"
+    ],
+    "rtl/OptimizationBarrier_PTE.sv": [
+      "OptimizationBarrier_PTE"
+    ],
+    "rtl/OptimizationBarrier_TLBEntryData.sv": [
+      "OptimizationBarrier_TLBEntryData"
+    ],
+    "rtl/OptimizationBarrier_UInt.sv": [
+      "OptimizationBarrier_UInt"
+    ],
+    "rtl/PMAChecker.sv": [
+      "PMAChecker"
+    ],
+    "rtl/PMPChecker_s3.sv": [
+      "PMPChecker_s3"
+    ],
+    "rtl/PTW.sv": [
+      "PTW"
+    ],
+    "rtl/PipelinedMulUnit.sv": [
+      "PipelinedMulUnit"
+    ],
+    "rtl/PipelinedMultiplier.sv": [
+      "PipelinedMultiplier"
+    ],
+    "rtl/Queue1_BranchPredictionBundle.sv": [
+      "Queue1_BranchPredictionBundle"
+    ],
+    "rtl/Queue1_FetchBundle.sv": [
+      "Queue1_FetchBundle"
+    ],
+    "rtl/Queue1_FrontendResp.sv": [
+      "Queue1_FrontendResp"
+    ],
+    "rtl/Queue2_BranchPredictionUpdate.sv": [
+      "Queue2_BranchPredictionUpdate"
+    ],
+    "rtl/RVCExpander.sv": [
+      "RVCExpander"
+    ],
+    "rtl/RecFNToIN_e11_s53_i32.sv": [
+      "RecFNToIN_e11_s53_i32"
+    ],
+    "rtl/RecFNToIN_e11_s53_i64.sv": [
+      "RecFNToIN_e11_s53_i64"
+    ],
+    "rtl/RecFNToRecFN.sv": [
+      "RecFNToRecFN"
+    ],
+    "rtl/RecFNToRecFN_1.sv": [
+      "RecFNToRecFN_1"
+    ],
+    "rtl/RegisterFileSynthesizable.sv": [
+      "RegisterFileSynthesizable"
+    ],
+    "rtl/RegisterFileSynthesizable_1.sv": [
+      "RegisterFileSynthesizable_1"
+    ],
+    "rtl/RegisterRead.sv": [
+      "RegisterRead"
+    ],
+    "rtl/RegisterReadDecode.sv": [
+      "RegisterReadDecode"
+    ],
+    "rtl/RegisterReadDecode_1.sv": [
+      "RegisterReadDecode_1"
+    ],
+    "rtl/RegisterReadDecode_2.sv": [
+      "RegisterReadDecode_2"
+    ],
+    "rtl/RegisterRead_1.sv": [
+      "RegisterRead_1"
+    ],
+    "rtl/RenameBusyTable.sv": [
+      "RenameBusyTable"
+    ],
+    "rtl/RenameBusyTable_1.sv": [
+      "RenameBusyTable_1"
+    ],
+    "rtl/RenameFreeList.sv": [
+      "RenameFreeList"
+    ],
+    "rtl/RenameFreeList_1.sv": [
+      "RenameFreeList_1"
+    ],
+    "rtl/RenameMapTable.sv": [
+      "RenameMapTable"
+    ],
+    "rtl/RenameMapTable_1.sv": [
+      "RenameMapTable_1"
+    ],
+    "rtl/RenameStage.sv": [
+      "RenameStage"
+    ],
+    "rtl/RenameStage_1.sv": [
+      "RenameStage_1"
+    ],
+    "rtl/Rob.sv": [
+      "Rob"
+    ],
+    "rtl/RocketALU.sv": [
+      "RocketALU"
+    ],
+    "rtl/RoundAnyRawFNToRecFN_ie11_is53_oe8_os24.sv": [
+      "RoundAnyRawFNToRecFN_ie11_is53_oe8_os24"
+    ],
+    "rtl/RoundAnyRawFNToRecFN_ie11_is55_oe11_os53.sv": [
+      "RoundAnyRawFNToRecFN_ie11_is55_oe11_os53"
+    ],
+    "rtl/RoundAnyRawFNToRecFN_ie11_is55_oe11_os53_1.sv": [
+      "RoundAnyRawFNToRecFN_ie11_is55_oe11_os53_1"
+    ],
+    "rtl/RoundAnyRawFNToRecFN_ie7_is64_oe11_os53.sv": [
+      "RoundAnyRawFNToRecFN_ie7_is64_oe11_os53"
+    ],
+    "rtl/RoundAnyRawFNToRecFN_ie7_is64_oe8_os24.sv": [
+      "RoundAnyRawFNToRecFN_ie7_is64_oe8_os24"
+    ],
+    "rtl/RoundAnyRawFNToRecFN_ie8_is24_oe11_os53.sv": [
+      "RoundAnyRawFNToRecFN_ie8_is24_oe11_os53"
+    ],
+    "rtl/RoundAnyRawFNToRecFN_ie8_is26_oe8_os24.sv": [
+      "RoundAnyRawFNToRecFN_ie8_is26_oe8_os24"
+    ],
+    "rtl/RoundRawFNToRecFN_e11_s53.sv": [
+      "RoundRawFNToRecFN_e11_s53"
+    ],
+    "rtl/RoundRawFNToRecFN_e11_s53_1.sv": [
+      "RoundRawFNToRecFN_e11_s53_1"
+    ],
+    "rtl/RoundRawFNToRecFN_e8_s24.sv": [
+      "RoundRawFNToRecFN_e8_s24"
+    ],
+    "rtl/TLMonitor_38.sv": [
+      "TLMonitor_38"
+    ],
+    "rtl/TLMonitor_39.sv": [
+      "TLMonitor_39"
+    ],
+    "rtl/TLXbar_MasterXbar_BoomTile_i2_o1_a32d64s3k3z4c.sv": [
+      "TLXbar_MasterXbar_BoomTile_i2_o1_a32d64s3k3z4c"
+    ],
+    "rtl/TageBranchPredictorBank.sv": [
+      "TageBranchPredictorBank"
+    ],
+    "rtl/TageTable.sv": [
+      "TageTable"
+    ],
+    "rtl/TageTable_1.sv": [
+      "TageTable_1"
+    ],
+    "rtl/TageTable_2.sv": [
+      "TageTable_2"
+    ],
+    "rtl/TageTable_3.sv": [
+      "TageTable_3"
+    ],
+    "rtl/TageTable_4.sv": [
+      "TageTable_4"
+    ],
+    "rtl/TageTable_5.sv": [
+      "TageTable_5"
+    ],
+    "rtl/UOPCodeFDivDecoder.sv": [
+      "UOPCodeFDivDecoder"
+    ],
+    "rtl/UOPCodeFPUDecoder.sv": [
+      "UOPCodeFPUDecoder"
+    ],
+    "rtl/array_0_0_0.sv": [
+      "array_0_0_0"
+    ],
+    "rtl/array_1_0_0.sv": [
+      "array_1_0_0"
+    ],
+    "rtl/array_2_0_0.sv": [
+      "array_2_0_0"
+    ],
+    "rtl/array_3_0_0.sv": [
+      "array_3_0_0"
+    ],
+    "rtl/btb_0.sv": [
+      "btb_0"
+    ],
+    "rtl/btb_1.sv": [
+      "btb_1"
+    ],
+    "rtl/data.sv": [
+      "data"
+    ],
+    "rtl/dataArrayWay_0.sv": [
+      "dataArrayWay_0"
+    ],
+    "rtl/dataArrayWay_1.sv": [
+      "dataArrayWay_1"
+    ],
+    "rtl/dataArrayWay_2.sv": [
+      "dataArrayWay_2"
+    ],
+    "rtl/dataArrayWay_3.sv": [
+      "dataArrayWay_3"
+    ],
+    "rtl/ebtb.sv": [
+      "ebtb"
+    ],
+    "rtl/ghist_0.sv": [
+      "ghist_0"
+    ],
+    "rtl/ghist_1.sv": [
+      "ghist_1"
+    ],
+    "rtl/hi_us.sv": [
+      "hi_us"
+    ],
+    "rtl/hi_us_0.sv": [
+      "hi_us_0"
+    ],
+    "rtl/hi_us_1.sv": [
+      "hi_us_1"
+    ],
+    "rtl/hi_us_2.sv": [
+      "hi_us_2"
+    ],
+    "rtl/hi_us_3.sv": [
+      "hi_us_3"
+    ],
+    "rtl/hi_us_4.sv": [
+      "hi_us_4"
+    ],
+    "rtl/l2_tlb_ram_0.sv": [
+      "l2_tlb_ram_0"
+    ],
+    "rtl/lb_16x64.sv": [
+      "lb_16x64"
+    ],
+    "rtl/lo_us.sv": [
+      "lo_us"
+    ],
+    "rtl/lo_us_0.sv": [
+      "lo_us_0"
+    ],
+    "rtl/lo_us_1.sv": [
+      "lo_us_1"
+    ],
+    "rtl/lo_us_2.sv": [
+      "lo_us_2"
+    ],
+    "rtl/lo_us_3.sv": [
+      "lo_us_3"
+    ],
+    "rtl/lo_us_4.sv": [
+      "lo_us_4"
+    ],
+    "rtl/meta_0.sv": [
+      "meta_0"
+    ],
+    "rtl/meta_0_0.sv": [
+      "meta_0_0"
+    ],
+    "rtl/meta_1.sv": [
+      "meta_1"
+    ],
+    "rtl/plusarg_reader.v": [
+      "plusarg_reader"
+    ],
+    "rtl/ram_12x77.sv": [
+      "ram_12x77"
+    ],
+    "rtl/ram_14x77.sv": [
+      "ram_14x77"
+    ],
+    "rtl/ram_16x46.sv": [
+      "ram_16x46"
+    ],
+    "rtl/ram_2x281.sv": [
+      "ram_2x281"
+    ],
+    "rtl/ram_3x77.sv": [
+      "ram_3x77"
+    ],
+    "rtl/ram_4x65.sv": [
+      "ram_4x65"
+    ],
+    "rtl/regfile_48x65.sv": [
+      "regfile_48x65"
+    ],
+    "rtl/regfile_52x64.sv": [
+      "regfile_52x64"
+    ],
+    "rtl/rob_debug_inst_mem_0.sv": [
+      "rob_debug_inst_mem_0"
+    ],
+    "rtl/sdq_17x64.sv": [
+      "sdq_17x64"
+    ],
+    "rtl/table_0.sv": [
+      "table_0"
+    ],
+    "rtl/table_0_0.sv": [
+      "table_0_0"
+    ],
+    "rtl/table_1.sv": [
+      "table_1"
+    ],
+    "rtl/table_2.sv": [
+      "table_2"
+    ],
+    "rtl/table_3.sv": [
+      "table_3"
+    ],
+    "rtl/table_4.sv": [
+      "table_4"
+    ],
+    "rtl/tag_array.sv": [
+      "tag_array"
+    ],
+    "rtl/tag_array_0.sv": [
+      "tag_array_0"
+    ]
+  }
+}

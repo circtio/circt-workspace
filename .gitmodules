@@ -78,3 +78,7 @@
 	path = examples/a2o/reference
 	url = https://github.com/OpenPOWERFoundation/a2o.git
 	shallow = true
+[submodule "examples/boom/reference"]
+	path = examples/boom/reference
+	url = https://github.com/whitfija/boom-rtl-reference.git
+	shallow = true
