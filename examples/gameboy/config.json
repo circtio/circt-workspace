@@ -1,7 +1,7 @@
 {
   "runner": {
     "id": "gameboy",
-    "label": "Game Boy System Runner",
+    "label": "Game Boy",
     "order": 50,
     "topClassName": "RHDL::Examples::GameBoy::Gameboy",
     "requires": [

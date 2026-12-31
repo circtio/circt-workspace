@@ -1,7 +1,7 @@
 {
   "runner": {
     "id": "apple2",
-    "label": "Apple II System Runner",
+    "label": "Apple II",
     "order": 40,
     "default": true,
     "topClassName": "RHDL::Examples::Apple2::Apple2",
