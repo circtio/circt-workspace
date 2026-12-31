@@ -17,6 +17,7 @@ on:
       - main
       - codex/import-integration
       - codex/import-sparct1
+      - codex/native-core
 
 permissions:
   contents: read
@@ -36,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
       - id: scope
-        name: Select extended comparisons for changed imports on main
+        name: Select extended comparisons for compiler and import changes
         env:
           FORCE: ${{ inputs.native_imports || false }}
           BEFORE: ${{ github.event.before }}
@@ -44,13 +45,20 @@ jobs:
           set -euo pipefail
           chip8=$FORCE
           cpus=$FORCE
-          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/codex/native-core ]]; then
+            chip8=true
+            cpus=true
+          elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
             if [[ "$BEFORE" =~ ^0+$ ]]; then
               chip8=true
               cpus=true
             else
               git fetch --no-tags --depth=1 origin "$BEFORE"
               changes=$(git diff --name-only "$BEFORE" HEAD)
+              if grep -Eq '^packages/circt-(host|rb|contracts|conformance)$' <<< "$changes"; then
+                chip8=true
+                cpus=true
+              fi
               if grep -Eq '^(spec/)?examples/sparc_t1/' <<< "$changes"; then chip8=true; fi
               if grep -Eq '^(spec/)?examples/(ao486|sparc64)/' <<< "$changes"; then cpus=true; fi
             fi
@@ -77,6 +85,8 @@ jobs:
           ruby_bin=$(command -v ruby)
           RHDL_MINIMAL_RUNTIME=1 PATH=/nonexistent "$ruby_bin" --disable-gems -Ilib -rcirct/dsl \
             spec/fixtures/circt/accumulator.rb
+          RHDL_MINIMAL_RUNTIME=1 PATH=/nonexistent "$ruby_bin" --disable-gems -Ilib \
+            packages/circt-conformance/test/construction.rb
       - name: Check the workspace and guides before bundle install
         env:
           LC_ALL: C
@@ -126,6 +136,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
+            packages/circt-host -> target
             packages/circt-runtime -> target
             packages/circt-rs -> target
             packages/circt-rs-examples -> target
@@ -136,12 +147,23 @@ jobs:
           echo "LD_LIBRARY_PATH=$HOME/.local/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
       - name: Build standalone host tools
         run: |
-          cmake -S packages/circt-host -B "$RUNNER_TEMP/host"
+          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/packages/circt-host/target"
+          cmake -S packages/circt-host -B "$RUNNER_TEMP/host" -DCMAKE_BUILD_TYPE=Debug
           cmake --build "$RUNNER_TEMP/host" --parallel 2
           ctest --test-dir "$RUNNER_TEMP/host" --output-on-failure
+          cargo run --locked --manifest-path packages/circt-host/Cargo.toml -p circt-builder \
+            --example conformance -- packages/circt-conformance
+          echo "CIRCT_HOST_BIN=$CARGO_TARGET_DIR/debug" >> "$GITHUB_ENV"
       - uses: ./.github/actions/setup-slang
       - name: Build, install and exercise Ruby packages outside the checkout
-        run: bundle exec rake packages:native packages:contracts
+        run: |
+          env -u CIRCT_HOST_BIN bundle exec rake packages:native
+          bundle exec rake packages:contracts
+      - name: Replay board hierarchy and FIRRTL in the standalone examples bundle
+        run: |
+          export BUNDLE_PATH="$GITHUB_WORKSPACE/vendor/bundle"
+          cd packages/circt-rb-examples
+          BUNDLE_GEMFILE="$PWD/Gemfile" bundle exec ruby test/compiled.rb
       - name: Test the JavaScript SDK, visualizer and isolated examples
         run: |
           for package in circt-js circt-visualizer; do
@@ -190,7 +212,7 @@ jobs:
       - name: Verify the CIRCT host API without a native simulator
         run: |
           bundle exec rake build:circt_host
-          bundle exec rspec spec/rhdl/gemspec_spec.rb spec/rhdl/codegen/circt/{verified_module,origins,arc_probes}_spec.rb \
+          bundle exec rspec spec/rhdl/gemspec_spec.rb spec/rhdl/codegen/circt/{verified_module,origins,arc_probes,native_core}_spec.rb \
             spec/rhdl/cli/tasks/deps_task_spec.rb
 
       - name: Verify web plan and metadata separation
@@ -203,6 +225,12 @@ jobs:
         run: |
           cargo test --locked --manifest-path packages/circt-runtime/ir/ir_interpreter/Cargo.toml model::plan::tests
           cargo build --release --locked --manifest-path packages/circt-runtime/ir/ir_interpreter/Cargo.toml
+          bundle exec ruby packages/circt-conformance/test/construction.rb
+          bin=$(bundle exec ruby -rcirct/core -e 'print CIRCT::NativeCore.bin_dir')
+          cc -Wall -Wextra -Werror -Ipackages/circt-host/include packages/circt-host/test/session.c \
+            -L"$bin" -lcirctio -Wl,-rpath,"$bin" -o "$RUNNER_TEMP/circt-session"
+          "$RUNNER_TEMP/circt-session" "$bin" interpreter \
+            "$GITHUB_WORKSPACE/packages/circt-runtime/ir/ir_interpreter/target/release/libir_interpreter.so"
           bundle exec rspec spec/rhdl/sim/native/ir/plan_spec.rb
           bundle exec rspec spec/rhdl/sim/native/ir/ir_simulator_input_format_spec.rb \
             --example 'seq.firmem' --example 'hw.array_create'

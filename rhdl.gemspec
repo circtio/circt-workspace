@@ -33,7 +33,7 @@ Gem::Specification.new do |spec|
   # Never walk board ROMs, OS images, reference submodules or build trees.
   spec.files = Dir.glob(%w[
     LICENSE README.md CHANGELOG.md docs/*.md exe/rhdl
-    lib/**/*.rb lib/rhdl/sim/native/port_abi.h
+    lib/**/*.rb
     examples/*/bin/* examples/*/firmware/*.s
     examples/frontends/*.mjs examples/backends/*.rb
     examples/*/utilities/{,*/}*.{rb,h,hpp}

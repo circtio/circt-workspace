@@ -10,7 +10,7 @@ Each repository's README covers its standalone setup.
 | --- | --- |
 | [circt-contracts](https://github.com/circtio/circt-contracts) | Model and source map schemas, plan envelope |
 | [circt-conformance](https://github.com/circtio/circt-conformance) | Language-neutral input and output vectors |
-| [circt-host](https://github.com/circtio/circt-host) | Native typed CIRCT reader and import passes |
+| [circt-host](https://github.com/circtio/circt-host) | Shared Rust compiler, isolated CIRCT workers, C API and backend lowering |
 | [circt-runtime](https://github.com/circtio/circt-runtime) | Rust engines, FFI, traces, plans and WebAssembly |
 | [circt-rb](https://github.com/circtio/circt-rb) | Seventeen SDK gems, including the Ruby frontend, interpreter and CLI |
 | [circt-rb-examples](https://github.com/circtio/circt-rb-examples) | Seven optional board libraries and the examples umbrella |

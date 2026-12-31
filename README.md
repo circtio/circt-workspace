@@ -149,9 +149,14 @@ bundle exec rake build:circt_host native:build native:check
 bundle exec ruby packages/circt-docs/examples/frontend.rb interpreter
 ```
 
-In this source checkout the Ruby frontend emits FIRRTL. CIRCT's `firtool`
-lowers it to HW, Comb and Seq MLIR for the backends. You can inspect the
-compiler input with `design.firrtl` or compile FIRRTL from another frontend.
+Ruby elaborates the DSL and passes a construction batch to the shared
+[Rust compiler and C API](https://github.com/circtio/circt-host). The
+compiler builds annotated FIRRTL and runs the pinned CIRCT passes in
+isolated workers. Each backend receives a verified HW, Comb and Seq design.
+The Ruby interpreter stays independent of these tools and works in IRB.
+
+Inspect the exact FIRRTL input with `design.firrtl` or replay it from another
+frontend. The bytecode comparison below checks the entire lowered design.
 
 ```ruby
 require 'circt'
@@ -183,7 +188,7 @@ compiler backend also needs Rust and a linker when its code cache is cold.
 | Area | Repositories |
 | --- | --- |
 | Shared interfaces | [Contracts](https://github.com/circtio/circt-contracts) · [Conformance vectors](https://github.com/circtio/circt-conformance) |
-| Compilation and simulation | [Typed C++ host](https://github.com/circtio/circt-host) · [Rust runtime and WASM](https://github.com/circtio/circt-runtime) |
+| Compilation and simulation | [Rust compiler and C API](https://github.com/circtio/circt-host) · [Rust runtime and WASM](https://github.com/circtio/circt-runtime) |
 | Ruby | [SDK and interpreter](https://github.com/circtio/circt-rb) · [Hardware examples](https://github.com/circtio/circt-rb-examples) |
 | JavaScript | [`@circt/circt` SDK](https://github.com/circtio/circt-js) · [Examples](https://github.com/circtio/circt-js-examples) |
 | Rust | [SDK](https://github.com/circtio/circt-rs) · [Examples](https://github.com/circtio/circt-rs-examples) |

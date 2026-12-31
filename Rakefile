@@ -265,11 +265,15 @@ end
 # =============================================================================
 
 namespace :build do
-  desc "Compile both pinned CIRCT hosts before running timed specs"
+  desc "Build and check the shared compiler library and isolated CIRCT workers"
   task :circt_host do
     require 'rhdl/codegen/circt/host'
-    host = RHDL::Codegen::CIRCT::Host
-    puts host.executable, host.executable('lower-scf')
+    core = RHDL::Codegen::CIRCT::NativeCore
+    RHDL::Codegen::CIRCT::Host.executable
+    version = core.call('version', '')
+    abort "Unexpected native CIRCT release #{version}" unless version == RHDL::Codegen::CIRCT::Verifier::RELEASE
+    puts "CIRCT compiler ABI #{core::ABI}, #{version}"
+    core::FILES.each { |name| puts File.join(core.bin_dir, name) }
   end
 
   namespace :setup do

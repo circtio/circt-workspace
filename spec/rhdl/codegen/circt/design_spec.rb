@@ -181,7 +181,7 @@ RSpec.describe 'Verified CIRCT designs' do
     end
 
     it 'keeps the exact child hierarchy when the selected module is itself instantiated' do
-      expect(circt::Verifier).to receive(:compile).with(hierarchy).and_call_original
+      expect(circt::NativeCore).to receive(:compile).with(:mlir, hierarchy, top: 'Selected').and_call_original
       design = circt::Design.from_mlir(hierarchy, top: 'Selected')
       simulate(design, 99) do |text|
         expect(text).to include('@Leaf', '@Selected', 'test.source')
