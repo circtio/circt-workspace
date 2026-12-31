@@ -1,6 +1,6 @@
 # Live simulator views and machine programs
 
-**Status** Completed 2026-12-30
+**Status** Completed 2026-12-31
 
 ## Context
 
@@ -20,7 +20,8 @@ how the same machine runs it. All changes stay on the feature branch for review.
   together and expose board and microarchitecture boundaries with a toggle.
 - Assemble target programs, export bytes and line maps, load them on the selected
   board, follow source and pause the clock on a mapped instruction. Keep existing
-  signal breakpoints, ROMs, examples, Ruby workspace and exercise available.
+  signal breakpoints, ROMs and machine examples available. Keep Ruby in the
+  simulator Terminal and retire the Ruby workspace and half-adder regression.
 - Do not modify website widgets or publish this work to main. Do not invent
   missing hardware, measurements, source, run paths or device capabilities.
   HDL source is structural. An instruction address identifies guest code.
@@ -43,6 +44,10 @@ how the same machine runs it. All changes stay on the feature branch for review.
 - [x] 5. Check existing tests and documentation against the feature. Correct
   regressions, document limits, verify the production bundle, run browser
   and component suites and pin the component branches in the workspace.
+- [x] 6. Reproduce obsolete editor controls, URL handling and bundle assets.
+  Remove the two modes and Vim from the browser and build. Exit when Editor
+  opens assembly directly, old exercise links respect the selected view,
+  Terminal runs mirb independently, and browser and packaging checks pass.
 
 ## Acceptance criteria
 
@@ -54,6 +59,9 @@ screens, navigation, switches between runners and the standard build.
 
 ## Risks and mitigations
 
+- Ruby and the hardware exercises shared a runtime. Retain the terminal worker,
+  interactive state and one-shot commands. Check a fresh build without Vim
+  and keep the separate downloadable hardware labs intact.
 - Samples can skip instructions. Check stops inside the worker or exact clock
   loop, handle held PC values and distinguish data from instructions.
 - A stale memory image may have different addresses. Bind the line map and
@@ -138,3 +146,38 @@ screens, navigation, switches between runners and the standard build.
   no failures. All 27 skipped cases were optional website widget tests.
   The run included both DOS boots, both xv6 shell checks and the two-core
   W1 triangle.
+
+## Assembly editor and Ruby terminal
+
+- Before the change, `?view=memory&example=half-adder` opened Editor
+  instead of Memory. The standalone AO486 test checks that Memory opens
+  and the only editor is the selected machine's assembly program.
+- Removed the two Ruby modes, duplicated terminal, editor waveform,
+  exercise links and Vim dependency from both build paths. The five Vim
+  files totaled 7,852,087 bytes. All 12 simulator binaries retained their
+  previous hashes. Terminal keeps the optional mruby worker.
+- In Chromium, a `mirb` session retained `n = 10` after hiding Terminal
+  and switching views. `n + 5` returned `15`, `exit` returned to the
+  simulator prompt and `mirb 6 * 7` returned `42`. The assembly draft
+  was unchanged. The same commands worked at 320, 390 and 1,360 pixels.
+- A clean standalone installation without Vim or mruby passed 850 unit
+  tests, 27 Python tests and eight browser tests. The complete package
+  passed the desktop bundle checks and all 82 web build examples. The
+  linked website and guides passed 2,454 link checks across 159 guides.
+- All ten machine presets reproduced the earlier source lines, physical
+  addresses and clock counts for breakpoints, resume and Next instruction.
+  Browser downloads matched the starter assembly, image and source map for
+  every preset. The full workspace passed all 878 unit tests and all 21
+  browser cases selected by the site workflow.
+- The site now tests assembly and Terminal under the Pages prefix. All 56
+  chapters, the two DOS boot paths, W1, xv6 and Game Boy restore passed.
+  A guide from the refreshed workspace expected an external `Echo.sv` file
+  and Slang. Its compiled example now creates its own input and the workflow
+  installs the workspace's pinned reader. All 125 runnable guide examples
+  passed, with 17 more checked for syntax.
+- With the two editor modes removed, the full production run passed
+  990 tests across 193 files with no failures. The 27 skips were the
+  optional website widget cases. Both DOS runners completed `VER` and
+  `ECHO` and both xv6 checks reached a shell. The site passed 580
+  accessibility scans, including Editor and Terminal at two widths
+  in both themes.
