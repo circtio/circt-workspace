@@ -170,7 +170,6 @@ module RHDL
             'wasm-ld',
             '--no-entry',
             '--export-dynamic',
-            '--allow-undefined',
             '--initial-memory=16777216',   # 16 MB initial WASM memory
             '--max-memory=67108864',       # 64 MB max
             '-o', WASM_OUTPUT,

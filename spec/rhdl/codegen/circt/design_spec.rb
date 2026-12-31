@@ -91,7 +91,7 @@ RSpec.describe 'Verified CIRCT designs' do
       tool = File.join(dir, 'circt-opt')
       File.write(tool, "#!/bin/sh\necho 'CIRCT firtool-1.0.0'\n")
       File.chmod(0o755, tool)
-      with_path(dir) { expect { top.to_ir }.to raise_error(/firtool-1\.143\.0.*1\.0\.0/) }
+      with_path(dir) { expect { top.to_ir }.to raise_error(/firtool-1\.162\.0.*1\.0\.0/) }
     end
   end
 

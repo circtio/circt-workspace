@@ -12,6 +12,34 @@ This workspace pins 14 component projects and includes board runners,
 test fixtures, build tasks and integration tests. The Ruby interpreter
 runs directly from the checkout without a compiler or native extensions.
 
+## Try typed hardware on this branch
+
+The `codex/chisel-parity` workspace pins the SDK, native builder,
+conformance vectors and examples together. The RubyGems prerelease
+predates the typed API. To try it with just Git and Ruby 3.1 or newer,
+start in a fresh directory.
+
+```sh
+git clone --branch codex/chisel-parity --depth 1 https://github.com/circtio/circt-workspace.git
+cd circt-workspace
+git submodule update --init --depth 1 -- packages
+RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib packages/circt-docs/examples/typed.rb
+ruby --disable-gems packages/circt-workspace/verify_chisel.rb
+```
+
+The [buffered adder](https://github.com/circtio/circt-docs/blob/codex/chisel-parity/examples/typed.rb) runs in pure
+Ruby. It tests a carry, backpressure and simultaneous queue operations.
+The [migration guide](https://github.com/circtio/circt-docs/blob/codex/chisel-parity/docs/public/basics/typed-generators.md)
+explains when typed arithmetic wraps and how to keep a carry. The
+[compatibility table](https://github.com/circtio/circt-docs/blob/codex/chisel-parity/docs/public/reference/chisel-compatibility.md)
+maps Chisel 7.17.0 capabilities to Ruby methods and executable tests.
+
+After installing the [development dependencies](https://github.com/circtio/circt-docs/blob/codex/chisel-parity/docs/public/installation/dev-environment.md), run
+`BACKENDS=ruby bundle exec rake packages:chisel` for the fast comparison.
+Run `bundle exec rake packages:chisel packages:chisel_advanced` for all
+six engines, the packet router, formal checks and RTL exports. Only
+refreshing the independent ChiselSim traces requires Scala.
+
 ## Install from RubyGems
 
 Use Ruby 3.1 or newer. The [`circt` prerelease](https://rubygems.org/gems/circt/versions/0.1.0.pre.1)
@@ -173,7 +201,7 @@ for source locations, memory initialization and feedback. The published
 `0.1.0.pre.1` gems predate this compiler path.
 
 New designs require the pinned [CIRCT](https://circt.llvm.org/) release
-`firtool-1.143.0`. The `frontend.rb` example emits MLIR from a custom frontend and tests
+`firtool-1.162.0`. The `frontend.rb` example emits MLIR from a custom frontend and tests
 all 16 inputs of a four-bit inverter. Select `jit`, `compiler`, `arcilator`
 or `verilator` to use another engine. For the latter, install Verilator **5.048**
 with `bundle exec rake deps:verilator` and follow its PATH instructions.

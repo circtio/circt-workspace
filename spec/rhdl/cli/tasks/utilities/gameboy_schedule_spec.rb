@@ -107,6 +107,19 @@ RSpec.describe RHDL::CLI::Tasks::GameBoySchedule do
       end
     end
 
+    it 'leaves initial blocks and static register presets to the first eval' do
+      %w[INITIAL INITIALSTATIC].each do |kind|
+        blocks.unshift('type' => kind, 'stmtsp' => [{'type' => 'ASSIGN', 'lhsp' => [q], 'rhsp' => [zero]}])
+      end
+      expect(design.updates.keys).to eq(['chip.q'])
+      expect(design.updates.fetch('chip.q').op).to eq(:not)
+    end
+
+    it 'rejects unfamiliar runtime blocks' do
+      blocks.unshift('type' => 'UNSUPPORTED')
+      expect { design }.to raise_error(/Unsupported Verilator block UNSUPPORTED/)
+    end
+
     it 'preserves a positive-edge register and its old value' do
       expression = design.updates.fetch('chip.q')
       expect(expression.op).to eq(:not)

@@ -17,10 +17,11 @@ module RHDL
       class DepsTask < Task
         # LLHD syntax and Arcilator's runtime ABI vary across CIRCT releases.
         CIRCT_RELEASE = RHDL::Codegen::CIRCT::Verifier::RELEASE
-        CIRCT_TOOLS = %w[circt-opt circt-verilog firtool arcilator].freeze
+        CIRCT_TOOLS = %w[circt-opt circt-verilog firtool arcilator circt-bmc].freeze
+        CIRCT_VERIFICATION_TOOLS = %w[FileCheck circt-bmc].freeze
         CIRCT_SHA256 = {
-          'circt-full-shared-linux-x64.tar.gz' => '09b4ad49823b8034c8d5906f7530d3c28b610933b7c213241437fa77422b7af6',
-          'circt-full-shared-macos-x64.tar.gz' => '05c035e4738f838dcc8a12b2ee0b4deba403143610590888dc04786c410e1a72'
+          'circt-full-shared-linux-x64.tar.gz' => '6be43434f1fe1ed2f4438e820e3cd636fac551df7090d90db258f0ba223d1de9',
+          'circt-full-shared-macos-arm64.tar.gz' => 'de13d0a16d45d5c39f4222d8db560a10c37f9ad0155f8e343ca8b60a7ce81472'
         }.freeze
 
         VERILATOR = RHDL::Codegen::Verilog::Toolchain
@@ -221,6 +222,8 @@ module RHDL
             'arcilator' => { cmd: 'arcilator --version', optional: true, desc: 'CIRCT Arcilator (cycle-based HDL simulator)' },
             'circt-verilog' => { cmd: 'circt-verilog --version', optional: false, desc: 'CIRCT Verilog frontend (core-dialect import)' },
             'circt-opt' => { cmd: 'circt-opt --version', optional: false, desc: 'CIRCT verifier (required for compilation)' },
+            'circt-bmc' => { cmd: 'circt-bmc --version', optional: true, desc: 'Bounded formal verification with Z3' },
+            'FileCheck' => { cmd: 'FileCheck --version', optional: true, desc: 'Check compiler output against patterns' },
             'llc' => { cmd: 'llc --version', optional: true, desc: 'LLVM static compiler (for Arcilator HDL simulation)' },
             'mlir-opt' => { cmd: 'mlir-opt --version', optional: true, desc: 'MLIR optimizer (GPU/SPIR-V lowering passes)' },
             'spirv-cross' => { cmd: 'spirv-cross --version', optional: true, desc: 'SPIR-V to Metal shader cross-compiler' },
@@ -619,18 +622,24 @@ module RHDL
 
         def circt_host_missing
           host = RHDL::Codegen::CIRCT::Host
-          host.missing_files(host.prefix)
+          root = host.prefix
+          # An earlier installation of this release may lack the verification
+          # binaries. Check their presence without making Z3 mandatory for
+          # compilation or ordinary simulation.
+          host.missing_files(root) + CIRCT_VERIFICATION_TOOLS.reject do |name|
+            File.executable?(File.join(root, 'bin', name))
+          end
         end
 
         def install_arcilator(platform)
           asset_name, fallback_note = circt_release_asset_name_for(platform)
           unless asset_name
-            puts "No supported CIRCT prebuilt asset for this platform. Install #{CIRCT_RELEASE} manually."
+            puts(fallback_note || "No supported CIRCT prebuilt asset for this platform. Install #{CIRCT_RELEASE} manually.")
             return
           end
 
           # Always use the llc from this archive, even if a system LLVM is present.
-          tools = arcilator_tool_health_checks.keys + %w[mlir-opt circt-translate llvm-link lli]
+          tools = arcilator_tool_health_checks.keys + CIRCT_VERIFICATION_TOOLS + %w[mlir-opt circt-translate llvm-link lli]
           install_dir = File.expand_path('~/.local/bin')
           lib_install_dir = File.expand_path('~/.local/lib')
           url = "https://github.com/llvm/circt/releases/download/#{CIRCT_RELEASE}/#{asset_name}"
@@ -690,16 +699,9 @@ module RHDL
             return ['circt-full-shared-linux-x64.tar.gz', nil] if %i[x64 amd64].include?(arch)
             [nil, nil]
           when :macos
-            if %i[x64 amd64].include?(arch)
-              ['circt-full-shared-macos-x64.tar.gz', nil]
-            elsif %i[arm64 aarch64].include?(arch)
-              [
-                'circt-full-shared-macos-x64.tar.gz',
-                'No native arm64 CIRCT prebuilt found; using x64 build (requires Rosetta on Apple Silicon).'
-              ]
-            else
-              [nil, nil]
-            end
+            return ['circt-full-shared-macos-arm64.tar.gz', nil] if %i[arm64 aarch64].include?(arch)
+            return [nil, "Intel Macs require a full shared #{CIRCT_RELEASE} source build. Add its bin directory to PATH."] if %i[x64 amd64].include?(arch)
+            [nil, nil]
           else
             [nil, nil]
           end

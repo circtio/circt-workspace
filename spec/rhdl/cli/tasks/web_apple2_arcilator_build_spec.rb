@@ -173,6 +173,18 @@ RSpec.describe RHDL::CLI::Tasks::WebApple2ArcilatorBuild do
       expect(result).not_to include('arm64-apple-macosx')
     end
 
+    it 'drops the LLVM 24 optimizer hint only on WASM attribute groups' do
+      source = <<~IR.freeze
+        define void @nocreateundeforpoison() #1 { ret void }
+        attributes #1 = { nocallback nocreateundeforpoison nofree "tag"=" nocreateundeforpoison " }
+      IR
+      expect(mod.rewrite_llvm_ir_for_wasm32(source)).to eq(<<~IR)
+        define void @nocreateundeforpoison() #1 { ret void }
+        attributes #1 = { nocallback nofree "tag"=" nocreateundeforpoison " }
+      IR
+      expect(source).to include('nocallback nocreateundeforpoison nofree')
+    end
+
     it 'preserves non-target lines unchanged' do
       ir = "define void @apple2_eval(ptr %0) {\n  ret void\n}\n"
       result = mod.rewrite_llvm_ir_for_wasm32(ir)

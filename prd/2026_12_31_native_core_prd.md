@@ -22,7 +22,7 @@ For each phase, reproduce a failing test first, add the implementation, compare 
 - [x] Run the shared backend matrix, saved models and direct C execution. Test invalid handles, worker failures and cache identity.
 - [x] Verify prebuilt platform libraries and a locked source fallback. Check isolated packages, documentation and pins.
 - [x] Run long CPU and browser suites in [integration CI](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml?query=branch%3Acodex%2Fnative-core).
-- [ ] Verify the final parallel regression suite after the concatenation fixture update.
+- [x] Verified the final parallel regression suite after the concatenation fixture update. All 11 jobs passed at [680eee30](https://github.com/circtio/circt-workspace/actions/runs/52908566700), including 6,929 parallel examples.
 
 ## Verification log
 

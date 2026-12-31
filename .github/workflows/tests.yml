@@ -18,6 +18,7 @@ on:
       - codex/import-integration
       - codex/import-sparct1
       - codex/native-core
+      - codex/chisel-parity
 
 permissions:
   contents: read
@@ -45,7 +46,7 @@ jobs:
           set -euo pipefail
           chip8=$FORCE
           cpus=$FORCE
-          if [[ "$GITHUB_REF" == refs/heads/codex/native-core ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/codex/native-core || "$GITHUB_REF" == refs/heads/codex/chisel-parity ]]; then
             chip8=true
             cpus=true
           elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
@@ -87,6 +88,9 @@ jobs:
             spec/fixtures/circt/accumulator.rb
           RHDL_MINIMAL_RUNTIME=1 PATH=/nonexistent "$ruby_bin" --disable-gems -Ilib \
             packages/circt-conformance/test/construction.rb
+          RHDL_MINIMAL_RUNTIME=1 PATH=/nonexistent "$ruby_bin" --disable-gems -Ilib \
+            packages/circt-docs/examples/typed.rb
+          PATH=/nonexistent "$ruby_bin" --disable-gems packages/circt-workspace/verify_chisel.rb
       - name: Check the workspace and guides before bundle install
         env:
           LC_ALL: C
@@ -200,7 +204,7 @@ jobs:
 
   compiler:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Initialize the pinned projects
@@ -270,14 +274,25 @@ jobs:
       - name: Check standalone RTL adapters
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y ghdl ccache
+          sudo apt-get install -y ghdl ccache iverilog libz3-dev
           bundle exec rake deps:verilator
+          echo "$HOME/.local/opt/verilator-$(cat web/tools/verilator.version)/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/opt/verilator-$(cat web/tools/verilator.version)/bin:$PATH"
           bundle exec rspec spec/rhdl/codegen/verilog/toolchain_spec.rb \
             spec/rhdl/cli/tasks/utilities/{gameboy_schedule,web_gameboy_build}_spec.rb \
             spec/rhdl/cli/tasks/{web_apple2_verilator_build,web_reproducible_build}_spec.rb
           bundle exec rspec spec/rhdl/sim/session_spec.rb --example "on arcilator" --example "on verilator"
           bundle exec rspec spec/rhdl/codegen/circt/{compiler,mixed_sources}_spec.rb
+      - name: Compare independent ChiselSim traces and typed generators across all six engines
+        env:
+          OBJCACHE: ccache
+        run: |
+          cargo build --release --locked --manifest-path packages/circt-runtime/ir/ir_jit/Cargo.toml
+          bundle exec rake packages:chisel
+      - name: Check formal contracts, properties, probes and linked RTL
+        env:
+          OBJCACHE: ccache
+        run: bundle exec rake packages:chisel_advanced
 
   ao486-board:
     name: Boot the MiSTer board with both CPUs
@@ -502,6 +517,13 @@ jobs:
         with:
           version: '2.1.17'
           apps: ''
+      - name: Cache the pinned riscv-mini compiler dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/coursier/v1
+          key: riscv-mini-${{ runner.os }}-${{ hashFiles('examples/riscv_mini/project.rb') }}
+      - name: Configure Maven Central with its mirror
+        run: echo 'COURSIER_REPOSITORIES=https://repo.maven.apache.org/maven2|https://maven-central.storage-download.googleapis.com/maven2' >> "$GITHUB_ENV"
 
       - name: Install all simulator dependencies via rake deps
         run: |

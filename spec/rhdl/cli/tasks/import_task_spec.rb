@@ -111,8 +111,8 @@ RSpec.describe RHDL::CLI::Tasks::ImportTask do
           %0 = llhd.constant_time <0ns, 0d, 1e>
           %c9_i10 = hw.constant 9 : i10
           %c0_i61 = hw.constant 0 : i61
-          %dout_buffer = llhd.sig %c0_i61 : i61
-          %n324 = llhd.sig %c0_i61 : i61
+          %dout_buffer = llhd.sig %c0_i61 : <i61>
+          %n324 = llhd.sig %c0_i61 : <i61>
           %1 = llhd.prb %dout_buffer : i61
           %2 = llhd.prb %n324 : i61
           llhd.drv %dout_buffer, %2 after %0 : i61
@@ -732,7 +732,7 @@ RSpec.describe RHDL::CLI::Tasks::ImportTask do
     path = File.join(tmp_dir, 'original.mlir')
     source = <<~MLIR
       hw.module @leaf(in %a : i1, out y : i1) {
-        %s = llhd.sig %a : i1
+        %s = llhd.sig %a : <i1>
         %v = llhd.prb %s : i1
         hw.output %v : i1
       }

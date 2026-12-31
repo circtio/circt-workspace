@@ -14,5 +14,7 @@ CIRCT::Session.open(model) do |sim|
   sim.poke(:d, 42).step(:clk).expect(:q, 42)
   sim.poke(:d, 99).evaluate.expect(:q, 42)
   sim.step(:clk).expect(:q, 99)
+  wide = (1 << 192) + (1 << 151) + (1 << 70) + 333
+  sim.poke(:d, wide).step(:clk).expect(:q, wide)
 end
 puts "Ruby replayed the saved C model on #{backend}."

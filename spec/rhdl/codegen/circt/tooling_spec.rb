@@ -11,10 +11,10 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
           %1 = llhd.constant_time <0ns, 0d, 1e>
           %true = hw.constant true
           %false = hw.constant false
-          %clk_0 = llhd.sig name "clk" %false : i1
+          %clk_0 = llhd.sig name "clk" %false : <i1>
           %2 = llhd.prb %clk_0 : i1
-          %d_1 = llhd.sig name "d" %false : i1
-          %q = llhd.sig %false : i1
+          %d_1 = llhd.sig name "d" %false : <i1>
+          %q = llhd.sig %false : <i1>
           llhd.process {
             %4 = llhd.prb %clk_0 : i1
             cf.br ^bb1(%4, %false, %false : i1, i1, i1)
@@ -74,7 +74,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
           out_path: 'out.ll'
         )
       ).to eq(
-        ['arcilator', 'in.mlir', '--split-funcs-threshold=100', '--state-file=state.json', '-o', 'out.ll']
+        ['arcilator', 'in.mlir', '--no-generate-driver', '--split-funcs-threshold=100', '--state-file=state.json', '-o', 'out.ll']
       )
     end
 
@@ -87,7 +87,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
           extra_args: ['--observe-registers', '--split-funcs-threshold=250']
         )
       ).to eq(
-        ['arcilator', 'in.mlir', '--observe-registers', '--split-funcs-threshold=250', '--state-file=state.json', '-o', 'out.ll']
+        ['arcilator', 'in.mlir', '--no-generate-driver', '--observe-registers', '--split-funcs-threshold=250', '--state-file=state.json', '-o', 'out.ll']
       )
     end
   end
@@ -282,7 +282,15 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
         hwseq = File.read(result.fetch(:hwseq_mlir_path))
         expect(hwseq).not_to include('llhd.')
         expect(hwseq).to include('seq.firreg').or include('seq.compreg')
-        expect(File.read(result.fetch(:arc_mlir_path))).to include('arc.')
+        # A bare register now remains a seq.firreg. Require the downstream
+        # simulator to accept this file even if no arc.define was necessary.
+        state = File.join(dir, 'state.json')
+        ir = File.join(dir, 'sim.ll')
+        cmd = described_class.arcilator_command!(mlir_path: result.fetch(:arc_mlir_path), state_file: state, out_path: ir)
+        log, status = Open3.capture2e(*cmd)
+        expect(status).to be_success, log
+        expect(File.read(ir)).to include('dff')
+        expect(File.read(state)).to include('clk', 'd', 'q')
       end
     end
   end

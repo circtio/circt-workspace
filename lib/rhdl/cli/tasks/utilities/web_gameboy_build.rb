@@ -80,8 +80,8 @@ module RHDL
         end
 
         def self.build_arc_model(dir, dest_dir, model, states, ports)
-          llvm = File.join(dir, 'gameboy.ll')
-          File.write(llvm, rewrite_llvm_ir_for_wasm32(File.read(llvm)))
+          llvm = File.join(dir, 'gameboy_wasm.ll')
+          File.write(llvm, rewrite_llvm_ir_for_wasm32(File.read(File.join(dir, 'gameboy.ll'))))
           run_tool!('clang', '--target=wasm32-unknown-unknown', '-O3', '-c', '-fPIC',
                     '-Wno-override-module', llvm, '-o', File.join(dir, 'arc.o'))
           ram = RAM.map do |name|

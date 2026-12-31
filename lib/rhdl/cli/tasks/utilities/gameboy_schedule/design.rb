@@ -38,7 +38,9 @@ module RHDL
             blocks = one(one_type(items, 'TOPSCOPE'), 'scopep').fetch('blocksp')
             blocks.each do |block|
               case block.fetch('type')
-              when 'INITIAL' then next
+              # Declaration presets became INITIALSTATIC in Verilator's
+              # tree after CIRCT started emitting inline initializers.
+              when 'INITIAL', 'INITIALSTATIC' then next
               when 'ALWAYS' then read_block(block)
               else raise "Unsupported Verilator block #{block['type']}"
               end
