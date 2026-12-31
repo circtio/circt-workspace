@@ -133,6 +133,7 @@ Top-level commands (`rhdl --help`):
 - `sparc-t2`
 - `a2o`
 - `boom`
+- `nvdla`
 
 Notes:
 - `rhdl examples apple2` defaults to Ruby. Use `--mode ir --sim compile` for native execution.
@@ -140,10 +141,10 @@ Notes:
 - `rhdl examples sparc64 import` defaults to `s1_top`. Use `--top W1` for the Wishbone interconnect.
 - `rhdl examples sparc-t1` targets Sun's eight-core OpenSPARC chip8 system.
   See [the example](examples/sparc_t1/README.md) for the submodule, tool setup and diagnostics.
-- `sparc-t2`, `a2o` and `boom` default to an editable unit demo. Use `check` to
-  compare that unit with Icarus and `compare --out DIR` for processor runs.
+- `sparc-t2`, `a2o`, `boom` and `nvdla` default to an editable unit demo. Use `check` to
+  compare that unit with Icarus and `compare --out DIR` for Verilator runs.
   The `--system` flag on `import`, `verify`, `export` and `compare` selects the
-  whole configured processor. Use new or empty build directories.
+  whole configured design. Use new or empty build directories.
   Use `replay --build DIR --out NEW_DIR` on trusted local comparison
   outputs. Add `--sweep` for the extended program inputs.
 - Regenerate the AO486, SPARC64 and OpenSPARC T1 trees in a scratch directory with `bundle exec ruby packages/circt-workspace/verify_imports.rb`.
@@ -169,7 +170,7 @@ level includes the smaller ones, so avoid running all three in order.
   Reserve `bundle exec rake pspec:full` for changes requiring the entire hardware matrix or an explicit request.
 - Each of `spec` and `pspec` accepts `:short`, `:med`, or `:full` and an optional scope.
   Scopes include `all`, `lib`, `hdl`, `ao486`, `gameboy`, `mos6502`, `apple2`, `riscv`,
-  `riscv_mini`, `sparc64`, `sparc_t1`, `sparc_t2`, `a2o` and `boom`.
+  `riscv_mini`, `sparc64`, `sparc_t1`, `sparc_t2`, `a2o`, `boom` and `nvdla`.
   The older `spec[scope]` and `pspec[scope]` commands run all regular files in that scope, including expensive setup.
 - In `web/` use `bun test <file>`, then `bun run test:short` for units,
   `bun run test:med` for normal browser checks or `bun run test:full` for the complete suite.

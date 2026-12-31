@@ -200,7 +200,7 @@ To prepare the reference hardware and xv6 used by CI, run
 git submodule update --init --recursive -- \
   examples/apple2/reference examples/ao486/reference examples/gameboy/reference \
   examples/sparc64/reference examples/sparc_t1/reference examples/sparc_t2/reference \
-  examples/a2o/reference examples/boom/reference \
+  examples/a2o/reference examples/boom/reference examples/nvdla/reference \
   examples/riscv_mini/reference examples/riscv/software/xv6
 ```
 
@@ -229,6 +229,7 @@ Use the original design as an independent reference when checking a change.
 | [OpenSPARC T2](examples/sparc_t2/README.md) | One FPGA core with eight strands, two pickers and a CCX | Strand selection and tagged Wishbone transfers with one, two and eight strands |
 | [IBM A2O](examples/a2o/README.md) | Single-thread POWER core with the LiteX bridge | Both completion lanes, instruction addresses, tag wrap and load/store results |
 | [SonicBOOM](examples/boom/README.md) | Chipyard RV64 SmallBoomV3Config tile | Branch recovery, register renaming, retirement and TileLink transactions at two memory latencies |
+| [NVIDIA NVDLA](examples/nvdla/README.md) | nv_small accelerator with 64 INT8 MAC lanes | CSB configuration, AXI transfers, all 512 convolution outputs and the completion interrupt |
 | [riscv-mini](examples/riscv_mini/README.md) | Two elaborated Berkeley Chisel cores | Cycle-by-cycle comparison across the RV32I suite |
 
 Regeneration reads Verilog with Moore and Slang, or Chisel output through
@@ -251,23 +252,46 @@ See the [OpenSPARC T1 guide](examples/sparc_t1/README.md) for the two
 native builds and the original assembly targets. The two-core W1 board
 and the chip8 project use separate source trees and simulation harnesses.
 
-### Explore T2, A2O and BOOM
+### Try a complete hardware model in the browser
+
+The [web simulator](https://circt.io/simulator/) runs the Verilated Ruby
+exports in a worker. Choose a demo to run a fixed workload, then change
+the input in **System** to compare the results.
+
+The public site pins a specific workspace revision. To try the demos
+from this checkout, use the [standalone web build](https://github.com/circtio/circt-web#test-the-web-ui-independently)
+or run `bundle exec rake web:start` after `bundle exec rake web:check`.
+Choose **Demos** or use the same query strings on your local simulator.
+
+| Demo | What to watch |
+| --- | --- |
+| [OpenSPARC T1](https://circt.io/simulator/?runner=sparc_t1&demo=barrier) | Watch 32 strands meet at a barrier. Pause and choose **Recorded run** to scrub a native run while the live model stays paused. |
+| [OpenSPARC T2](https://circt.io/simulator/?runner=sparc_t2&demo=strands) | Enable two strands from the same or different groups, then all eight. Compare dual picks and the rows written to memory. |
+| [IBM A2O](https://circt.io/simulator/?runner=a2o&demo=chains) | Measure the span of four dependent or independent multiply completions. |
+| [SonicBOOM](https://circt.io/simulator/?runner=boom&demo=pixels) | Count 16 lit pixels in three orders and compare branch recoveries. |
+| [NVIDIA NVDLA](https://circt.io/simulator/?runner=nvdla&demo=filters) | Inspect a 3 × 3 filter and the signed byte the accelerator wrote for a selected pixel. |
+
+The [web build guide](https://github.com/circtio/circt-web/tree/main/tools/processors)
+explains how to reproduce the binaries and source archives.
+
+### Explore T2, A2O, BOOM and NVDLA
 
 Start with a small block in the Ruby simulator. These demos use the
 checked-in Ruby and need no reference checkout or HDL compiler. With
 only Ruby installed, run `ruby --disable-gems examples/boom/bin/boom demo`.
-With the workspace bundle installed, use the CLI for all three.
+With the workspace bundle installed, use the CLI for all four.
 
 ```sh
 bundle exec ruby exe/rhdl examples sparc-t2 demo
 bundle exec ruby exe/rhdl examples a2o demo
 bundle exec ruby exe/rhdl examples boom demo
+bundle exec ruby exe/rhdl examples nvdla demo
 ```
 
 After initializing the corresponding reference, use `verify` to reproduce
 the Ruby, `check` for an Icarus comparison, and `compare` to run the same
 programs on two Verilator 5.048 builds. By default the second build replaces
-the demonstrated units inside the processor. Add `--system` to work with
+the demonstrated units inside the design. Add `--system` to work with
 its complete Ruby hierarchy. For example, to test a local BOOM edit, run
 
 ```sh
@@ -280,7 +304,8 @@ bundle exec ruby exe/rhdl examples boom replay --build "$work/run" --out "$work/
 
 The last command reuses both executables to check 144 BOOM inputs.
 The corresponding sweeps check 126 combinations of T2 strands and loop
-lengths and all 63 A2O loop lengths. Omit `--sweep` to repeat the default
+lengths, all 63 A2O loop lengths, and 12 NVDLA filter and input combinations.
+Omit `--sweep` to repeat the default
 programs. Only replay a trusted build. The recorded hashes detect a
 changed binary but cannot establish who made it.
 

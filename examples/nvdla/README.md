@@ -13,6 +13,11 @@ the sum. The displayed INT8 result comes from the accelerator’s memory
 writes. At pixel (3, 0) the edge filter produces 184 before clipping to
 127. The hardware supplies zeros outside the image.
 
+To follow all eight inputs, keep pixel (3, 0) selected, choose **Output 1**
+and then **Input 6**. The kernel grid shows one slice of the weights.
+This input contributes −17 to the total of 39. Select a different input
+to inspect its contribution without rerunning the layer.
+
 This is a simulation of the public open hardware design. Current Jetson
 and DRIVE products have their own DLA revisions. The example uses no
 GPU, TensorRT, CUDA or proprietary firmware.

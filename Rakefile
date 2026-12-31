@@ -812,6 +812,7 @@ namespace :web do
     RHDL::CLI::Tasks::WebGenerateTask.new.run_verify
     ruby File.join(web_dir, 'tools/rv32_pipeline/generate.rb'), __dir__, '--check'
     ruby File.join(web_dir, 'tools/raised_board.rb'), __dir__
+    ruby File.join(web_dir, 'tools/processors/verify.rb'), __dir__
   end
 
   desc "Verify shipped simulators and compare the production bundle with the checked-in hashes"

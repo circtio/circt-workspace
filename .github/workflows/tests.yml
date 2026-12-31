@@ -665,6 +665,7 @@ jobs:
       - name: Verify checked-in simulators against fresh designs and the production bundle
         run: |
           bundle exec ruby packages/circt-web/tools/raised_board.rb "$PWD" --fresh
+          bundle exec ruby packages/circt-web/tools/processors/verify.rb "$PWD" --fresh
           bundle exec rspec packages/circt-web/test/tools/raised_board_spec.rb
           bundle exec rake hygiene:check web:check
           bundle exec ruby web/tools/compile_widgets.rb --check
