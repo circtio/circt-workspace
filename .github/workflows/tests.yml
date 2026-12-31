@@ -6,7 +6,7 @@ on:
       native_imports:
         type: boolean
         default: false
-        description: Run cold processor comparisons including T1, T2, A2O and BOOM
+        description: Run cold hardware comparisons including T1, T2, A2O, BOOM and NVDLA
   pull_request:
     types:
       - opened

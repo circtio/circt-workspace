@@ -2,7 +2,7 @@
 
 ## Status
 
-In Progress
+Completed on 2026-12-31.
 
 ## Context
 
@@ -63,7 +63,30 @@ to inspect a much longer T1 run. The existing SPARC64 runner uses W1.
 
 ## Implementation checklist
 
-- [ ] Models and native parity
+- [x] Models and native parity
 - [x] Presets and worker
 - [x] Interactive System view and browser tests
-- [ ] Bundle, guides, component revisions and publication
+- [x] Bundle, guides, component revisions and publication
+
+## Verification
+
+Fresh Ruby exports reproduced the FIRRTL and SystemVerilog inputs for all
+four processor models. The short workloads completed at the same clocks
+in the native and browser runs.
+
+| Workload | Monitored clocks | Observations |
+| --- | --- | --- |
+| T2 same group, different groups, all eight strands | 422, 418, 525 | 0, 6 and 97 dual picks |
+| A2O serial and split multiply chains | 1,190 each | Completion spans of 15 and 3 clocks |
+| BOOM mixed, alternating and grouped pixels | 583, 461, 509 | 26, 12 and 19 branch recoveries |
+| T1 chip8 barrier | 27,168 | 32 good traps, 128 stores and 129 checked bytes |
+
+The full chip8 tests passed in the Chromium worker and in Bun with
+`CIRCT_WEB_CHIP8_FULL=1`. Bun also checked the 21,053 W-stage events,
+18 DRAM reads and 128 drain clocks after the last trap. The Chromium
+test checked that the live display stopped on the completion clock.
+The separate recorded view left the live clock untouched.
+
+The workspace release checks passed with all 14 components initialized.
+The SDK, web and documentation pins were verified on their respective
+main branches. The public site chooses its workspace revision separately.
