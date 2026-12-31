@@ -1,6 +1,6 @@
 # Typed Ruby hardware and Chisel SDK conformance
 
-**Status** In progress on `codex/chisel-parity`. Use the native-core revisions as the starting point. Keep each repository on its own feature branch until merge approval.
+**Status** Completed 2026-12-31 on `codex/chisel-parity`. The native-core revisions are the baseline. All repositories stay on feature branches pending merge approval.
 
 ## Context and goals
 
@@ -19,7 +19,7 @@ Each phase starts with a failing check, adds behavior, then reruns the check and
 - [x] Run reusable IP and a packet router under backpressure, arbitration and different configurations. Test conservation, ordering and timing.
 - [x] Verify the simulation API, stimulus, reset, randomized tests, failure diagnostics, assertion and coverage output.
 - [x] Check advanced features with compatible simulation, formal or export tools and explicit capability diagnostics.
-- [ ] Verify the stable feature matrix, installed packages, guides, import regeneration, system tests and reproducible browser assets.
+- [x] Verify the stable feature matrix, installed packages, guides, import regeneration, system tests and reproducible browser assets.
 
 ## Acceptance and risks
 
@@ -55,3 +55,7 @@ Track each stable public capability with its corresponding API and executable ev
 - The new FIRRTL reader rejected variadic concatenation in version 5.1. The legacy producer now emits balanced binary concatenations. Browser tests also exposed a newer LLVM optimizer hint and an extra standalone Arcilator driver. Native and browser model builds now select the same embedded evaluation interface.
 - Both standalone source archives rebuilt their checked-in WebAssembly binaries byte for byte. Checked the source locations for 176 widget links and reproduced the five browser models and metadata with a release build.
 - The production bundle check verified 12 simulator binaries and the Game Boy firmware, cartridge and checkpoint set. The compiler, Arcilator and Verilator reached the same title, menu and first level. Each checkpoint restored on a separate simulator and reproduced the next 1,024 dots.
+
+## Integration
+
+`bundle exec rake packages:verify` checked all 14 pinned projects together. The [workspace workflow](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml?query=branch%3Acodex%2Fchisel-parity) runs the long system tests on the feature branch. Its compiler job checks the handwritten generators alongside the CPU jobs. The [standalone web workflow](https://github.com/circtio/circt-web/actions/runs/52951166210) uses the same browser assets. Check the results for the proposed revisions before merging.
