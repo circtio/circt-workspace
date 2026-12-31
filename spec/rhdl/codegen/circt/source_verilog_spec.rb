@@ -680,17 +680,17 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
   end
 
   it 'requires the two source readers to agree on the file owning each clocked process' do
-    host = RHDL::Codegen::CIRCT::Host
-    allow(host).to receive(:inspect_source_modules).and_wrap_original do |reader, data|
-      modules = reader.call(data)
+    core = RHDL::Codegen::CIRCT::NativeCore
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'source.sv')
+      File.write(path, "module Counter(input clk, d, output reg q);\n  always @(posedge clk) q <= d;\nendmodule")
+      facts = core.request('import.verilog_facts', path: path, top: 'Counter')
+      expect(core.request('raise.verilog', facts).dig('modules', 'Counter', 'sequential', 0, 'clock')).to eq('clk')
+
       # A second include can have exactly the same line and column.
-      modules.fetch('Counter').fetch(:processes).first[:origins] = [{ file: 'different.svh', line: 2, column: 3 }]
-      modules
-    end
-    with_source("module Counter(input clk, d, output reg q);\n  always @(posedge clk) q <= d;\nendmodule") do |report|
-      expect(report).not_to be_success
-      expect(report.sources).to be_empty
-      expect(report.diagnostics.first.message).to match(/source.sv:2:3:.*Moore process/)
+      origins = facts.fetch('moore').fetch('Counter').fetch('processes').first.fetch('origins')
+      origins.each { |origin| origin['file'] = File.join(dir, 'different.svh') }
+      expect { core.request('raise.verilog', facts) }.to raise_error(ArgumentError, /source.sv:2:3:.*Moore process/)
     end
   end
 

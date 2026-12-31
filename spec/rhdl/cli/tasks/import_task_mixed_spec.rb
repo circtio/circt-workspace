@@ -4,8 +4,10 @@ require 'spec_helper'
 require 'rhdl/cli'
 require 'tmpdir'
 require 'json'
+require_relative '../../codegen/circt/native_import_ghdl'
 
 RSpec.describe RHDL::CLI::Tasks::ImportTask do
+  include NativeImportGhdl
   let(:tmp_dir) { Dir.mktmpdir('rhdl_import_task_mixed_spec') }
 
   after do
@@ -221,30 +223,11 @@ RSpec.describe RHDL::CLI::Tasks::ImportTask do
       )
 
       task = described_class.new(mode: :mixed, manifest: manifest, out: out_dir)
-      allow(RHDL::Codegen::CIRCT::Tooling).to receive(:ghdl_analyze).and_return(
-        {
-          success: true,
-          command: 'ghdl -a --std=08 leaf.vhd',
-          stdout: '',
-          stderr: ''
-        }
-      )
-      allow(RHDL::Codegen::CIRCT::Tooling).to receive(:ghdl_synth_to_verilog) do |**args|
-        FileUtils.mkdir_p(File.dirname(args.fetch(:out_path)))
-        File.write(args.fetch(:out_path), "module leaf; endmodule\n")
-        {
-          success: true,
-          command: 'ghdl --synth --out=verilog leaf',
-          stdout: '',
-          stderr: ''
-        }
-      end
-
-      staging = task.send(:build_mixed_import_staging, out_dir: out_dir)
+      staging = with_ghdl { task.send(:build_mixed_import_staging, out_dir: out_dir) }
       staged_path = staging.fetch(:staged_verilog_path)
-
-      expect(RHDL::Codegen::CIRCT::Tooling).to have_received(:ghdl_analyze).once
-      expect(RHDL::Codegen::CIRCT::Tooling).to have_received(:ghdl_synth_to_verilog).once
+      generated, = staging.fetch(:provenance).fetch(:vhdl_synth_outputs)
+      expect(generated.fetch(:command)).to include('ghdl --synth')
+      expect(File.read(generated.fetch(:output_path))).to include('module leaf')
       expect(File.exist?(staged_path)).to be(true)
       staged = File.read(staged_path)
       expect(staged).to include("`include \"#{File.expand_path(File.join(out_dir, '.mixed_import', 'pure_verilog', 'top.sv'))}\"")
@@ -259,7 +242,7 @@ RSpec.describe RHDL::CLI::Tasks::ImportTask do
       top = File.join(src_dir, 'top.sv')
       leaf = File.join(src_dir, 'leaf.vhd')
       File.write(top, "module top(input logic a, output logic y); assign y = a; endmodule\n")
-      File.write(leaf, "entity leaf is end entity;\n")
+      File.write(leaf, "entity leaf is\n")
 
       manifest = File.join(tmp_dir, 'mixed.yml')
       File.write(
@@ -280,17 +263,8 @@ RSpec.describe RHDL::CLI::Tasks::ImportTask do
       )
 
       task = described_class.new(mode: :mixed, manifest: manifest, out: out_dir)
-      allow(RHDL::Codegen::CIRCT::Tooling).to receive(:ghdl_analyze).and_return(
-        {
-          success: false,
-          command: 'ghdl -a --std=08 leaf.vhd',
-          stdout: '',
-          stderr: 'analysis failed'
-        }
-      )
-
       expect do
-        task.send(:build_mixed_import_staging, out_dir: out_dir)
+        with_ghdl { task.send(:build_mixed_import_staging, out_dir: out_dir) }
       end.to raise_error(RuntimeError, /VHDL analysis failed/)
     end
   end

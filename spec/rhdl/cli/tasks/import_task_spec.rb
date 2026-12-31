@@ -4,8 +4,10 @@ require 'spec_helper'
 require 'rhdl/cli'
 require 'tmpdir'
 require 'json'
+require_relative '../../codegen/circt/native_import_ghdl'
 
 RSpec.describe RHDL::CLI::Tasks::ImportTask do
+  include NativeImportGhdl
   let(:tmp_dir) { Dir.mktmpdir('rhdl_import_task_spec') }
 
   def circt_verilog_import_command(verilog_path, extra_args: [])
@@ -144,13 +146,15 @@ RSpec.describe RHDL::CLI::Tasks::ImportTask do
   it 'includes the failing operation in cleanup errors for callers that capture CLI output' do
     path = File.join(tmp_dir, 'invalid_memory.mlir')
     File.write(path, <<~MLIR)
-      hw.module @bad() {
+      hw.module @bad(in %clk : !seq.clock, in %addr : i2, in %data : i8, out q : i8) {
         %a = seq.firmem 2, 1, undefined, port_order : <4 x 8>
+        seq.firmem.write_port %a[%addr] = %data, clock %clk : <4 x 8>
+        %read = seq.firmem.read_port %a[%addr], clock %clk : <4 x 8>
         %time = llhd.constant_time <0ns, 0d, 1e>
+        hw.output %read : i8
       }
     MLIR
     task = described_class.new(strict: true)
-    allow(RHDL::Codegen::CIRCT::Tooling).to receive(:lower_core_control_flow).and_return(File.read(path))
     expect do
       task.send(:cleanup_imported_core_mlir!, mlir_out: path, top_name: 'bad')
     end.to raise_error(RuntimeError, /Imported CIRCT core cleanup failed.*seq\.firmem/m)
@@ -1119,24 +1123,6 @@ RSpec.describe RHDL::CLI::Tasks::ImportTask do
         report: report_path
       )
 
-      allow(RHDL::Codegen::CIRCT::Tooling).to receive(:ghdl_analyze).and_return(
-        {
-          success: true,
-          command: 'ghdl -a --std=08 leaf.vhd',
-          stdout: '',
-          stderr: ''
-        }
-      )
-      allow(RHDL::Codegen::CIRCT::Tooling).to receive(:ghdl_synth_to_verilog) do |**args|
-        FileUtils.mkdir_p(File.dirname(args.fetch(:out_path)))
-        File.write(args.fetch(:out_path), "module leaf; endmodule\n")
-        {
-          success: true,
-          command: 'ghdl --synth --out=verilog leaf',
-          stdout: '',
-          stderr: ''
-        }
-      end
       allow(RHDL::Codegen::CIRCT::Tooling).to receive(:verilog_to_circt_mlir) do |**args|
         File.write(
           args.fetch(:out_path),
@@ -1168,7 +1154,7 @@ RSpec.describe RHDL::CLI::Tasks::ImportTask do
         }
       end
 
-      expect { task.run }.to output(/Wrote import report/).to_stdout
+      expect { with_ghdl { task.run } }.to output(/Wrote import report/).to_stdout
       expect(File.exist?(File.join(tmp_dir, 'mixed_top.rb'))).to be(true)
       expect(File.exist?(report_path)).to be(true)
 
@@ -1304,7 +1290,7 @@ RSpec.describe RHDL::CLI::Tasks::ImportTask do
       top_path = File.join(rtl_dir, 'mixed_top.sv')
       leaf_vhdl = File.join(rtl_dir, 'leaf.vhd')
       File.write(top_path, "module mixed_top(input logic a, output logic y); assign y = a; endmodule\n")
-      File.write(leaf_vhdl, "entity leaf is end entity;\narchitecture rtl of leaf is begin end architecture;\n")
+      File.write(leaf_vhdl, "entity leaf is end entity;\n")
 
       task = described_class.new(
         mode: :mixed,
@@ -1313,25 +1299,9 @@ RSpec.describe RHDL::CLI::Tasks::ImportTask do
         strict: true
       )
 
-      allow(RHDL::Codegen::CIRCT::Tooling).to receive(:ghdl_analyze).and_return(
-        {
-          success: true,
-          command: 'ghdl -a --std=08 leaf.vhd',
-          stdout: '',
-          stderr: ''
-        }
-      )
-      allow(RHDL::Codegen::CIRCT::Tooling).to receive(:ghdl_synth_to_verilog).and_return(
-        {
-          success: false,
-          command: 'ghdl --synth --out=verilog leaf',
-          stdout: '',
-          stderr: 'synth failed'
-        }
-      )
       expect(RHDL::Codegen::CIRCT::Tooling).not_to receive(:verilog_to_circt_mlir)
 
-      expect { task.run }.to raise_error(RuntimeError, /VHDL synth->Verilog failed/)
+      expect { with_ghdl { task.run } }.to raise_error(RuntimeError, /VHDL synth->Verilog failed/)
     end
   end
 end
