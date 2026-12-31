@@ -8,7 +8,7 @@ Before this change, System showed the board, display and activity. The
 component browser and schematic had a separate selection, and Editor ran
 hardware exercises. The new views let someone explore a running board
 through its microarchitecture and circuits, or load a small program and see
-how the same machine runs it. All changes stay on the feature branch for review.
+how the same machine runs it.
 
 ## Goals and non-goals
 
@@ -22,7 +22,7 @@ how the same machine runs it. All changes stay on the feature branch for review.
   board, follow source and pause the clock on a mapped instruction. Keep existing
   signal breakpoints, ROMs and machine examples available. Keep Ruby in the
   simulator Terminal and retire the Ruby workspace and half-adder regression.
-- Do not modify website widgets or publish this work to main. Do not invent
+- Keep website widget behavior unchanged. Do not invent
   missing hardware, measurements, source, run paths or device capabilities.
   HDL source is structural. An instruction address identifies guest code.
 
@@ -111,9 +111,8 @@ screens, navigation, switches between runners and the standard build.
 
 ## Build and review
 
-- The workspace pins the simulator, examples and documentation on
-  `feature/live-view-workbench`. Website widgets and the public deployment
-  are outside the scope of this change.
+- The simulator, examples and documentation were reviewed together on
+  `feature/live-view-workbench` before publication on `main`.
 - After incorporating the latest workspace and simulator build changes,
   the web build, TypeScript and desktop bundle checks passed. A linked
   checkout with a space in its path reproduced all five ahead-of-time
@@ -181,3 +180,11 @@ screens, navigation, switches between runners and the standard build.
   `ECHO` and both xv6 checks reached a shell. The site passed 580
   accessibility scans, including Editor and Terminal at two widths
   in both themes.
+
+## Pages release verification
+
+- The first Pages build caught 157 probe links pointing to the previous
+  examples commit. Refreshing those revisions in `widgets/models/probes.json`
+  left the probe definitions unchanged. All 194 links resolve to existing
+  source lines across 19 files. The workspace check
+  `bundle exec ruby web/tools/compile_widgets.rb --check` passed.
