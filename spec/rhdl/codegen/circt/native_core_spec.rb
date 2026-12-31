@@ -28,6 +28,70 @@ RSpec.describe 'Native compiler integration' do
     expect { unit.call('mlir') }.to raise_error(ArgumentError, /closed/)
   end
 
+  it 'keeps the design alive while a copy exists and closes the shared handle once' do
+    unit = core::NativeCore.compile(:firrtl, design.firrtl)
+    unit.dup
+    unit.clone
+    GC.start
+    expect(unit.query('metadata').fetch('top')).to eq('Wire')
+    copy = unit.dup.freeze
+    expect(copy.close).to be(true)
+    expect(unit.close).to be(false)
+    expect { unit.call('mlir') }.to raise_error(ArgumentError, /closed/)
+  ensure
+    unit&.close
+  end
+
+  # Interrupt the caller on return from Fiddle. Using a second thread makes
+  # the exception asynchronous without relying on a particular compile time.
+  def interrupt_after_call(fn, *args)
+    id = fn.call(*args)
+    @interrupted_id = id
+    caller_thread = Thread.current
+    Thread.new { caller_thread.raise(Interrupt, 'cancel native request') }.join
+    id
+  end
+
+  it 'releases a context interrupted as the native call returns' do
+    native = core::NativeCore
+    api = native.library
+    expect(api).to receive(:circtio_context_create).and_wrap_original(&method(:interrupt_after_call))
+    expect { native.call('capabilities', '{}') }.to raise_error(Interrupt, 'cancel native request')
+    expect(@interrupted_id).to be_positive
+    expect(api.circtio_release(@interrupted_id)).to eq(0)
+  end
+
+  it 'transfers an interrupted compilation to a Ruby owner before delivering the interrupt' do
+    native = core::NativeCore
+    source = design.firrtl
+    api = native.library
+    expect(api).to receive(:circtio_compile).and_wrap_original(&method(:interrupt_after_call))
+    expect(native::Unit).to receive(:new).and_wrap_original do |fn, *args|
+      @owned = fn.call(*args)
+    end
+    expect { native.compile(:firrtl, source) }.to raise_error(Interrupt, 'cancel native request')
+    expect(@owned).to be_a(native::Unit)
+    expect(@owned.close).to be(true)
+    expect(api.circtio_result_status(@interrupted_id)).to be_negative
+  ensure
+    api.circtio_release(@interrupted_id) if @interrupted_id
+  end
+
+  it 'releases replies when a context or design query is interrupted' do
+    native = core::NativeCore
+    unit = native.compile(:firrtl, design.firrtl)
+    api = native.library
+    expect(api).to receive(:circtio_request).twice.and_wrap_original(&method(:interrupt_after_call))
+    [-> { native.call('capabilities', '{}') }, -> { unit.call('metadata') }].each do |operation|
+      expect(&operation).to raise_error(Interrupt, 'cancel native request')
+      expect(api.circtio_result_status(@interrupted_id)).to be_negative
+    ensure
+      api.circtio_release(@interrupted_id) if @interrupted_id
+    end
+  ensure
+    unit&.close
+  end
+
   it 'inspects the existing native design without launching a second reader' do
     existing = design
     expect(core::Host).not_to receive(:read)

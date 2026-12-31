@@ -83,6 +83,29 @@ RSpec.describe RHDL::Codegen::CIRCT::NativeBuilder do
     expect(unit.runtime_mlir).not_to include('@Pass')
   end
 
+  it 'agrees on inferred widths between the reference interpreter, Ruby generator and C ABI' do
+    require 'fiddle/import'
+    host = File.join(core.bin_dir, core::LIBRARY)
+    api = Module.new do
+      extend Fiddle::Importer
+      dlload host
+      extern 'unsigned int circtio_infix_width(void*, size_t, unsigned int, unsigned int)'
+    end
+
+    operators = %i[+ - * / % & | ^ << >> == != < <= > >=] + RHDL::DSL::Signed::METHODS.keys
+    [1, 5, 8, 65].repeated_permutation(2) do |left, right|
+      ruby_a, ruby_b = [left, right].map { |width| RHDL::Sim::ValueProxy.new(1, width, nil) }
+      expr_a, expr_b = [left, right].map { |width| RHDL::Synth::Expr.new(width) }
+      operators.each do |name|
+        op = RHDL::DSL::Signed::METHODS.fetch(name, name).to_s
+        width = api.circtio_infix_width(op, op.bytesize, left, right)
+        actual = [ruby_a.public_send(name, ruby_b).width, expr_a.public_send(name, expr_b).width]
+        expect(actual).to eq([width, width]),
+                          "width mismatch for #{left} #{op} #{right}, Ruby #{actual} vs C #{width}"
+      end
+    end
+  end
+
   it 'passes unsized generator operations to the builder, including a wide divisor' do
     divisor = ir::Literal.new(value: 256, width: 9)
     op = ir::BinaryOp.from_dsl(op: :/, left: a, right: divisor, width: 8)

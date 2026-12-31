@@ -112,8 +112,9 @@ jobs:
           (cd circt-rb-examples && bundle install && ruby ../circt-rb/test/packages.rb)
 
   packages:
+    needs: import-scope
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - name: Initialize the pinned projects
@@ -184,6 +185,12 @@ jobs:
             cargo test --locked --manifest-path packages/circt-runtime/Cargo.toml -p circt-gates --features "$feature"
           done
           bundle exec ruby packages/circt-runtime/test/conformance.rb --all
+      - name: Compare four installed frontend inputs across the five simulation engines
+        if: needs.import-scope.outputs.cpus == 'true'
+        run: |
+          bundle exec rake deps:verilator
+          export PATH="$HOME/.local/opt/verilator-$(cat web/tools/verilator.version)/bin:$PATH"
+          bundle exec rake packages:matrix
       - name: Compare the WebAssembly interpreter interface and execute a register
         run: |
           cargo build --locked --manifest-path packages/circt-runtime/Cargo.toml -p circt-wasm --release --target wasm32-unknown-unknown
@@ -517,6 +524,22 @@ jobs:
         run: |
           set -euo pipefail
           bundle exec rake build:circt_host native:build native:check
+
+      - name: Replay the same saved model from C and Ruby on each native engine
+        run: |
+          set -euo pipefail
+          bin=$(bundle exec ruby -rcirct/core -e 'print CIRCT::NativeCore.bin_dir')
+          cc -Wall -Wextra -Werror -Ipackages/circt-host/include packages/circt-host/test/session.c \
+            -L"$bin" -lcirctio -Wl,-rpath,"$bin" -o "$RUNNER_TEMP/circt-session"
+          target=$(ruby -e 'print RUBY_PLATFORM')
+          for engine in interpreter jit compiler arcilator verilator; do
+            case "$engine" in
+              arcilator|verilator) library="" ;;
+              *) library="$GITHUB_WORKSPACE/packages/circt-runtime/ir/ir_${engine}/target/release/libir_${engine}.so" ;;
+            esac
+            model=$("$RUNNER_TEMP/circt-session" "$bin" "$engine" "$library" "$target")
+            bundle exec ruby spec/fixtures/circt/replay_native.rb "$model" "$engine"
+          done
 
       - name: Test editable imports, source diagnostics and Ruby clock sampling
         env:
