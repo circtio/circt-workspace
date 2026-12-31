@@ -163,6 +163,10 @@ RSpec.describe 'Rakefile interface' do
         spec/examples/ao486/utilities/runners/runtime_design_spec.rb
         spec/examples/sparc_t1/diagnostics/witness_spec.rb
         spec/examples/sparc_t1/build_spec.rb
+        spec/examples/sparc_t2/picker_spec.rb
+        spec/examples/a2o/tags_spec.rb
+        spec/examples/boom/rename_spec.rb
+        spec/examples/processor_spec.rb
         spec/rhdl/codegen/circt/typed_array_spec.rb
         spec/rhdl/codegen/schematic_live_signals_spec.rb
         spec/rhdl/dsl_minimal_runtime_spec.rb
@@ -589,6 +593,9 @@ RSpec.describe 'Rakefile interface' do
       expect(SPEC_PATHS[:riscv_mini]).to eq('spec/examples/riscv_mini/')
       expect(SPEC_PATHS[:sparc64]).to eq('spec/examples/sparc64/')
       expect(SPEC_PATHS[:sparc_t1]).to eq('spec/examples/sparc_t1/')
+      expect(SPEC_PATHS[:sparc_t2]).to eq('spec/examples/sparc_t2/')
+      expect(SPEC_PATHS[:a2o]).to eq('spec/examples/a2o/')
+      expect(SPEC_PATHS[:boom]).to eq('spec/examples/boom/')
     end
   end
 

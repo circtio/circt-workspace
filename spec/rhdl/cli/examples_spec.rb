@@ -24,6 +24,14 @@ RSpec.describe 'rhdl examples command', timeout: 30 do
     expect(stdout).to include('sparc64', 'sparc-t1', 'riscv-mini')
   end
 
+  it 'dispatches the processor examples and describes their hardware comparisons' do
+    %w[sparc-t2 a2o boom].each do |name|
+      stdout, stderr, status = run_cli('examples', name, '--help')
+      expect(status.success?).to be(true), stderr
+      expect(stdout).to include("Usage: #{name}", 'compare', 'demo', 'verify', '--system', 'replay', '--build', '--sweep')
+    end
+  end
+
   it 'dispatches examples gameboy to the gameboy runner' do
     stdout, stderr, status = run_cli('examples', 'gameboy', '--help')
 

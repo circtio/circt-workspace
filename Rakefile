@@ -340,7 +340,10 @@ SPEC_PATHS = {
   riscv: 'spec/examples/riscv/',
   riscv_mini: 'spec/examples/riscv_mini/',
   sparc64: 'spec/examples/sparc64/',
-  sparc_t1: 'spec/examples/sparc_t1/'
+  sparc_t1: 'spec/examples/sparc_t1/',
+  sparc_t2: 'spec/examples/sparc_t2/',
+  a2o: 'spec/examples/a2o/',
+  boom: 'spec/examples/boom/'
 }.freeze
 
 def spec_scope(scope)

@@ -199,7 +199,8 @@ To prepare the reference hardware and xv6 used by CI, run
 ```sh
 git submodule update --init --recursive -- \
   examples/apple2/reference examples/ao486/reference examples/gameboy/reference \
-  examples/sparc64/reference examples/sparc_t1/reference \
+  examples/sparc64/reference examples/sparc_t1/reference examples/sparc_t2/reference \
+  examples/a2o/reference examples/boom/reference \
   examples/riscv_mini/reference examples/riscv/software/xv6
 ```
 
@@ -225,6 +226,9 @@ Use the original design as an independent reference when checking a change.
 | [ao486](examples/ao486/README.md) | Verilog CPU and RAM models | Both clock phases, fetches and stores against RTL. DOS boot and keyboard input on the CPU and full board. |
 | [SPARC64](examples/sparc64/README.md) | OpenSPARC cores, bridge and W1 interconnect | Wishbone transfers, single-worker programs and both hardware strands |
 | [OpenSPARC T1](examples/sparc_t1/README.md) | Sun chip8 with eight cores and 32 strands | Per-strand writebacks, traps and L2 data on Sun’s reset and false-sharing tests, with optional TLB and floating-point conversions |
+| [OpenSPARC T2](examples/sparc_t2/README.md) | One FPGA core with eight strands, two pickers and a CCX | Strand selection and tagged Wishbone transfers with one, two and eight strands |
+| [IBM A2O](examples/a2o/README.md) | Single-thread POWER core with the LiteX bridge | Both completion lanes, instruction addresses, tag wrap and load/store results |
+| [SonicBOOM](examples/boom/README.md) | Chipyard RV64 SmallBoomV3Config tile | Branch recovery, register renaming, retirement and TileLink transactions at two memory latencies |
 | [riscv-mini](examples/riscv_mini/README.md) | Two elaborated Berkeley Chisel cores | Cycle-by-cycle comparison across the RV32I suite |
 
 Regeneration reads Verilog with Moore and Slang, or Chisel output through
@@ -246,6 +250,39 @@ To check only the eight-core system, run
 See the [OpenSPARC T1 guide](examples/sparc_t1/README.md) for the two
 native builds and the original assembly targets. The two-core W1 board
 and the chip8 project use separate source trees and simulation harnesses.
+
+### Explore T2, A2O and BOOM
+
+Start with a small block in the Ruby simulator. These demos use the
+checked-in Ruby and need no reference checkout or HDL compiler. With
+only Ruby installed, run `ruby --disable-gems examples/boom/bin/boom demo`.
+With the workspace bundle installed, use the CLI for all three.
+
+```sh
+bundle exec ruby exe/rhdl examples sparc-t2 demo
+bundle exec ruby exe/rhdl examples a2o demo
+bundle exec ruby exe/rhdl examples boom demo
+```
+
+After initializing the corresponding reference, use `verify` to reproduce
+the Ruby, `check` for an Icarus comparison, and `compare` to run the same
+programs on two Verilator 5.048 builds. By default the second build replaces
+the demonstrated units inside the processor. Add `--system` to work with
+its complete Ruby hierarchy. For example, to test a local BOOM edit, run
+
+```sh
+work=$(mktemp -d)
+bundle exec ruby exe/rhdl examples boom import --system --out "$work/tile"
+# Edit a component in "$work/tile" before running the comparison.
+bundle exec ruby exe/rhdl examples boom compare --system --input "$work/tile" --out "$work/run"
+bundle exec ruby exe/rhdl examples boom replay --build "$work/run" --out "$work/sweep" --sweep
+```
+
+The last command reuses both executables to check 144 BOOM inputs.
+The corresponding sweeps check 126 combinations of T2 strands and loop
+lengths and all 63 A2O loop lengths. Omit `--sweep` to repeat the default
+programs. Only replay a trusted build. The recorded hashes detect a
+changed binary but cannot establish who made it.
 
 ## Rake tasks
 
