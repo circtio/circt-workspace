@@ -1,0 +1,8 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+$LOAD_PATH.unshift(File.expand_path('../../../lib', __dir__))
+require_relative '../../common/processor/runner'
+require_relative '../utilities/source'
+
+Processor::Runner.new(SparcT2).main(ARGV)
