@@ -5,6 +5,7 @@ require_relative '../../examples/common/processor/runner'
 require_relative '../../examples/sparc_t2/utilities/source'
 require_relative '../../examples/a2o/utilities/source'
 require_relative '../../examples/boom/utilities/source'
+require_relative '../../examples/nvdla/utilities/source'
 
 RSpec.describe Processor::Runner do
   around do |example|
@@ -65,7 +66,7 @@ RSpec.describe Processor::Runner do
   end
 
   it 'keeps whole-system builds separate from standalone unit demos' do
-    [SparcT2, A2O, Boom].each do |board|
+    [SparcT2, A2O, Boom, NVDLA].each do |board|
       fails_with(%w[demo --system], /does not take --system/, board)
       fails_with(%w[run --system], /does not take --system/, board)
       hardware = Processor::Hardware.new(board, system: true)
@@ -155,14 +156,14 @@ RSpec.describe Processor::Runner do
   end
 
   it 'includes each default program exactly once in the extended inputs' do
-    { SparcT2 => 126, A2O => 63, Boom => 144 }.each do |project, count|
+    { SparcT2 => 126, A2O => 63, Boom => 144, NVDLA => 12 }.each do |project, count|
       expect(project::SWEEP.uniq.size).to eq(count)
       expect(project::SWEEP.size).to eq(count)
       expect(project::SWEEP).to include(*project::CASES.values)
     end
   end
 
-  [SparcT2, A2O, Boom].each do |board|
+  [SparcT2, A2O, Boom, NVDLA].each do |board|
     it "ships the complete #{board::System::TOP} module inventory for the pinned revision" do
       require 'circt/raise'
       tree = Processor::Hardware.new(board, system: true).raised

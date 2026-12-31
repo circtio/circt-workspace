@@ -82,8 +82,14 @@ module Processor
     end
 
     def identity
-      { 'processor' => @project::COMMAND, 'revision' => @project::REVISION, 'top' => @project::MODEL,
-        'harness_sha256' => Digest::SHA256.file(harness).hexdigest }
+      result = { 'processor' => @project::COMMAND, 'revision' => @project::REVISION, 'top' => @project::MODEL,
+                 'harness_sha256' => Digest::SHA256.file(harness).hexdigest }
+      if @project.const_defined?(:DRIVER_HEADERS, false)
+        result['header_sha256'] = @project::DRIVER_HEADERS.to_h do |name|
+          [name, Digest::SHA256.file(File.join(File.dirname(harness), name)).hexdigest]
+        end
+      end
+      result
     end
 
     def verify_binaries(binaries, hashes)

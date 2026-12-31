@@ -27,7 +27,7 @@ module Processor
         opts.separator '  verify    Compare regenerated Ruby with the checked-in unit'
         opts.separator '  check     Compare the exported unit against upstream RTL with Icarus'
         opts.separator '  export    Lower the checked-in unit to FIRRTL, MLIR and SystemVerilog'
-        opts.separator '  run       Build and run the upstream processor with Verilator'
+        opts.separator '  run       Build and run the upstream hardware with Verilator'
         opts.separator '  compare   Repeat with the Ruby unit substituted and compare traces'
         opts.separator '  replay    Compare a trusted pair of binaries without recompiling'
         opts.on('--out DIR', 'New or empty directory for import, export, run, compare or replay') { |path| @out = path }

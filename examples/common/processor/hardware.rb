@@ -97,9 +97,16 @@ module Processor
       end
       verify_modules(design.hierarchy.keys) if system_model
       base = File.join(dir, top)
-      File.write("#{base}.fir", design.firrtl)
-      File.write("#{base}.mlir", design.mlir)
-      File.write("#{base}.sv", RHDL::Codegen.verilog(design))
+      firrtl = design.firrtl
+      header = ''
+      if project.const_defined?(:EXPORT_NOTICE, false)
+        header = "// #{project::EXPORT_NOTICE}\n"
+        firrtl = firrtl.sub("\n", "\n; #{project::EXPORT_NOTICE}\n")
+        FileUtils.cp(File.join(project::ROOT, 'LICENSE'), dir)
+      end
+      File.write("#{base}.fir", firrtl)
+      File.write("#{base}.mlir", header + design.mlir)
+      File.write("#{base}.sv", header + RHDL::Codegen.verilog(design))
       "#{base}.sv"
     end
 

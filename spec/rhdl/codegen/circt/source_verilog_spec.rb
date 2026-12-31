@@ -516,6 +516,26 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
     end
   end
 
+  it 'imports a 257-entry lookup table without a Python stack frame per case item' do
+    entries = (0..256).map { |i| "9'd#{i}: y = 9'd#{256 - i};" }.join("\n")
+    with_source(<<~SV) do |report|
+      module Counter(input logic [8:0] address, output logic [8:0] y);
+        always_comb case (address)
+          #{entries}
+          default: y = 9'd511;
+        endcase
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to be_empty
+      rom = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter').new('rom')
+      [0, 1, 127, 255, 256, 257, 511].each do |index|
+        rom.set_input(:address, index)
+        rom.propagate
+        expect(rom.get_output(:y)).to eq(index > 256 ? 511 : 256 - index)
+      end
+    end
+  end
+
   it 'preserves priority and fixed wildcard positions on two-state case selectors' do
     with_source(<<~SV) do |report|
       module Counter(input [3:0] sel, output reg [2:0] y, z);

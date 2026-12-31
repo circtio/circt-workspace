@@ -1,0 +1,844 @@
+{
+  "top": "NV_nvdla",
+  "revision": "1a65f1f5b48268accaa47c95f95c2601918be095",
+  "modules": 339,
+  "definitions": 332,
+  "instances_including_root": 3195,
+  "modules_by_source": {
+    "import/fifos/NV_NVDLA_CDMA_WT_8ATMM_fifo.v": [
+      "NV_NVDLA_CDMA_WT_8ATMM_fifo_65x8"
+    ],
+    "import/fifos/NV_NVDLA_CDP_DP_data_fifo.v": [
+      "NV_NVDLA_CDP_DP_data_fifo_80x9"
+    ],
+    "import/fifos/NV_NVDLA_CDP_DP_intpinfo_fifo.v": [
+      "NV_NVDLA_CDP_DP_intpinfo_fifo_20x4"
+    ],
+    "import/fifos/NV_NVDLA_CDP_DP_sumpd_fifo.v": [
+      "NV_NVDLA_CDP_DP_sumpd_fifo_60x21"
+    ],
+    "import/fifos/NV_NVDLA_CDP_RDMA_lat_fifo.v": [
+      "NV_NVDLA_CDP_RDMA_lat_fifo_65x8"
+    ],
+    "import/fifos/NV_NVDLA_CDP_RDMA_ro_fifo.v": [
+      "NV_NVDLA_CDP_RDMA_ro_fifo_32x8",
+      "NV_NVDLA_CDP_RDMA_ro_fifo_32x8_flopram_rwsa_32x8"
+    ],
+    "import/fifos/NV_NVDLA_CDP_WDMA_dat_fifo.v": [
+      "NV_NVDLA_CDP_WDMA_dat_fifo_32x8",
+      "NV_NVDLA_CDP_WDMA_dat_fifo_32x8_flopram_rwsa_32x8"
+    ],
+    "import/fifos/NV_NVDLA_PDP_RDMA_lat_fifo.v": [
+      "NV_NVDLA_PDP_RDMA_lat_fifo_65x8"
+    ],
+    "import/fifos/NV_NVDLA_PDP_RDMA_ro_fifo.v": [
+      "NV_NVDLA_PDP_RDMA_ro_fifo_32x8",
+      "NV_NVDLA_PDP_RDMA_ro_fifo_32x8_flopram_rwsa_32x8"
+    ],
+    "import/fifos/NV_NVDLA_PDP_WDMA_DAT_fifo.v": [
+      "NV_NVDLA_PDP_WDMA_DAT_fifo_32x8",
+      "NV_NVDLA_PDP_WDMA_DAT_fifo_32x8_flopram_rwsa_32x8"
+    ],
+    "import/fifos/NV_NVDLA_SDP_BRDMA_cq_lib.v": [
+      "NV_NVDLA_SDP_BRDMA_cq_16x16"
+    ],
+    "import/fifos/NV_NVDLA_SDP_BRDMA_lat_fifo_lib.v": [
+      "NV_NVDLA_SDP_BRDMA_lat_fifo_16x65"
+    ],
+    "import/fifos/NV_NVDLA_SDP_MRDMA_EG_lat_fifo_lib.v": [
+      "NV_NVDLA_SDP_MRDMA_EG_lat_fifo_8x65"
+    ],
+    "import/fifos/NV_NVDLA_SDP_MRDMA_cq_lib.v": [
+      "NV_NVDLA_SDP_MRDMA_cq_16x14"
+    ],
+    "import/fifos/NV_NVDLA_SDP_NRDMA_cq_lib.v": [
+      "NV_NVDLA_SDP_NRDMA_cq_16x16"
+    ],
+    "import/fifos/NV_NVDLA_SDP_NRDMA_lat_fifo_lib.v": [
+      "NV_NVDLA_SDP_NRDMA_lat_fifo_16x65"
+    ],
+    "import/nvdla/cacc/NV_NVDLA_CACC_CALC_int8.v": [
+      "NV_NVDLA_CACC_CALC_int8"
+    ],
+    "import/nvdla/cacc/NV_NVDLA_CACC_assembly_buffer.v": [
+      "NV_NVDLA_CACC_assembly_buffer"
+    ],
+    "import/nvdla/cacc/NV_NVDLA_CACC_assembly_ctrl.v": [
+      "NV_NVDLA_CACC_assembly_ctrl"
+    ],
+    "import/nvdla/cacc/NV_NVDLA_CACC_calculator.v": [
+      "NV_NVDLA_CACC_calculator"
+    ],
+    "import/nvdla/cacc/NV_NVDLA_CACC_delivery_buffer.v": [
+      "NV_NVDLA_CACC_delivery_buffer"
+    ],
+    "import/nvdla/cacc/NV_NVDLA_CACC_delivery_ctrl.v": [
+      "NV_NVDLA_CACC_delivery_ctrl"
+    ],
+    "import/nvdla/cacc/NV_NVDLA_CACC_dual_reg.v": [
+      "NV_NVDLA_CACC_dual_reg"
+    ],
+    "import/nvdla/cacc/NV_NVDLA_CACC_regfile.v": [
+      "NV_NVDLA_CACC_regfile"
+    ],
+    "import/nvdla/cacc/NV_NVDLA_CACC_single_reg.v": [
+      "NV_NVDLA_CACC_single_reg"
+    ],
+    "import/nvdla/cacc/NV_NVDLA_CACC_slcg.v": [
+      "NV_NVDLA_CACC_slcg"
+    ],
+    "import/nvdla/cacc/NV_NVDLA_cacc.v": [
+      "NV_NVDLA_cacc"
+    ],
+    "import/nvdla/car/NV_NVDLA_core_reset.v": [
+      "NV_NVDLA_core_reset"
+    ],
+    "import/nvdla/car/NV_NVDLA_reset.v": [
+      "NV_NVDLA_reset"
+    ],
+    "import/nvdla/car/NV_NVDLA_sync3d.v": [
+      "NV_NVDLA_sync3d"
+    ],
+    "import/nvdla/car/NV_NVDLA_sync3d_c.v": [
+      "NV_NVDLA_sync3d_c"
+    ],
+    "import/nvdla/car/NV_NVDLA_sync3d_s.v": [
+      "NV_NVDLA_sync3d_s"
+    ],
+    "import/nvdla/cbuf/NV_NVDLA_cbuf.v": [
+      "NV_NVDLA_cbuf"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_CVT_cell.v": [
+      "NV_NVDLA_CDMA_CVT_CELL_pipe_p1",
+      "NV_NVDLA_CDMA_CVT_CELL_pipe_p2",
+      "NV_NVDLA_CDMA_CVT_CELL_pipe_p3",
+      "NV_NVDLA_CDMA_CVT_cell"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_DC_fifo.v": [
+      "NV_NVDLA_CDMA_DC_fifo"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_IMG_ctrl.v": [
+      "NV_NVDLA_CDMA_IMG_ctrl"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_IMG_fifo.v": [
+      "NV_NVDLA_CDMA_IMG_fifo"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_IMG_pack.v": [
+      "NV_NVDLA_CDMA_IMG_pack"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_IMG_sg.v": [
+      "NV_NVDLA_CDMA_IMG_sg"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_IMG_sg2pack_fifo.v": [
+      "NV_NVDLA_CDMA_IMG_sg2pack_fifo",
+      "NV_NVDLA_CDMA_IMG_sg2pack_fifo_flopram_rwsa_128x11"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_WT_fifo.v": [
+      "NV_NVDLA_CDMA_WT_fifo"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_cvt.v": [
+      "NV_NVDLA_CDMA_cvt"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_dc.v": [
+      "NV_NVDLA_CDMA_dc"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_dma_mux.v": [
+      "NV_NVDLA_CDMA_dma_mux"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_dual_reg.v": [
+      "NV_NVDLA_CDMA_dual_reg"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_img.v": [
+      "NV_NVDLA_CDMA_img"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_regfile.v": [
+      "NV_NVDLA_CDMA_regfile"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_shared_buffer.v": [
+      "NV_NVDLA_CDMA_shared_buffer"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_single_reg.v": [
+      "NV_NVDLA_CDMA_single_reg"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_slcg.v": [
+      "NV_NVDLA_CDMA_slcg"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_status.v": [
+      "NV_NVDLA_CDMA_status"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_CDMA_wt.v": [
+      "NV_NVDLA_CDMA_wt"
+    ],
+    "import/nvdla/cdma/NV_NVDLA_cdma.v": [
+      "NV_NVDLA_cdma"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_DP_INTP_unit.v": [
+      "NV_NVDLA_CDP_DP_INTP_unit"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_DP_LUT_CTRL_unit.v": [
+      "NV_NVDLA_CDP_DP_LUT_CTRL_unit"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_DP_LUT_ctrl.v": [
+      "NV_NVDLA_CDP_DP_LUT_ctrl"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_DP_MUL_unit.v": [
+      "NV_NVDLA_CDP_DP_MUL_unit"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_DP_bufferin_tp1.v": [
+      "NV_NVDLA_CDP_DP_bufferin_tp1"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_DP_cvtin.v": [
+      "NV_NVDLA_CDP_DP_cvtin"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_DP_cvtout.v": [
+      "NV_NVDLA_CDP_DP_cvtout"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_DP_intp.v": [
+      "NV_NVDLA_CDP_DP_intp"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_DP_lut.v": [
+      "NV_NVDLA_CDP_DP_lut"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_DP_mul.v": [
+      "NV_NVDLA_CDP_DP_mul"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_DP_nan.v": [
+      "NV_NVDLA_CDP_DP_nan"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_DP_sum.v": [
+      "NV_NVDLA_CDP_DP_sum"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_DP_syncfifo.v": [
+      "NV_NVDLA_CDP_DP_info_fifo",
+      "NV_NVDLA_CDP_DP_syncfifo"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_RDMA_REG_dual.v": [
+      "NV_NVDLA_CDP_RDMA_REG_dual"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_RDMA_REG_single.v": [
+      "NV_NVDLA_CDP_RDMA_REG_single"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_RDMA_cq.v": [
+      "NV_NVDLA_CDP_RDMA_cq",
+      "NV_NVDLA_CDP_RDMA_cq_flopram_rwsa_256x7"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_RDMA_eg.v": [
+      "NV_NVDLA_CDP_RDMA_eg"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_RDMA_ig.v": [
+      "NV_NVDLA_CDP_RDMA_ig"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_RDMA_reg.v": [
+      "NV_NVDLA_CDP_RDMA_reg"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_REG_dual.v": [
+      "NV_NVDLA_CDP_REG_dual"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_REG_single.v": [
+      "NV_NVDLA_CDP_REG_single"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_dp.v": [
+      "NV_NVDLA_CDP_dp"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_rdma.v": [
+      "NV_NVDLA_CDP_rdma"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_reg.v": [
+      "NV_NVDLA_CDP_reg"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_slcg.v": [
+      "NV_NVDLA_CDP_slcg"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_CDP_wdma.v": [
+      "NV_NVDLA_CDP_WDMA_cmd_fifo",
+      "NV_NVDLA_CDP_WDMA_cmd_fifo_flopram_rwsa_4x17",
+      "NV_NVDLA_CDP_WDMA_intr_fifo",
+      "NV_NVDLA_CDP_wdma"
+    ],
+    "import/nvdla/cdp/NV_NVDLA_cdp.v": [
+      "NV_NVDLA_cdp"
+    ],
+    "import/nvdla/cdp/int_sum_block_tp1.v": [
+      "int_sum_block_tp1"
+    ],
+    "import/nvdla/cfgrom/NV_NVDLA_CFGROM_rom.v": [
+      "NV_NVDLA_CFGROM_rom"
+    ],
+    "import/nvdla/cfgrom/NV_NVDLA_cfgrom.v": [
+      "NV_NVDLA_cfgrom"
+    ],
+    "import/nvdla/cmac/NV_NVDLA_CMAC_CORE_active.v": [
+      "NV_NVDLA_CMAC_CORE_active"
+    ],
+    "import/nvdla/cmac/NV_NVDLA_CMAC_CORE_cfg.v": [
+      "NV_NVDLA_CMAC_CORE_cfg"
+    ],
+    "import/nvdla/cmac/NV_NVDLA_CMAC_CORE_mac.v": [
+      "NV_NVDLA_CMAC_CORE_mac"
+    ],
+    "import/nvdla/cmac/NV_NVDLA_CMAC_CORE_rt_in.v": [
+      "NV_NVDLA_CMAC_CORE_rt_in"
+    ],
+    "import/nvdla/cmac/NV_NVDLA_CMAC_CORE_rt_out.v": [
+      "NV_NVDLA_CMAC_CORE_rt_out"
+    ],
+    "import/nvdla/cmac/NV_NVDLA_CMAC_CORE_slcg.v": [
+      "NV_NVDLA_CMAC_CORE_slcg"
+    ],
+    "import/nvdla/cmac/NV_NVDLA_CMAC_REG_dual.v": [
+      "NV_NVDLA_CMAC_REG_dual"
+    ],
+    "import/nvdla/cmac/NV_NVDLA_CMAC_REG_single.v": [
+      "NV_NVDLA_CMAC_REG_single"
+    ],
+    "import/nvdla/cmac/NV_NVDLA_CMAC_core.v": [
+      "NV_NVDLA_CMAC_core"
+    ],
+    "import/nvdla/cmac/NV_NVDLA_CMAC_reg.v": [
+      "NV_NVDLA_CMAC_reg"
+    ],
+    "import/nvdla/cmac/NV_NVDLA_cmac.v": [
+      "NV_NVDLA_cmac"
+    ],
+    "import/nvdla/csb_master/NV_NVDLA_CSB_MASTER_csb2falcon_fifo.v": [
+      "NV_NVDLA_CSB_MASTER_csb2falcon_fifo",
+      "NV_NVDLA_CSB_MASTER_csb2falcon_fifo_flopram_rwa_2x34",
+      "NV_NVDLA_CSB_MASTER_csb2falcon_fifo_gray_cntr",
+      "NV_NVDLA_CSB_MASTER_csb2falcon_fifo_gray_cntr_strict"
+    ],
+    "import/nvdla/csb_master/NV_NVDLA_CSB_MASTER_falcon2csb_fifo.v": [
+      "NV_NVDLA_CSB_MASTER_falcon2csb_fifo",
+      "NV_NVDLA_CSB_MASTER_falcon2csb_fifo_flopram_rwa_4x50",
+      "NV_NVDLA_CSB_MASTER_falcon2csb_fifo_gray_cntr",
+      "NV_NVDLA_CSB_MASTER_falcon2csb_fifo_gray_cntr_strict"
+    ],
+    "import/nvdla/csb_master/NV_NVDLA_csb_master.v": [
+      "NV_NVDLA_csb_master"
+    ],
+    "import/nvdla/csc/NV_NVDLA_CSC_SG_dat_fifo.v": [
+      "NV_NVDLA_CSC_SG_dat_fifo",
+      "NV_NVDLA_CSC_SG_dat_fifo_flopram_rwsa_4x33"
+    ],
+    "import/nvdla/csc/NV_NVDLA_CSC_SG_wt_fifo.v": [
+      "NV_NVDLA_CSC_SG_wt_fifo",
+      "NV_NVDLA_CSC_SG_wt_fifo_flopram_rwsa_4x20"
+    ],
+    "import/nvdla/csc/NV_NVDLA_CSC_WL_dec.v": [
+      "NV_NVDLA_CSC_WL_dec"
+    ],
+    "import/nvdla/csc/NV_NVDLA_CSC_dl.v": [
+      "NV_NVDLA_CSC_dl"
+    ],
+    "import/nvdla/csc/NV_NVDLA_CSC_dual_reg.v": [
+      "NV_NVDLA_CSC_dual_reg"
+    ],
+    "import/nvdla/csc/NV_NVDLA_CSC_regfile.v": [
+      "NV_NVDLA_CSC_regfile"
+    ],
+    "import/nvdla/csc/NV_NVDLA_CSC_sg.v": [
+      "NV_NVDLA_CSC_sg"
+    ],
+    "import/nvdla/csc/NV_NVDLA_CSC_single_reg.v": [
+      "NV_NVDLA_CSC_single_reg"
+    ],
+    "import/nvdla/csc/NV_NVDLA_CSC_slcg.v": [
+      "NV_NVDLA_CSC_slcg"
+    ],
+    "import/nvdla/csc/NV_NVDLA_CSC_wl.v": [
+      "NV_NVDLA_CSC_wl"
+    ],
+    "import/nvdla/csc/NV_NVDLA_csc.v": [
+      "NV_NVDLA_csc"
+    ],
+    "import/nvdla/glb/NV_NVDLA_GLB_CSB_reg.v": [
+      "NV_NVDLA_GLB_CSB_reg"
+    ],
+    "import/nvdla/glb/NV_NVDLA_GLB_csb.v": [
+      "NV_NVDLA_GLB_csb"
+    ],
+    "import/nvdla/glb/NV_NVDLA_GLB_ic.v": [
+      "NV_NVDLA_GLB_ic"
+    ],
+    "import/nvdla/glb/NV_NVDLA_glb.v": [
+      "NV_NVDLA_glb"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_DMAIF_rdreq.v": [
+      "NV_NVDLA_DMAIF_rdreq"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_DMAIF_rdrsp.v": [
+      "NV_NVDLA_DMAIF_rdrsp"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_DMAIF_wr.v": [
+      "NV_NVDLA_DMAIF_wr"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_MCIF_CSB_reg.v": [
+      "NV_NVDLA_MCIF_CSB_reg"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_MCIF_READ_IG_arb.v": [
+      "NV_NVDLA_MCIF_READ_IG_ARB_pipe",
+      "NV_NVDLA_MCIF_READ_IG_ARB_pipe_out",
+      "NV_NVDLA_MCIF_READ_IG_arb"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_MCIF_READ_IG_bpt.v": [
+      "NV_NVDLA_MCIF_READ_IG_BPT_pipe_p1",
+      "NV_NVDLA_MCIF_READ_IG_BPT_pipe_p2",
+      "NV_NVDLA_MCIF_READ_IG_bpt"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_MCIF_READ_IG_cvt.v": [
+      "NV_NVDLA_MCIF_READ_IG_CVT_pipe_p1",
+      "NV_NVDLA_MCIF_READ_IG_cvt"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_MCIF_READ_eg.v": [
+      "NV_NVDLA_MCIF_READ_EG_OUT_pipe",
+      "NV_NVDLA_MCIF_READ_EG_lat_fifo",
+      "NV_NVDLA_MCIF_READ_EG_lat_fifo_flopram_rwsa_4x64",
+      "NV_NVDLA_MCIF_READ_EG_pipe_pr",
+      "NV_NVDLA_MCIF_READ_eg"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_MCIF_READ_ig.v": [
+      "NV_NVDLA_MCIF_READ_ig"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_MCIF_WRITE_IG_arb.v": [
+      "NV_NVDLA_MCIF_WRITE_IG_ARB_dfifo",
+      "NV_NVDLA_MCIF_WRITE_IG_ARB_dfifo_flopram_rwsa_4x65",
+      "NV_NVDLA_MCIF_WRITE_IG_ARB_pipe",
+      "NV_NVDLA_MCIF_WRITE_IG_arb"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_MCIF_WRITE_IG_bpt.v": [
+      "NV_NVDLA_MCIF_WRITE_IG_BPT_dfifo",
+      "NV_NVDLA_MCIF_WRITE_IG_BPT_pipe_p1",
+      "NV_NVDLA_MCIF_WRITE_IG_BPT_pipe_p2",
+      "NV_NVDLA_MCIF_WRITE_IG_BPT_pipe_p3",
+      "NV_NVDLA_MCIF_WRITE_IG_bpt"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_MCIF_WRITE_IG_cvt.v": [
+      "NV_NVDLA_MCIF_WRITE_IG_CVT_pipe_p1",
+      "NV_NVDLA_MCIF_WRITE_IG_CVT_pipe_p2",
+      "NV_NVDLA_MCIF_WRITE_IG_CVT_pipe_p3",
+      "NV_NVDLA_MCIF_WRITE_IG_CVT_pipe_p4",
+      "NV_NVDLA_MCIF_WRITE_IG_cvt"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_MCIF_WRITE_cq.v": [
+      "NV_NVDLA_MCIF_WRITE_cq"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_MCIF_WRITE_eg.v": [
+      "NV_NVDLA_MCIF_WRITE_EG_pipe",
+      "NV_NVDLA_MCIF_WRITE_eg"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_MCIF_WRITE_ig.v": [
+      "NV_NVDLA_MCIF_WRITE_ig"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_MCIF_csb.v": [
+      "NV_NVDLA_MCIF_csb"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_MCIF_read.v": [
+      "NV_NVDLA_MCIF_read"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_MCIF_write.v": [
+      "NV_NVDLA_MCIF_write"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_XXIF_libs.v": [
+      "read_ig_arb",
+      "write_ig_arb"
+    ],
+    "import/nvdla/nocif/NV_NVDLA_mcif.v": [
+      "NV_NVDLA_mcif"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_CORE_cal1d.v": [
+      "NV_NVDLA_PDP_CORE_cal1d",
+      "NV_NVDLA_PDP_cal1d_info_fifo",
+      "NV_NVDLA_PDP_cal1d_info_fifo_flopram_rwsa_8x12"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_CORE_cal2d.v": [
+      "NV_NVDLA_PDP_CORE_cal2d"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_CORE_preproc.v": [
+      "NV_NVDLA_PDP_CORE_preproc"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_CORE_unit1d.v": [
+      "NV_NVDLA_PDP_CORE_unit1d"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_RDMA_REG_dual.v": [
+      "NV_NVDLA_PDP_RDMA_REG_dual"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_RDMA_REG_single.v": [
+      "NV_NVDLA_PDP_RDMA_REG_single"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_RDMA_cq.v": [
+      "NV_NVDLA_PDP_RDMA_cq",
+      "NV_NVDLA_PDP_RDMA_cq_flopram_rwsa_256x18"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_RDMA_eg.v": [
+      "NV_NVDLA_PDP_RDMA_eg"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_RDMA_ig.v": [
+      "NV_NVDLA_PDP_RDMA_ig"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_RDMA_reg.v": [
+      "NV_NVDLA_PDP_RDMA_reg"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_REG_dual.v": [
+      "NV_NVDLA_PDP_REG_dual"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_REG_single.v": [
+      "NV_NVDLA_PDP_REG_single"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_WDMA_cmd.v": [
+      "NV_NVDLA_PDP_WDMA_CMD_fifo",
+      "NV_NVDLA_PDP_WDMA_CMD_fifo_flopram_rwsa_1x80",
+      "NV_NVDLA_PDP_WDMA_cmd"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_WDMA_dat.v": [
+      "NV_NVDLA_PDP_WDMA_dat"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_core.v": [
+      "NV_NVDLA_PDP_core"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_nan.v": [
+      "NV_NVDLA_PDP_nan"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_rdma.v": [
+      "NV_NVDLA_PDP_rdma"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_reg.v": [
+      "NV_NVDLA_PDP_reg"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_slcg.v": [
+      "NV_NVDLA_PDP_slcg"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_PDP_wdma.v": [
+      "NV_NVDLA_PDP_WDMA_intr_fifo",
+      "NV_NVDLA_PDP_wdma"
+    ],
+    "import/nvdla/pdp/NV_NVDLA_pdp.v": [
+      "NV_NVDLA_pdp"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_BRDMA_gate.v": [
+      "NV_NVDLA_SDP_BRDMA_gate"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_CORE_gate.v": [
+      "NV_NVDLA_SDP_CORE_gate"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_CORE_pack.v": [
+      "NV_NVDLA_SDP_CORE_pack"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_CORE_unpack.v": [
+      "NV_NVDLA_SDP_CORE_unpack",
+      "NV_NVDLA_SDP_CORE_unpack_1"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_HLS_C_int.v": [
+      "NV_NVDLA_SDP_HLS_C_INT_pipe_p1",
+      "NV_NVDLA_SDP_HLS_C_INT_pipe_p2",
+      "NV_NVDLA_SDP_HLS_C_INT_pipe_p3",
+      "NV_NVDLA_SDP_HLS_C_INT_pipe_p4",
+      "NV_NVDLA_SDP_HLS_C_int"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_HLS_X_int_alu.v": [
+      "NV_NVDLA_SDP_HLS_X_INT_ALU_pipe_p1",
+      "NV_NVDLA_SDP_HLS_X_INT_ALU_pipe_p2",
+      "NV_NVDLA_SDP_HLS_X_int_alu"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_HLS_X_int_mul.v": [
+      "NV_NVDLA_SDP_HLS_X_INT_MUL_pipe_p1",
+      "NV_NVDLA_SDP_HLS_X_int_mul"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_HLS_X_int_relu.v": [
+      "NV_NVDLA_SDP_HLS_X_INT_RELU_pipe_p1",
+      "NV_NVDLA_SDP_HLS_X_int_relu"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_HLS_X_int_trt.v": [
+      "NV_NVDLA_SDP_HLS_X_INT_TRT_pipe_p1",
+      "NV_NVDLA_SDP_HLS_X_int_trt"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_HLS_c.v": [
+      "NV_NVDLA_SDP_HLS_c"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_HLS_prelu.v": [
+      "NV_NVDLA_SDP_HLS_prelu"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_HLS_relu.v": [
+      "NV_NVDLA_SDP_HLS_relu"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_HLS_sync2data.v": [
+      "NV_NVDLA_SDP_HLS_sync2data",
+      "NV_NVDLA_SDP_HLS_sync2data_31"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_HLS_x1_int.v": [
+      "NV_NVDLA_SDP_HLS_x1_int"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_HLS_x2_int.v": [
+      "NV_NVDLA_SDP_HLS_x2_int"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_MRDMA_EG_cmd.v": [
+      "NV_NVDLA_SDP_MRDMA_EG_CMD_dfifo",
+      "NV_NVDLA_SDP_MRDMA_EG_CMD_dfifo_flopram_rwsa_4x15",
+      "NV_NVDLA_SDP_MRDMA_EG_CMD_sfifo",
+      "NV_NVDLA_SDP_MRDMA_EG_CMD_sfifo_flopram_rwsa_4x13",
+      "NV_NVDLA_SDP_MRDMA_EG_cmd"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_MRDMA_EG_din.v": [
+      "NV_NVDLA_SDP_MRDMA_EG_din",
+      "NV_NVDLA_SDP_MRDMA_EG_pfifo"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_MRDMA_EG_dout.v": [
+      "NV_NVDLA_SDP_MRDMA_EG_DOUT_pipe_p1",
+      "NV_NVDLA_SDP_MRDMA_EG_dout"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_MRDMA_eg.v": [
+      "NV_NVDLA_SDP_MRDMA_eg"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_MRDMA_gate.v": [
+      "NV_NVDLA_SDP_MRDMA_gate"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_MRDMA_ig.v": [
+      "NV_NVDLA_SDP_MRDMA_ig"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_NRDMA_gate.v": [
+      "NV_NVDLA_SDP_NRDMA_gate"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_RDMA_EG_ro.v": [
+      "NV_NVDLA_SDP_RDMA_EG_RO_cfifo",
+      "NV_NVDLA_SDP_RDMA_EG_RO_cfifo_flopram_rwsa_4x2",
+      "NV_NVDLA_SDP_RDMA_EG_RO_dfifo",
+      "NV_NVDLA_SDP_RDMA_EG_RO_pipe_p1",
+      "NV_NVDLA_SDP_RDMA_EG_ro"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_RDMA_REG_dual.v": [
+      "NV_NVDLA_SDP_RDMA_REG_dual"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_RDMA_REG_single.v": [
+      "NV_NVDLA_SDP_RDMA_REG_single"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_RDMA_dmaif.v": [
+      "NV_NVDLA_SDP_RDMA_dmaif"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_RDMA_eg.v": [
+      "NV_NVDLA_SDP_RDMA_eg"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_RDMA_ig.v": [
+      "NV_NVDLA_SDP_RDMA_ig"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_RDMA_pack.v": [
+      "NV_NVDLA_SDP_RDMA_pack",
+      "NV_NVDLA_SDP_RDMA_pack_0"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_RDMA_reg.v": [
+      "NV_NVDLA_SDP_RDMA_reg"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_RDMA_unpack.v": [
+      "NV_NVDLA_SDP_RDMA_unpack"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_REG_dual.v": [
+      "NV_NVDLA_SDP_REG_dual"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_REG_single.v": [
+      "NV_NVDLA_SDP_REG_single"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_WDMA_DAT_in.v": [
+      "NV_NVDLA_SDP_WDMA_DAT_IN_dfifo",
+      "NV_NVDLA_SDP_WDMA_DAT_in"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_WDMA_DAT_out.v": [
+      "NV_NVDLA_SDP_WDMA_DAT_out"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_WDMA_cmd.v": [
+      "NV_NVDLA_SDP_WDMA_CMD_dfifo",
+      "NV_NVDLA_SDP_WDMA_CMD_dfifo_flopram_rwsa_4x44",
+      "NV_NVDLA_SDP_WDMA_CMD_sfifo",
+      "NV_NVDLA_SDP_WDMA_CMD_sfifo_flopram_rwsa_4x15",
+      "NV_NVDLA_SDP_WDMA_cmd"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_WDMA_dat.v": [
+      "NV_NVDLA_SDP_WDMA_dat"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_WDMA_gate.v": [
+      "NV_NVDLA_SDP_WDMA_gate"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_WDMA_intr.v": [
+      "NV_NVDLA_SDP_WDMA_DAT_DMAIF_intr_fifo",
+      "NV_NVDLA_SDP_WDMA_intr"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_brdma.v": [
+      "NV_NVDLA_SDP_brdma"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_cmux.v": [
+      "NV_NVDLA_SDP_CMUX_pipe_p1",
+      "NV_NVDLA_SDP_CMUX_pipe_p2",
+      "NV_NVDLA_SDP_cmux"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_core.v": [
+      "NV_NVDLA_SDP_CORE_pipe_p11",
+      "NV_NVDLA_SDP_core"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_mrdma.v": [
+      "NV_NVDLA_SDP_mrdma"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_nrdma.v": [
+      "NV_NVDLA_SDP_nrdma"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_rdma.v": [
+      "NV_NVDLA_SDP_rdma"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_reg.v": [
+      "NV_NVDLA_SDP_reg"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_SDP_wdma.v": [
+      "NV_NVDLA_SDP_wdma"
+    ],
+    "import/nvdla/sdp/NV_NVDLA_sdp.v": [
+      "NV_NVDLA_sdp"
+    ],
+    "import/nvdla/top/NV_NVDLA_partition_a.v": [
+      "NV_NVDLA_partition_a"
+    ],
+    "import/nvdla/top/NV_NVDLA_partition_c.v": [
+      "NV_NVDLA_partition_c"
+    ],
+    "import/nvdla/top/NV_NVDLA_partition_m.v": [
+      "NV_NVDLA_partition_m"
+    ],
+    "import/nvdla/top/NV_NVDLA_partition_o.v": [
+      "NV_NVDLA_partition_o"
+    ],
+    "import/nvdla/top/NV_NVDLA_partition_p.v": [
+      "NV_NVDLA_partition_p"
+    ],
+    "import/nvdla/top/NV_nvdla.v": [
+      "NV_nvdla"
+    ],
+    "import/rams/fpga/model/nv_ram_rws_128x18.v": [
+      "nv_ram_rws_128x18"
+    ],
+    "import/rams/fpga/model/nv_ram_rws_16x256.v": [
+      "nv_ram_rws_16x256"
+    ],
+    "import/rams/fpga/model/nv_ram_rws_16x272.v": [
+      "nv_ram_rws_16x272"
+    ],
+    "import/rams/fpga/model/nv_ram_rws_16x64.v": [
+      "nv_ram_rws_16x64"
+    ],
+    "import/rams/fpga/model/nv_ram_rws_256x3.v": [
+      "nv_ram_rws_256x3"
+    ],
+    "import/rams/fpga/model/nv_ram_rws_256x64.v": [
+      "nv_ram_rws_256x64"
+    ],
+    "import/rams/fpga/model/nv_ram_rwsp_128x11.v": [
+      "nv_ram_rwsp_128x11"
+    ],
+    "import/rams/fpga/model/nv_ram_rwsp_128x6.v": [
+      "nv_ram_rwsp_128x6"
+    ],
+    "import/rams/fpga/model/nv_ram_rwsp_16x14.v": [
+      "nv_ram_rwsp_16x14"
+    ],
+    "import/rams/fpga/model/nv_ram_rwsp_16x16.v": [
+      "nv_ram_rwsp_16x16"
+    ],
+    "import/rams/fpga/model/nv_ram_rwsp_16x65.v": [
+      "nv_ram_rwsp_16x65"
+    ],
+    "import/rams/fpga/model/nv_ram_rwsp_8x65.v": [
+      "nv_ram_rwsp_8x65"
+    ],
+    "import/rams/fpga/model/nv_ram_rwst_256x8.v": [
+      "nv_ram_rwst_256x8"
+    ],
+    "import/rams/fpga/model/nv_ram_rwsthp_20x4.v": [
+      "nv_ram_rwsthp_20x4"
+    ],
+    "import/rams/fpga/model/nv_ram_rwsthp_60x21.v": [
+      "nv_ram_rwsthp_60x21"
+    ],
+    "import/rams/fpga/model/nv_ram_rwsthp_80x17.v": [
+      "nv_ram_rwsthp_80x17"
+    ],
+    "import/rams/fpga/model/nv_ram_rwsthp_80x9.v": [
+      "nv_ram_rwsthp_80x9"
+    ],
+    "import/vlibs/CKLNQD12.v": [
+      "CKLNQD12"
+    ],
+    "import/vlibs/HLS_cdp_icvt.v": [
+      "HLS_cdp_ICVT_pipe_p1",
+      "HLS_cdp_ICVT_pipe_p2",
+      "HLS_cdp_ICVT_pipe_p3",
+      "HLS_cdp_icvt"
+    ],
+    "import/vlibs/HLS_cdp_ocvt.v": [
+      "HLS_cdp_OCVT_pipe_p1",
+      "HLS_cdp_OCVT_pipe_p2",
+      "HLS_cdp_OCVT_pipe_p3",
+      "HLS_cdp_OCVT_pipe_p4",
+      "HLS_cdp_ocvt"
+    ],
+    "import/vlibs/MUX2D4.v": [
+      "MUX2D4"
+    ],
+    "import/vlibs/MUX2HDD2.v": [
+      "MUX2HDD2"
+    ],
+    "import/vlibs/NV_BLKBOX_SINK.v": [
+      "NV_BLKBOX_SINK"
+    ],
+    "import/vlibs/NV_BLKBOX_SRC0.v": [
+      "NV_BLKBOX_SRC0"
+    ],
+    "import/vlibs/NV_CLK_gate_power.v": [
+      "NV_CLK_gate_power"
+    ],
+    "import/vlibs/NV_NVDLA_HLS_saturate.v": [
+      "NV_NVDLA_HLS_saturate",
+      "NV_NVDLA_HLS_saturate_6"
+    ],
+    "import/vlibs/NV_NVDLA_HLS_shiftleftsu.v": [
+      "NV_NVDLA_HLS_shiftleftsu"
+    ],
+    "import/vlibs/NV_NVDLA_HLS_shiftrightsatsu.v": [
+      "NV_NVDLA_HLS_shiftrightsatsu"
+    ],
+    "import/vlibs/NV_NVDLA_HLS_shiftrightsu.v": [
+      "NV_NVDLA_HLS_shiftrightsu",
+      "NV_NVDLA_HLS_shiftrightsu_18",
+      "NV_NVDLA_HLS_shiftrightsu_32",
+      "NV_NVDLA_HLS_shiftrightsu_9"
+    ],
+    "import/vlibs/OR2D1.v": [
+      "OR2D1"
+    ],
+    "import/vlibs/oneHotClk_async_read_clock.v": [
+      "oneHotClk_async_read_clock"
+    ],
+    "import/vlibs/oneHotClk_async_write_clock.v": [
+      "oneHotClk_async_write_clock"
+    ],
+    "import/vlibs/p_SSYNC2DO_C_PP.v": [
+      "p_SSYNC2DO_C_PP"
+    ],
+    "import/vlibs/p_SSYNC3DO.v": [
+      "p_SSYNC3DO"
+    ],
+    "import/vlibs/p_SSYNC3DO_C_PPP.v": [
+      "p_SSYNC3DO_C_PPP"
+    ],
+    "import/vlibs/p_SSYNC3DO_S_PPP.v": [
+      "p_SSYNC3DO_S_PPP"
+    ],
+    "import/vlibs/p_STRICTSYNC3DOTM_C_PPP.v": [
+      "p_STRICTSYNC3DOTM_C_PPP"
+    ],
+    "import/vlibs/sync3d.v": [
+      "sync3d"
+    ],
+    "import/vlibs/sync3d_c_ppp.v": [
+      "sync3d_c_ppp"
+    ],
+    "import/vlibs/sync3d_s_ppp.v": [
+      "sync3d_s_ppp"
+    ],
+    "import/vlibs/sync_reset.v": [
+      "sync_reset"
+    ]
+  }
+}

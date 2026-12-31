@@ -343,7 +343,8 @@ SPEC_PATHS = {
   sparc_t1: 'spec/examples/sparc_t1/',
   sparc_t2: 'spec/examples/sparc_t2/',
   a2o: 'spec/examples/a2o/',
-  boom: 'spec/examples/boom/'
+  boom: 'spec/examples/boom/',
+  nvdla: 'spec/examples/nvdla/'
 }.freeze
 
 def spec_scope(scope)

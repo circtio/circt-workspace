@@ -82,3 +82,7 @@
 	path = examples/boom/reference
 	url = https://github.com/whitfija/boom-rtl-reference.git
 	shallow = true
+[submodule "examples/nvdla/reference"]
+	path = examples/nvdla/reference
+	url = https://github.com/nvdla/hw.git
+	shallow = true

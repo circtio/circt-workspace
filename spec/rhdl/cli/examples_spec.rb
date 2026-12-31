@@ -25,7 +25,7 @@ RSpec.describe 'rhdl examples command', timeout: 30 do
   end
 
   it 'dispatches the processor examples and describes their hardware comparisons' do
-    %w[sparc-t2 a2o boom].each do |name|
+    %w[sparc-t2 a2o boom nvdla].each do |name|
       stdout, stderr, status = run_cli('examples', name, '--help')
       expect(status.success?).to be(true), stderr
       expect(stdout).to include("Usage: #{name}", 'compare', 'demo', 'verify', '--system', 'replay', '--build', '--sweep')

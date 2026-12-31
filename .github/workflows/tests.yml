@@ -56,7 +56,7 @@ jobs:
               changes=$(git diff --name-only "$BEFORE" HEAD)
               if grep -Eq '^(spec/)?examples/sparc_t1/' <<< "$changes"; then chip8=true; fi
               if grep -Eq '^(spec/)?examples/(ao486|sparc64)/' <<< "$changes"; then cpus=true; fi
-              if grep -Eq '^(spec/)?examples/(sparc_t2/|a2o/|boom/|common/processor/|processor_spec.rb)' <<< "$changes"; then processors=true; fi
+              if grep -Eq '^(spec/)?examples/(sparc_t2/|a2o/|boom/|nvdla/|common/processor/|processor_spec.rb)' <<< "$changes"; then processors=true; fi
             fi
           fi
           echo "chip8=$chip8" >> "$GITHUB_OUTPUT"
@@ -297,7 +297,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        board: [sparc-t2, a2o, boom]
+        board: [sparc-t2, a2o, boom, nvdla]
     env:
       BOARD: ${{ matrix.board }}
     steps:
@@ -328,7 +328,7 @@ jobs:
             bundle exec ruby exe/rhdl examples "$BOARD" "$command"
           done
           bundle exec ruby exe/rhdl examples "$BOARD" verify --system
-      - name: Run the guest on the reference and the complete Ruby processor
+      - name: Compare the reference and complete Ruby design on the example workload
         if: needs.import-scope.outputs.processors == 'true'
         run: |
           bundle exec rake deps:verilator
