@@ -679,6 +679,169 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
     end
   end
 
+  it 'pairs distinct clocked processes inside a generate block by their source locations' do
+    with_source(<<~SV) do |report|
+      module Counter(input clk, d, output reg a, b);
+        generate if (1) begin: gates
+          always @(posedge clk) a <= d;
+          always @(negedge clk) b <= a;
+        end endgenerate
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to eq([])
+      component = CIRCT::Raise.to_components(report, top: 'Counter', strict: true).components.fetch('Counter')
+      dut = component.new
+      dut.set_input(:d, 1)
+      [0, 1].each do |clock|
+        dut.set_input(:clk, clock)
+        2.times { dut.propagate }
+      end
+      expect(dut.get_output(:a)).to eq(1)
+      expect(dut.get_output(:b)).to eq(0)
+      dut.set_input(:clk, 0)
+      2.times { dut.propagate }
+      expect(dut.get_output(:b)).to eq(1)
+    end
+  end
+
+  it 'joins independent procedural slices in a nested generate, preserving blocking priority' do
+    source = <<~SV
+      module Counter(input [3:0] a, b, input sel, output reg [0:1][1:0] q);
+        for (genvar i = 0; i < 2; i++) begin: lane
+          if (1) begin: active
+            always @(a or b or sel) begin
+              q[i] = a[2*i+:2];
+              if (sel) q[i][0] = b[i] ^ q[i][1];
+            end
+          end
+        end
+      endmodule
+    SV
+    with_source(source) do |report|
+      expect(report.diagnostics.map(&:message)).to eq([])
+      component = CIRCT::Raise.to_components(report, top: 'Counter', strict: true).components.fetch('Counter')
+      vectors = (0..15).to_a.product([0, 1, 2, 3], [0, 1])
+      compare_combinational(component, source, nil, [{ a: 4, b: 4, sel: 1 }, { q: 4 }], vectors, ruby_parameters: {})
+    end
+  end
+
+  it 'reads lanes owned by a different process after a blocking partial write' do
+    source = <<~SV
+      module Counter(input a, b, output reg [2:0] q);
+        always @* q[2] = a;
+        always @* begin
+          q[0] = b;
+          q[1] = q[2] ^ q[0];
+        end
+      endmodule
+    SV
+    with_source(source) do |report|
+      expect(report.diagnostics.map(&:message)).to eq([])
+      component = CIRCT::Raise.to_components(report, top: 'Counter', strict: true).components.fetch('Counter')
+      compare_width(component, source, nil, [{ a: 1, b: 1 }, { q: 3 }],
+                    [0, 1].product([0, 1]), ruby_parameters: {}, clocks: [])
+    end
+  end
+
+  it 'rejects missing, overlapping and conditionally driven bits across combinational processes' do
+    ['always @* q[0] = a;',
+     'always @* q[0] = a; always @* q[0] = b;',
+     'always @* begin q[0] = a; if (en) q[1] = b; end always @* q[1] = b;'].each do |logic|
+      with_source("module Counter(input a,b,en, output reg [1:0] q); #{logic} endmodule") do |report|
+        expect(report).not_to be_success
+        expect(report.sources).to be_empty
+        expect(report.diagnostics.map(&:message).join).to match(/latch|overlap|driver|undriven/i)
+      end
+    end
+  end
+
+  it 'folds integral division in loop bounds and guards, truncating signed quotients toward zero' do
+    source = <<~SV
+      module Counter(input [3:0] d, output reg [3:0] q);
+        integer i;
+        always @* begin
+          q = 0;
+          for (i = 0; i < 16 / 4; i = i + 1)
+            if (i <= (8 - 1) / 4 && (-7 / 4 == -1) && (-7 % 4 == -3))
+              q[i] = d[i] ^ d[1-i];
+        end
+      endmodule
+    SV
+    with_source(source) do |report|
+      expect(report.diagnostics.map(&:message)).to eq([])
+      component = CIRCT::Raise.to_components(report, top: 'Counter', strict: true).components.fetch('Counter')
+      compare_combinational(component, source, nil, [{ d: 4 }, { q: 4 }], (0..15).map { |n| [n] }, ruby_parameters: {})
+    end
+  end
+
+  it 'keeps named concatenations editable when reading a slice cannot create feedback' do
+    with_source(<<~SV) do |report|
+      module Counter(input a, b, output q);
+        wire [1:0] pair = {a, ~b};
+        assign q = pair[0];
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to eq([])
+      expect(report.sources.fetch('Counter')).to include('q <= pair[0]')
+    end
+  end
+
+  it 'preserves a named concatenation on a feedback path through a clocked child' do
+    with_source(<<~SV) do |report|
+      module Flop(input clk, d, output reg q);
+        always @(posedge clk) q <= d;
+      endmodule
+      module Counter(input a, clk, output q, output y);
+        wire [1:0] pair = {a, ~q};
+        assign y = pair[0];
+        Flop state(.clk(clk), .d(y), .q(q));
+      endmodule
+    SV
+      expect(report.diagnostics.map(&:message)).to eq([])
+      expect(report.sources.fetch('Counter')).to include('y <= pair[0]')
+    end
+  end
+
+  it 'keeps a serial chain acyclic when a concatenation feeds independent input lanes' do
+    source = <<~SV
+      module Pass(input d, output q);
+        assign q = !d;
+      endmodule
+      module Counter(input a, b, output [1:0] y);
+        wire [0:1] chain;
+        assign chain = {a, y[1]};
+        Pass first(.d(chain[0]), .q(y[1]));
+        Pass second(.d(chain[1] ^ b), .q(y[0]));
+      endmodule
+    SV
+    with_source(source) do |report|
+      expect(report.diagnostics.map(&:message)).to eq([])
+      component = CIRCT::Raise.to_components(report, top: 'Counter', strict: true).components.fetch('Counter')
+      compare_width(component, source, nil, [{ a: 1, b: 1 }, { y: 2 }],
+                    [0, 1].product([0, 1]), ruby_parameters: {}, clocks: [])
+    end
+  end
+
+  it 'does not pair a generate block with events outside the procedure span' do
+    host = RHDL::Codegen::CIRCT::Host
+    allow(host).to receive(:inspect_source_modules).and_wrap_original do |reader, data|
+      modules = reader.call(data)
+      process = modules.fetch('Counter').fetch(:processes).first
+      process.fetch(:events).first[:origins] = [{ file: 'different.svh', line: 3, column: 22 }]
+      modules
+    end
+    with_source(<<~SV) do |report|
+      module Counter(input clk, d, output reg q);
+        generate if (1) begin: gated
+          always @(posedge clk) q <= d;
+        end endgenerate
+      endmodule
+    SV
+      expect(report).not_to be_success
+      expect(report.diagnostics.first.message).to match(/Moore process/)
+    end
+  end
+
   it 'requires the two source readers to agree on the file owning each clocked process' do
     host = RHDL::Codegen::CIRCT::Host
     allow(host).to receive(:inspect_source_modules).and_wrap_original do |reader, data|
@@ -700,7 +863,8 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
       expect(design.source_map.values.uniq).to eq([:generated])
       File.write(File.join(dir, 'original.sv'), source)
       File.write(File.join(dir, 'raised.sv'), RHDL::Codegen.verilog(design))
-      original = IcarusTrace.sample(dir, 'Counter', ['original.sv'], pins, rows, parameters: { WIDTH: width }, **options)
+      parameters = width ? { WIDTH: width } : {}
+      original = IcarusTrace.sample(dir, 'Counter', ['original.sv'], pins, rows, parameters: parameters, **options)
       raised = IcarusTrace.sample(dir, 'Counter', ['raised.sv'], pins, rows, **options)
       raised.each_index do |i|
         row = rows[options[:both_phases] ? i / 2 : i]

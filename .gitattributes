@@ -7,4 +7,6 @@ examples/riscv/utilities/runners/hdl_*.h text eol=lf
 # Import verification compares regenerated files byte for byte.
 examples/*/raised/**/*.rb text eol=lf
 examples/*/raised/**/*.json text eol=lf linguist-generated
+examples/*/system/**/*.rb text eol=lf
+examples/*/system/hierarchy.json text eol=lf linguist-generated
 examples/riscv_mini/hardware/**/*.rb text eol=lf
