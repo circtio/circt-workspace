@@ -131,7 +131,16 @@ module ChiselParity
     output :async_data, uint(16)
     output :old_data, uint(16)
     output :new_data, uint(16)
+    output :one_lane, uint(16)
+    output :one_word, uint(16)
     behavior do
+      lane = wire(:lane, vec(1, uint(16)))
+      lane[0] <= 0
+      lane[wr] <= d
+      one_lane <= lane[rd]
+      single = memory(:single, uint(16), depth: 1)
+      single.write(wr, d, enable: we)
+      one_word <= single.read(rd)
       valid = reg(:v, bool, init: false)
       valid <= en
       word = vec(2, uint(8))
