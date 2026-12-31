@@ -70,3 +70,19 @@
 	path = examples/sparc_t1/reference
 	url = https://github.com/changeyourname/OpenSPARC_T1.git
 	shallow = true
+[submodule "examples/sparc_t2/reference"]
+	path = examples/sparc_t2/reference
+	url = https://github.com/hml1006/OpenSPARC-t2-comment.git
+	shallow = true
+[submodule "examples/a2o/reference"]
+	path = examples/a2o/reference
+	url = https://github.com/OpenPOWERFoundation/a2o.git
+	shallow = true
+[submodule "examples/boom/reference"]
+	path = examples/boom/reference
+	url = https://github.com/whitfija/boom-rtl-reference.git
+	shallow = true
+[submodule "examples/nvdla/reference"]
+	path = examples/nvdla/reference
+	url = https://github.com/nvdla/hw.git
+	shallow = true

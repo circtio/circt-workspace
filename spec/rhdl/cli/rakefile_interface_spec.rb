@@ -163,6 +163,11 @@ RSpec.describe 'Rakefile interface' do
         spec/examples/ao486/utilities/runners/runtime_design_spec.rb
         spec/examples/sparc_t1/diagnostics/witness_spec.rb
         spec/examples/sparc_t1/build_spec.rb
+        spec/examples/sparc_t2/picker_spec.rb
+        spec/examples/a2o/tags_spec.rb
+        spec/examples/boom/rename_spec.rb
+        spec/examples/nvdla/mac_spec.rb
+        spec/examples/processor_spec.rb
         spec/rhdl/codegen/circt/typed_array_spec.rb
         spec/rhdl/codegen/schematic_live_signals_spec.rb
         spec/rhdl/dsl_minimal_runtime_spec.rb
@@ -474,7 +479,7 @@ RSpec.describe 'Rakefile interface' do
       Rake::Task['web:build'].invoke
     end
 
-    it 'checks the AO486 and SPARC64 Ruby inputs before bundling the web release' do
+    it 'checks the Ruby board and processor inputs before bundling the web release' do
       task = Rake::Task['web:verify']
       commands = task.actions.first.binding.receiver
       root = File.expand_path('../../..', __dir__)
@@ -484,6 +489,7 @@ RSpec.describe 'Rakefile interface' do
       )
       expect(commands).to receive(:ruby).with(File.join(root, 'web/tools/rv32_pipeline/generate.rb'), root, '--check')
       expect(commands).to receive(:ruby).with(File.join(root, 'web/tools/raised_board.rb'), root)
+      expect(commands).to receive(:ruby).with(File.join(root, 'web/tools/processors/verify.rb'), root)
       task.invoke
     end
 
@@ -589,6 +595,10 @@ RSpec.describe 'Rakefile interface' do
       expect(SPEC_PATHS[:riscv_mini]).to eq('spec/examples/riscv_mini/')
       expect(SPEC_PATHS[:sparc64]).to eq('spec/examples/sparc64/')
       expect(SPEC_PATHS[:sparc_t1]).to eq('spec/examples/sparc_t1/')
+      expect(SPEC_PATHS[:sparc_t2]).to eq('spec/examples/sparc_t2/')
+      expect(SPEC_PATHS[:a2o]).to eq('spec/examples/a2o/')
+      expect(SPEC_PATHS[:boom]).to eq('spec/examples/boom/')
+      expect(SPEC_PATHS[:nvdla]).to eq('spec/examples/nvdla/')
     end
   end
 

@@ -1,0 +1,126 @@
+# frozen_string_literal: true
+# Modified by circtio for Ruby and FIRRTL. NVDLA Open Source Project. Copyright (c) 2016-2017 NVIDIA Corporation. NVDLA Open Hardware License. See ../LICENSE.
+
+# import/nvdla/cfgrom/NV_NVDLA_CFGROM_rom.v:2 (fixed configuration)
+class NvNvdlaCfgromRom < RHDL::Sim::Component
+  include RHDL::DSL::Behavior
+
+  def self.verilog_module_name
+    "NV_NVDLA_CFGROM_rom"
+  end
+
+  output :reg_rd_data, width: 32
+  input :reg_offset, width: 12
+  input :reg_wr_data, width: 32
+  input :reg_wr_en
+  input :nvdla_core_clk
+  input :nvdla_core_rstn
+
+  behavior do
+    reg_rd_data <= case_expr(reg_offset.resize(32), {
+      0 => lit(0x10001, width: 32),
+      4 => lit(1, width: 32),
+      8 => lit(0x180002, width: 32),
+      12 => lit(0, width: 32),
+      16 => lit(0, width: 32),
+      20 => lit(8, width: 32),
+      24 => lit(50, width: 32),
+      28 => lit(128, width: 32),
+      32 => lit(0x400, width: 32),
+      36 => lit(0x340003, width: 32),
+      40 => lit(0, width: 32),
+      44 => lit(16, width: 32),
+      48 => lit(16, width: 32),
+      52 => lit(16, width: 32),
+      56 => lit(8, width: 32),
+      60 => lit(8, width: 32),
+      64 => lit(8, width: 32),
+      68 => lit(32, width: 32),
+      72 => lit(8, width: 32),
+      76 => lit(0x200, width: 32),
+      80 => lit(0, width: 32),
+      84 => lit(0xcfff001, width: 32),
+      88 => lit(3, width: 32),
+      92 => lit(0x180004, width: 32),
+      96 => lit(0, width: 32),
+      100 => lit(0, width: 32),
+      104 => lit(32, width: 32),
+      108 => lit(8, width: 32),
+      112 => lit(0x200, width: 32),
+      116 => lit(3, width: 32),
+      120 => lit(0x300005, width: 32),
+      124 => lit(0, width: 32),
+      128 => lit(16, width: 32),
+      132 => lit(16, width: 32),
+      136 => lit(16, width: 32),
+      140 => lit(8, width: 32),
+      144 => lit(8, width: 32),
+      148 => lit(8, width: 32),
+      152 => lit(32, width: 32),
+      156 => lit(8, width: 32),
+      160 => lit(0x200, width: 32),
+      164 => lit(3, width: 32),
+      168 => lit(0, width: 32),
+      172 => lit(0x1c0006, width: 32),
+      176 => lit(0, width: 32),
+      180 => lit(16, width: 32),
+      184 => lit(16, width: 32),
+      188 => lit(16, width: 32),
+      192 => lit(8, width: 32),
+      196 => lit(8, width: 32),
+      200 => lit(3, width: 32),
+      204 => lit(0x1c0006, width: 32),
+      208 => lit(0, width: 32),
+      212 => lit(16, width: 32),
+      216 => lit(16, width: 32),
+      220 => lit(16, width: 32),
+      224 => lit(8, width: 32),
+      228 => lit(8, width: 32),
+      232 => lit(3, width: 32),
+      236 => lit(0x200007, width: 32),
+      240 => lit(0, width: 32),
+      244 => lit(0, width: 32),
+      248 => lit(16, width: 32),
+      252 => lit(16, width: 32),
+      0x100 => lit(8, width: 32),
+      0x104 => lit(8, width: 32),
+      0x108 => lit(3, width: 32),
+      0x10c => lit(0, width: 32),
+      0x110 => lit(0xe0008, width: 32),
+      0x114 => lit(0, width: 32),
+      0x118 => lit(0, width: 32),
+      0x11c => lit(8, width: 32),
+      0x120 => lit(9, width: 32),
+      0x124 => lit(0x200009, width: 32),
+      0x128 => lit(0, width: 32),
+      0x12c => lit(24, width: 32),
+      0x130 => lit(16, width: 32),
+      0x134 => lit(16, width: 32),
+      0x138 => lit(3, width: 32),
+      0x13c => lit(0, width: 32),
+      0x140 => lit(1, width: 32),
+      0x144 => lit(1, width: 32),
+      0x148 => lit(0, width: 32),
+      0x14c => lit(0xe000a, width: 32),
+      0x150 => lit(0, width: 32),
+      0x154 => lit(0, width: 32),
+      0x158 => lit(8, width: 32),
+      0x15c => lit(11, width: 32),
+      0x160 => lit(0x10000b, width: 32),
+      0x164 => lit(0, width: 32),
+      0x168 => lit(0, width: 32),
+      0x16c => lit(16, width: 32),
+      0x170 => lit(1, width: 32),
+      0x174 => lit(0xe000c, width: 32),
+      0x178 => lit(0, width: 32),
+      0x17c => lit(0, width: 32),
+      0x180 => lit(8, width: 32),
+      0x184 => lit(13, width: 32),
+      0x188 => lit(0x10000d, width: 32),
+      0x18c => lit(0, width: 32),
+      0x190 => lit(0, width: 32),
+      0x194 => lit(16, width: 32),
+      0x198 => lit(1, width: 32)
+    }, default: lit(0, width: 32), width: 32)
+  end
+end

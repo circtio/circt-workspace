@@ -6,7 +6,7 @@ on:
       native_imports:
         type: boolean
         default: false
-        description: Run cold ao486, SPARC64 and eight-core OpenSPARC T1 comparisons
+        description: Run cold hardware comparisons including T1, T2, A2O, BOOM and NVDLA
   pull_request:
     types:
       - opened
@@ -34,6 +34,7 @@ jobs:
     outputs:
       chip8: ${{ steps.scope.outputs.chip8 }}
       cpus: ${{ steps.scope.outputs.cpus }}
+      processors: ${{ steps.scope.outputs.processors }}
     steps:
       - uses: actions/checkout@v4
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -46,26 +47,32 @@ jobs:
           set -euo pipefail
           chip8=$FORCE
           cpus=$FORCE
+          processors=$FORCE
           if [[ "$GITHUB_REF" == refs/heads/codex/native-core || "$GITHUB_REF" == refs/heads/codex/chisel-parity ]]; then
             chip8=true
             cpus=true
+            processors=true
           elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
             if [[ "$BEFORE" =~ ^0+$ ]]; then
               chip8=true
               cpus=true
+              processors=true
             else
               git fetch --no-tags --depth=1 origin "$BEFORE"
               changes=$(git diff --name-only "$BEFORE" HEAD)
               if grep -Eq '^packages/circt-(host|rb|contracts|conformance)$' <<< "$changes"; then
                 chip8=true
                 cpus=true
+                processors=true
               fi
               if grep -Eq '^(spec/)?examples/sparc_t1/' <<< "$changes"; then chip8=true; fi
               if grep -Eq '^(spec/)?examples/(ao486|sparc64)/' <<< "$changes"; then cpus=true; fi
+              if grep -Eq '^(spec/)?examples/(sparc_t2/|a2o/|boom/|nvdla/|common/processor/|processor_spec.rb)' <<< "$changes"; then processors=true; fi
             fi
           fi
           echo "chip8=$chip8" >> "$GITHUB_OUTPUT"
           echo "cpus=$cpus" >> "$GITHUB_OUTPUT"
+          echo "processors=$processors" >> "$GITHUB_OUTPUT"
 
   reference:
     runs-on: ubuntu-24.04
@@ -339,6 +346,64 @@ jobs:
             packages/circt-web/build/verilator/ao486-system/cpu.json
             packages/circt-web/build/verilator/ao486-system/**/files.f
             packages/circt-web/build/verilator/ao486-system/**/*.log
+
+  processor-examples:
+    name: ${{ matrix.board }} hardware
+    needs: import-scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        board: [sparc-t2, a2o, boom, nvdla]
+    env:
+      BOARD: ${{ matrix.board }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialize the pinned processor and tools
+        run: git submodule update --init --depth 1 -- packages "examples/${BOARD/-/_}/reference"
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+      - name: Run the checked-in demo with only Ruby
+        run: |
+          ruby_bin=$(command -v ruby)
+          PATH=/nonexistent "$ruby_bin" --disable-gems "examples/${BOARD/-/_}/bin/$BOARD" demo
+      - uses: ./.github/actions/setup-slang
+      - name: Install the compiler and Icarus
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y iverilog
+          bundle exec rake deps:circt
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$HOME/.local/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+      - name: Check editable Ruby and unit-level RTL equivalence
+        run: |
+          bundle exec rake build:circt_host
+          bundle exec rspec spec/examples/processor_spec.rb "spec/examples/${BOARD/-/_}"
+          for command in verify check; do
+            bundle exec ruby exe/rhdl examples "$BOARD" "$command"
+          done
+          bundle exec ruby exe/rhdl examples "$BOARD" verify --system
+      - name: Compare the reference and complete Ruby design on the example workload
+        if: needs.import-scope.outputs.processors == 'true'
+        run: |
+          bundle exec rake deps:verilator
+          export PATH="$HOME/.local/opt/verilator-$(cat web/tools/verilator.version)/bin:$PATH"
+          bundle exec ruby exe/rhdl examples "$BOARD" compare --system --out "$RUNNER_TEMP/compare" --jobs 2
+          test -s "$RUNNER_TEMP/compare/summary.json"
+          bundle exec ruby exe/rhdl examples "$BOARD" replay --build "$RUNNER_TEMP/compare" --out "$RUNNER_TEMP/sweep" --sweep
+          test -s "$RUNNER_TEMP/sweep/summary.json"
+      - uses: actions/upload-artifact@v4
+        if: always() && needs.import-scope.outputs.processors == 'true'
+        with:
+          name: ${{ matrix.board }}-comparison
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/compare/summary.json
+            ${{ runner.temp }}/compare/*/*.log
+            ${{ runner.temp }}/sweep/summary.json
 
   chip8:
     name: Sun chip8 ${{ matrix.run }}
@@ -681,6 +746,7 @@ jobs:
       - name: Verify checked-in simulators against fresh designs and the production bundle
         run: |
           bundle exec ruby packages/circt-web/tools/raised_board.rb "$PWD" --fresh
+          bundle exec ruby packages/circt-web/tools/processors/verify.rb "$PWD" --fresh
           bundle exec rspec packages/circt-web/test/tools/raised_board_spec.rb
           bundle exec rake hygiene:check web:check
           bundle exec ruby web/tools/compile_widgets.rb --check

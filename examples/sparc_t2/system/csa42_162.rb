@@ -1,0 +1,75 @@
+# frozen_string_literal: true
+# Translated from Sun OpenSPARC T2 1.3 by circtio on 2026-12-31. Functional clock model, scan disabled.
+
+# // ========== Copyright Header Begin ==========================================
+# //
+# // OpenSPARC T2 Processor File: cl_rtl_ext.v
+# // Copyright (C) 1995-2007 Sun Microsystems, Inc. All Rights Reserved
+# // 4150 Network Circle, Santa Clara, California 95054, U.S.A.
+# //
+# // * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+# //
+# // This program is free software; you can redistribute it and/or modify
+# // it under the terms of the GNU General Public License as published by
+# // the Free Software Foundation; version 2 of the License.
+# //
+# // This program is distributed in the hope that it will be useful,
+# // but WITHOUT ANY WARRANTY; without even the implied warranty of
+# // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# // GNU General Public License for more details.
+# //
+# // You should have received a copy of the GNU General Public License
+# // along with this program; if not, write to the Free Software
+# // Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+# //
+# // For the avoidance of doubt, and except that if any non-GPL license
+# // choice is available it will apply instead, Sun elects to use only
+# // the General Public License version 2 (GPLv2) at this time for any
+# // software where a choice of GPL license versions is made
+# // available with the language indicating that GPLv2 or any later version
+# // may be used, or where a choice of which version of the GPL is applied is
+# // otherwise unspecified.
+# //
+# // Please contact Sun Microsystems, Inc., 4150 Network Circle, Santa Clara,
+# // CA 95054 USA or visit www.sun.com if you need additional information or
+# // have any questions.
+# //
+# // ========== Copyright Header End ============================================
+
+# libs/cl/cl_rtl_ext.v:2014 (fixed configuration)
+class Csa42162 < RHDL::Sim::Component
+  include RHDL::DSL::Behavior
+
+  def self.verilog_module_name
+    "csa42_162"
+  end
+
+  output :sum, width: 8
+  output :carry, width: 8
+  output :cout
+  input :cin
+  input :in0, width: 8
+  input :in1, width: 8
+  input :in2, width: 8
+  input :in3, width: 8
+
+  wire :i0_xor_i1, width: 8
+  wire :co, width: 8
+  wire :cint, width: 9
+  wire :cint_unused
+
+  behavior do
+    i0_xor_i1 <= (in0 ^ in1)
+    co <= (((in0 & in1) | (in0 & in2)) | (in1 & in2))
+    cout <= co[7]
+    cint <= cat(co, cin)
+    cint_unused <= cint[8]
+    _carry_1 = (((((~i0_xor_i1) & (~in2)) & in3) & cint[7..0]) | ((((~i0_xor_i1) & in2) & (~in3)) & cint[7..0]))
+    _carry_2 = (((_carry_1 | (((~i0_xor_i1) & in2) & in3)) | (((i0_xor_i1 & (~in2)) & (~in3)) & cint[7..0])) | ((i0_xor_i1 & (~in2)) & in3))
+    carry <= (_carry_2 | (((i0_xor_i1 & in2) & in3) & cint[7..0]))
+    _sum_3 = (((((~i0_xor_i1) & (~in2)) & (~in3)) & cint[7..0]) | ((((~i0_xor_i1) & (~in2)) & in3) & (~cint[7..0])))
+    _sum_4 = ((_sum_3 | ((((~i0_xor_i1) & in2) & (~in3)) & (~cint[7..0]))) | ((((~i0_xor_i1) & in2) & in3) & cint[7..0]))
+    _sum_5 = ((_sum_4 | (((i0_xor_i1 & (~in2)) & (~in3)) & (~cint[7..0]))) | (((i0_xor_i1 & (~in2)) & in3) & cint[7..0]))
+    sum <= ((_sum_5 | (((i0_xor_i1 & in2) & (~in3)) & cint[7..0])) | (((i0_xor_i1 & in2) & in3) & (~cint[7..0])))
+  end
+end

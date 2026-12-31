@@ -66,8 +66,7 @@ const VerilatedVar* find(Model& dut, const std::string& path, bool raised, int w
 }  // namespace detail
 
 template <class Model>
-Watch preload(Model& dut, const std::string& path) {
-    std::ifstream input(path);
+Watch preload(Model& dut, std::istream& input, const std::string& path) {
     std::string header, profile;
     if (!(input >> header >> profile) || header != "T1-L2-1"
         || (profile != "reference" && profile != "raised"))
@@ -125,6 +124,12 @@ Watch preload(Model& dut, const std::string& path) {
         if (std::memcmp(w.row, w.words.data(), w.size))
             throw std::runtime_error("L2 preload verification failed");
     return watch;
+}
+
+template <class Model>
+Watch preload(Model& dut, const std::string& path) {
+    std::ifstream input(path);
+    return preload(dut, input, path);
 }
 
 inline void readback(const Watch& watch, const std::string& path) {

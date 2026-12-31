@@ -1,0 +1,81 @@
+# frozen_string_literal: true
+# Translated from Sun OpenSPARC T2 1.3 by circtio on 2026-12-31. Functional clock model, scan disabled.
+
+# // ========== Copyright Header Begin ==========================================
+# //
+# // OpenSPARC T2 Processor File: lsu_tld_dp.v
+# // Copyright (C) 1995-2007 Sun Microsystems, Inc. All Rights Reserved
+# // 4150 Network Circle, Santa Clara, California 95054, U.S.A.
+# //
+# // * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+# //
+# // This program is free software; you can redistribute it and/or modify
+# // it under the terms of the GNU General Public License as published by
+# // the Free Software Foundation; version 2 of the License.
+# //
+# // This program is distributed in the hope that it will be useful,
+# // but WITHOUT ANY WARRANTY; without even the implied warranty of
+# // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# // GNU General Public License for more details.
+# //
+# // You should have received a copy of the GNU General Public License
+# // along with this program; if not, write to the Free Software
+# // Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+# //
+# // For the avoidance of doubt, and except that if any non-GPL license
+# // choice is available it will apply instead, Sun elects to use only
+# // the General Public License version 2 (GPLv2) at this time for any
+# // software where a choice of GPL license versions is made
+# // available with the language indicating that GPLv2 or any later version
+# // may be used, or where a choice of which version of the GPL is applied is
+# // otherwise unspecified.
+# //
+# // Please contact Sun Microsystems, Inc., 4150 Network Circle, Santa Clara,
+# // CA 95054 USA or visit www.sun.com if you need additional information or
+# // have any questions.
+# //
+# // ========== Copyright Header End ============================================
+
+# design/sys/iop/spc/lsu/rtl/lsu_tld_dp.v:1494 (fixed configuration)
+class LsuTldDpMuxMacroMuxAopePorts3Stack8lWidth7 < RHDL::Sim::Component
+  include RHDL::DSL::Behavior
+
+  def self.verilog_module_name
+    "lsu_tld_dp_mux_macro__mux_aope__ports_3__stack_8l__width_7"
+  end
+
+  input :din0, width: 7
+  input :din1, width: 7
+  input :din2, width: 7
+  input :sel0
+  input :sel1
+  output :dout, width: 7
+
+  wire :psel0
+  wire :psel1
+  wire :psel2
+  wire :c0_0_test
+  wire :d0_0_dout, width: 7
+
+  instance :c0_0, ClDp1Penc38x
+  port :sel0 => [:c0_0, :sel0]
+  port :sel1 => [:c0_0, :sel1]
+  port :c0_0_test => [:c0_0, :test]
+  port [:c0_0, :psel0] => :psel0
+  port [:c0_0, :psel1] => :psel1
+  port [:c0_0, :psel2] => :psel2
+
+  instance :d0_0, Mux3s300, SIZE: 7
+  port [:d0_0, :dout] => :d0_0_dout
+  port :din0 => [:d0_0, :in0]
+  port :din1 => [:d0_0, :in1]
+  port :din2 => [:d0_0, :in2]
+  port :psel0 => [:d0_0, :sel0]
+  port :psel1 => [:d0_0, :sel1]
+  port :psel2 => [:d0_0, :sel2]
+
+  behavior do
+    c0_0_test <= lit(1, width: 1)
+    dout <= d0_0_dout
+  end
+end

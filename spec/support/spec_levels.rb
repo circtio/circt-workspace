@@ -24,6 +24,8 @@ module SpecLevels
     rhdl/codegen/circt/{firrtl_frontend,firrtl_aggregates,ordered_assignments,raise,runtime_json,to_mlir_hierarchy_performance,typed_array}
     rhdl/sim/native/{abi,debug/*,ir/plan}
     examples/8bit/hdl/cpu/{assembler,behavioral_cpu,instruction_decoder}
+    examples/{a2o,boom,nvdla,sparc_t2}/*
+    examples/processor
     examples/ao486/utilities/runners/*
     examples/apple2/{input,output}/*
     examples/gameboy/hdl/{cpu/alu,cpu/mcode,cpu/registers,dma/*,memory/*,timer}

@@ -1,0 +1,29 @@
+# frozen_string_literal: true
+# SonicBOOM v3. Copyright (c) 2012-2020, The Regents of the University of California. See ../LICENSE.
+
+# rtl/ram_3x77.sv:3 (fixed configuration)
+class Ram3x77 < RHDL::Sim::Component
+  include RHDL::DSL::Behavior
+  include RHDL::DSL::Memory
+
+  def self.verilog_module_name
+    "ram_3x77"
+  end
+
+  input :R0_addr, width: 2
+  input :R0_en
+  input :R0_clk
+  output :R0_data, width: 77
+  input :W0_addr, width: 2
+  input :W0_en
+  input :W0_clk
+  input :W0_data, width: 77
+
+  memory :Memory, depth: 3, width: 77
+  sync_write :Memory, clock: :W0_clk, enable: :W0_en,
+             addr: :W0_addr, data: :W0_data
+
+  behavior do
+    self.R0_data <= mux(self.R0_en, mem_read_expr(:Memory, self.R0_addr, width: 77), lit(0, width: 77))
+  end
+end
