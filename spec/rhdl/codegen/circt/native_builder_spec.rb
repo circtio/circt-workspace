@@ -55,6 +55,34 @@ RSpec.describe RHDL::Codegen::CIRCT::NativeBuilder do
     expect(refs[3]).to equal(expr)
   end
 
+  it 'compiles complete node packages and node-only adapters through the same builder' do
+    divisor = ir::Literal.new(value: 256, width: 9)
+    divide = ir::BinaryOp.from_dsl(op: :/, left: a, right: divisor, width: 8)
+    mod = example_module(divide)
+    package = ir::Package.new(modules: [mod])
+    provider = Object.new
+    provider.define_singleton_method(:to_circt_nodes) { |top_name:| mod.with(name: top_name || mod.name) }
+    expect(RHDL::Codegen::CIRCT::MLIR::ModuleEmitter).not_to receive(:new)
+    unit = CIRCT::Design.from_nodes(package)
+    expect(unit.firrtl).to include('div(pad(a, 9), UInt<9>(256))')
+    expect(RHDL::Codegen.mlir_for_verilog(provider, top_name: 'Pass')).to eq(unit.mlir)
+    expect(CIRCT::Design.runtime_module(package).name).to eq('Pass')
+    expect(RHDL::Codegen::CIRCT::Flatten.to_flat_module(package, top: :Pass).name).to eq('Pass')
+    CIRCT::Session.open(unit, backend: :interpreter) do |sim|
+      sim.poke(:a, 255).evaluate.expect(:q, 0)
+    end
+  end
+
+  it 'selects the requested root without dropping an independent node definition' do
+    package = ir::Package.new(modules: [example_module(a, name: 'Chosen'), example_module(increment)])
+    expect { CIRCT::Design.from_nodes(package) }.to raise_error(ArgumentError, /single top/)
+    expect { CIRCT::Design.from_nodes(package, top: :absent) }.to raise_error(KeyError, /absent/)
+    unit = CIRCT::Design.from_nodes(package, top: :Chosen)
+    expect(unit.top_name).to eq('Chosen')
+    expect(unit.definitions.keys).to contain_exactly('Chosen', 'Pass')
+    expect(unit.runtime_mlir).not_to include('@Pass')
+  end
+
   it 'passes unsized generator operations to the builder, including a wide divisor' do
     divisor = ir::Literal.new(value: 256, width: 9)
     op = ir::BinaryOp.from_dsl(op: :/, left: a, right: divisor, width: 8)
@@ -84,6 +112,33 @@ RSpec.describe RHDL::Codegen::CIRCT::NativeBuilder do
     value = 5000.times.reduce(a) { |acc| ir::BinaryOp.new(op: :+, left: acc, right: acc, width: 8) }
     result = described_class.generate_hierarchy([example_module(value)], top_name: 'Pass')
     expect(result.scan('add(').size).to eq(5000)
+  end
+
+  it 'delegates specialization names and omitted inputs to the native builder' do
+    child = stub_const('NativeBoundCell', Class.new(CIRCT::Component) do
+      parameter :mask, default: 0
+      input :a, width: 4, default: ->(_bits, params) { params.fetch(:mask) }
+      output :q, width: 4
+      behavior { q <= a }
+    end)
+    parent = stub_const('NativeBoundParent', Class.new(CIRCT::Component) do
+      output :left, width: 4
+      output :right, width: 4
+      instance :first, child, mask: 5
+      instance :second, child, mask: 9
+      port [:first, :q] => :left
+      port [:second, :q] => :right
+    end)
+    expect(core).to receive(:request).with('specialize', anything).once.and_call_original
+    expect(core).to receive(:request).with('build', anything).once.and_wrap_original do |request, op, payload|
+      children = payload.fetch(:modules).last.fetch(:instances)
+      expect(children.first.fetch(:connections)).not_to have_key('a')
+      request.call(op, payload)
+    end
+    unit = parent.to_circt_design(fresh: true)
+    expect(unit.definitions.keys).to contain_exactly('native_bound_cell__db73148017f3',
+                                                    'native_bound_cell__e02b63d5caff', 'native_bound_parent')
+    expect(unit.firrtl).to include('connect first.a, UInt<4>(5)', 'connect second.a, UInt<4>(9)')
   end
 
   it 'preserves omitted child defaults and explicit zeroes in the Ruby reference and native circuit' do
