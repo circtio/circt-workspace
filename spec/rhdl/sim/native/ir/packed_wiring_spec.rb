@@ -109,8 +109,10 @@ RSpec.describe 'CIRCT packed bus dependencies' do
     source = ir::Signal.new(name: 'data', width: 1)
     back = ir::Slice.new(base: ir::Signal.new(name: '0', width: 2), range: 1..1, width: 1)
     assigns['8000'] = ir::Concat.new(parts: [source, back], width: 2)
-    RHDL::Codegen::CIRCT::FIRRTL::PackedWiring.resolve!(assigns, assigns.transform_values(&:width))
-    expect(assigns.fetch('8000').parts).to eq([source, source])
+    port = ir::Port.new(name: 'data', direction: :in, width: 1)
+    mod = ir::ModuleOp.new(name: 'Chain', ports: [port], nets: [], regs: [], processes: [],
+                           assigns: assigns.map { |target, expr| ir::Assign.new(target: target, expr: expr) })
+    expect(RHDL::Codegen::CIRCT::FIRRTL.generate(mod)).to include('connect _8000, cat(data, data)')
   end
 
   it 'continues to reject a packed connection that feeds a bit back to itself' do

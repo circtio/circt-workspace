@@ -236,7 +236,7 @@ RSpec.describe RHDL::Examples::SPARC64::ArcilatorRunner do
     expect(runner.send(:dependency_paths)).to include(File.join(import_dir, 's1_top.rb'))
   end
 
-  it 'tracks the Ruby and FIRRTL compiler, independently of source-only import tooling' do
+  it 'tracks the Ruby and native compiler independently of Ruby import tooling' do
     runner = build_runner_with_mock_sim(mock_sim)
     inputs = runner.send(:dependency_paths).map { |path| File.realpath(path) }
     root = File.expand_path('../../../../lib/rhdl', __dir__)
@@ -244,7 +244,9 @@ RSpec.describe RHDL::Examples::SPARC64::ArcilatorRunner do
     expect(inputs).to include(
       File.realpath(File.join(root, 'dsl/codegen.rb')),
       File.realpath(File.join(root, 'codegen/source/component_tree.rb')),
-      File.join(core, 'firrtl/lowering.rb')
+      File.join(core, 'native_builder.rb'),
+      File.realpath(File.join(core, 'native/crates/circt-builder/src/emit.rs')),
+      File.realpath(File.join(core, 'native/crates/circt-backends/src/tools.rs'))
     )
     expect(inputs.grep(%r{/gems/circt-(?:import|raise)/})).to be_empty
   end
