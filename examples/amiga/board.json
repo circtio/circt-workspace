@@ -1,0 +1,49 @@
+{
+  "top": "Harbour",
+  "frontend": "verilog",
+  "title": "Copper Cove",
+  "demo": "cove",
+  "description": "Steer the sailboat across a moonlit harbour. A 68000 loads the bitplanes and a Copper list changes the palette as the beam descends.",
+  "credit": "MiSTer Minimig-AGA, based on Minimig by Dennis van Weeren and the FX68K by Jorge Cwik, GPLv3 or later. Hardware microcode retained.",
+  "scope": "PAL Minimig OCS with the FX68K 68000, Agnus, Denise, Paula, both CIAs and the SRAM bridge. Host RAM and a portable colour table replace FPGA memory. The power-on delay counts four scanlines. Copper strobes are clocked together. Boots a bare-metal ROM with no disks or MiSTer host services.",
+  "run": 1730000,
+  "batch": 16384,
+  "panel": 327680,
+  "watch": [
+    "frames",
+    "released",
+    "address",
+    "custom",
+    "copper",
+    "sprite_x",
+    "beam_y",
+    "rgb"
+  ],
+  "memory": {
+    "addressSpace": 1048576,
+    "dumpStart": 16384,
+    "dumpLength": 128
+  },
+  "video": [
+    320,
+    256
+  ],
+  "aspect": 1.3333333333333333,
+  "controls": [
+    "Left",
+    "Right",
+    "Up",
+    "Down",
+    "Fire"
+  ],
+  "media": "256 or 512 KiB .rom boot firmware",
+  "sizeLimit": 524288,
+  "checks": {
+    "frames": 3,
+    "custom": 19,
+    "released": 1,
+    "sprite_x": 256,
+    "copper": 827,
+    "panel_fnv": 1819248993
+  }
+}

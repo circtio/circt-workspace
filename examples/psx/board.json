@@ -1,0 +1,49 @@
+{
+  "top": "psx_top",
+  "frontend": "vhdl",
+  "title": "Prism",
+  "demo": "prism",
+  "description": "Spin a faceted crystal with the PlayStation geometry engine. Steer with the D-pad, zoom with Up or Down and pause with Cross.",
+  "credit": "MiSTer PSX, GPL-2.0.",
+  "scope": "MiSTer’s PSX top runs the R3000, COP2, GPU and controller interface. Host memory supplies uncached boot ROM, main RAM and VRAM. The panel follows the 320×240, 15-bit view at each display start. CD, memory cards, BIOS services and audio playback are outside this demo.",
+  "run": 100000,
+  "batch": 512,
+  "panel": 307200,
+  "watch": [
+    "pc",
+    "bios_reads",
+    "gte_ops",
+    "gp0_words",
+    "vram_writes",
+    "pixel_count",
+    "frames"
+  ],
+  "memory": {
+    "addressSpace": 1048576,
+    "dumpStart": 0,
+    "dumpLength": 128
+  },
+  "video": [
+    320,
+    240
+  ],
+  "controls": [
+    "Left",
+    "Right",
+    "Up",
+    "Down",
+    "Cross",
+    "Start"
+  ],
+  "media": "512 KiB .rom boot image",
+  "sizeLimit": 524288,
+  "checks": {
+    "frames": 2,
+    "active": 1,
+    "gte_ops": 96,
+    "gte_opcode": 6,
+    "gp0_words": 380,
+    "pixel_count": 244223,
+    "panel_fnv": 2236706046
+  }
+}

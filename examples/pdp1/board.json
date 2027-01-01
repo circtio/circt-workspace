@@ -1,0 +1,43 @@
+{
+  "top": "cpu",
+  "frontend": "verilog",
+  "title": "Phosphor figures",
+  "demo": "figures",
+  "description": "Watch the PDP-1 trace a Lissajous figure one point at a time. Hold a switch to change the horizontal frequency.",
+  "credit": "FPG1 by Hrvoje Čavrak, MIT. The display program and phosphor persistence model are original.",
+  "scope": "The FPG1 CPU runs an 18-bit program from writable 4K core memory. Device 07 drives the point display. A test-word input sets the horizontal increment. The hardware multiply option, paper tape and typewriter are inactive.",
+  "run": 3300000,
+  "batch": 60000,
+  "panel": 65536,
+  "watch": [
+    "pc",
+    "ac",
+    "io",
+    "test",
+    "plot",
+    "dots",
+    "x",
+    "y"
+  ],
+  "memory": {
+    "addressSpace": 12288,
+    "dumpStart": 0,
+    "dumpLength": 96
+  },
+  "video": [
+    256,
+    256
+  ],
+  "controls": [
+    "Left",
+    "Right",
+    "Trace"
+  ],
+  "checks": {
+    "dots": 525,
+    "x": 704,
+    "y": 942,
+    "test": 3,
+    "panel_fnv": 2543854694
+  }
+}

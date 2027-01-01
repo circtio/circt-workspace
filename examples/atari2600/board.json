@@ -1,0 +1,51 @@
+{
+  "top": "atari2600",
+  "frontend": "verilog",
+  "title": "Orbit Harvest",
+  "demo": "harvest",
+  "description": "Catch falling sparks with the silver skimmer. Steer left or right and hold Fire to pull the spark down faster.",
+  "credit": "tiny-atari-2600 by Renaldas Zioma. The CPU and ALU are by Arlet Ottens. See the retained file headers.",
+  "scope": "A 6502, TIA, PIA and 128 bytes of RAM drive an NTSC raster. The host samples the TIA palette and maps flat, F8, F6 and F4 cartridges. Other mappers, extra cartridge RAM, paddles and TV overscan are outside this demo.",
+  "run": 240000,
+  "batch": 20000,
+  "panel": 122880,
+  "watch": [
+    "frames",
+    "score",
+    "skimmer",
+    "spark",
+    "line",
+    "column",
+    "address",
+    "bank",
+    "reads"
+  ],
+  "memory": {
+    "addressSpace": 4096,
+    "dumpStart": 0,
+    "dumpLength": 96
+  },
+  "video": [
+    160,
+    192
+  ],
+  "aspect": 1.3333333333333333,
+  "controls": [
+    "Left",
+    "Right",
+    "Up",
+    "Down",
+    "Fire",
+    "Select",
+    "Start"
+  ],
+  "media": "2/4 KiB flat, 8 KiB F8, 16 KiB F6 or 32 KiB F4 cartridge (.bin or .a26)",
+  "sizeLimit": 32768,
+  "checks": {
+    "frames": 3,
+    "bank": 0,
+    "skimmer": 78,
+    "spark": 70,
+    "panel_fnv": 3622631673
+  }
+}

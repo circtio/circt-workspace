@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT
+# HP-35 key codes in octal, in the order a user presses them.
+032  3
+076  ENTER
+036  multiply
+024  4
+076  ENTER
+036  multiply
+026  add
+056  square-root

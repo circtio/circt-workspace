@@ -1,0 +1,35 @@
+{
+  "top": "Eleven",
+  "frontend": "vhdl",
+  "title": "Rule 90 on the teletype",
+  "demo": "rule90",
+  "description": "Run a cellular automaton with PDP-11 shifts and XOR. Each row appears through the DL11 terminal interface.",
+  "credit": "W11 by Walter F. J. Müller under GPLv3. The external memory and remote terminal host use the original processor interfaces.",
+  "scope": "The W11a processor, MMU, internal bus and DL11 console run a bare-metal program from 32 KiB of RAM. The host pulses the console start command and drains characters using the DL11 remote access port. No disk or operating system.",
+  "run": 150000,
+  "batch": 512,
+  "panel": 288,
+  "watch": [
+    "pc",
+    "instruction",
+    "retired",
+    "address",
+    "reads",
+    "terminal",
+    "chars",
+    "rows"
+  ],
+  "memory": {
+    "addressSpace": 32768,
+    "dumpStart": 0,
+    "dumpLength": 96
+  },
+  "checks": {
+    "cycles": 10885,
+    "status": 1,
+    "retired": 2092,
+    "chars": 288,
+    "rows": 16,
+    "panel_fnv": 1165271810
+  }
+}

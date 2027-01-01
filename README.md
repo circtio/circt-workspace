@@ -274,6 +274,27 @@ Choose **Demos** or use the same query strings on your local simulator.
 The [web build guide](https://github.com/circtio/circt-web/tree/main/tools/processors)
 explains how to reproduce the binaries and source archives.
 
+### Run twelve historical systems
+
+In a local web build, open **Demos → Historic**. Choose **Game ROMs** to
+try four original open programs on the Atari 2600, Amiga, PlayStation and
+Super Nintendo. Each card shows pixels from the running hardware.
+
+The [examples and commands](examples/common/retro/README.md) also cover
+the Apollo Guidance Computer, Cray-1 vector processor, PDP-1, Intel 4004,
+Yamaha YM2151, PDP-11/70, HP-35 and Altair 8800.
+The [controls and media guide](https://github.com/circtio/circt-docs/blob/main/docs/public/reference/historical-systems.md)
+includes a program you can enter with the Altair switches.
+
+Run a packaged model with Python 3.10+ and Node 22+ or Bun. Only hardware
+rebuilds need a reference checkout.
+
+```sh
+bundle exec ruby exe/rhdl examples atari2600 demo --png harvest.png
+bundle exec ruby exe/rhdl examples ym2151 demo --wav operators.wav
+bundle exec ruby exe/rhdl examples cray1 demo
+```
+
 ### Explore T2, A2O, BOOM and NVDLA
 
 Start with a small block in the Ruby simulator. These demos use the

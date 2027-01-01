@@ -86,3 +86,51 @@
 	path = examples/nvdla/reference
 	url = https://github.com/nvdla/hw.git
 	shallow = true
+[submodule "examples/atari2600/reference"]
+	path = examples/atari2600/reference
+	url = https://github.com/rejunity/tiny-atari-2600.git
+	shallow = true
+[submodule "examples/apollo/reference"]
+	path = examples/apollo/reference
+	url = https://github.com/virtualagc/agc_simulation.git
+	shallow = true
+[submodule "examples/cray1/reference"]
+	path = examples/cray1/reference
+	url = https://github.com/Zorislav-Shoyat/Cray-on-FPGA.git
+	shallow = true
+[submodule "examples/pdp1/reference"]
+	path = examples/pdp1/reference
+	url = https://github.com/hrvach/fpg1.git
+	shallow = true
+[submodule "examples/amiga/reference"]
+	path = examples/amiga/reference
+	url = https://github.com/MiSTer-devel/Minimig-AGA_MiSTer.git
+	shallow = true
+[submodule "examples/i4004/reference"]
+	path = examples/i4004/reference
+	url = https://github.com/argueta-xyz/mcs-4-pynq.git
+	shallow = true
+[submodule "examples/ym2151/reference"]
+	path = examples/ym2151/reference
+	url = https://github.com/jotego/jt51.git
+	shallow = true
+[submodule "examples/pdp11/reference"]
+	path = examples/pdp11/reference
+	url = https://github.com/wfjm/w11.git
+	shallow = true
+[submodule "examples/psx/reference"]
+	path = examples/psx/reference
+	url = https://github.com/MiSTer-devel/PSX_MiSTer.git
+	shallow = true
+[submodule "examples/hp35/reference"]
+	path = examples/hp35/reference
+	url = https://github.com/vhdlnerd/classicHp.git
+	shallow = true
+[submodule "examples/altair8800/reference"]
+	path = examples/altair8800/reference
+	url = https://github.com/charlesmmorais/altair8800-tang-nano-20k.git
+	shallow = true
+[submodule "examples/snes/reference"]
+	path = examples/snes/reference
+	url = https://github.com/MiSTer-devel/SNES_MiSTer.git
+	shallow = true
