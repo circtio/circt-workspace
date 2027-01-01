@@ -36,6 +36,11 @@ namespace :packages do
   task :contracts do
     ruby File.expand_path('../circt-contracts/test/artifacts.rb', __dir__)
   end
+
+  desc 'Replay board generators through both construction APIs (BOARDS=gameboy,ao486,sparc64)'
+  task :replay_boards do
+    ruby File.join(__dir__, 'replay_boards.rb'), *ENV.fetch('BOARDS', '').split(',').map(&:strip)
+  end
 end
 
 namespace :packages do

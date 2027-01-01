@@ -12,7 +12,7 @@ Each repository's README covers its standalone setup.
 | [circt-conformance](https://github.com/circtio/circt-conformance) | Language-neutral input and output vectors |
 | [circt-host](https://github.com/circtio/circt-host) | Shared Rust compiler, isolated CIRCT workers, C API and backend lowering |
 | [circt-runtime](https://github.com/circtio/circt-runtime) | Rust engines, FFI, traces, plans and WebAssembly |
-| [circt-rb](https://github.com/circtio/circt-rb) | Seventeen SDK gems, including the Ruby frontend, interpreter and CLI |
+| [circt-rb](https://github.com/circtio/circt-rb) | Nineteen SDK gems, including the Ruby frontend, standalone interpreter and CLI |
 | [circt-rb-examples](https://github.com/circtio/circt-rb-examples) | Seven optional board libraries and the examples umbrella |
 | [circt-js](https://github.com/circtio/circt-js) | JavaScript SDK with `@circt/circt` and individual `@circt/core` and `@circt/sim` packages |
 | [circt-js-examples](https://github.com/circtio/circt-js-examples) | JavaScript counter and testbench |
@@ -39,6 +39,8 @@ runs package, compiler and system checks independently.
 | `bundle exec rake packages:chisel packages:chisel_advanced` | Test the portable examples on six engines and exercise formal checks, RTL and the object model |
 | `bundle exec rake packages:check` | Strict gem builds and isolated SDK and board installs |
 | `bundle exec rake packages:contracts` | Validate live manifests, source maps and execution plans |
+| `bundle exec rake packages:replay_boards` | Recompile Game Boy, MOS6502, Apple II, RISC-V and ao486, then compare their exact FIRRTL and source file lists with typed Rust and JSON replay |
+| `BOARDS=sparc64 bundle exec rake packages:replay_boards` | Run the larger SPARC64 replay separately. Set `BOARDS` to a comma-separated selection to check specific designs |
 | `bundle exec rake packages:native` | Native builds, exported HDL, source-language round trips and saved models |
 | `bundle exec rake packages:matrix` | Check Ruby, FIRRTL, JavaScript and Rust counters with five backends and the Ruby reference |
 | `bundle exec rake spec:short` | Fast project regressions including two checks against the [Apple II reference](../../README.md#rake-tasks) |
@@ -49,6 +51,12 @@ CIRCT distribution. The [cross-language matrix](https://github.com/circtio/circt
 also needs Node.js 20.6 or newer, npm, tar, Arcilator and Verilator. The
 [web build](https://github.com/circtio/circt-web) uses Bun. Run
 `bundle exec rake -T` to list tasks.
+
+The board replay task captures each fresh Ruby build, including batches
+of child modules. It writes the requests and emitted FIRRTL to a temporary
+directory and runs the [Rust conformance example](../circt-host/crates/circt-builder/examples/conformance.rs)
+against the same hierarchy. This checks the compiler path. Use the board
+simulation tests to verify program behavior.
 
 ## Keep revisions reproducible
 
