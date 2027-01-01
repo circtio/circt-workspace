@@ -5,6 +5,18 @@ require 'rhdl/cli'
 require 'rhdl/codegen'
 
 RSpec.describe RHDL::CLI::Tasks::WebGenerateTask do
+  it 'selects a model-specific Verilator build for each hardware preset' do
+    task = described_class.new
+    task.send(:runner_configs).each do |runner|
+      id = runner[:id] == 'riscv_linux' ? 'riscv' : runner[:id]
+      preset = runner.fetch(:preset)
+      expect(preset['preferredBackend']).to eq('verilator')
+      expect(preset['verilatorWasmPath']).to eq("./assets/pkg/#{id}_verilator.wasm")
+      expect(described_class::AUXILIARY_WASM).to include("#{id}_verilator.wasm")
+    end
+    expect(described_class::AUXILIARY_WASM).not_to include('cpu_arcilator.wasm', 'mos6502_arcilator.wasm')
+  end
+
   it 'packages the handwritten Game Boy runner with its DMG boot and Prince of Persia cartridge' do
     preset = described_class.new.send(:runner_configs).find { |config| config[:id] == 'gameboy' }.fetch(:preset)
     expect(preset['preferredBackend']).to eq('verilator')
@@ -169,9 +181,7 @@ RSpec.describe RHDL::CLI::Tasks::WebGenerateTask do
         common = File.join(dir, 'common', 'runtime_frontend.rs')
         FileUtils.mkdir_p(File.dirname(common))
         binary = File.join(dir, 'test.wasm')
-        aux = %w[apple2_arcilator apple2_verilator gameboy_arcilator gameboy_verilator riscv_arcilator riscv_verilator].map do |name|
-          File.join(dir, "#{name}.wasm")
-        end
+        aux = described_class::AUXILIARY_WASM.map { |name| File.join(dir, name) }
         allow(task).to receive(:runner_exports).and_return([])
         [common, header, design, binary, *aux, File.join(dir, 'ir_interpreter.wasm')].each do |path|
           File.write(path, 'original')
@@ -404,9 +414,10 @@ RSpec.describe RHDL::CLI::Tasks::WebGenerateTask do
   end
 
   describe '#build_verilator_wasm' do
-    it 'builds both apple2 and riscv verilator artifacts' do
+    it 'builds both byte CPUs, Apple II and RISC-V Verilator artifacts' do
       task = described_class.new
 
+      expect(task).to receive(:build_byte_cpu_verilator_wasm).ordered.and_return(true)
       expect(task).to receive(:build_apple2_verilator_wasm).ordered.and_return(true)
       expect(task).to receive(:build_riscv_verilator_wasm).ordered.and_return(true)
 

@@ -60,16 +60,16 @@ RSpec.describe RHDL::CLI::Tasks::WebApple2VerilatorBuild do
       entries = mod.build_signal_entries
       names = entries.map { |entry| entry[:name] }
 
-      expect(names).to include('clk_14m', 'reset', 'ram_addr', 'pc_debug')
-      expect(entries.find { |entry| entry[:name] == 'clk_14m' }[:is_input]).to eq(1)
-      expect(entries.find { |entry| entry[:name] == 'ram_addr' }[:is_input]).to eq(0)
+      expect(names).to include('clk_14m', 'reset', 'ram_addr', 'pc_debug', 'video', 'read_key', 'video_address')
+      expect(entries.find { |entry| entry[:name] == 'clk_14m' }[:kind]).to eq(:in)
+      expect(entries.find { |entry| entry[:name] == 'ram_addr' }[:kind]).to eq(:out)
     end
 
     it 'includes width metadata' do
       entries = mod.build_signal_entries
-      expect(entries.find { |entry| entry[:name] == 'ram_addr' }[:width]).to eq('SIG_U16')
-      expect(entries.find { |entry| entry[:name] == 'speaker' }[:width]).to eq('SIG_BIT')
-      expect(entries).to include(a_hash_including(name: 'cycle2_debug', width: 'SIG_BIT', is_input: 0))
+      expect(entries.find { |entry| entry[:name] == 'ram_addr' }[:width]).to eq(16)
+      expect(entries.find { |entry| entry[:name] == 'speaker' }[:width]).to eq(1)
+      expect(entries).to include(a_hash_including(name: 'cycle2_debug', width: 1, kind: :out))
     end
   end
 
@@ -98,8 +98,11 @@ RSpec.describe RHDL::CLI::Tasks::WebApple2VerilatorBuild do
       # The wrapper owns the ROM and probe API. A pin-only model exercises
       # both without rebuilding the CPU or requiring Emscripten.
       Dir.mktmpdir('apple2-wrapper') do |dir|
-        pins = mod.build_signal_entries.map { |pin| pin[:name] }.join(', ')
-        File.write(File.join(dir, 'Vapple2.h'), "struct Vapple2 { unsigned #{pins}; void eval() {} };")
+        internal, ports = mod.build_signal_entries.partition { |pin| pin[:field].start_with?('rootp->') }
+        fields = internal.map { |pin| pin[:field].delete_prefix('rootp->') }.join(', ')
+        pins = ports.map { |pin| pin[:name] }.join(', ')
+        File.write(File.join(dir, 'Vapple2___024root.h'), "struct Root { unsigned #{fields}; };")
+        File.write(File.join(dir, 'Vapple2.h'), "struct Vapple2 { struct Root* rootp; unsigned #{pins}; void eval() {} };")
         File.write(File.join(dir, 'verilated.h'), 'namespace Verilated { void commandArgs(int, const char**) {} }')
         test = <<~CPP
           #include <cstdio>

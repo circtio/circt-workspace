@@ -37,9 +37,17 @@ module RHDL
           'gameboy' => [GAMEBOY_AOT_IR_PATH, 'ir_compiler_gameboy.wasm'],
           'riscv' => [RISCV_AOT_IR_PATH, 'ir_compiler_riscv.wasm']
         }.freeze
-        AUXILIARY_TOPS = { 'apple2' => 'apple2_apple2', 'gameboy' => 'game_boy_gameboy', 'riscv' => 'riscv_cpu' }.freeze
-        AUXILIARY_WASM = AUXILIARY_TOPS.keys.product(%w[arcilator verilator]).map do |runner, backend|
-          "#{runner}_#{backend}.wasm"
+        # Every generated design has a Verilator model. Only three have
+        # an Arcilator build. Linux shares the single-stage RV32 design.
+        AUXILIARY_TOPS = {
+          'apple2' => 'apple2_apple2', 'gameboy' => 'game_boy_gameboy', 'riscv' => 'riscv_cpu',
+          'cpu' => 'cpu_cpu', 'mos6502' => 'mos6502_cpu'
+        }.freeze
+        AUXILIARY_BACKENDS = AUXILIARY_TOPS.keys.to_h do |id|
+          [id, %w[cpu mos6502].include?(id) ? %w[verilator] : %w[arcilator verilator]]
+        end.freeze
+        AUXILIARY_WASM = AUXILIARY_BACKENDS.flat_map do |id, backends|
+          backends.map { |backend| "#{id}_#{backend}.wasm" }
         end.freeze
         APPLE2_ROM_SOURCE = File.join(PROJECT_ROOT, 'examples/apple2/software/roms/appleiigo.rom')
         KARATEKA_MEM_SOURCE = File.join(PROJECT_ROOT, 'examples/apple2/software/disks/karateka_mem.bin')
@@ -190,6 +198,7 @@ module RHDL
           end
           wrappers = ['lib/rhdl/cli/tasks/web_generate_task.rb',
                       'lib/rhdl/cli/tasks/utilities/web_*_build.rb',
+                      'lib/rhdl/cli/tasks/utilities/web_verilator_signals.rb',
                       'lib/rhdl/cli/tasks/utilities/gameboy_schedule/*.rb',
                       'examples/riscv/utilities/runners/hdl_*.h']
           # Arcilator also runs the native CIRCT host after the hierarchy
@@ -261,7 +270,13 @@ module RHDL
           WebRiscvArcilatorBuild.build(dest_dir: PKG_DIR)
         end
 
+        def build_byte_cpu_verilator_wasm
+          require_relative 'utilities/web_byte_cpu_verilator_build'
+          WebCpu8VerilatorBuild.build(dest_dir: PKG_DIR) && WebMos6502VerilatorBuild.build(dest_dir: PKG_DIR)
+        end
+
         def build_verilator_wasm
+          raise 'Failed to build standalone 8-bit Verilator models' unless build_byte_cpu_verilator_wasm
           raise 'Failed to build apple2_verilator.wasm' unless build_apple2_verilator_wasm
           raise 'Failed to build riscv_verilator.wasm' unless build_riscv_verilator_wasm
         end
@@ -756,9 +771,7 @@ module RHDL
           end
           outputs = stamp.fetch('outputs')
           files = { 'interpreter' => 'ir_interpreter.wasm', 'compiler' => AOT_INPUTS.fetch(model_name).last }
-          if AUXILIARY_TOPS.key?(model_name)
-            %w[arcilator verilator].each { |name| files[name] = "#{model_name}_#{name}.wasm" }
-          end
+          AUXILIARY_BACKENDS.fetch(model_name).each { |name| files[name] = "#{model_name}_#{name}.wasm" }
           files.transform_values do |file|
             { 'path' => "./assets/pkg/#{file}", 'sha256' => outputs.fetch(file), 'model_id' => plan.fetch('model_id') }
           end

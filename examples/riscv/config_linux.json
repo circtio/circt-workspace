@@ -49,7 +49,7 @@
     "defaults": {
       "memoryFollowPc": false
     },
-    "preferredBackend": "compiler",
+    "preferredBackend": "verilator",
     "compilerWasmPath": "./assets/pkg/ir_compiler_riscv.wasm",
     "arcilatorWasmPath": "./assets/pkg/riscv_arcilator.wasm",
     "verilatorWasmPath": "./assets/pkg/riscv_verilator.wasm",

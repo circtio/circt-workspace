@@ -2,6 +2,7 @@
 
 require 'fileutils'
 require_relative 'web_verilator_build'
+require_relative 'web_verilator_signals'
 
 module RHDL
   module CLI
@@ -31,46 +32,18 @@ module RHDL
         ROM_SIZE = 12 * 1024
 
         REQUIRED_TOOLS = %w[verilator em++].freeze
-        INPUT_SIGNALS = %w[
-          clk_14m flash_clk reset ram_do pd ps2_clk ps2_data gameport pause
-        ].freeze
-        OUTPUT_SIGNALS = %w[
-          ram_addr ram_we d speaker pc_debug opcode_debug a_debug x_debug y_debug s_debug p_debug cycle2_debug
-        ].freeze
-        SIGNAL_WIDTHS = {
-          'clk_14m' => 'SIG_BIT',
-          'flash_clk' => 'SIG_BIT',
-          'reset' => 'SIG_BIT',
-          'ram_do' => 'SIG_U8',
-          'pd' => 'SIG_U8',
-          'ps2_clk' => 'SIG_BIT',
-          'ps2_data' => 'SIG_BIT',
-          'gameport' => 'SIG_U8',
-          'pause' => 'SIG_BIT',
-          'ram_addr' => 'SIG_U16',
-          'ram_we' => 'SIG_BIT',
-          'd' => 'SIG_U8',
-          'speaker' => 'SIG_BIT',
-          'pc_debug' => 'SIG_U16',
-          'opcode_debug' => 'SIG_U8',
-          'a_debug' => 'SIG_U8',
-          'x_debug' => 'SIG_U8',
-          'y_debug' => 'SIG_U8',
-          's_debug' => 'SIG_U8',
-          'p_debug' => 'SIG_U8',
-          'cycle2_debug' => 'SIG_BIT'
-        }.freeze
         LINK_EXPORTS = %w[
           sim_create sim_destroy sim_free_error sim_wasm_alloc sim_wasm_dealloc
           sim_get_caps sim_signal sim_exec sim_trace sim_blob
           runner_get_caps runner_mem runner_run runner_control runner_probe
         ].freeze
 
-        MODEL_FLAGS = %w[--x-initial unique].freeze
-        CXX_FLAGS = [].freeze
+        MODEL_FLAGS = %w[--x-initial unique --public-flat-rw].freeze
+        CXX_FLAGS = %w[-include cstdint].freeze
         INITIAL_MEMORY = 64 * 1024 * 1024
 
         extend WebVerilatorBuild
+        extend WebVerilatorSignals
         module_function
 
         # Build the Verilator Apple II WASM module.
@@ -112,42 +85,15 @@ module RHDL
           missing_tools.empty?
         end
 
-        def build_signal_entries
-          (INPUT_SIGNALS + OUTPUT_SIGNALS).map do |name|
-            {
-              name: name,
-              enum_name: signal_enum_name(name),
-              field_name: name,
-              width: SIGNAL_WIDTHS.fetch(name, 'SIG_U32'),
-              is_input: INPUT_SIGNALS.include?(name) ? 1 : 0
-            }
-          end
+        def top_class
+          require File.join(PROJECT_ROOT, 'examples/apple2/hdl/apple2')
+          RHDL::Examples::Apple2::Apple2
         end
 
         def build_wrapper_source
-          signal_entries = build_signal_entries
-          enum_lines = signal_entries.each_with_index.map do |entry, index|
-            "  #{entry[:enum_name]} = #{index},"
-          end.join("\n")
-          table_lines = signal_entries.map do |entry|
-            "  { \"#{entry[:name]}\", #{entry[:enum_name]}, #{entry[:width]}, #{entry[:is_input]} },"
-          end.join("\n")
-          lookup_cases = signal_entries.map do |entry|
-            "  if (std::strcmp(name, \"#{entry[:name]}\") == 0) return #{entry[:enum_name]};"
-          end.join("\n")
-          input_names = signal_entries.select { |entry| entry[:is_input] == 1 }.map { |entry| entry[:name] }.join(',')
-          output_names = signal_entries.select { |entry| entry[:is_input] == 0 }.map { |entry| entry[:name] }.join(',')
-          peek_cases = signal_entries.map do |entry|
-            field = entry[:field_name]
-            "  case #{entry[:enum_name]}: return static_cast<uint32_t>(ctx->dut->#{field});"
-          end.join("\n")
-          poke_cases = signal_entries.select { |entry| entry[:is_input] == 1 }.map do |entry|
-            field = entry[:field_name]
-            "  case #{entry[:enum_name]}: ctx->dut->#{field} = value; return;"
-          end.join("\n")
-
           <<~CPP
             #include "Vapple2.h"
+            #include "Vapple2___024root.h"
             #include "verilated.h"
 
             #include <cstdint>
@@ -168,6 +114,7 @@ module RHDL
               uint8_t prev_speaker;
               uint32_t speaker_toggles;
               uint32_t text_dirty;
+              bool key_cleared;
               uint32_t sub_cycles;
               uint32_t cycle_count;
             };
@@ -175,50 +122,7 @@ module RHDL
             static SimContext g_ctx{};
             static bool g_ctx_initialized = false;
 
-            enum SignalWidth : uint8_t {
-              SIG_BIT = 0,
-              SIG_U8 = 1,
-              SIG_U16 = 2,
-              SIG_U32 = 3
-            };
-
-            enum SignalId : uint32_t {
-            #{enum_lines}
-              SIGNAL_COUNT
-            };
-
-            struct SignalEntry {
-              const char* name;
-              SignalId id;
-              SignalWidth width;
-              uint8_t is_input;
-            };
-
-            static const SignalEntry kSignalTable[] = {
-            #{table_lines}
-            };
-
-            static SignalId signal_id_from_name(const char* name) {
-              if (!name) return SIGNAL_COUNT;
-            #{lookup_cases}
-              return SIGNAL_COUNT;
-            }
-
-            static uint32_t signal_peek_by_id(SimContext* ctx, SignalId id) {
-              switch (id) {
-            #{peek_cases}
-              default:
-                return 0;
-              }
-            }
-
-            static void signal_poke_by_id(SimContext* ctx, SignalId id, uint32_t value) {
-              switch (id) {
-            #{poke_cases}
-              default:
-                return;
-              }
-            }
+            #{signal_adapter}
 
             static void run_14m_cycle(SimContext* ctx) {
               ctx->dut->clk_14m = 0;
@@ -237,10 +141,15 @@ module RHDL
               }
               ctx->dut->eval();
 
+              // K[7] is the PS/2 latch. Retain its falling edge even when
+              // the entire keyboard transaction fits inside a fast batch.
+              const bool held = ctx->dut->rootp->apple2_apple2__DOT__k & 0x80u;
               ctx->dut->clk_14m = 1;
               ctx->dut->eval();
               // Keep derived-clock behavior consistent with the native runner.
               ctx->dut->eval();
+
+              if (held && !(ctx->dut->rootp->apple2_apple2__DOT__k & 0x80u)) ctx->key_cleared = true;
 
               if (ctx->dut->ram_we) {
                 const uint32_t write_addr = static_cast<uint32_t>(ctx->dut->ram_addr) & 0xFFFFu;
@@ -267,14 +176,6 @@ module RHDL
             #define SIM_CAP_RUNNER_INTERP_JIT  (1u << 4)
             #define SIM_CAP_RUNNER             (1u << 6)
 
-            // Signal ops
-            #define SIM_SIGNAL_HAS        0
-            #define SIM_SIGNAL_GET_INDEX  1
-            #define SIM_SIGNAL_PEEK       2
-            #define SIM_SIGNAL_POKE       3
-            #define SIM_SIGNAL_PEEK_INDEX 4
-            #define SIM_SIGNAL_POKE_INDEX 5
-
             // Exec ops
             #define SIM_EXEC_EVALUATE      0
             #define SIM_EXEC_TICK          1
@@ -283,10 +184,6 @@ module RHDL
             #define SIM_EXEC_RUN_TICKS     6
             #define SIM_EXEC_SIGNAL_COUNT  7
             #define SIM_EXEC_REG_COUNT     8
-
-            // Blob ops
-            #define SIM_BLOB_INPUT_NAMES   0
-            #define SIM_BLOB_OUTPUT_NAMES  1
 
             // Runner constants
             #define RUNNER_KIND_APPLE2      1
@@ -387,53 +284,6 @@ module RHDL
               return 1;
             }
 
-            __attribute__((export_name("sim_signal")))
-            int32_t sim_signal(void* ctx_ptr, uint32_t op, const char* name,
-                               uint32_t idx, uint32_t value, uint32_t* out_value) {
-              auto* ctx = static_cast<SimContext*>(ctx_ptr);
-              if (!ctx || !ctx->dut) return 0;
-
-              switch (op) {
-              case SIM_SIGNAL_HAS: {
-                const auto id = signal_id_from_name(name);
-                if (out_value) *out_value = (id != SIGNAL_COUNT) ? 1u : 0u;
-                return (id != SIGNAL_COUNT) ? 1 : 0;
-              }
-              case SIM_SIGNAL_GET_INDEX: {
-                const auto id = signal_id_from_name(name);
-                if (id == SIGNAL_COUNT) return 0;
-                if (out_value) *out_value = static_cast<uint32_t>(id);
-                return 1;
-              }
-              case SIM_SIGNAL_PEEK: {
-                const auto id = signal_id_from_name(name);
-                if (id == SIGNAL_COUNT) return 0;
-                if (out_value) *out_value = signal_peek_by_id(ctx, id);
-                return 1;
-              }
-              case SIM_SIGNAL_POKE: {
-                const auto id = signal_id_from_name(name);
-                if (id == SIGNAL_COUNT) return 0;
-                signal_poke_by_id(ctx, id, value);
-                if (out_value) *out_value = value;
-                return 1;
-              }
-              case SIM_SIGNAL_PEEK_INDEX: {
-                if (idx >= static_cast<uint32_t>(SIGNAL_COUNT)) return 0;
-                if (out_value) *out_value = signal_peek_by_id(ctx, static_cast<SignalId>(idx));
-                return 1;
-              }
-              case SIM_SIGNAL_POKE_INDEX: {
-                if (idx >= static_cast<uint32_t>(SIGNAL_COUNT)) return 0;
-                signal_poke_by_id(ctx, static_cast<SignalId>(idx), value);
-                if (out_value) *out_value = value;
-                return 1;
-              }
-              default:
-                return 0;
-              }
-            }
-
             __attribute__((export_name("sim_exec")))
             int32_t sim_exec(void* ctx_ptr, uint32_t op, uint32_t arg0, uint32_t arg1,
                              uint32_t* out_value, uint32_t* err_out) {
@@ -469,7 +319,7 @@ module RHDL
                 if (out_value) *out_value = static_cast<uint32_t>(SIGNAL_COUNT);
                 return 1;
               case SIM_EXEC_REG_COUNT:
-                if (out_value) *out_value = 0;
+                if (out_value) *out_value = REGISTER_COUNT;
                 return 1;
               default:
                 return 0;
@@ -482,32 +332,6 @@ module RHDL
               (void)str_arg;
               if (out_value) *out_value = 0;
               return (op == 3) ? 1 : 0;
-            }
-
-            static const char kInputNamesCsv[] = "#{input_names}";
-            static const char kOutputNamesCsv[] = "#{output_names}";
-
-            __attribute__((export_name("sim_blob")))
-            uint32_t sim_blob(void* ctx_ptr, uint32_t op, uint8_t* out_ptr, uint32_t out_len) {
-              (void)ctx_ptr;
-              const char* data = nullptr;
-              uint32_t len = 0;
-              switch (op) {
-              case SIM_BLOB_INPUT_NAMES:
-                data = kInputNamesCsv;
-                len = static_cast<uint32_t>(sizeof(kInputNamesCsv) - 1);
-                break;
-              case SIM_BLOB_OUTPUT_NAMES:
-                data = kOutputNamesCsv;
-                len = static_cast<uint32_t>(sizeof(kOutputNamesCsv) - 1);
-                break;
-              default:
-                return 0;
-              }
-              if (!out_ptr || out_len == 0) return len;
-              const uint32_t copy_len = (len < out_len) ? len : out_len;
-              std::memcpy(out_ptr, data, copy_len);
-              return copy_len;
             }
 
             __attribute__((export_name("runner_get_caps")))
@@ -594,6 +418,7 @@ module RHDL
               (void)mode;
 
               ctx->text_dirty = 0;
+              ctx->key_cleared = false;
               ctx->speaker_toggles = 0;
 
               const uint32_t n_14m = cycles * ctx->sub_cycles;
@@ -604,7 +429,7 @@ module RHDL
 
               if (result) {
                 result->text_dirty = ctx->text_dirty ? 1 : 0;
-                result->key_cleared = 0;
+                result->key_cleared = ctx->key_cleared ? 1 : 0;
                 result->cycles_run = cycles;
                 result->speaker_toggles = ctx->speaker_toggles;
                 result->frames_completed = 0;
@@ -648,7 +473,7 @@ module RHDL
                 return ctx->speaker_toggles;
               case RUNNER_PROBE_SIGNAL:
                 if (arg0 >= static_cast<uint32_t>(SIGNAL_COUNT)) return 0;
-                return signal_peek_by_id(ctx, static_cast<SignalId>(arg0));
+                return signal_read(ctx, arg0);
               default:
                 return 0;
               }
@@ -663,13 +488,7 @@ module RHDL
 
         def export_verilog
           puts '  Exporting Apple2 to Verilog...'
-          require File.join(PROJECT_ROOT, 'examples/apple2/hdl/apple2')
-
-          File.write(VERILOG_FILE, RHDL::Examples::Apple2::Apple2.to_verilog_hierarchy)
-        end
-
-        def signal_enum_name(name)
-          "SIG_#{name.upcase.gsub(/[^A-Z0-9]+/, '_')}"
+          File.write(VERILOG_FILE, top_class.to_verilog_hierarchy)
         end
       end
     end
