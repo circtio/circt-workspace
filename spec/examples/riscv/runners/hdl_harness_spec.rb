@@ -284,6 +284,27 @@ RSpec.describe 'RISC-V HDL Runners' do
       expect(runner.read_reg(3)).to eq(42)
     end
 
+    it 'uses the settled read for atomic data and conditional writes within a batch' do
+      runner = create_runner
+      program = [
+        asm.addi(1, 0, 0x100),
+        asm.addi(2, 0, 3),
+        asm.amoadd_w(3, 2, 1),
+        asm.amoadd_w(4, 2, 1),
+        asm.lw(5, 1, 0),
+        asm.addi(6, 0, 0),
+        asm.amocas_w(6, 2, 1), # mismatched expected value
+        asm.amocas_w(5, 2, 1)  # replace the sum with 3
+      ]
+      runner.load_program(program)
+      runner.load_data([37], 0x100)
+      runner.reset!
+      runner.run_cycles(program.length)
+
+      expect((3..6).map { |index| runner.read_reg(index) }).to eq([37, 40, 43, 43])
+      expect(runner.read_data_word(0x100)).to eq(3)
+    end
+
     it 'captures UART TX bytes and supports buffer clear' do
       runner = create_runner
       program = [
