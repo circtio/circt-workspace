@@ -1,6 +1,6 @@
 # Verilator defaults and live hardware activity
 
-**Status** In Progress
+**Status** Completed (2027-01-01)
 
 ## Context
 
@@ -42,7 +42,7 @@ time or imply that an unobserved circuit is idle.
   The new NVDLA digit recognition demo is missing from the original test
   matrix. Exercise all 18 links and check the live output count for both
   the packaged sample and a user drawing.
-- [ ] **Verification and guidance.** Check existing guides and run the built
+- [x] **Verification and guidance.** Check existing guides and run the built
   application in Chromium. Correct stale instructions or regressions. Exit
   when the hardware matrix, web test suite and workspace checks pass.
 
@@ -79,5 +79,28 @@ trace or advancing a paused machine. No device reuses another board's samples.
   for Max, the matching Verilator binary, an active System chart and a
   non-empty history in Hierarchy. The MNIST test classified both sample
   and drawn images, checked 8,240 bytes and stopped at a layer boundary.
-- The generated artifacts passed `web:verify` and all 113 targeted build
-  and RISC-V tests passed. Guide validation checked 2,478 links.
+- The generated artifacts passed `web:verify`, 113 targeted build and
+  RISC-V tests, and the 405-example RISC-V regression suite.
+- The final gallery, speed, probe, hierarchy and schematic checks passed
+  all 68 cases. All 15 schematics and minimaps changed after execution
+  without moving the viewport or enabling traces. Loading the 15 machines
+  in a single tab and opening the 21 T2, A2O, BOOM and NVDLA variants
+  directly also produced System and Hierarchy activity.
+- All 24 combinations of the seven machines with multiple backends and
+  their supported engines produced observed changes after manual switches.
+  Switching back to Verilator left the speed at Max and tracing disabled.
+- All 36 phone views passed checks for visible histories, overflow and
+  accessibility at 390 pixels. The first pass caught an invalid name on
+  the text display. A separate regression exposed 18 hidden AO486 charts.
+  All 18 now fit at 320, 390, 540 and 1024 pixels.
+- Both AO486 paths reached the prompt from the packaged disk, printed
+  the DOS version and echoed CIRCT. The full board also passed PS/2,
+  VGA glyph, floppy and DMA accounting checks. The live OpenSPARC T1
+  worker completed 32 strands and 128 stores with all 129 L2 bytes correct.
+- The production run of `bun run test:full` with the DOS, RISC-V, live
+  T1 and embedded examples enabled passed 1,091 tests in 202 files. The
+  one standalone-only test passed in a clean checkout without a cartridge.
+  Both web and desktop bundle checks passed.
+- On the local Pages artifact, all 18 cold loads and all 18 pause, reset
+  and replay checks passed. The build checked 2,480 guide links. The
+  assembled site passed its functional tests and 900 accessibility scans.
