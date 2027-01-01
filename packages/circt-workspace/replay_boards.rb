@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-require 'circt'
+require 'circt/components'
+require 'circt/core'
 require 'rhdl/codegen/circt/native_builder'
 require 'fileutils'
 require 'json'
@@ -21,9 +22,11 @@ module ReplayBoards
       require_relative '../../examples/ao486/utilities/runners/runtime_design'
       RHDL::Examples::AO486::RuntimeDesign.load.design
     when 'sparc64'
-      require 'circt/examples/sparc64'
-      loader = RHDL::Examples::SPARC64::Integration::ImportLoader
-      component = loader.load_component_class(top: 'S1Top', import_dir: loader.source_import_dir(top: 's1_top'))
+      # Read the checked-in trees with the same loader as ImportLoader,
+      # without initializing the simulation utilities in the full board SDK.
+      require 'rhdl/codegen/source/component_tree'
+      path = File.join(RHDL::Examples.root, 'sparc64', 'raised', 's1_top')
+      component = RHDL::Codegen::Source::ComponentTree.load(path).const_get(:S1Top, false)
       CIRCT.compile(component, frontend: :ruby, top: 's1_top', fresh: true)
     else
       require "circt/examples/#{board}"
@@ -49,6 +52,9 @@ module ReplayBoards
     boards.map do |board|
       [modules, files, latches].each(&:clear)
       unit = compile(board)
+      if defined?(CIRCT::Sim::Simulator) || defined?(CIRCT::Typed::Frame)
+        raise "Compiling #{board} loaded the Ruby interpreter"
+      end
       unless unit.provenance.values_at('frontend', 'construction', 'lowering') == %w[ruby circt.construction.v2 firrtl] &&
              modules.any?
         raise "Missing typed Ruby construction for #{board}"

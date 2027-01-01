@@ -39,7 +39,12 @@ namespace :packages do
 
   desc 'Replay board generators through both construction APIs (BOARDS=gameboy,ao486,sparc64)'
   task :replay_boards do
-    ruby File.join(__dir__, 'replay_boards.rb'), *ENV.fetch('BOARDS', '').split(',').map(&:strip)
+    # Exclude both the interpreter gem and the workspace lib symlinks.
+    # Retain Bundler's resolved paths for compiler dependencies like Fiddle.
+    paths = $LOAD_PATH.reject { |path| File.file?(File.join(path, 'circt/sim/ruby.rb')) }
+    env = { 'RUBYOPT' => nil, 'RUBYLIB' => paths.join(File::PATH_SEPARATOR) }
+    boards = ENV.fetch('BOARDS', '').split(',').map(&:strip)
+    sh env, RbConfig.ruby, '--disable-gems', File.join(__dir__, 'replay_boards.rb'), *boards, verbose: false
   end
 end
 
