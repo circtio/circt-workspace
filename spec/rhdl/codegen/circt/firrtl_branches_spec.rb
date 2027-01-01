@@ -14,6 +14,134 @@ RSpec.describe 'Legacy combinational behavior helpers' do
       sites = design.debug_map.resolve(name)
       expect(sites.map { |site| File.basename(site.file) }).to include(File.basename(__FILE__))
     end
+    design
+  end
+
+  def expect_source(design, sink, pin, assignment)
+    index = File.readlines(__FILE__).index { |line| line.strip == assignment }
+    driver = design.firrtl.lines.find { |line| line.strip.start_with?("connect #{sink}, ") }
+    expect(driver).to include("#{File.basename(__FILE__)} #{index + 1}:1]")
+    locations = design.debug_map.resolve(pin).map { |site| [File.basename(site.file), site.line] }
+    expect(locations).to include([File.basename(__FILE__), index + 1])
+  end
+
+  it 'maps dotted and flipped bundle fields to their public pins' do
+    stream = Class.new(CIRCT::Sim::Bundle) do
+      field :data, width: 4, direction: :output
+      field :valid, direction: :output
+      field :ready, direction: :input
+    end
+    bridge = Class.new(CIRCT::Component) do
+      input_bundle :tx, stream
+      output_bundle :rx, stream
+      output :echo, width: 4
+      behavior do
+        raise 'Missing bundle field' unless tx.field?(:data) && rx.respond_to?(:data)
+        raise 'Wrong flipped direction' unless tx.field_direction(:data) == :output && rx.field_direction(:ready) == :output
+
+        tx.data <= ~rx.data
+        tx.valid <= rx.to_h.fetch(:valid)
+        rx.ready <= tx.ready
+        echo <= tx.to_h.fetch(:data)
+      end
+    end
+    vectors = [0, 7, 15].product([0, 1], [0, 1]).map do |data, valid, ready|
+      { inputs: { rx_data: data, rx_valid: valid, tx_ready: ready },
+        outputs: { tx_data: data ^ 15, tx_valid: valid, rx_ready: ready, echo: data ^ 15 } }
+    end
+    design = compare(bridge, 'BundleBridge', vectors, :echo)
+    expect_source(design, 'tx.data', :tx_data, 'tx.data <= ~rx.data')
+    expect_source(design, 'tx.valid', :tx_valid, 'tx.valid <= rx.to_h.fetch(:valid)')
+    expect_source(design, 'rx.ready', :rx_ready, 'rx.ready <= tx.ready')
+  end
+
+  it 'iterates lanes, applies indexed writes over defaults, and clamps out of range addresses' do
+    scatter = Class.new(CIRCT::Component) do
+      parameter :lanes, default: 3
+      input_vec :words, count: :lanes, width: 4
+      input :index, width: 2
+      input :override, width: 4
+      output_vec :result, count: :lanes, width: 4
+      output :checksum, width: 4
+      output :before_override, width: 4
+      behavior do
+        raise 'Invalid vector dimensions' unless words.length == result.count && words.element_width == 4
+
+        words.each_with_index { |word, i| result[i] = word + 1 }
+        before_override <= result[index]
+        result[index] = override
+        parity = lit(0, width: 4)
+        words.each { |word| parity = parity ^ word }
+        checksum <= parity ^ words[-1] ^ words[4]
+      end
+    end
+
+    vectors = (0..3).to_a.product([0, 7, 15]).map do |index, value|
+      outputs = { result_0: 0, result_1: 4, result_2: 6, checksum: 3 }
+      lane = :"result_#{[index, 2].min}"
+      outputs[:before_override] = outputs.fetch(lane)
+      outputs[lane] = value
+      { inputs: { words_0: 15, words_1: 3, words_2: 5, index: index, override: value }, outputs: outputs }
+    end
+    design = compare(scatter, 'ArrayScatter', vectors, :checksum)
+    expect_source(design, 'before_override', :before_override, 'before_override <= result[index]')
+    3.times { |i| expect_source(design, "result[#{i}]", :"result_#{i}", 'result[index] = override') }
+  end
+
+  it 'rejects storage implied by partial writes to a combinational vector' do
+    latch = Class.new(CIRCT::Component) do
+      input :index
+      input :data
+      output_vec :result, count: 2
+      behavior { result[index] = data }
+    end
+    expect { latch.to_circt_design(top_name: 'IncompleteScatter') }
+      .to raise_error(ArgumentError, /combinational default for result_0/)
+  end
+
+  it 'preserves default lanes inside a conditional vector update' do
+    route = Class.new(CIRCT::Component) do
+      input :enabled
+      input :index
+      input :data, width: 4
+      output_vec :dest, count: 2, width: 4
+      behavior do
+        case_of enabled do |c|
+          c.when(1) do
+            dest[0] = 1
+            dest[1] = 2
+            dest[index] = data
+          end
+          c.default do
+            dest[0] = 0
+            dest[1] = 0
+          end
+        end
+      end
+    end
+    vectors = [0, 1].product([0, 1], [0, 7, 15]).map do |enabled, index, data|
+      outputs = { dest_0: enabled, dest_1: enabled * 2 }
+      outputs[:"dest_#{index}"] = data if enabled == 1
+      { inputs: { enabled: enabled, index: index, data: data }, outputs: outputs }
+    end
+    compare(route, 'ConditionalUpdate', vectors)
+  end
+
+  it 'reads internal vector assignments within one combinational evaluation' do
+    select = Class.new(CIRCT::Component) do
+      input :index, width: 2
+      input :a, width: 4
+      vec :stages, count: 3, width: 4
+      output :y, width: 4
+      behavior do
+        stages.count.times { |i| stages[i] = a + i + 1 }
+        y <= stages[index]
+      end
+    end
+    vectors = (0..3).to_a.product([0, 3, 15]).map do |index, a|
+      { inputs: { index: index, a: a }, outputs: { y: (a + [index, 2].min + 1) & 15 } }
+    end
+    compare(select, 'ArraySelect', vectors, :y)
   end
 
   [false, true].each do |explicit_behavior|
