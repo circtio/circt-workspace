@@ -2,7 +2,7 @@
 
 ## Status
 
-In Progress
+Completed 2027-01-01
 
 ## Context
 
@@ -61,13 +61,18 @@ Do not input labels or precomputed scores to the network.
 - [x] Trained, quantized model and independent expectations
 - [x] Native simulation and bus parity
 - [x] Browser demo, worker and packaged board
-- [ ] Documentation, clean rebuild and pins
+- [x] Documentation, clean rebuild and pins
 
 ## Verification
 
 * Two seeded CPU training runs reproduced the same 11,848 weights,
   five shifts, test indices and ten example images. The independent
   INT8 model got 9,940 of 10,000 held-out examples right.
+* The packaged Verilator WebAssembly board classified all 10,000 images
+  through the grayscale input, using 39,455 clocks and five interrupts
+  per image. All 100,000 signed scores matched the independent model.
+  Hardware accuracy was 99.40%. The score bytes in test order have
+  SHA-256 `5f95e5bc4729aaad0308ee396a5064e81746b8bc50affbb59569d79985703ee8`.
 * `compare --system` and `replay --sweep` agreed on 11,188 events per
   digit and 754 events per filter case. Ruby independently checked the
   five layer configurations, feature maps and final signed scores.
@@ -75,3 +80,7 @@ Do not input labels or precomputed scores to the network.
   drawing during replay and the three legacy filters. Chromium and
   Firefox ran the classifier at desktop and phone widths. The archived
   source reproduced both the Wasm and the pin list byte for byte.
+* All 14 workspace components matched their pins. The site build and
+  simulator walkthrough passed locally. The first layer breakpoint
+  stopped at clock 25,073 with 4,608 output bytes checked. Resuming
+  exposed the same ten final scores in memory and on the board.
