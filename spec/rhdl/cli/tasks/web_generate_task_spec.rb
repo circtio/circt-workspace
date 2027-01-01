@@ -55,6 +55,7 @@ RSpec.describe RHDL::CLI::Tasks::WebGenerateTask do
       expect(meta.keys & %w[modules assigns exprs circt_json_version]).to be_empty
       descriptor = meta.fetch('rhdl_model')
       expect(descriptor.fetch('path')).to eq('./assets/fixtures/tiny/ir/tiny.rhdp')
+      expect(descriptor).to include('frontend' => 'ruby', 'construction' => 'circt.construction.v2', 'lowering' => 'firrtl')
       bytes = File.binread(File.join(dir, descriptor.fetch('path')))
       expect(Digest::SHA256.hexdigest(bytes)).to eq(descriptor.fetch('sha256'))
       plan = RHDL::Sim::Native::IR::Plan.load(bytes, model_id: descriptor.fetch('model_id'))
@@ -62,6 +63,14 @@ RSpec.describe RHDL::CLI::Tasks::WebGenerateTask do
       schematic = RHDL::Codegen::Schematic.bundle(design: design, sim_ir: view)
       expect(schematic.fetch(:components)).not_to be_empty
     end
+  end
+
+  it 'requires fresh typed Ruby construction before publishing any browser model' do
+    task = described_class.new
+    component = double
+    design = double(provenance: { 'frontend' => 'ruby', 'lowering' => 'firrtl' })
+    expect(component).to receive(:to_circt_design).with(top_name: 'cpu', fresh: true).and_return(design)
+    expect { task.send(:runner_design, component, top_name: 'cpu') }.to raise_error(/typed Ruby/)
   end
 
   describe '#run' do
@@ -240,36 +249,19 @@ RSpec.describe RHDL::CLI::Tasks::WebGenerateTask do
     end
   end
 
-  describe '#mruby_artifacts_embed_rhdl?' do
-    it 'returns true when mruby metadata reports embedded rhdl files' do
-      task = described_class.new
-      metadata_path = File.join(described_class::PKG_DIR, 'mruby.version.json')
-      metadata_json = JSON.generate({ 'embedded' => { 'rhdl' => true } })
-
-      allow(File).to receive(:file?).and_call_original
-      allow(File).to receive(:read).and_call_original
-      allow(File).to receive(:file?).with(metadata_path).and_return(true)
-      allow(File).to receive(:read).with(metadata_path).and_return(metadata_json)
-
-      expect(task.send(:mruby_artifacts_embed_rhdl?)).to be(true)
-    end
-
-    it 'returns false when mruby metadata is missing embedded rhdl marker' do
-      task = described_class.new
-      metadata_path = File.join(described_class::PKG_DIR, 'mruby.version.json')
-      metadata_json = JSON.generate({ 'embedded' => {} })
-
-      allow(File).to receive(:file?).and_call_original
-      allow(File).to receive(:read).and_call_original
-      allow(File).to receive(:file?).with(metadata_path).and_return(true)
-      allow(File).to receive(:read).with(metadata_path).and_return(metadata_json)
-
-      expect(task.send(:mruby_artifacts_embed_rhdl?)).to be(false)
-    end
-  end
-
   describe '#write_mruby_emscripten_config' do
-    it 'writes emscripten config that embeds rhdl sources into wasm fs' do
+    it 'fails before linking if a required interpreter source is missing' do
+      stub_const("#{described_class}::MRUBY_SOURCES", { 'circt-sim-ruby' => %w[circt/sim/missing.rb] })
+      expect { described_class.new.send(:mruby_sources) }.to raise_error(/circt-sim-ruby.*circt\/sim\/missing.rb/)
+    end
+
+    it 'requires the browser require shim before linking' do
+      stub_const("#{described_class}::MRUBY_REQUIRE_SHIM_GEM_PATH", '/missing-require-shim')
+      expect { described_class.new.send(:write_mruby_emscripten_config, '/tmp') }
+        .to raise_error(/missing mruby require shim/i)
+    end
+
+    it 'embeds only the standalone interpreter, frontend and compatibility entrypoints' do
       task = described_class.new
       source_dir = '/tmp/mruby-src'
       mruby_require_shim_path = described_class::MRUBY_REQUIRE_SHIM_GEM_PATH
@@ -296,7 +288,12 @@ RSpec.describe RHDL::CLI::Tasks::WebGenerateTask do
         # The terminal runs without the checkout's load path or RubyGems.
         expect(content).to include('/circt-rb/gems/circt/lib/rhdl.rb@/rhdl.rb')
         expect(content).to include('@/circt.rb', '@/circt/namespace.rb', '@/circt/dsl.rb')
-        expect(content).to include('@/rhdl/sim/component.rb', '@/rhdl/codegen/circt/design.rb')
+        expect(content).to include('@/circt/support.rb', '@/rhdl/sim/component.rb', '@/rhdl/sim.rb')
+        expect(content).to include('/circt-sim-ruby/lib/circt/sim/ruby.rb@/circt/sim/ruby.rb')
+        expect(content.scan(%r{/circt-rb/gems/([^/]+)/lib/}).flatten.uniq)
+          .to match_array(%w[circt circt-support circt-dsl circt-sim-ruby])
+        expect(content).not_to include('@/circt/core.rb', '@/circt/typed/', '@/rhdl/synth', '@/rhdl/dsl/codegen',
+                                       '@/rhdl/codegen', '@/rhdl/sim/native/', '@/rhdl/sim/session.rb')
         destinations = content.scan(%r{@/([^"]+\.rb)"}).flatten
         expect(destinations.uniq).to eq(destinations)
         expect(content).not_to include('lib/rhdl@/rhdl')
