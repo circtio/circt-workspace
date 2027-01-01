@@ -236,8 +236,11 @@ RSpec.describe 'FIRRTL compiler boundary' do
     end
     mod = ir::ModuleOp.new(name: 'Shared', ports: ports, nets: [], regs: [], assigns: assigns, processes: [])
     fir = core::FIRRTL.generate(mod)
-    expect(fir.lines.grep(/node /).map(&:strip)).to eq(['node _expr = cat(a, a)'])
-    expect(fir).to include('connect y, _expr @[same.rb 11:1]', 'connect z, _expr @[same.rb 12:1]')
+    nodes = fir.lines.grep(/node /)
+    expect(nodes.size).to eq(1)
+    node = nodes.first.strip.match(/\Anode (\w+) = cat\(a, a\)\z/)
+    expect(node).not_to be_nil
+    expect(fir).to include("connect y, #{node[1]} @[same.rb 11:1]", "connect z, #{node[1]} @[same.rb 12:1]")
   end
 
   it 'rejects ambiguous FIRRTL port names before wiring up an instance' do

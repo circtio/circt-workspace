@@ -36,7 +36,7 @@ RSpec.describe RHDL::Codegen::CIRCT::NativeBuilder do
     file, digest = sources.first
     expect(digest).to eq(Digest::SHA256.file(__FILE__).hexdigest)
     expect(fir).to eq(<<~FIR)
-      FIRRTL version 5.1.0
+      FIRRTL version 7.0.0
       circuit Pass:
         public module Pass:
           input a: UInt<8>
@@ -241,6 +241,8 @@ RSpec.describe 'Native wrappers over selected hardware modules' do
     design = CIRCT.compile(hardware, frontend: :mlir, top: 'Clocked')
     expect(RHDL::Codegen::CIRCT::MLIR::ModuleEmitter).not_to receive(:new)
     linked = design.wrap { wrapper }
+    expect(linked.provenance).to include('wrapper_construction' => 'circt.construction.v2')
+    expect(linked.provenance).not_to have_key('construction')
     expect(linked.source_map).to eq('Clocked' => :source, 'Invert' => :source, 'Board' => :generated)
     expect(linked.mlir).to include('seq.to_clock', 'seq.from_clock', 'hw.instance "storage"', 'hw.instance "logic"')
     CIRCT::Session.open(linked, backend: :interpreter) do |sim|
