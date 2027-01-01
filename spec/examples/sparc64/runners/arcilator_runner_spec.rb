@@ -243,13 +243,15 @@ RSpec.describe RHDL::Examples::SPARC64::ArcilatorRunner do
     core = File.dirname(File.realpath(File.join(root, 'codegen/circt/firrtl.rb')))
     expect(inputs).to include(
       File.realpath(File.join(root, 'dsl/codegen.rb')),
+      File.realpath(File.join(root, 'synth/mux.rb')),
+      File.realpath(File.join(root, 'support/signed.rb')),
       File.realpath(File.join(root, 'codegen/source/component_tree.rb')),
       File.join(core, 'native_builder.rb'),
       File.realpath(File.join(core, 'native/crates/circt-builder/src/normalize.rs')),
       File.realpath(File.join(core, 'native/crates/circt-builder/src/typed/emit.rs')),
       File.realpath(File.join(core, 'native/crates/circt-backends/src/tools.rs'))
     )
-    expect(inputs.grep(%r{/gems/circt-(?:import|raise)/})).to be_empty
+    expect(inputs.grep(%r{/gems/circt-(?:import|raise|sim-ruby)/})).to be_empty
   end
 
   it 'uses CIRCT llc on Apple Silicon even when system clang is available' do

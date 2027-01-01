@@ -11,6 +11,7 @@ require 'shellwords'
 require 'rhdl/codegen'
 require 'rhdl/codegen/build_manifest'
 require 'rhdl/sim/native/mlir/arcilator/runtime'
+require_relative '../../../common/compiler_inputs'
 require_relative '../hdl_loader'
 require_relative '../output/speaker'
 require_relative '../renderers/lcd_renderer'
@@ -869,16 +870,9 @@ module RHDL
         end
 
         def runner_sources
-          # The workspace links only selected entry points. Read the complete
-          # compiler package so changes to the builder also invalidate the model.
-          library = File.expand_path('../../../../lib/rhdl', __dir__)
-          core = File.dirname(File.realpath(File.join(library, 'codegen/circt/firrtl.rb')))
           [__FILE__, File.join(__dir__, 'lcd_capture.hpp'), File.join(__dir__, '../import/verilog_wrapper.rb'),
            File.join(__dir__, '../import/system_importer.rb'), File.join(__dir__, '../import/cpu_probes.rb'),
-           *RHDL::Codegen::CIRCT::Host::SOURCES,
-           File.join(library, 'codegen/source/component_tree.rb'),
-           *Dir[File.join(core, '*.rb'), File.join(core, 'firrtl/**/*.rb'),
-                File.join(library, 'dsl/**/*.rb'), File.join(library, 'sim/*.rb')].sort]
+           *CompilerInputs.paths]
         end
 
         def runner_source_digest

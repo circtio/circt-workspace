@@ -13,11 +13,14 @@ RSpec.describe RHDL::Examples::GameBoy::ArcilatorRunner do
     core = File.dirname(File.realpath(File.join(root, 'codegen/circt/firrtl.rb')))
     expect(inputs).to include(
       File.realpath(File.join(root, 'dsl/codegen.rb')),
+      File.realpath(File.join(root, 'synth/mux.rb')),
+      File.realpath(File.join(root, 'support/signed.rb')),
       File.join(core, 'native_builder.rb'),
       File.realpath(File.join(core, 'native/crates/circt-builder/src/normalize.rs')),
       File.realpath(File.join(core, 'native/crates/circt-builder/src/typed/emit.rs')),
       File.realpath(File.join(core, 'native/crates/circt-backends/src/tools.rs'))
     )
+    expect(inputs.grep(%r{/gems/circt-sim-ruby/})).to be_empty
   end
 
   describe '#cpu_state' do

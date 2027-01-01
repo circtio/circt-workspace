@@ -22,6 +22,7 @@ require 'rhdl/codegen/build_manifest'
 require 'rhdl/codegen/atomic_file'
 require 'rhdl/codegen/circt/tooling'
 require 'rhdl/sim/native/mlir/arcilator/runtime'
+require_relative '../../../common/compiler_inputs'
 
 require_relative 'run_control'
 require_relative '../integration/import_loader'
@@ -254,19 +255,11 @@ module RHDL
         end
 
         def dependency_paths
-          # Resolve the owning compiler package. The workspace codegen
-          # directory also links to the importer and source-to-Ruby emitters,
-          # which are never executed when building an editable design.
-          library = File.expand_path('../../../../lib/rhdl', __dir__)
-          core = File.dirname(File.realpath(File.join(library, 'codegen/circt/firrtl.rb')))
           paths = [
             __FILE__,
             File.join(__dir__, 'wishbone_cycle.hpp'),
-            *RHDL::Codegen::CIRCT::Host::SOURCES,
             File.expand_path('../integration/constants.rb', __dir__),
-            File.join(library, 'codegen/source/component_tree.rb'),
-            *Dir[File.join(core, '*.rb'), File.join(core, 'firrtl/**/*.rb'),
-                 File.join(library, 'dsl/**/*.rb'), File.join(library, 'sim/*.rb')].sort
+            *CompilerInputs.paths
           ]
           paths.concat(@ruby_sources)
           paths.select { |path| path && File.exist?(path) }.uniq
