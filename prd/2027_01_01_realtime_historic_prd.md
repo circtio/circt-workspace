@@ -1,6 +1,6 @@
 # Real-time historical machines under 5 MHz
 
-Status: Completed, 2027-01-01
+Status: In Progress, 2027-01-01
 
 ## Context
 
@@ -70,6 +70,15 @@ tests, and preserve the results even when thresholds are missed.
 - [x] Hardware execution, partial steps, and reference parity
 - [x] Player throughput and control latency
 - [x] Rebuild, verification, documentation and measured results
+- [x] Check 4004 Replay with a smaller input lock. Isolate rendering time
+      from worker time, require superseding resets to keep their lock and
+      keep blocking all hardware inputs on interactive panels. Measure
+      from the same dispatch point and confirm first runs separately.
+
+- [ ] Test whether a paced board can recover a run of short delays without
+      losing guest time or producing a long burst of unpaced clocks. Measure
+      the effect of bounded recovery, and retain the existing behavior after
+      a hidden tab or a single long suspension.
 
 ## Implementation and evidence
 
@@ -102,6 +111,16 @@ tests, and preserve the results even when thresholds are missed.
   after the final breakpoint change. Type checking, the production bundle,
   generated bindings and 2,495 guide links passed.
 
+- During Replay, rendering a read-only board could take longer than the
+  whole 4004 program. The first unit and browser checks caught the full
+  panel becoming inert. The narrower lock blocks only the Run control
+  when the panel has no other inputs. All reset paths use the same lock,
+  so a superseding Reset cannot strand the control in a disabled state.
+  The input lock still covered the Atari display throughout reset.
+- Repeated the unit suite (219 passes) and all five integration files
+  (44 passes) after the narrower lock, plus type and bundle checks. The
+  two opt-in OpenSPARC T1 cases are separate from those counts.
+
 ## Measurements
 
 On Linux x86-64 (AMD EPYC 9V74, Chromium 145, Verilator 5.048), the
@@ -110,17 +129,18 @@ opposite orders. The visible System view kept the diagram open at 1420 ×
 940. Each speed used three fresh pages, 1.25 s warmup and about 5.5 s
 of sampling for continuing runs. For finite examples, start timing with
 the first advance message and stop on the final worker reply. Host load
-varies. These rates are all **board MHz**, before clock conversion.
+varies. The rates are **board MHz**, before clock conversion. The final
+column compares equivalent guest progress with the original hardware.
 
 | System | Native | Chromium worker | Visible Max | Normal | Worker / original |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Atari 2600 | 9.134 | 10.705 | 6.593 | 4.778 | 2.24× |
-| Apollo AGC | 24.599 | 11.099 | 12.301 | 14.000 | 0.22× |
-| PDP-1 | 155.691 | 254.040 | 137.970 | 49.996 | 5.08× |
-| Intel 4004 | 9.191 | 12.299 | 0.199 | 0.261 | 16.40× |
-| YM2151 | 8.575 | 7.394 | 3.937 | 3.511 | 2.07× |
-| HP-35 | 2.401 | 2.735 | 1.460 | 0.007185 | 380.24× |
-| Altair 8800 | 68.568 | 69.380 | 44.796 | 26.999 | 2.76× |
+| Atari 2600 | 9.134 | 10.705 | 7.742 | 4.624 | 2.24× |
+| Apollo AGC | 24.599 | 11.099 | 14.710 | 11.753 | 0.22× |
+| PDP-1 | 155.691 | 254.040 | 172.369 | 49.206 | 5.08× |
+| Intel 4004 | 9.191 | 12.299 | 0.419 | 0.326 | 16.40× |
+| YM2151 | 8.575 | 7.394 | 4.055 | 2.644 | 2.07× |
+| HP-35 | 2.401 | 2.735 | 1.744 | 0.007191 | 380.24× |
+| Altair 8800 | 68.568 | 69.380 | 62.870 | 26.950 | 2.76× |
 
 Six models met or exceeded real time in both isolated builds. Five did so
 on the visible Max first runs. The 4004 and HP-35 used unchanged Wasm.
@@ -128,19 +148,24 @@ The isolated 4004 result covers 2,048 short programs per sample.
 
 - Atari simulated 135.49 frames/s in the worker. Its 79,008-tick ROM
   produces 60.41 FPS at the original CPU rate (nominal NTSC 59.92).
-  Canvas delivery improved from 9.78 to 83.45 FPS at Max and reached
-  60.47 FPS at Normal. All 2,289 complete pictures reached the canvas in
-  order. A separate 30 s Max run delivered 2,487 of 2,487 frames at
-  82.88 FPS. A physical monitor can refresh more slowly.
+  Canvas delivery improved from 9.97 to 97.99 FPS at Max and reached
+  58.69 FPS at Normal. All 2,316 complete pictures reached the canvas in
+  order. The three Max results varied from 55.57 to 104.96 FPS. Two
+  separate 30 s runs delivered every frame at 74.48 FPS (Max) and
+  54.30 FPS (Normal). A physical monitor can refresh more slowly.
 - Apollo is still short of the 50 MHz required to model the gate delays.
   The isolated startup test covers 25,000 ticks. Across five 50,000,000-tick
   trials the worker sustained 15.605 MHz, equivalent to 639.2 kHz or 31.2%
-  of the original crystal. A simulated second took 3.204 s. The scheduler
-  must settle the remaining data-dependent transitions and sample external
-  signals on the correct edges. The strict timing check fails only here.
-- The 1,672-clock 4004 demo takes 2.229 ms at 750 kHz. Three first runs and
-  nine replays at Max had respective medians of 8.410 and 3.675 ms, down
-  from 101.205 and 29.230 ms. Even a single round trip can exceed the
-  program duration. The 1,048,832-clock Yamaha test took 266.400 and
-  195.285 ms at Max, against 293.007 ms on the original chip. Normal
-  took 298.715 ms on the first run, within 2% of that reference.
+  of the original crystal. A simulated second took 3.204 s. The longer
+  native trials reached 20.228 MHz or 40.5% of the required clock.
+  The scheduler must settle the remaining data-dependent transitions and
+  sample external signals on the correct edges. The strict timing check
+  fails only here.
+- The 1,672-clock 4004 demo takes 2.229 ms at 750 kHz. The first run
+  median at Max was 3.995 ms, down from 78.285 ms. One of three
+  starts and all nine replays met the target. Median replay took 0.755 ms
+  after the lock change, compared with 3.675 ms in the previous sweep and
+  25.010 ms on the earlier baseline. The 1,048,832-clock Yamaha test
+  took 258.630 and 175.135 ms at Max, against 293.007 ms on the original
+  chip. At Normal its median first run took 396.645 ms and its median
+  replay took 292.070 ms.
