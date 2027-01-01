@@ -12,29 +12,28 @@ This workspace pins 14 component projects and includes board runners,
 test fixtures, build tasks and integration tests. The Ruby interpreter
 runs directly from the checkout without a compiler or native extensions.
 
-## Try typed hardware on this branch
+## Try typed hardware
 
-The `codex/chisel-parity` workspace pins the SDK, native builder,
-conformance vectors and examples together. The RubyGems prerelease
-predates the typed API. To try it with just Git and Ruby 3.1 or newer,
+The workspace pins the SDK, native builder, conformance vectors and
+examples together. To try it with just Git and Ruby 3.1 or newer,
 start in a fresh directory.
 
 ```sh
-git clone --branch codex/chisel-parity --depth 1 https://github.com/circtio/circt-workspace.git
+git clone --depth 1 https://github.com/circtio/circt-workspace.git
 cd circt-workspace
 git submodule update --init --depth 1 -- packages
 RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib packages/circt-docs/examples/typed.rb
 ruby --disable-gems packages/circt-workspace/verify_chisel.rb
 ```
 
-The [buffered adder](https://github.com/circtio/circt-docs/blob/codex/chisel-parity/examples/typed.rb) runs in pure
+The [buffered adder](https://github.com/circtio/circt-docs/blob/main/examples/typed.rb) runs in pure
 Ruby. It tests a carry, backpressure and simultaneous queue operations.
-The [migration guide](https://github.com/circtio/circt-docs/blob/codex/chisel-parity/docs/public/basics/typed-generators.md)
+The [migration guide](https://github.com/circtio/circt-docs/blob/main/docs/public/basics/typed-generators.md)
 explains when typed arithmetic wraps and how to keep a carry. The
-[compatibility table](https://github.com/circtio/circt-docs/blob/codex/chisel-parity/docs/public/reference/chisel-compatibility.md)
+[compatibility table](https://github.com/circtio/circt-docs/blob/main/docs/public/reference/chisel-compatibility.md)
 maps Chisel 7.17.0 capabilities to Ruby methods and executable tests.
 
-After installing the [development dependencies](https://github.com/circtio/circt-docs/blob/codex/chisel-parity/docs/public/installation/dev-environment.md), run
+After installing the [development dependencies](https://github.com/circtio/circt-docs/blob/main/docs/public/installation/dev-environment.md), run
 `BACKENDS=ruby bundle exec rake packages:chisel` for the fast comparison.
 Run `bundle exec rake packages:chisel packages:chisel_advanced` for all
 six engines, the packet router, formal checks and RTL exports. Only
