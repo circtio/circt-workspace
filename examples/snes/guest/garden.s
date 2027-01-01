@@ -18,6 +18,10 @@ reset:
     stz $2105
     stz $212c
     stz $212d
+    ; Window enables may power up set. Disable main/subscreen masks
+    ; before turning on either background or the sprites.
+    stz $212e
+    stz $212f
 
     stz $2106           ; no mosaic
     stz $2130

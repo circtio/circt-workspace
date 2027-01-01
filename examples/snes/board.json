@@ -40,7 +40,7 @@
   "sizeLimit": 4194304,
   "checks": {
     "frames": 3,
-    "ppu_writes": 44850,
+    "ppu_writes": 44852,
     "vram_writes": 175616,
     "firefly_x": 60,
     "firefly_y": 104,

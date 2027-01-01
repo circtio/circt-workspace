@@ -62,6 +62,31 @@ are available for inspection. The four gaming boards accept `--rom FILE`.
 Amiga and PlayStation take boot firmware, with no disk or CD loading.
 The supplied ROMs are original MIT-licensed programs.
 
+## Check the cartridges in independent emulators
+
+The optional `examples/common/retro/check-cartridge.cpp` test takes the two cartridge programs through
+controller and display checks in a second implementation. The test uses the
+libretro header and the Linux shared libraries for Stella 7.0 and bsnes-mercury
+v094 Accuracy. Supply the paths to local builds in `LIBRETRO_INCLUDE`, `STELLA`
+and `BSNES`. The last two must be absolute paths to the corresponding `.so` files.
+The simulators themselves have no dependency on either of these emulators.
+
+```sh
+mkdir -p tmp
+c++ -std=c++17 -I"$LIBRETRO_INCLUDE" examples/common/retro/check-cartridge.cpp "$STELLA" -o tmp/check-atari
+tmp/check-atari atari2600 packages/circt-web/assets/processors/atari2600/demo.bin
+c++ -std=c++17 -I"$LIBRETRO_INCLUDE" examples/common/retro/check-cartridge.cpp "$BSNES" -o tmp/check-snes
+tmp/check-snes snes packages/circt-web/assets/processors/snes/demo.bin
+```
+
+Stella checks that Right and Fire move the skimmer and produce a catch.
+The SNES test holds Right and B to score, steers back and presses Start.
+It compares the reset scene against the MiSTer frame at 1,070,000 clocks.
+The reference is the FNV-1a checksum of the red, green and blue components
+in raster order, each reduced to five bits and stored in one byte. The
+test detects invisible layers even when the controller and score still work.
+Both tests assume the default options and timings of the named core versions.
+
 ## Build the hardware
 
 Install Verilator 5.048, a C++17 compiler and the guest tools above.

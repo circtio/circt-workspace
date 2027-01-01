@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented in the workspace, 2027-01-01. Publication is separate.
+Completed in the workspace, 2027-01-01. Publication is separate.
 
 ## Context
 
@@ -114,3 +114,9 @@ cross-checks but do not demonstrate a system boot.
   a hardware checkout. Link verification, CLI dispatch, the production web
   build and desktop bundle checks passed. The workspace pins the CLI,
   guide, simulator and twelve HDL revisions together.
+- External core checks caught an SNES startup issue. With an unspecified
+  window mask, the score advanced even when layers were hidden. The first
+  cartridge missed the reference render on all twelve bsnes-mercury Accuracy
+  starts. Clearing both masks matched the 256×224 MiSTer RGB555 reference on
+  twelve consecutive starts. Stella 7.0 separately verified an Atari catch.
+  The optional libretro check is in `examples/common/retro/check-cartridge.cpp`.
