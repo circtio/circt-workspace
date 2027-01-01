@@ -53,6 +53,7 @@ RSpec.describe 'Sequential case and priority expressions' do
       input :sel
       input :a, width: 8
       %i[joined other table integer_case sized negative mask].each { |name| output name, width: 9 }
+      %i[raw guarded computed sized_mask].each { |name| output name, width: 8 }
       sequential clock: :clk do
         joined <= cat(flag, mux(sel, 1, a))
         other <= cat(flag, if_else(sel, 1, a))
@@ -61,12 +62,17 @@ RSpec.describe 'Sequential case and priority expressions' do
         sized <= cat(flag, mux(sel, lit(1, width: 8), a))
         negative <= cat(flag, mux(sel, -1, a))
         mask <= cat(flag, mux(sel, lit(-1, width: 8), a))
+        raw <= -1
+        guarded <= a.when_true(sel).otherwise(-1)
+        computed <= (a ^ 1).when_true(sel).otherwise(-1)
+        sized_mask <= lit(-1, width: 8)
       end
     end)
-    pins = %i[joined other table integer_case sized negative mask]
+    pins = %i[joined other table integer_case sized negative mask raw guarded computed sized_mask]
     component = selector.new
     sim = RHDL::Sim::Native::IR::Simulator.new(selector.to_circt_design.mlir, backend: :interpreter, input_format: :mlir)
-    [[2, 2, 2, 256, 462, 2, 462], [3, 3, 3, 257, 257, 3, 511]].each_with_index do |row, sel|
+    rows = [[2, 2, 2, 256, 462, 2, 462, 1, 1, 1, 255], [3, 3, 3, 257, 257, 3, 511, 1, 206, 207, 255]]
+    rows.each_with_index do |row, sel|
       { flag: 1, sel: sel, a: 0xce }.each do |name, value|
         component.set_input(name, value)
         sim.poke(name.to_s, value)
