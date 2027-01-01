@@ -44,6 +44,46 @@ RSpec.describe 'Sequential case and priority expressions' do
     expect(actual).to eq(expected)
   end
 
+  it 'preserves clocked choice widths before concatenation in Ruby and verified hardware' do
+    selector = stub_const('SequentialWidths', Class.new(RHDL::Sim::SequentialComponent) do
+      include RHDL::DSL::Sequential
+
+      input :clk
+      input :flag
+      input :sel
+      input :a, width: 8
+      %i[joined other table integer_case sized negative mask].each { |name| output name, width: 9 }
+      sequential clock: :clk do
+        joined <= cat(flag, mux(sel, 1, a))
+        other <= cat(flag, if_else(sel, 1, a))
+        table <= cat(flag, case_select(sel, { 1 => lit(1, width: 1) }, default: a))
+        integer_case <= cat(flag, case_select(sel, { 1 => 1 }, default: 0))
+        sized <= cat(flag, mux(sel, lit(1, width: 8), a))
+        negative <= cat(flag, mux(sel, -1, a))
+        mask <= cat(flag, mux(sel, lit(-1, width: 8), a))
+      end
+    end)
+    pins = %i[joined other table integer_case sized negative mask]
+    component = selector.new
+    sim = RHDL::Sim::Native::IR::Simulator.new(selector.to_circt_design.mlir, backend: :interpreter, input_format: :mlir)
+    [[2, 2, 2, 256, 462, 2, 462], [3, 3, 3, 257, 257, 3, 511]].each_with_index do |row, sel|
+      { flag: 1, sel: sel, a: 0xce }.each do |name, value|
+        component.set_input(name, value)
+        sim.poke(name.to_s, value)
+      end
+      [0, 1].each do |level|
+        component.set_input(:clk, level)
+        component.propagate
+        sim.poke('clk', level)
+        level.zero? ? sim.evaluate : sim.tick
+      end
+      expect(pins.map { |name| component.get_output(name) }).to eq(row)
+      expect(pins.map { |name| sim.peek(name.to_s) }).to eq(row)
+    end
+  ensure
+    sim&.close
+  end
+
   it 'lowers nested and reused expressions to verified MLIR and clocks the same results' do
     design = fixture.to_circt_design
     sim = RHDL::Sim::Native::IR::Simulator.new(design.mlir, backend: :interpreter, input_format: :mlir)
