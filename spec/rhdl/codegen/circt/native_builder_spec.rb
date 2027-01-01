@@ -237,6 +237,16 @@ RSpec.describe 'Native wrappers over selected hardware modules' do
     ir::ModuleOp.new(name: 'Board', ports: ports, nets: [], regs: [], assigns: [], processes: [], instances: children)
   end
 
+  it 'lists only direct top instances without materializing the native operation table' do
+    design = CIRCT.compile(hardware, frontend: :mlir, top: 'Clocked')
+    linked = design.wrap { wrapper }
+    expect(CIRCT::Host).not_to receive(:definitions)
+    expect(design.top_instances).to eq({})
+    expect(linked.top_instances).to eq('storage' => 'Clocked', 'logic' => 'Invert')
+    expect(linked.top_instances).to be_frozen
+    expect(linked.top_instances.values).to all(be_frozen)
+  end
+
   it 'links two original implementations and adapts both clock directions without Ruby MLIR generation' do
     design = CIRCT.compile(hardware, frontend: :mlir, top: 'Clocked')
     expect(RHDL::Codegen::CIRCT::MLIR::ModuleEmitter).not_to receive(:new)

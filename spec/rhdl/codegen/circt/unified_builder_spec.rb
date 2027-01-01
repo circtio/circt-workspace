@@ -28,6 +28,7 @@ RSpec.describe 'Shared typed construction' do
       expect(design.provenance).to include('frontend' => 'ruby', 'construction' => 'circt.construction.v2',
                                            'lowering' => 'firrtl')
       expect(design.firrtl.lines.first).to eq("FIRRTL version 7.0.0\n")
+      expect(design.source_map).to eq('Sum' => :generated)
       expect(design.debug_map.resolve('sum').map { |s| File.basename(s.file) }).to include(File.basename(__FILE__))
       expect(design.top.ports.map { |p| [p.name.to_s, p.width] }).to eq([['a', 4], ['b', 4], ['sum', 5]])
       CIRCT::Session.open(design, backend: :interpreter) do |sim|
@@ -36,6 +37,17 @@ RSpec.describe 'Shared typed construction' do
         end
       end
     end
+  end
+
+  it 'retains replayed FIRRTL and source paths without claiming a new typed build' do
+    input = CIRCT.compile(modern, top: 'Sum', frontend: :ruby, fresh: true).firrtl.dup
+    replayed = CIRCT::Design.from_typed_firrtl(input, top: 'Sum', files: [__FILE__, '(irb)'])
+    expect(replayed.provenance).to include('frontend' => 'firrtl', 'lowering' => 'firrtl')
+    expect(replayed.provenance).not_to have_key('construction')
+    expect(replayed.source_map).to eq('Sum' => :source)
+    expect(replayed.firrtl).to eq(input)
+    expect(replayed.debug_map.resolve('sum').map { |s| File.basename(s.file) }).to include(File.basename(__FILE__))
+    expect(input).not_to be_frozen
   end
 
   it 'exposes the verified hierarchy order without decoding every operation' do
@@ -47,13 +59,13 @@ RSpec.describe 'Shared typed construction' do
     expect(design.hierarchy_names).to match_array(design.component_names.keys)
   end
 
-  it 'exports both classes and live instances through the existing Codegen API' do
-    [legacy, modern].each do |generator|
-      [generator, generator.new('adder')].each do |design|
-        expect(CIRCT::Codegen.firrtl(design, top_name: 'Sum')).to include('circuit Sum:')
-        expect(CIRCT::Codegen.mlir(design, top_name: 'Sum')).to include('hw.module @Sum')
-        expect(CIRCT::Codegen.verilog(design, top_name: 'Sum')).to match(/module Sum\b/)
-      end
+  %i[legacy modern].product(%i[class instance]).each do |syntax, kind|
+    it "exports the #{syntax} #{kind} through the existing Codegen API", timeout: 60 do
+      generator = public_send(syntax)
+      design = kind == :instance ? generator.new('adder') : generator
+      expect(CIRCT::Codegen.firrtl(design, top_name: 'Sum')).to include('circuit Sum:')
+      expect(CIRCT::Codegen.mlir(design, top_name: 'Sum')).to include('hw.module @Sum')
+      expect(CIRCT::Codegen.verilog(design, top_name: 'Sum')).to match(/module Sum\b/)
     end
   end
 
