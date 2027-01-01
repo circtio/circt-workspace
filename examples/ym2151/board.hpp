@@ -2,28 +2,48 @@
 #include "machine.hpp"
 
 struct Board : Machine {
+    static constexpr unsigned reset_ticks = 256;
     std::array<uint8_t, 256> regs{};
     bool data_phase = false;
     int previous = 0;
     explicit Board(VerilatedContext& ctx, unsigned) : Machine(ctx) {
         dut.cen = 1;
         dut.cs_n = 0;
+        dut.wr_n = 1;
     }
     uint8_t read(unsigned n) const { return n < regs.size() ? regs[n] : 0; }
+    void clock(bool write, bool a0, uint8_t value) {
+        const bool after_write = !dut.wr_n;
+        dut.rst = cycles < reset_ticks;
+        dut.cen_p1 = cycles & 1;
+        dut.wr_n = !write;
+        dut.a0 = a0;
+        dut.din = value;
+        if constexpr (!jt51_scheduled) {
+            // Preserve both edges from power-on, including reset and idle slots.
+            dut.clk = 0;
+            dut.eval();
+            dut.clk = 1;
+            dut.eval();
+            return;
+        }
+        if (!cycles) dut.eval(); // Establish the initial reset and clock level.
+        // On disabled slots the sample strobe can fall. Reset, its release
+        // and the ungated register, LFO and timer latches after a write
+        // still need a clock pulse.
+        if (!dut.cen_p1 && cycles > reset_ticks && !after_write) {
+            if (dut.sample) dut.eval();
+            return;
+        }
+        dut.clk ^= 1; // Each change clocks the staged positive-edge logic once.
+        dut.eval();
+    }
     bool step() {
         constexpr unsigned count = sizeof(commands) / sizeof(commands[0]);
-        dut.rst = cycles < 256;
-        dut.cen_p1 = cycles & 1;
         // Wait for the previous register transfer to leave the 32-slot pipeline.
-        bool send = !dut.rst && dut.cen_p1 && !busy && writes < count &&
+        bool send = cycles >= reset_ticks && (cycles & 1) && !busy && writes < count &&
                     (writes < count - 1 || samples >= 12288);
-        dut.wr_n = !send;
-        dut.a0 = data_phase;
-        dut.din = send ? (commands[writes] >> (data_phase ? 0 : 8)) & 255 : 0;
-        dut.clk = 0;
-        dut.eval();
-        dut.clk = 1;
-        dut.eval();
+        clock(send, data_phase, send ? commands[writes] >> (data_phase ? 0 : 8) : 0);
         busy = dut.dout >> 7;
         if (send) {
             if (data_phase) {

@@ -30,6 +30,12 @@ a 256 × 256 intensity buffer.
 Use `--panel output.raw` for the hardware output. One byte of intensity per point,
 256 × 256 in raster order.
 
+Each 5 µs memory slot occupies 250 FPGA clocks at 50 MHz. During Run the
+staged sequencer advances over idle counter values up to the next named
+state, memory strobe or display event. Each active state and each single
+debugger step still uses the original clock. Fades follow beam strobes even
+when the display refresh rate differs from the plotting rate.
+
 ## Rebuild
 
 Use Python 3.10+, Verilator 5.048 and a C++17 compiler. WebAssembly builds also

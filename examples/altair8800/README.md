@@ -32,6 +32,14 @@ RAM writes.
 Use `--panel output.raw` for the hardware output. A 512-byte circular UART buffer,
 oldest retained character at max(0, chars − 512) modulo 512.
 
+The 27 MHz board enables its CPU every 22 clocks in the regular mode.
+During Run, the staged RTL advances idle divider spans up to the next CPU,
+serial, front-panel or debounce edge. The adapter also stops at UART bit samples
+and command boundaries. Repeated writes on the same RAM address preserve the synchronous read
+value on both the first and subsequent falling edges. Reset, switch pulses
+and single steps keep their original clocks. Turbo is a switch on the replica, independent of the
+web simulator's speed setting.
+
 ## Rebuild
 
 Use Python 3.10+, Verilator 5.048 and a C++17 compiler. WebAssembly builds also

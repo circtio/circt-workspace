@@ -50,6 +50,30 @@ The standalone Model source archive includes the required HDL. In its
 Append `--wasm` to build the browser module or `--modified` to try local edits.
 The recipe applies its changes to a temporary copy.
 
+## Clock scheduling
+
+Verilator elaborates the FPGA netlist for both builds. The default build
+uses `schedule.py` to group up to 64 delayed gates per bank. A signal
+transition updates the affected input bits, and each changed bank samples
+all four input planes on the next falling edge. Wired reductions settle
+within the same edge. The clock divider uses a transition table built from
+its gate state, including the one-edge hold in multi-input NOR cells.
+The T01–T12 timing ring uses the same method, exploring both possible
+values of its feedback wire at every edge. The running gates supply that
+input. The build verifies each packed transition and its output changes.
+
+Each simulator tick is still one complete 50 MHz FPGA clock. Multiply
+ticks per second by 2,048 / 50,000 to compare with the original crystal.
+For the ordinary Verilator evaluator, use `APOLLO_REFERENCE=1` when
+building. Changes to the staged HDL also select that evaluator. Changing
+the rope contents works with either build.
+
+With GNU Make installed, run `python3 spec/examples/apollo/compare.py`
+from the workspace root to compare both models using the original rope
+and a randomized one. The test checks the monitor pins and panel, sensor
+counters, synchronous core RAM and stepping across a 32-bit tick counter
+rollover.
+
 ## Source
 
 [virtualagc/agc_simulation at 95ebff500964](https://github.com/virtualagc/agc_simulation/tree/95ebff500964fc3b35065840a5298b7f0771e32f)

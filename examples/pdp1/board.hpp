@@ -4,6 +4,7 @@
 struct Board : Machine {
     std::array<uint32_t, 4096> memory{};
     bool writing = false;
+    unsigned reset_ticks = 5;
     explicit Board(VerilatedContext& ctx, unsigned) : Machine(ctx) {
         std::copy(std::begin(program), std::end(program), memory.begin());
         dut.console_switches = dut.sense_switches = dut.test_address = 0;
@@ -16,14 +17,17 @@ struct Board : Machine {
         return n < 3 * memory.size() ? memory[n / 3] >> (8 * (2 - n % 3)) : 0;
     }
 
-    bool step() {
-        dut.rst = cycles < 5;
+    unsigned advance(unsigned budget) {
+        dut.budget = std::min(4095u, budget);
+        dut.rst = reset_ticks != 0;
+        if (reset_ticks) --reset_ticks;
         test = buttons & action ? 7 : buttons & left ? 1 : buttons & right ? 5 : 3;
         dut.test_word = test;
         address = dut.MEM_ADDR;
         dut.DI = memory[address];
         dut.clk = 0;
         dut.eval();
+        const unsigned elapsed = dut.elapsed;
         if (dut.WRITE_ENABLE) {
             memory[address] = dut.MEM_BUFF;
             if (!writing) stores++;
@@ -51,6 +55,6 @@ struct Board : Machine {
                     panel[pos+delta] = std::max<uint8_t>(panel[pos+delta], 88);
             }
         }
-        return true;
+        return elapsed;
     }
 };

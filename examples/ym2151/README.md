@@ -30,6 +30,26 @@ sample rate. No recorded audio is involved.
 Use `--panel output.raw` for the hardware output. Signed 16-bit little-endian PCM,
 interleaved left then right.
 
+## Simulation timing
+
+One board tick is one 3,579,545 Hz master clock. The operator enable alternates
+on successive ticks. JT51 uses only rising edges. In the simulation copy each
+clock toggle represents one rising edge. This saves an evaluation to lower
+the clock between pulses. Disabled ticks still lower the sample strobe.
+Reset, reset release and the tick after each bus write always clock the
+register, LFO and timer latches.
+
+`jt51_sh.v` implements JT51's delays as packed words or circular buffers.
+Each enable shifts in one word, including during reset. The reset mask is
+sampled on the clock because reset only changes on disabled ticks here.
+The original bit-sliced implementation remains in `reference/hdl`.
+
+The schedule requires the reviewed HDL and shifter. Editing a chip file in
+`reference/hdl` selects the complete upstream design, including its shifter.
+Editing only the local `jt51_sh.v` keeps that version in the build. Both
+kinds of edits restore low and high clock evaluation on every master tick,
+including power-on reset and disabled operator slots.
+
 ## Rebuild
 
 Use Python 3.10+, Verilator 5.048 and a C++17 compiler. WebAssembly builds also
@@ -41,6 +61,13 @@ Compare native and browser outputs in the workspace.
 git submodule update --init -- examples/ym2151/reference
 examples/ym2151/bin/ym2151 check
 ```
+
+For a clock-by-clock comparison with the pinned RTL, run
+`python3 spec/examples/ym2151/compare.py` from the workspace root. This
+checks all nine chip outputs for the diagnostic and a second run that writes
+every register with varying data and delays. The reference receives every
+master clock edge. The test also verifies that editing either shifter
+selects full clock evaluation. Both runs use native Verilator and require Make.
 
 The standalone Model source archive includes the required HDL. In its
 `processor` directory run `python3 rebuild.py ../out` and `../out/ym2151`.

@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: MIT
 #include "machine.hpp"
 
+// The recipe checks the RTL and generated code. Other builds use eval().
+#if defined(ATARI_SYNCHRONOUS) && VERILATOR_VERSION_INTEGER == 5048000
+#include "clock.hpp"
+#endif
+
 struct Board : Controller {
     std::array<uint8_t, 32768> cart{};
     unsigned top = 38, banks = 1, first_select = 0x1000;
+    unsigned joystick = ~0u;
+    unsigned startup = 13;  // Twelve reset clocks plus the release edge.
     static constexpr unsigned game_select = 64;
     explicit Board(VerilatedContext& ctx, unsigned) : Controller(ctx) {
         static_assert(sizeof(rom) == 4096);
@@ -15,6 +22,7 @@ struct Board : Controller {
     }
 
     bool load(const uint8_t* data, unsigned n) {
+        if (startup != 13) return false;  // Reject late insertion even at counter rollover.
         // F8, F6 and F4 select a 4 KiB bank by accessing consecutive
         // addresses in the cartridge window. Start in the last bank.
         switch (n) {
@@ -33,37 +41,58 @@ struct Board : Controller {
     uint8_t read(unsigned n) const { return n < 4096 ? cart[bank * 4096 + n] : 0; }
 
     bool step() {
-        dut.reset = cycles < 12;
-        dut.input_joystick_0 = 127 ^ (((buttons & left) ? 32 : 0) | ((buttons & right) ? 64 : 0)
-            | ((buttons & up) ? 8 : 0) | ((buttons & down) ? 16 : 0)
-            | ((buttons & action) ? 2 : 0) | ((buttons & start) ? 1 : 0)
-            | ((buttons & game_select) ? 4 : 0));
-        dut.clk = 0;
-        dut.rom_data = read(dut.rom_address);
-        dut.eval();
-        if (dut.rom_read) {
-            address = dut.rom_address;
+#if defined(ATARI_SYNCHRONOUS) && VERILATOR_VERSION_INTEGER == 5048000
+        return startup ? clock<false>(*dut.rootp) : clock<true>(*dut.rootp);
+#else
+        return clock<false>(dut);
+#endif
+    }
+
+    template<bool steady, typename Pins>
+    bool clock(Pins& chip) {
+        // Only the joystick and ROM data can change between clocks. Both
+        // feed posedge registers, and this design has no falling-edge logic.
+        chip.reset = startup > 1;
+        if (buttons != joystick) {
+            joystick = buttons;
+            chip.input_joystick_0 = 127 ^ (((buttons & left) ? 32 : 0) | ((buttons & right) ? 64 : 0)
+                | ((buttons & up) ? 8 : 0) | ((buttons & down) ? 16 : 0)
+                | ((buttons & action) ? 2 : 0) | ((buttons & start) ? 1 : 0)
+                | ((buttons & game_select) ? 4 : 0));
+        }
+        chip.clk = 0;
+        chip.rom_data = read(chip.rom_address);
+        if constexpr (!steady) dut.eval();
+        if (chip.rom_read) {
+            address = chip.rom_address;
             if (address >= first_select && address < first_select + banks) {
                 bank = address - first_select;
-                dut.rom_data = read(address);
+                chip.rom_data = read(address);
             }
-            rom_byte = dut.rom_data;
+            rom_byte = chip.rom_data;
             reads++;
         }
-        dut.clk = 1;
-        dut.eval();
-        if (dut.vsync && !sync) { ++frames; latch(); }
-        sync = dut.vsync;
-        if (blank && !dut.vblank && dut.ypos < 70) top = dut.ypos + (dut.xpos >= 160);
-        blank = dut.vblank;
-        score = dut.taps & 255;
-        skimmer = (dut.taps >> 8) & 255;
-        spark = dut.taps >> 16;
-        colour = dut.video;
-        if (dut.xpos != column && column < 160 && line >= top && line < top + 192)
+        chip.clk = 1;
+#if defined(ATARI_SYNCHRONOUS) && VERILATOR_VERSION_INTEGER == 5048000
+        if constexpr (steady) atari_clock::rising(&chip);
+        else
+#endif
+        {
+            dut.eval();
+            if (startup) --startup;
+        }
+        if (chip.vsync && !sync) { ++frames; latch(); }
+        sync = chip.vsync;
+        if (blank && !chip.vblank && chip.ypos < 70) top = chip.ypos + (chip.xpos >= 160);
+        blank = chip.vblank;
+        score = chip.taps & 255;
+        skimmer = (chip.taps >> 8) & 255;
+        spark = chip.taps >> 16;
+        colour = chip.video;
+        if (chip.xpos != column && column < 160 && line >= top && line < top + 192)
             pixel((line - top) * 160 + column, blank ? 0 : ntsc[colour]);
-        column = dut.xpos;
-        line = dut.ypos;
+        column = chip.xpos;
+        line = chip.ypos;
         return true;
     }
 };

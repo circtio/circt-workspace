@@ -59,7 +59,7 @@ def stage(source, release):
     if release and subprocess.run(["git", "-C", upstream, "diff", "--quiet", "HEAD", "--"]).returncode:
         raise ValueError(f"{board}/reference has local edits. Only a clean pin can be installed")
     recipe = runpy.run_path(str(example / "recipe.py"))
-    for item in common:
+    for item in common + (["clocked.py"] if recipe.get("TIMED") else []):
         shutil.copyfile(here / item, source / item)
     for item in shared:
         name = "processor.py" if item == "rebuild.py" else Path(item).name

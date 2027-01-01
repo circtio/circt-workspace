@@ -43,6 +43,25 @@ runner discards the file.
 
 Use `--panel output.raw` for the hardware output. RGBA8, 160 × 192 in raster order.
 
+## Clocking
+
+The FPGA design uses four board clocks per 6502 cycle and three TIA colour
+clocks in that interval. Real time requires about 4,772,727 board clocks per
+second. Orbit Harvest raises VSYNC every 260 lines after startup, or 79,008
+board clocks. Other cartridges control their own frame length.
+
+Reset and release use full event scheduling. After release the board can run
+all four Verilator register groups directly on each rising edge. The mapper
+still services every cartridge request before that edge. While the CPU holds
+the bus between active phases, the adapter checks for flag and stall changes
+before recomputing the CPU and bus outputs. TIA timing continues on every tick.
+
+This schedule depends on the exact register layout and evaluation order.
+The recipe checks both the RTL and the generated C++ sources and headers.
+Any mismatch or a Verilator version other than 5.048 selects ordinary
+`eval()` on both edges. WebAssembly builds use link-time optimization so
+Clang can specialize the register logic on clocks with no CPU transaction.
+
 ## Rebuild
 
 Use Python 3.10+, Verilator 5.048 and a C++17 compiler. WebAssembly builds also
@@ -60,6 +79,12 @@ Compare native and browser outputs in the workspace.
 git submodule update --init -- examples/atari2600/reference
 examples/atari2600/bin/atari2600 check
 ```
+
+Run `python3 spec/examples/atari2600/compare.py` to compare every clock with
+full event scheduling and a separately compiled copy of the original RTL.
+The test covers randomized cartridge contents, all supported banks, joystick
+changes, collisions, WSYNC stalls and counter rollover. It requires the
+reviewed Verilator output so a fallback build cannot silently pass the test.
 
 The standalone Model source archive includes the required HDL. In its
 `processor` directory run `python3 rebuild.py ../out` and `../out/atari2600`.

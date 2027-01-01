@@ -7,7 +7,8 @@ CHIPS = "nor_1 nor_2 nor_3 nor_4 od_buf tri_buf U74HC04 U74HC02 U74HC27 U74HC400
 GATES = ["de0_nano/fpga_agc.v", "de0_nano/fpga_ch77_alarm_box.v"]
 PARTS = ["components/" + name + ".v" for name in CHIPS.split()]
 FILES = ["test_agc.v", "roms/Luminary099.v", *GATES, *PARTS]
-EXTRA = ["core_memory.v"]
+EXTRA = ["core_memory.v", "schedule.py"]
+TIMED = True
 
 
 def wired(path):
@@ -28,6 +29,9 @@ def wired(path):
 
 
 def prepare():
+    from clocked import enable
+    from schedule import compile_network
+    enable()
     words = [int(s, 8) for s in re.findall(r"16'o([0-7]+)", (ref / FILES[1]).read_text())]
     assert len(words) == 36864
     array("rope", words, 16)
@@ -71,5 +75,7 @@ def prepare():
     assign channel = {{RYWD16, RYWD14, RYWD13, RYWD12, {bus("RLYB", 11)}}};
 endmodule
 """)
-    return ["-DTARGET_FPGA", "-Wno-PINMISSING", "-Wno-PINCONNECTEMPTY",
-            "Apollo.v", "core_memory.v", *(ref / name for name in GATES + PARTS)]
+    rtl = ["-DTARGET_FPGA", "-Wno-PINMISSING", "-Wno-PINCONNECTEMPTY",
+           "Apollo.v", "core_memory.v", *(ref / name for name in GATES + PARTS)]
+    compile_network(rtl)
+    return rtl

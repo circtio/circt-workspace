@@ -286,6 +286,11 @@ Yamaha YM2151, PDP-11/70, HP-35 and Altair 8800.
 The [controls and media guide](https://github.com/circtio/circt-docs/blob/main/docs/public/reference/historical-systems.md)
 includes a program you can enter with the Altair switches.
 
+Choose **Normal** to pace the Atari 2600, Apollo, PDP-1, Intel 4004, YM2151,
+HP-35 or Altair 8800 against its hardware timebase. **Max** measures how
+fast your machine can run it. The [clock checks](examples/common/retro/README.md#measure-clock-rates)
+explain how to compare the board counter with the original system.
+
 Run a packaged model with Python 3.10+ and Node 22+ or Bun. Only hardware
 rebuilds need a reference checkout.
 

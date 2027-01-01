@@ -39,6 +39,8 @@ def check_distribution(name, meta, base):
     inputs = {key: here / key for key in
               ("hardware.py", "structure.py", "rebuild.py", "machine.hpp", "run.mjs", "bridge.cpp")}
     recipe = runpy.run_path(str(example / "recipe.py"))
+    if recipe.get("TIMED"):
+        inputs["clocked.py"] = here / "clocked.py"
     inputs.update({key: example / key for key in
                    ["README.md", "pins.def", "board.hpp", "recipe.py", *recipe.get("EXTRA", [])]})
     for key in recipe.get("GUEST", []):

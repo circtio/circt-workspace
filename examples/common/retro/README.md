@@ -47,6 +47,49 @@ presses Game Reset and Select presses Game Select. Start the SNES example with
 plus one. The Altair takes sixteen switches and momentary commands in the upper
 bits. See `board.hpp` and `pins.def` in each directory.
 
+## Measure clock rates
+
+From the workspace root with Node 22 or later, run the packaged WebAssembly
+models and verify their checkpoints. Each line gives the median board Hz,
+the individual trials and the ratio to the playback target. These are direct
+execution rates. The full simulator also pays for messaging and display.
+
+```sh
+node examples/common/retro/check-timing.mjs
+node examples/common/retro/check-timing.mjs --trials 7 atari2600 pdp1
+cd packages/circt-web
+bun run build:prod
+bun run bench:historical
+HISTORIC_SPEED=normal HISTORIC_MS=8000 bun run bench:historical atari2600
+```
+
+The Node check accepts `--candidate DIR` and `--reference DIR` for directories
+containing `<id>_verilator.wasm`. Comparing a new build to a previous set
+checks clocks, signals, panel bytes, inputs and memory at irregular cycle
+boundaries. Add `--require-realtime` to exit nonzero on a timing miss.
+Wall time varies with the host. The Apollo replica's 50 MHz gate clock is
+particularly demanding.
+
+The [clock guide](https://github.com/circtio/circt-docs/blob/main/docs/public/reference/historical-systems.md#compare-board-and-hardware-clocks)
+lists the conversion for each machine. The 4004 script is only 1,672 cycles
+long. Compare the repeated CPU trials with the first and replay times in
+the browser. Atari's `canvasFps` counts distinct frame submissions to the
+display, which can exceed a physical monitor's refresh rate.
+
+For a more detailed comparison, use the native build prerequisites below.
+The Atari, Apollo, PDP-1 and Yamaha tests build a separate reference from the
+pinned hardware. The Altair test compares the installed worker's processor
+module with a second instance stepping one clock at a time. It also accepts
+`--reference DIR`.
+
+```sh
+python3 spec/examples/atari2600/compare.py
+python3 spec/examples/apollo/compare.py
+python3 spec/examples/pdp1/compare.py
+python3 spec/examples/ym2151/compare.py
+node spec/examples/altair8800/compare.mjs
+```
+
 ## Rebuild an open program
 
 ```sh
