@@ -1,1 +1,1 @@
-../../../packages/circt-rb/gems/circt-dsl/lib/rhdl/sim/value_proxy.rb
+../../../packages/circt-rb/gems/circt-sim-ruby/lib/rhdl/sim/value_proxy.rb

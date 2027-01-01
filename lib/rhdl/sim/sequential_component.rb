@@ -1,1 +1,1 @@
-../../../packages/circt-rb/gems/circt-dsl/lib/rhdl/sim/sequential_component.rb
+../../../packages/circt-rb/gems/circt-sim-ruby/lib/rhdl/sim/sequential_component.rb
