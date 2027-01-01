@@ -12,6 +12,12 @@ This workspace pins 14 component projects and includes board runners,
 test fixtures, build tasks and integration tests. The Ruby interpreter
 runs directly from the checkout without a compiler or native extensions.
 
+Both existing component syntax and typed generators compile with the same
+native builder. Ruby elaborates the design, Rust constructs typed operations,
+and LLVM CIRCT lowers FIRRTL 7 to hardware MLIR. Continue using the same port
+names and arithmetic rules. For example, a typed adder uses `add_full` to
+keep the carry produced by a legacy `+`.
+
 ## Try typed hardware
 
 The workspace pins the SDK, native builder, conformance vectors and
@@ -38,6 +44,20 @@ After installing the [development dependencies](https://github.com/circtio/circt
 Run `bundle exec rake packages:chisel packages:chisel_advanced` for all
 six engines, the packet router, formal checks and RTL exports. Only
 refreshing the independent ChiselSim traces requires Scala.
+
+## Select Ruby packages in the checkout
+
+| Task | Packages | Ruby entry point |
+| --- | --- | --- |
+| Declare hardware and elaborate generators | `circt-dsl` | `require 'circt/dsl'` |
+| Run a circuit in IRB | `circt-sim-ruby`, which brings in the DSL | `require 'circt/sim/ruby'` |
+| Compile a generator | `circt-dsl` and `circt-core` | Require `circt/dsl` and `circt/core` |
+| Use the full SDK | `circt` | `require 'circt'` |
+
+The first two configurations need only Ruby. Try `irb -Ilib -rcirct/sim/ruby`
+from this directory. The full SDK includes the interpreter and compiler.
+See the [local installation guide](packages/circt-docs/docs/public/installation/ruby-sdk.md#install-the-standalone-interpreter)
+to build the interpreter gems from source.
 
 ## Install from RubyGems
 
@@ -75,7 +95,7 @@ ruby packages/circt-workspace/verify.rb
 Run a one-bit inverter with Ruby 3.1 or later.
 
 ```sh
-RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib -rcirct/dsl <<'RUBY'
+ruby --disable-gems -Ilib -rcirct/sim/ruby <<'RUBY'
 class Inverter < CIRCT::Component
   input :a
   output :y

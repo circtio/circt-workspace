@@ -4,7 +4,7 @@
 # to the pinned Scala source JAR, including excluded source files.
 ENV['RHDL_MINIMAL_RUNTIME'] = '1'
 packages = File.expand_path('..', __dir__)
-%w[core dsl components test sim].each do |name|
+%w[support dsl sim-ruby components test].each do |name|
   $LOAD_PATH.unshift File.join(packages, "circt-rb/gems/circt-#{name}/lib")
 end
 require 'circt/components'

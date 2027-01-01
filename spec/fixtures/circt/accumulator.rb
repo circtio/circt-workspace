@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'rhdl'
+require 'circt/sim/ruby'
 
 class ConformanceAccumulator < RHDL::Sim::SequentialComponent
   include RHDL::DSL::Behavior

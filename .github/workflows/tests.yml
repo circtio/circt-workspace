@@ -19,6 +19,7 @@ on:
       - codex/import-sparct1
       - codex/native-core
       - codex/chisel-parity
+      - codex/unified-typed-builder
 
 permissions:
   contents: read
@@ -48,7 +49,7 @@ jobs:
           chip8=$FORCE
           cpus=$FORCE
           processors=$FORCE
-          if [[ "$GITHUB_REF" == refs/heads/codex/native-core || "$GITHUB_REF" == refs/heads/codex/chisel-parity ]]; then
+          if [[ "$GITHUB_REF" =~ ^refs/heads/codex/(native-core|chisel-parity|unified-typed-builder)$ ]]; then
             chip8=true
             cpus=true
             processors=true
@@ -91,7 +92,7 @@ jobs:
       - name: Run the reference interpreter without gems or external tools
         run: |
           ruby_bin=$(command -v ruby)
-          RHDL_MINIMAL_RUNTIME=1 PATH=/nonexistent "$ruby_bin" --disable-gems -Ilib -rcirct/dsl \
+          PATH=/nonexistent "$ruby_bin" --disable-gems -Ilib -rcirct/sim/ruby \
             spec/fixtures/circt/accumulator.rb
           RHDL_MINIMAL_RUNTIME=1 PATH=/nonexistent "$ruby_bin" --disable-gems -Ilib \
             packages/circt-conformance/test/construction.rb
@@ -618,6 +619,13 @@ jobs:
           set -euo pipefail
           bundle exec rake build:circt_host native:build native:check
 
+      - name: Replay fresh board builds through typed and legacy construction
+        run: bundle exec rake packages:replay_boards
+
+      - name: Replay the full SPARC64 module hierarchy
+        if: needs.import-scope.outputs.cpus == 'true'
+        run: BOARDS=sparc64 bundle exec rake packages:replay_boards
+
       - name: Replay the same saved model from C and Ruby on each native engine
         run: |
           set -euo pipefail
@@ -684,7 +692,7 @@ jobs:
       - name: Check the FIRRTL frontend and Ruby parity on the component library
         run: |
           RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/rhdl/codegen/circt/firrtl_*_spec.rb \
-            spec/rhdl/codegen/circt/library_parity_spec.rb
+            spec/rhdl/codegen/circt/{unified_builder,native_builder,library_parity}_spec.rb
 
       - name: Exercise the native compiler and backend contracts
         run: |
