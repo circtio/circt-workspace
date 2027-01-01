@@ -5,6 +5,7 @@ require 'fileutils'
 require 'json'
 require 'open3'
 require 'tmpdir'
+require_relative 'ruby_export'
 
 module Processor
   # Keep the vendor checkout immutable. Both the board synthesis and the
@@ -90,24 +91,11 @@ module Processor
 
     def export(dir)
       require 'rhdl/codegen'
-      design = component.to_circt_design(top_name: top, fresh: true)
-      design.executable!
-      unless design.provenance.fetch('lowering') == 'firrtl' && design.source_map.values.uniq == [:generated]
-        raise 'Expected fresh Ruby hardware through FIRRTL'
-      end
-      verify_modules(design.hierarchy.keys) if system_model
-      base = File.join(dir, top)
-      firrtl = design.firrtl
-      header = ''
-      if project.const_defined?(:EXPORT_NOTICE, false)
-        header = "// #{project::EXPORT_NOTICE}\n"
-        firrtl = firrtl.sub("\n", "\n; #{project::EXPORT_NOTICE}\n")
-        FileUtils.cp(File.join(project::ROOT, 'LICENSE'), dir)
-      end
-      File.write("#{base}.fir", firrtl)
-      File.write("#{base}.mlir", header + design.mlir)
-      File.write("#{base}.sv", header + RHDL::Codegen.verilog(design))
-      "#{base}.sv"
+      design = RubyExport.compile(component, top)
+      verify_modules(design.hierarchy_names) if system_model
+      notice = project.const_get(:EXPORT_NOTICE, false) if project.const_defined?(:EXPORT_NOTICE, false)
+      FileUtils.cp(File.join(project::ROOT, 'LICENSE'), dir) if notice
+      RubyExport.write(dir, design, notice: notice)
     end
 
     private

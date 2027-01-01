@@ -25,6 +25,32 @@ RSpec.describe Processor::Runner do
     end.to output(message).to_stderr
   end
 
+  it 'binds the processor FIRRTL and Verilog to the actual typed Ruby export' do
+    hardware = Processor::Hardware.new(A2O)
+    rtl = hardware.export(@tmp)
+    expect(File.open(File.join(@tmp, "#{A2O::BLOCK}.fir"), &:readline)).to start_with('FIRRTL version 7.')
+    receipt = JSON.parse(File.read(File.join(@tmp, 'provenance.json')))
+    expect(receipt).to include('design' => A2O::BLOCK, 'frontend' => 'ruby',
+                               'construction' => 'circt.construction.v2', 'lowering' => 'firrtl')
+    expect(receipt.fetch('rtl')).to eq([rtl, rtl.sub(/\.sv$/, '.fir')].to_h do |path|
+      [File.basename(path), Digest::SHA256.file(path).hexdigest]
+    end)
+  end
+
+  it 'refuses to export an old or mixed processor hierarchy' do
+    hardware = Processor::Hardware.new(A2O)
+    compiler = double
+    design = double(executable!: true, source_map: { 'old' => :generated },
+                    provenance: { 'frontend' => 'ruby', 'lowering' => 'firrtl' })
+    allow(hardware).to receive(:component).and_return(compiler)
+    expect(compiler).to receive(:to_circt_design).with(top_name: A2O::BLOCK, fresh: true).twice.and_return(design)
+    expect { hardware.export(@tmp) }.to raise_error(/typed Ruby/)
+    design.provenance['construction'] = 'circt.construction.v2'
+    design.source_map['child'] = :source
+    expect { hardware.export(@tmp) }.to raise_error(/typed Ruby/)
+    expect(Dir.empty?(@tmp)).to be(true)
+  end
+
   it 'reports the first timing difference even if both traces have the right result' do
     expected = ['PICK 400 1', 'TRACE 420 W 0 1000 f', 'TRACE 453 W 0 1040 10', 'DONE 453 1 0']
     late = expected.dup

@@ -4,6 +4,7 @@ require 'fileutils'
 require 'json'
 require 'tmpdir'
 require_relative 'stage'
+require_relative '../../common/processor/ruby_export'
 
 module SparcT1
   # The deliverable is an ordinary editable tree. The reports are for
@@ -161,16 +162,8 @@ module SparcT1
     end
 
     def compile(input_dir = ROOT)
-      component = load(input_dir)
-      design = component.to_circt_design(top_name: Source::TOP, fresh: true)
-      unless design.source_map.values.uniq == [:generated] && design.provenance.fetch('lowering') == 'firrtl'
-        raise 'Expected a fresh Ruby-to-FIRRTL build of every module'
-      end
-      design.executable!
-      top = design.hierarchy.fetch(Source::TOP)
-      instances = top.instances.to_h do |op|
-        [op.attributes.fetch('instanceName'), op.attributes.fetch('moduleName')]
-      end
+      design = ::Processor::RubyExport.compile(load(input_dir), Source::TOP)
+      instances = design.top_instances
       Source::REQUIRED.each do |type, names|
         names.each do |name|
           raise "Missing #{name} of #{type} in compiled chip8" unless instances[name] == type
@@ -182,12 +175,7 @@ module SparcT1
     def export(input_dir: ROOT, out_dir:)
       require 'rhdl/codegen'
       out_dir = Output.create(out_dir)
-      design = compile(input_dir)
-      File.write(File.join(out_dir, "#{Source::TOP}.fir"), design.firrtl)
-      File.write(File.join(out_dir, "#{Source::TOP}.mlir"), design.mlir)
-      path = File.join(out_dir, "#{Source::TOP}.sv")
-      File.write(path, RHDL::Codegen.verilog(design))
-      path
+      ::Processor::RubyExport.write(out_dir, compile(input_dir))
     end
   end
 end

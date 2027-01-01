@@ -26,7 +26,8 @@ RSpec.describe 'riscv-mini raised Ruby' do
           expect(files.size).to eq(8)
           files.each { |file| FileUtils.cp(File.join(directory, file), dir) }
           design = RiscvMini.design(dir)
-          expect(design.hierarchy.keys).to contain_exactly(
+          expect_typed_ruby_design(design)
+          expect(design.hierarchy_names).to contain_exactly(
             'Core', 'Datapath', 'Control', 'CSR', 'RegFile', 'ImmGenWire',
             "Alu#{configuration.capitalize}", "BrCond#{configuration.capitalize}"
           )

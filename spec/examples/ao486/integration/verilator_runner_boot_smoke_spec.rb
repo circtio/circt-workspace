@@ -18,7 +18,7 @@ RSpec.describe RHDL::Examples::AO486::VerilatorRunner, timeout: 360 do
 
     bundle = described_class.runtime_bundle
     package = bundle.fetch(:package)
-    expect(package.design.provenance.fetch('lowering')).to eq('firrtl')
+    expect_typed_ruby_design(package.design)
     expect(File.read(package.verilog_path)).to include('module ao486')
     expect(File).to exist(bundle.fetch(:library_path))
   end

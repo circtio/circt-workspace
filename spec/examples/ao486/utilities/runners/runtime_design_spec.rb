@@ -37,7 +37,7 @@ RSpec.describe RHDL::Examples::AO486::RuntimeDesign do
       write_package(root, 1)
       first = described_class.load(root: root)
       expect(described_class.load(root: root)).to equal(first)
-      expect(first.design.provenance).to include('frontend' => 'ruby', 'lowering' => 'firrtl')
+      expect_typed_ruby_design(first.design)
       expect(File.binread(first.mlir_path)).to eq(first.design.mlir)
       expect(File.read(first.verilog_path)).to include('module ao486')
       write_package(root, 2)

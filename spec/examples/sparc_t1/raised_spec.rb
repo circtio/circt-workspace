@@ -57,6 +57,17 @@ RSpec.describe 'OpenSPARC T1 editable chip8 tree', timeout: 60 do
     end
   end
 
+  it 'checks all eight core bindings without loading every compiled operation into Ruby' do
+    component = double
+    bindings = SparcT1::Source::REQUIRED.flat_map { |kind, names| names.map { |name| [name, kind] } }.to_h
+    design = double(top_instances: bindings)
+    allow(SparcT1::Model).to receive(:load).and_return(component)
+    allow(Processor::RubyExport).to receive(:compile).with(component, 'OpenSPARCT1').and_return(design)
+    expect(SparcT1::Model.compile).to equal(design)
+    bindings['sparc7'] = 'unexpected'
+    expect { SparcT1::Model.compile }.to raise_error(/Missing sparc7 of sparc/)
+  end
+
   it 'compiles a changed mux at a new width from Ruby alone and observes the new behavior' do
     text = File.read(File.join(root, 'common/rtl/mux4ds.rb'))
     Dir.mktmpdir do |dir|
@@ -64,7 +75,7 @@ RSpec.describe 'OpenSPARC T1 editable chip8 tree', timeout: 60 do
         File.write(File.join(dir, 'mux4ds.rb'), body)
         mux = RHDL::Codegen::Source::ComponentTree.load(dir).const_get(:Mux4ds)
         design = mux.to_circt_design(top_name: 'mux4ds', parameters: { SIZE: 7 }, fresh: true)
-        expect(design.provenance.fetch('lowering')).to eq('firrtl')
+        expect_typed_ruby_design(design)
         expect(design.source_map).to eq('mux4ds' => :generated)
         rtl = File.join(dir, 'mux.sv')
         File.write(rtl, RHDL::Codegen.verilog(design))

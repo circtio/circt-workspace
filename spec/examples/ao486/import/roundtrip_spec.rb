@@ -52,8 +52,8 @@ RSpec.describe 'AO486 editable whole-CPU round trip', slow: true, timeout: 600 d
         require ARGV.fetch(0)
         package = RHDL::Examples::AO486::RuntimeDesign.load
         design = package.design
-        abort 'Wrong frontend' unless design.provenance.values_at('frontend', 'lowering') == %w[ruby firrtl]
-        abort 'Missing child modules' unless design.hierarchy.keys.sort == package.components.keys.sort
+        abort 'Wrong frontend' unless design.provenance.values_at('frontend', 'construction', 'lowering') == %w[ruby circt.construction.v2 firrtl]
+        abort 'Missing child modules' unless design.hierarchy_names.sort == package.components.keys.sort
         puts package.digest
       RUBY
       env = { 'AO486_RUBY_DIR' => dir, 'CIRCT_EXAMPLES_ROOT' => File.join(dir, 'missing'),
@@ -71,7 +71,7 @@ RSpec.describe 'AO486 editable whole-CPU round trip', slow: true, timeout: 600 d
       FileUtils.cp(File.join(runtime::ROOT, 'import_report.json'), dir)
       original = runtime.load(root: dir)
       expect(original.design.source_map.values.uniq).to eq([:generated])
-      expect(original.design.hierarchy.keys).to match_array(original.components.keys)
+      expect(original.design.hierarchy_names).to match_array(original.components.keys)
       check_bindings(original)
       expect(multiply_and_store(original)).to eq([0xfa, 0xfc])
 
