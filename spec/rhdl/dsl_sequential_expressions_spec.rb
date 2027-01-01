@@ -2,6 +2,7 @@
 
 require 'spec_helper'
 require 'rhdl/sim/native/ir/simulator'
+require_relative '../../packages/circt-workspace/legacy_conditionals'
 
 RSpec.describe 'Sequential case and priority expressions' do
   let(:fixture) do
@@ -45,33 +46,11 @@ RSpec.describe 'Sequential case and priority expressions' do
   end
 
   it 'preserves clocked choice widths before concatenation in Ruby and verified hardware' do
-    selector = stub_const('SequentialWidths', Class.new(RHDL::Sim::SequentialComponent) do
-      include RHDL::DSL::Sequential
-
-      input :clk
-      input :flag
-      input :sel
-      input :a, width: 8
-      %i[joined other table integer_case sized negative mask].each { |name| output name, width: 9 }
-      %i[raw guarded computed sized_mask].each { |name| output name, width: 8 }
-      sequential clock: :clk do
-        joined <= cat(flag, mux(sel, 1, a))
-        other <= cat(flag, if_else(sel, 1, a))
-        table <= cat(flag, case_select(sel, { 1 => lit(1, width: 1) }, default: a))
-        integer_case <= cat(flag, case_select(sel, { 1 => 1 }, default: 0))
-        sized <= cat(flag, mux(sel, lit(1, width: 8), a))
-        negative <= cat(flag, mux(sel, -1, a))
-        mask <= cat(flag, mux(sel, lit(-1, width: 8), a))
-        raw <= -1
-        guarded <= a.when_true(sel).otherwise(-1)
-        computed <= (a ^ 1).when_true(sel).otherwise(-1)
-        sized_mask <= lit(-1, width: 8)
-      end
-    end)
-    pins = %i[joined other table integer_case sized negative mask raw guarded computed sized_mask]
+    selector = stub_const('SequentialWidths', LegacyConditionals.clocked)
+    pins = %i[joined other table integer_case sized negative mask raw guarded computed incremented sized_mask]
     component = selector.new
     sim = RHDL::Sim::Native::IR::Simulator.new(selector.to_circt_design.mlir, backend: :interpreter, input_format: :mlir)
-    rows = [[2, 2, 2, 256, 462, 2, 462, 1, 1, 1, 255], [3, 3, 3, 257, 257, 3, 511, 1, 206, 207, 255]]
+    rows = [[2, 2, 2, 256, 462, 2, 462, 1, 1, 1, 1, 255], [3, 3, 3, 257, 257, 3, 511, 1, 206, 207, 207, 255]]
     rows.each_with_index do |row, sel|
       { flag: 1, sel: sel, a: 0xce }.each do |name, value|
         component.set_input(name, value)

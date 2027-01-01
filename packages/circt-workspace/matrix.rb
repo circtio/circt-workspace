@@ -63,28 +63,51 @@ module FrontendMatrix
     }
   end
 
-  def check
-    prepare_clients
+  def check_sessions(label, design, program, reference, cache:)
+    BACKENDS.each do |backend|
+      puts "Checking #{label} on #{backend}"
+      CIRCT::Session.open(design, backend: backend, cache: File.expand_path("models/#{cache}")) do |sim|
+        raise "Ruby mismatch for #{label} on #{backend}" unless CIRCT::Test.check(sim, program) == reference
+      end
+    end
+  end
+
+  def check_counters
     cases = 0
     steps = 0
     CounterVectors.each do |bits, component, program, reference|
       designs(bits, component).each do |language, design|
         raise "Unexpected #{language} top" unless design.top_name == 'Counter'
 
-        BACKENDS.each do |backend|
-          label = "#{language} #{bits}-bit counter on #{backend}"
-          puts "Checking #{label}"
-          CIRCT::Session.open(design, backend: backend, cache: File.expand_path("models/#{language}")) do |sim|
-            raise "Ruby mismatch for #{label}" unless CIRCT::Test.check(sim, program) == reference
-          end
-          cases += 1
-          steps += program.length
-        end
+        check_sessions("#{language} #{bits}-bit counter", design, program, reference, cache: language)
+        cases += BACKENDS.size
+        steps += program.length * BACKENDS.size
       end
     end
     raise 'Missing counter vectors' if steps.zero?
 
     puts "Verified #{cases} frontend and backend combinations across #{steps} pin vectors."
+  end
+
+  def check_conditionals
+    steps = 0
+    LegacyConditionals.each do |name, component, program|
+      puts "Checking #{name} on ruby"
+      reference = CIRCT::Test.check(component.new('reference'), program)
+      design = CIRCT.compile(component, frontend: :ruby, top: name, fresh: true)
+      check_sessions(name, design, program, reference, cache: 'legacy')
+      steps += program.length
+    end
+    raise "Incomplete legacy conditional suite: #{steps} vectors" unless steps == 3_584
+
+    engines = [:ruby, *BACKENDS]
+    puts "Verified #{steps * engines.size} legacy pin vectors on #{engines.join(', ')}."
+  end
+
+  def check
+    prepare_clients
+    check_counters
+    check_conditionals
   end
 end
 
@@ -95,5 +118,6 @@ native = Gem.bin_path('circt-sim', 'circt-native', version)
 system(RbConfig.ruby, native, 'build', 'rust', 'all', exception: true)
 require 'circt'
 require_relative '../circt-rb/test/counter_vectors'
+require_relative 'legacy_conditionals'
 
 Dir.mktmpdir('circt-matrix') { |dir| Dir.chdir(dir) { FrontendMatrix.check } }

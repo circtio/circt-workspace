@@ -27,7 +27,7 @@ namespace :packages do
     check_packages('--native')
   end
 
-  desc 'Compare Ruby, FIRRTL, JavaScript and Rust counters on all five session backends'
+  desc 'Check four counter frontends and legacy Ruby conditionals across six simulation engines'
   task :matrix do
     check_packages('--matrix')
   end

@@ -389,7 +389,9 @@ complete hardware matrix, including long imports, boots and gameplay
 tests.
 
 The optional `bundle exec rake packages:matrix` builds the local SDK
-archives and compares Ruby, FIRRTL, JavaScript and Rust on five backends. The
+archives and compares Ruby, FIRRTL, JavaScript and Rust counters on five
+simulator backends. It also checks 3,584 legacy conditional vectors on
+each backend and the Ruby reference interpreter. The
 [workspace guide](packages/circt-workspace/README.md) lists prerequisites
 and explains how to update a pin. The [command reference](https://github.com/circtio/circt-docs/blob/main/docs/contributing/verification.md#rake-tasks)
 includes coverage, benchmarks and build tasks.

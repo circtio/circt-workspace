@@ -42,7 +42,7 @@ runs package, compiler and system checks independently.
 | `bundle exec rake packages:replay_boards` | Recompile Game Boy, MOS6502, Apple II, RISC-V and ao486 without loading the Ruby interpreter, then compare their exact FIRRTL and source file lists with typed Rust and JSON replay |
 | `BOARDS=sparc64 bundle exec rake packages:replay_boards` | Run the larger SPARC64 replay separately. Set `BOARDS` to a comma-separated selection to check specific designs |
 | `bundle exec rake packages:native` | Native builds, exported HDL, source-language round trips and saved models |
-| `bundle exec rake packages:matrix` | Check Ruby, FIRRTL, JavaScript and Rust counters with five backends and the Ruby reference |
+| `bundle exec rake packages:matrix` | Compare Ruby, FIRRTL, JavaScript and Rust counters and check legacy Ruby conditionals across six engines |
 | `bundle exec rake spec:short` | Fast project regressions including two checks against the [Apple II reference](../../README.md#rake-tasks) |
 | `bundle exec rake hygiene:check web:check` | Repository layout, model inputs, simulator binaries, checkpoints and browser bundle |
 
@@ -51,6 +51,14 @@ CIRCT distribution. The [cross-language matrix](https://github.com/circtio/circt
 also needs Node.js 20.6 or newer, npm, tar, Arcilator and Verilator. The
 [web build](https://github.com/circtio/circt-web) uses Bun. Run
 `bundle exec rake -T` to list tasks.
+
+The matrix runs in an isolated SDK installation. It compares each counter
+with a Ruby reference on the Rust interpreter, JIT, compiler, Arcilator and
+Verilator. It also checks 3,584 pin vectors on each of those five backends
+and on Ruby itself, for 21,504 legacy conditional checks. These cover
+clocked expression widths, negative literals, and ordered writes in both
+forms of the combinational DSL. Sampling both clock phases checks that
+registers hold their previous values until the rising edge.
 
 The board replay task captures each fresh Ruby build, including batches
 of child modules. It writes the requests and emitted FIRRTL to a temporary
