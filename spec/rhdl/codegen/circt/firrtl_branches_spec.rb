@@ -145,6 +145,88 @@ RSpec.describe 'Legacy combinational behavior helpers' do
   end
 
   [false, true].each do |explicit_behavior|
+    it "keeps arm priority, nested writes and user origins with #{explicit_behavior ? 'explicit' : 'built-in'} behavior" do
+      decoder = Class.new(CIRCT::Component) do
+        include CIRCT::DSL::Behavior if explicit_behavior
+        input :sel, width: 2
+        output :priority, width: 8
+        output :nested, width: 8
+        output :rebound, width: 8
+        behavior do
+          if_chain do |arms|
+            arms.when_cond(sel < 2) { priority <= 1 }
+            arms.when_cond(sel < 3) { priority <= 0xac }
+            arms.else_do { priority <= 0xcd }
+          end
+
+          case_of sel do |outer|
+            outer.default { nested <= 0x83 }
+            outer.when([0, 1]) do
+              if_chain do |inner|
+                inner.when_cond(sel == 0) { nested <= 0x11 }
+                inner.else_do { nested <= 0x92 }
+              end
+            end
+          end
+
+          selected = sel == 1
+          if_chain do
+            when_cond(selected) do
+              rebound <= 0x108
+              rebound <= rebound + 2
+            end
+            else_do { rebound <= -2 }
+          end
+        end
+      end
+      vectors = [0, 1, 2, 3, 1].map do |sel|
+        { inputs: { sel: sel },
+          outputs: { priority: [1, 1, 0xac, 0xcd].fetch(sel), nested: [0x11, 0x92, 0x83, 0x83].fetch(sel),
+                     rebound: sel == 1 ? 10 : 254 } }
+      end
+      design = compare(decoder, 'NestedDecoder', vectors)
+      origins = { priority: 'arms.else_do { priority <= 0xcd }', nested: 'inner.else_do { nested <= 0x92 }',
+                  rebound: 'else_do { rebound <= -2 }' }
+      origins.each { |name, statement| expect_source(design, name, name, statement) }
+      next unless explicit_behavior
+
+      decoder.execute_behavior_for_synthesis.fetch(:output_assigns).each do |assignment|
+        file, line = assignment.origin
+        expect(File.basename(file)).to eq(File.basename(__FILE__))
+        expect(File.readlines(file).fetch(line - 1).strip).to eq(origins.fetch(assignment.target.to_sym))
+      end
+    end
+
+    it "uses one result width for both arms with #{explicit_behavior ? 'explicit' : 'built-in'} behavior" do
+      selector = Class.new(CIRCT::Component) do
+        include CIRCT::DSL::Behavior if explicit_behavior
+        input :sel
+        output :joined, width: 9
+        output :sized, width: 8
+        output :negative, width: 8
+        output :fallback, width: 8
+        output :guarded, width: 8
+        output :decoded, width: 9
+        output :masked, width: 4
+        behavior do
+          joined <= cat(lit(1, width: 1), mux(sel, 1, 0xcf))
+          sized <= mux(sel, lit(-1, width: 4), 0xcf)
+          negative <= mux(sel, -1, 0xcf)
+          fallback <= if_else(sel, 0xcf, -2)
+          guarded <= lit(0xcf, width: 8).when_true(sel).otherwise(-1)
+          decoded <= cat(lit(1, width: 1), case_select(sel, { 1 => lit(1, width: 1) }, default: 0xcf))
+          masked <= case_expr(sel, { 1 => -2 }, default: 0xcf, width: 8)
+        end
+      end
+      vectors = [
+        { inputs: { sel: 0 }, outputs: { joined: 0x1cf, sized: 0xcf, negative: 0xcf, fallback: 254,
+                                        guarded: 255, decoded: 0x1cf, masked: 15 } },
+        { inputs: { sel: 1 }, outputs: { joined: 0x101, sized: 15, negative: 255, fallback: 0xcf,
+                                        guarded: 0xcf, decoded: 0x101, masked: 14 } }
+      ]
+      compare(selector, 'MuxSizing', vectors, :joined, :sized, :negative, :decoded)
+    end
+
     it "preserves grouped cases, output defaults and priority with #{explicit_behavior ? 'explicit' : 'built-in'} behavior" do
       decoder = Class.new(CIRCT::Component) do
         include CIRCT::DSL::Behavior if explicit_behavior
