@@ -220,10 +220,10 @@ RSpec.describe 'RHDL::Codegen CIRCT APIs' do
         hw.module @top(in %a: i1, in %sel: i1) -> (y: i1) {
           %t0 = llhd.constant_time <0ns, 0d, 1e>
           %false = hw.constant false
-          %y_0 = llhd.sig %false : i1
+          %y_0 = llhd.sig %false : <i1>
           llhd.process {
-            %a_0 = llhd.sig %a : i1
-            %sel_0 = llhd.sig %sel : i1
+            %a_0 = llhd.sig %a : <i1>
+            %sel_0 = llhd.sig %sel : <i1>
             cf.br ^bb0
           ^bb0:
             %sel_v = llhd.prb %sel_0 : i1
@@ -260,7 +260,7 @@ RSpec.describe 'RHDL::Codegen CIRCT APIs' do
           %t0 = llhd.constant_time <0ns, 0d, 1e>
           %true = hw.constant true
           %false = hw.constant false
-          %y_0 = llhd.sig %false : i1
+          %y_0 = llhd.sig %false : <i1>
           %proc:2 = llhd.process -> i1, i1 {
             cf.br ^bb1(%false, %false : i1, i1)
           ^bb1(%value: i1, %enable: i1):
@@ -295,11 +295,11 @@ RSpec.describe 'RHDL::Codegen CIRCT APIs' do
           %c1_i1 = hw.constant 1 : i1
           %t0 = llhd.constant_time <0s, 0d, 0e>
           %t1 = llhd.constant_time <0s, 1d, 0e>
-          %clk_0 = llhd.sig name "clk" %false : i1
+          %clk_0 = llhd.sig name "clk" %false : <i1>
           %clk_probe = llhd.prb %clk_0 : i1
-          %in_data_0 = llhd.sig name "in_data" %c0_i8 : i8
+          %in_data_0 = llhd.sig name "in_data" %c0_i8 : <i8>
           %arr_init = hw.array_create %c0_i8, %c0_i8 : i8
-          %arr = llhd.sig %arr_init : !hw.array<2xi8>
+          %arr = llhd.sig %arr_init : <!hw.array<2xi8>>
           llhd.process {
             cf.br ^bb1
           ^bb1:
@@ -356,7 +356,7 @@ RSpec.describe 'RHDL::Codegen CIRCT APIs' do
           %c0_i8 = hw.constant 0 : i8
           %c1_i1 = hw.constant 1 : i1
           %arr_init = hw.array_create %c0_i8, %c0_i8 : i8
-          %arr = llhd.sig %arr_init : !hw.array<2xi8>
+          %arr = llhd.sig %arr_init : <!hw.array<2xi8>>
           %slot = llhd.sig.array_get %arr[%c1_i1] : <!hw.array<2xi8>>
           %slot_v = llhd.prb %slot : i8
           hw.output %slot_v : i8
@@ -391,7 +391,7 @@ RSpec.describe 'RHDL::Codegen CIRCT APIs' do
           %c1_i32 = hw.constant 1 : i32
           %c4_i32 = hw.constant 4 : i32
           %c0_i32 = hw.constant 0 : i32
-          %out = llhd.sig %c0_i4 : i4
+          %out = llhd.sig %c0_i4 : <i4>
           %proc:4 = llhd.process -> i32, i1, i4, i1 {
             cf.br ^bb1(%c0_i32, %false, %c0_i4, %false : i32, i1, i4, i1)
           ^bb1(%idx: i32, %seen: i1, %acc: i4, %en: i1):
@@ -490,9 +490,9 @@ RSpec.describe 'RHDL::Codegen CIRCT APIs' do
         hw.module @top(in %clk : i1, in %sel : i1) -> (y: i1) {
           %t0 = llhd.constant_time <0ns, 0d, 1e>
           %false = hw.constant false
-          %y_r = llhd.sig %false : i1
+          %y_r = llhd.sig %false : <i1>
           llhd.process {
-            %clk_ref = llhd.sig %clk : i1
+            %clk_ref = llhd.sig %clk : <i1>
             cf.br ^bb0
           ^bb0:
             llhd.wait (%clk_ref : !llhd.sig<i1>), ^bb1
@@ -500,7 +500,7 @@ RSpec.describe 'RHDL::Codegen CIRCT APIs' do
             %clk_v = llhd.prb %clk_ref : i1
             cf.cond_br %clk_v, ^bb2, ^bb0
           ^bb2:
-            %sel_ref = llhd.sig %sel : i1
+            %sel_ref = llhd.sig %sel : <i1>
             %sel_v = llhd.prb %sel_ref : i1
             cf.cond_br %sel_v, ^bb3, ^bb4
           ^bb3:

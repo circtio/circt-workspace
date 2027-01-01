@@ -9,6 +9,9 @@ RSpec.describe RHDL::CLI::Tasks::DepsTask do
     allow(RHDL::Codegen::CIRCT::Host).to receive(:executable)
     allow(task).to receive(:circt_host_missing).and_return([])
     allow(task).to receive(:command_available?).and_return(false)
+    allow(task).to receive(:command_available?).with('ruby').and_return(true)
+    allow(task).to receive(:command_available?).with('bundler').and_return(true)
+    allow(task).to receive(:detect_platform).and_return(:linux)
     allow(task).to receive(:command_available?).with('iverilog').and_return(true)
     sdk = RHDL::Codegen::Verilog::Toolchain
     allow(sdk).to receive(:check!).and_return(sdk::Installation.new("Verilator #{sdk::VERSION}", '/opt/verilator'))
@@ -27,11 +30,11 @@ RSpec.describe RHDL::CLI::Tasks::DepsTask do
     allow(task).to receive(:command_healthy?).with('llc', 'llc --version').and_return(llc)
 
     allow(task).to receive(:command_output_first_line).and_return('installed')
-    allow(task).to receive(:command_output_first_line).with('firtool --version').and_return('firtool-1.62.0')
+    allow(task).to receive(:command_output_first_line).with('firtool --version').and_return(described_class::CIRCT_RELEASE)
 
     allow(task).to receive(:`).and_call_original
     allow(task).to receive(:`).with('iverilog -V 2>&1').and_return("Icarus Verilog version 11.0 (stable)\n")
-    allow(task).to receive(:`).with('firtool --version 2>&1').and_return("firtool-1.62.0\n")
+    allow(task).to receive(:`).with('firtool --version 2>&1').and_return("#{described_class::CIRCT_RELEASE}\n")
     allow(task).to receive(:`).with('dot -V 2>&1').and_return("dot - graphviz version 2.43.0\n")
     allow(task).to receive(:`).with('bun --version 2>&1').and_return("1.3.0\n")
   end
@@ -70,75 +73,54 @@ RSpec.describe RHDL::CLI::Tasks::DepsTask do
     end
 
     context 'with check option' do
-      it 'displays dependency status' do
-        task = described_class.new(check: true)
+      let(:task) { described_class.new(check: true) }
+      before { stub_dependency_environment(task) }
 
+      it 'displays dependency status' do
         expect { task.run }.to output(/Test Dependencies Status/).to_stdout
       end
 
       it 'shows ruby in dependency check' do
-        task = described_class.new(check: true)
-
         expect { task.run }.to output(/ruby/).to_stdout
       end
 
       it 'shows bundler in dependency check' do
-        task = described_class.new(check: true)
-
         expect { task.run }.to output(/bundler/).to_stdout
       end
 
       it 'shows optional dependencies' do
-        task = described_class.new(check: true)
-
         expect { task.run }.to output(/iverilog/).to_stdout
       end
 
       it 'shows verilator in dependency check' do
-        task = described_class.new(check: true)
-
         expect { task.run }.to output(/verilator/).to_stdout
       end
 
       it 'shows arcilator tools in dependency check' do
-        task = described_class.new(check: true)
-
         expect { task.run }.to output(/firtool/).to_stdout
       end
 
       it 'shows circt-verilog in dependency check' do
-        task = described_class.new(check: true)
-
         expect { task.run }.to output(/circt-verilog/).to_stdout
       end
 
       it 'shows ghdl in dependency check' do
-        task = described_class.new(check: true)
-
         expect { task.run }.to output(/ghdl/).to_stdout
       end
 
       it 'shows ghdl-synth capability in dependency check' do
-        task = described_class.new(check: true)
-
         expect { task.run }.to output(/ghdl-synth/).to_stdout
       end
 
       it 'shows arcilator in dependency check' do
-        task = described_class.new(check: true)
-
         expect { task.run }.to output(/arcilator/).to_stdout
       end
 
       it 'shows mlir-opt in dependency check' do
-        task = described_class.new(check: true)
-
         expect { task.run }.to output(/mlir-opt/).to_stdout
       end
 
       it 'shows spirv-cross in dependency check' do
-        task = described_class.new(check: true)
-
         expect { task.run }.to output(/spirv-cross/).to_stdout
       end
     end
@@ -186,7 +168,7 @@ RSpec.describe RHDL::CLI::Tasks::DepsTask do
           allow(task).to receive(:command_healthy?).with('arcilator', 'arcilator --version').and_return(false, true)
           allow(task).to receive(:command_healthy?).with('circt-verilog', 'circt-verilog --version').and_return(false, true)
           allow(task).to receive(:command_healthy?).with('llc', 'llc --version').and_return(false, true)
-          allow(task).to receive(:command_output_first_line).with('firtool --version').and_return('firtool-1.62.0')
+          allow(task).to receive(:command_output_first_line).with('firtool --version').and_return(described_class::CIRCT_RELEASE)
           allow(task).to receive(:install_arcilator)
         end
 
@@ -254,26 +236,26 @@ RSpec.describe RHDL::CLI::Tasks::DepsTask do
 
   describe '#check_status' do
     let(:task) { described_class.new(check: true) }
+    before { stub_dependency_environment(task) }
 
     it 'displays header' do
       expect { task.check_status }.to output(/Test Dependencies Status/).to_stdout
     end
 
-    it 'shows ruby as installed' do
-      expect { task.check_status }.to output(/\[OK\].*ruby/).to_stdout
+    {
+      'OK' => %w[ruby bundler iverilog verilator firtool arcilator circt-verilog circt-opt],
+      'OPTIONAL' => %w[mlir-opt spirv-cross ghdl ghdl-synth]
+    }.each do |status, commands|
+      commands.each do |command|
+        it "shows #{command} as #{status}" do
+          expect { task.check_status }.to output(/^\[#{status}\]\s+#{command}\s/).to_stdout
+        end
+      end
     end
 
-    it 'shows bundler status' do
-      output = capture_stdout { task.check_status }
-      expect(output).to match(/bundler/)
-      # Bundler may or may not be in PATH depending on environment
-      expect(output).to match(/\[(OK|MISSING)\]/)
-    end
-
-    it 'shows iverilog status' do
-      output = capture_stdout { task.check_status }
-      expect(output).to match(/iverilog/)
-      expect(output).to match(/\[(OK|OPTIONAL)\]/)
+    it 'distinguishes missing required tools from optional ones' do
+      allow(task).to receive(:command_healthy?).with('firtool', 'firtool --version').and_return(false)
+      expect { task.check_status }.to output(/^\[MISSING\]\s+firtool\s/).to_stdout
     end
 
     it 'reports an incompatible Verilator and how to install the pin' do
@@ -283,52 +265,12 @@ RSpec.describe RHDL::CLI::Tasks::DepsTask do
       expect(output).to include('5.048', '5.032', 'deps:verilator')
     end
 
-    it 'shows verilator status' do
+    it 'shows whether the optional verification tools are available' do
+      allow(task).to receive(:command_available?).with('FileCheck').and_return(true)
+      allow(task).to receive(:command_healthy?).with('circt-bmc', 'circt-bmc --version').and_return(false)
       output = capture_stdout { task.check_status }
-      expect(output).to match(/verilator/)
-      expect(output).to match(/\[(OK|OPTIONAL)\]/)
-    end
-
-    it 'shows firtool status' do
-      output = capture_stdout { task.check_status }
-      expect(output).to match(/firtool/)
-      expect(output).to match(/\[(OK|OPTIONAL)\]/)
-    end
-
-    it 'shows arcilator status' do
-      output = capture_stdout { task.check_status }
-      expect(output).to match(/arcilator/)
-      expect(output).to match(/\[(OK|OPTIONAL)\]/)
-    end
-
-    it 'shows mlir-opt status' do
-      output = capture_stdout { task.check_status }
-      expect(output).to match(/mlir-opt/)
-      expect(output).to match(/\[(OK|OPTIONAL)\]/)
-    end
-
-    it 'shows spirv-cross status' do
-      output = capture_stdout { task.check_status }
-      expect(output).to match(/spirv-cross/)
-      expect(output).to match(/\[(OK|OPTIONAL)\]/)
-    end
-
-    it 'shows circt-verilog status' do
-      output = capture_stdout { task.check_status }
-      expect(output).to match(/circt-verilog/)
-      expect(output).to match(/\[(OK|MISSING)\]/)
-    end
-
-    it 'shows ghdl status' do
-      output = capture_stdout { task.check_status }
-      expect(output).to match(/ghdl/)
-      expect(output).to match(/\[(OK|OPTIONAL)\]/)
-    end
-
-    it 'shows ghdl-synth capability status' do
-      output = capture_stdout { task.check_status }
-      expect(output).to match(/ghdl-synth/)
-      expect(output).to match(/\[(OK|OPTIONAL)\]/)
+      expect(output).to match(/\[OK\]\s+FileCheck\s/)
+      expect(output).to match(/\[OPTIONAL\]\s+circt-bmc\s/)
     end
 
     it 'shows the correct install command hint' do
@@ -398,9 +340,35 @@ RSpec.describe RHDL::CLI::Tasks::DepsTask do
   describe 'private methods' do
     let(:task) { described_class.new }
 
+    it 'uses native Apple Silicon tools and requires a source installation on Intel Macs' do
+      allow(task).to receive(:host_arch).and_return(:arm64)
+      asset = 'circt-full-shared-macos-arm64.tar.gz'
+      expect(task.send(:circt_release_asset_name_for, :macos)).to eq([asset, nil])
+      expect(described_class::CIRCT_SHA256.fetch(asset)).to eq('de13d0a16d45d5c39f4222d8db560a10c37f9ad0155f8e343ca8b60a7ce81472')
+      allow(task).to receive(:host_arch).and_return(:x64)
+      expect(task.send(:circt_release_asset_name_for, :macos).first).to be_nil
+      expect { task.send(:install_arcilator, :macos) }.to output(/Intel.*source/).to_stdout
+    end
+
+    it 'detects missing LLVM and verification tools in a previously installed archive' do
+      Dir.mktmpdir do |root|
+        host = RHDL::Codegen::CIRCT::Host
+        allow(host).to receive(:prefix).and_return(root)
+        allow(host).to receive(:missing_files).with(root).and_return([])
+        expect(task.send(:circt_host_missing)).to contain_exactly('FileCheck', 'circt-bmc', 'opt', 'llc')
+        FileUtils.mkdir_p(File.join(root, 'bin'))
+        %w[FileCheck circt-bmc opt llc].each do |tool|
+          file = File.join(root, 'bin', tool)
+          File.write(file, '')
+          FileUtils.chmod(0o755, file)
+        end
+        expect(task.send(:circt_host_missing)).to be_empty
+      end
+    end
+
     describe '#install_arcilator' do
       let(:asset) { 'circt-full-shared-linux-x64.tar.gz' }
-      let(:url) { "https://github.com/llvm/circt/releases/download/firtool-1.143.0/#{asset}" }
+      let(:url) { "https://github.com/llvm/circt/releases/download/firtool-1.162.0/#{asset}" }
 
       around do |example|
         original = ENV.to_h.slice('HOME', 'PATH', 'LD_LIBRARY_PATH')
@@ -421,10 +389,10 @@ RSpec.describe RHDL::CLI::Tasks::DepsTask do
       end
 
       it 'installs the pinned CIRCT tools and matching LLVM binaries together' do
-        tools = %w[firtool arcilator circt-verilog circt-opt llc mlir-opt circt-translate llvm-link lli]
+        tools = %w[firtool arcilator circt-verilog circt-opt opt llc mlir-opt circt-translate llvm-link lli FileCheck circt-bmc]
         stub_const("#{described_class}::CIRCT_SHA256", { asset => Digest::SHA256.hexdigest('test archive') })
         expect(task).to receive(:system).with('tar', '-xzf', anything, '-C', anything) do |*args|
-          root = File.join(args.last, 'circt-obfuscator-1.143.0')
+          root = File.join(args.last, 'circt-obfuscator-1.162.0')
           FileUtils.mkdir_p(File.join(root, 'bin'))
           FileUtils.mkdir_p(File.join(root, 'lib'))
           tools.each { |name| File.write(File.join(root, 'bin', name), name) }

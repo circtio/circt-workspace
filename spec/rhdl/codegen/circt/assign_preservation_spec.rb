@@ -7,7 +7,7 @@ RSpec.describe 'CIRCT assign-preservation roundtrip' do
     'decode' => <<~MLIR,
       hw.module @decode(%a: i8, %b: i8) -> (y: i8) {
         %t = llhd.constant_time <0s, 1e>
-        %decode_res = llhd.sig name "decode_res" 0 : i8
+        %decode_res = llhd.sig name "decode_res" 0 : <i8>
         %anded = comb.and %a, %b : i8
         llhd.drv %decode_res, %anded after %t : i8
         hw.output %decode_res : i8
@@ -16,7 +16,7 @@ RSpec.describe 'CIRCT assign-preservation roundtrip' do
     'execute' => <<~MLIR,
       hw.module @execute(%a: i8, %b: i8) -> (y: i8) {
         %t = llhd.constant_time <0s, 1e>
-        %execute_res = llhd.sig name "execute_res" 0 : i8
+        %execute_res = llhd.sig name "execute_res" 0 : <i8>
         %xor = comb.xor %a, %b : i8
         llhd.drv %execute_res, %xor after %t : i8
         hw.output %execute_res : i8
@@ -25,7 +25,7 @@ RSpec.describe 'CIRCT assign-preservation roundtrip' do
     'l1_icache' => <<~MLIR,
       hw.module @l1_icache(%a: i8, %b: i8) -> (y: i8) {
         %t = llhd.constant_time <0s, 1e>
-        %cache_res = llhd.sig name "cache_res" 0 : i8
+        %cache_res = llhd.sig name "cache_res" 0 : <i8>
         %anded = comb.and %a, %b : i8
         %slice = comb.extract %anded from 0 : (i8) -> i4
         %widen = comb.concat %slice, %slice : i4, i4
@@ -36,7 +36,7 @@ RSpec.describe 'CIRCT assign-preservation roundtrip' do
     'execute_divide' => <<~MLIR,
       hw.module @execute_divide(%a: i8, %b: i8) -> (y: i8) {
         %t = llhd.constant_time <0s, 1e>
-        %execute_divide_res = llhd.sig name "execute_divide_res" 0 : i8
+        %execute_divide_res = llhd.sig name "execute_divide_res" 0 : <i8>
         %div = comb.divu %a, %b : i8
         llhd.drv %execute_divide_res, %div after %t : i8
         hw.output %execute_divide_res : i8
@@ -45,7 +45,7 @@ RSpec.describe 'CIRCT assign-preservation roundtrip' do
     'memory' => <<~MLIR,
       hw.module @memory(%a: i8, %b: i8) -> (y: i8) {
         %t = llhd.constant_time <0s, 1e>
-        %memory_res = llhd.sig name "memory_res" 0 : i8
+        %memory_res = llhd.sig name "memory_res" 0 : <i8>
         %low = comb.extract %a from 0 : (i8) -> i4
         %high = comb.extract %b from 0 : (i8) -> i4
         %packed = comb.concat %high, %low : i4, i4
@@ -56,7 +56,7 @@ RSpec.describe 'CIRCT assign-preservation roundtrip' do
     'multi_drive_output' => <<~MLIR,
       hw.module @multi_drive_output(%a: i1) -> (y: i1) {
         %t = llhd.constant_time <0s, 1e>
-        %y_sig = llhd.sig name "y" 0 : i1
+        %y_sig = llhd.sig name "y" 0 : <i1>
         %zero = hw.constant 0 : i1
         %one = hw.constant 1 : i1
         llhd.drv %y_sig, %zero after %t : i1
@@ -67,7 +67,7 @@ RSpec.describe 'CIRCT assign-preservation roundtrip' do
     'input_target_drive' => <<~MLIR
       hw.module @input_target_drive(%clk: i1, %a: i1) -> (y: i1) {
         %t = llhd.constant_time <0s, 1e>
-        %clk_sig = llhd.sig name "clk" 0 : i1
+        %clk_sig = llhd.sig name "clk" 0 : <i1>
         %one = hw.constant 1 : i1
         llhd.drv %clk_sig, %one after %t : i1
         hw.output %a : i1

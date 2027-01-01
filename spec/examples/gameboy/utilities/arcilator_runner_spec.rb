@@ -7,6 +7,18 @@ require 'json'
 require_relative '../../../../examples/gameboy/utilities/runners/arcilator_runner'
 
 RSpec.describe RHDL::Examples::GameBoy::ArcilatorRunner do
+  it 'invalidates the runner when the Ruby adapter or native compiler changes' do
+    inputs = described_class.allocate.send(:runner_sources).map { |path| File.realpath(path) }
+    root = File.expand_path('../../../../lib/rhdl', __dir__)
+    core = File.dirname(File.realpath(File.join(root, 'codegen/circt/firrtl.rb')))
+    expect(inputs).to include(
+      File.realpath(File.join(root, 'dsl/codegen.rb')),
+      File.join(core, 'native_builder.rb'),
+      File.realpath(File.join(core, 'native/crates/circt-builder/src/emit.rs')),
+      File.realpath(File.join(core, 'native/crates/circt-backends/src/tools.rs'))
+    )
+  end
+
   describe '#cpu_state' do
     let(:runner) { described_class.allocate }
 

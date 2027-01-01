@@ -128,7 +128,7 @@ RSpec.describe 'CIRCT register reset timing' do
         %time = llhd.constant_time <0ns, 0d, 1e>
         %clear = hw.constant 3 : i8
         %different = hw.constant 4 : i8
-        %wire = llhd.sig %clear : i8
+        %wire = llhd.sig %clear : <i8>
         %value = llhd.prb %wire : i8
         %clock = seq.to_clock %clk
         %state = seq.firreg %data clock %clock reset async %rst, %clear : i8
@@ -173,7 +173,7 @@ RSpec.describe 'CIRCT register reset timing' do
         %zero = hw.constant 0 : i8
         %seed = hw.constant 42 : i8
         %yes = hw.constant true
-        %wire = llhd.sig %zero : i8
+        %wire = llhd.sig %zero : <i8>
         %value = llhd.prb %wire : i8
         %init = llhd.process -> i1 {
           llhd.halt %yes : i1

@@ -56,27 +56,27 @@ class TriRlmregP155 < RHDL::Sim::SequentialComponent
   input :delay_lclkr
   input :mpw1_b
   input :mpw2_b
-  input :scin, width: 4
-  input :din, width: 4
-  output :scout, width: 4
-  output :dout, width: 4
+  input :scin, width: 6
+  input :din, width: 6
+  output :scout, width: 6
+  output :dout, width: 6
 
   wire :sreset
-  wire :int_din, width: 4
-  wire :int_dout, width: 4
-  wire :unused, width: 5
-  wire :unused_4_4
+  wire :int_din, width: 6
+  wire :int_dout, width: 6
+  wire :unused, width: 7
+  wire :unused_6_6
 
   sequential clock: :clk do
-    int_dout <= mux(sreset, lit(0, width: 4), mux(((act | force_t) & thold_b), int_din, int_dout))
+    int_dout <= mux(sreset, lit(0, width: 6), mux(((act | force_t) & thold_b), int_din, int_dout))
   end
 
   behavior do
     sreset <= rst.resize(32).resize(1)
-    int_din <= mux(sreset, lit(0, width: 4), din)
+    int_din <= mux(sreset, lit(0, width: 6), din)
     dout <= int_dout
-    scout <= lit(0, width: 4)
-    unused_4_4 <= ((((d_mode | sg) | delay_lclkr) | mpw1_b) | mpw2_b)
-    unused <= cat(unused_4_4, scin)
+    scout <= lit(0, width: 6)
+    unused_6_6 <= ((((d_mode | sg) | delay_lclkr) | mpw1_b) | mpw2_b)
+    unused <= cat(unused_6_6, scin)
   end
 end

@@ -193,7 +193,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Import do
           %false = hw.constant false
           %zero = hw.constant 0 : i32768
           %empty = hw.bitcast %zero : (i32768) -> !hw.array<1024xi32>
-          %mem = llhd.sig %empty : !hw.array<1024xi32>
+          %mem = llhd.sig %empty : <!hw.array<1024xi32>>
           %p:2 = llhd.process -> !hw.array<1024xi32>, i1 {
             cf.br ^bb1(%empty, %false : !hw.array<1024xi32>, i1)
           ^bb1(%next: !hw.array<1024xi32>, %valid: i1):
@@ -523,7 +523,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Import do
           %clock = seq.to_clock %clk
           %toggle = comb.xor %divided, %true : i1
           %divided = seq.firreg %toggle clock %clock : i1
-          %q = llhd.sig %false : i1
+          %q = llhd.sig %false : <i1>
           %p:2 = llhd.process -> i1, i1 {
             cf.br ^bb1(%false, %false : i1, i1)
           ^bb1(%v: i1, %e: i1):
@@ -557,7 +557,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Import do
           %t0 = llhd.constant_time <0ns, 1d, 0e>
           %true = hw.constant true
           %false = hw.constant false
-          %q_sig = llhd.sig %false : i1
+          %q_sig = llhd.sig %false : <i1>
           %proc:2 = llhd.process -> i1, i1 {
             cf.br ^bb1(%clk, %rst_l, %false, %false : i1, i1, i1, i1)
           ^bb1(%prev_clk: i1, %prev_rst_l: i1, %value: i1, %enable: i1):
@@ -600,7 +600,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Import do
           %t0 = llhd.constant_time <0ns, 1d, 0e>
           %true = hw.constant true
           %false = hw.constant false
-          %q_sig = llhd.sig %false : i1
+          %q_sig = llhd.sig %false : <i1>
           %proc:2 = llhd.process -> i1, i1 {
             cf.br ^bb1(%clk, %false, %false : i1, i1, i1)
           ^bb1(%prev_clk: i1, %value: i1, %enable: i1):
@@ -673,7 +673,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Import do
           %t0 = llhd.constant_time <0ns, 1d, 0e>
           %true = hw.constant true
           %false = hw.constant false
-          %q_sig = llhd.sig %false : i1
+          %q_sig = llhd.sig %false : <i1>
           %proc:2 = llhd.process -> i1, i1 {
             cf.br ^bb1(%clk, %false, %false : i1, i1, i1)
           ^bb1(%prev_clk: i1, %value: i1, %enable: i1):
@@ -710,7 +710,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Import do
           %one = hw.constant 1 : i8
           %limit = hw.constant 4 : i8
           %true = hw.constant true
-          %q = llhd.sig %seed : i8
+          %q = llhd.sig %seed : <i8>
           %old = llhd.prb %q : i8
           %init:2 = llhd.process -> i8, i1 {
             cf.br ^bb1(%zero, %old : i8, i8)
@@ -752,8 +752,8 @@ RSpec.describe RHDL::Codegen::CIRCT::Import do
           %true = hw.constant true
           %false = hw.constant false
           %zero_arr = hw.aggregate_constant [0 : i8, 0 : i8] : !hw.array<2xi8>
-          %q_sig = llhd.sig %c0_i8 : i8
-          %mem = llhd.sig %zero_arr : !hw.array<2xi8>
+          %q_sig = llhd.sig %c0_i8 : <i8>
+          %mem = llhd.sig %zero_arr : <!hw.array<2xi8>>
           %proc:3 = llhd.process -> i32, !hw.array<2xi8>, i1 {
             cf.br ^bb1(%c0_i32, %zero_arr, %false : i32, !hw.array<2xi8>, i1)
           ^bb1(%i: i32, %acc: !hw.array<2xi8>, %done: i1):
@@ -802,8 +802,8 @@ RSpec.describe RHDL::Codegen::CIRCT::Import do
           %true = hw.constant true
           %false = hw.constant false
           %zero_arr = hw.aggregate_constant [0 : i8, 0 : i8] : !hw.array<2xi8>
-          %state = llhd.sig %c0_i8 : i8
-          %arr = llhd.sig %zero_arr : !hw.array<2xi8>
+          %state = llhd.sig %c0_i8 : <i8>
+          %arr = llhd.sig %zero_arr : <!hw.array<2xi8>>
           %probe_arr = llhd.prb %arr : !hw.array<2xi8>
           %proc:4 = llhd.process -> i8, i1, !hw.array<2xi8>, i1 {
             cf.br ^bb1(%clk, %c0_i8, %false, %zero_arr, %false : i1, i8, i1, !hw.array<2xi8>, i1)
@@ -898,7 +898,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Import do
           %c1024_i32 = hw.constant 1024 : i32
           %c0_i4096 = hw.constant 0 : i4096
           %zero_arr = hw.bitcast %c0_i4096 : (i4096) -> !hw.array<1024xi4>
-          %mem = llhd.sig %zero_arr : !hw.array<1024xi4>
+          %mem = llhd.sig %zero_arr : <!hw.array<1024xi4>>
           %proc:4 = llhd.process -> i32, i1, !hw.array<1024xi4>, i1 {
             cf.br ^bb1(%clk, %aclr, %c0_i32, %false, %zero_arr, %false : i1, i1, i32, i1, !hw.array<1024xi4>, i1)
           ^bb1(%prev_clk: i1, %prev_aclr: i1, %idx: i32, %en: i1, %acc: !hw.array<1024xi4>, %done: i1):
@@ -986,7 +986,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Import do
           %zero = hw.constant 0 : i4
           %end = hw.constant 14 : i4
           %true = hw.constant true
-          %q = llhd.sig %zero : i4
+          %q = llhd.sig %zero : <i4>
           %proc:2 = llhd.process -> i4, i1 {
             cf.br ^bb1(%clk, %zero, %true : i1, i4, i1)
           ^bb1(%prev: i1, %out: i4, %en: i1):
@@ -1066,7 +1066,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Import do
           %c4_i32 = hw.constant 4 : i32
           %c-1_i2 = hw.constant -1 : i2
           %zero_arr = hw.aggregate_constant [0 : i2, 0 : i2, 0 : i2, 0 : i2] : !hw.array<4xi2>
-          %arr = llhd.sig %zero_arr : !hw.array<4xi2>
+          %arr = llhd.sig %zero_arr : <!hw.array<4xi2>>
           %proc:3 = llhd.process -> i3, !hw.array<4xi2>, i1 {
             cf.br ^bb1(%clk, %c0_i3, %zero_arr, %false : i1, i3, !hw.array<4xi2>, i1)
           ^bb1(%prev_clk: i1, %idx: i3, %acc: !hw.array<4xi2>, %enable: i1):
@@ -1481,7 +1481,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Import do
       mlir = <<~MLIR
         hw.module @census(%a: i8, %b: i8) -> (y: i8) {
           %sum = comb.add %a, %b : i8
-          %clk_sig = llhd.sig name "clk_sig" %a : i8
+          %clk_sig = llhd.sig name "clk_sig" %a : <i8>
           %sampled = llhd.prb %clk_sig : i8
           hw.output %sampled : i8
         }
@@ -1548,7 +1548,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Import do
       mlir = <<~MLIR
         hw.module @proc_wrap(%a: i1) -> (y: i1) {
           %false = hw.constant false
-          %sig = llhd.sig %false : i1
+          %sig = llhd.sig %false : <i1>
           llhd.process {
           ^bb0:
             %t0 = llhd.constant_time <0s, 1ns>
@@ -1706,7 +1706,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Import do
     it 'parses attr-bearing llhd.prb operations' do
       mlir = <<~MLIR
         hw.module @attr_prb(%a: i8) -> (y: i8) {
-          %sig = llhd.sig %a : i8
+          %sig = llhd.sig %a : <i8>
           %sample = llhd.prb %sig {sv.namehint = "sample"} : i8
           hw.output %sample : i8
         }
@@ -2220,7 +2220,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Import do
         hw.module @array_llhd(%a: i16, %idx: i1) -> (y: i8, z: i16) {
           %arr = hw.bitcast %a : (i16) -> !hw.array<2xi8>
           %back = hw.bitcast %arr : (!hw.array<2xi8>) -> i16
-          %sig = llhd.sig %arr : !hw.array<2xi8>
+          %sig = llhd.sig %arr : <!hw.array<2xi8>>
           %elem_sig = llhd.sig.array_get %sig[%idx] : <!hw.array<2xi8>>
           %elem = llhd.prb %elem_sig : i8
           hw.output %elem, %back : i8, i16

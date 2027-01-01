@@ -236,7 +236,7 @@ RSpec.describe RHDL::Examples::SPARC64::ArcilatorRunner do
     expect(runner.send(:dependency_paths)).to include(File.join(import_dir, 's1_top.rb'))
   end
 
-  it 'tracks the Ruby and FIRRTL compiler, independently of source-only import tooling' do
+  it 'tracks the Ruby and native compiler independently of Ruby import tooling' do
     runner = build_runner_with_mock_sim(mock_sim)
     inputs = runner.send(:dependency_paths).map { |path| File.realpath(path) }
     root = File.expand_path('../../../../lib/rhdl', __dir__)
@@ -244,9 +244,21 @@ RSpec.describe RHDL::Examples::SPARC64::ArcilatorRunner do
     expect(inputs).to include(
       File.realpath(File.join(root, 'dsl/codegen.rb')),
       File.realpath(File.join(root, 'codegen/source/component_tree.rb')),
-      File.join(core, 'firrtl/lowering.rb')
+      File.join(core, 'native_builder.rb'),
+      File.realpath(File.join(core, 'native/crates/circt-builder/src/emit.rs')),
+      File.realpath(File.join(core, 'native/crates/circt-backends/src/tools.rs'))
     )
     expect(inputs.grep(%r{/gems/circt-(?:import|raise)/})).to be_empty
+  end
+
+  it 'uses CIRCT llc on Apple Silicon even when system clang is available' do
+    runner = described_class.allocate
+    allow(runner).to receive(:darwin_host?).and_return(true)
+    allow(runner).to receive(:command_available?).and_return(true)
+    allow(runner).to receive(:llc_target_triple).and_return('arm64-apple-macosx')
+    expect(runner).to receive(:system).with(a_string_matching(/\Allc .* -mtriple=arm64-apple-macosx /)).and_return(true)
+
+    runner.send(:compile_llvm_ir_object!, ll_path: 's1.ll', obj_path: 's1.o')
   end
 
   it 'can be configured for JIT mode' do

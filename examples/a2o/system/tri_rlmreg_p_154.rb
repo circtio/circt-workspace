@@ -36,12 +36,12 @@
 # // *!****************************************************************
 
 # dev/verilog/trilib/tri_rlmreg_p.v:38 (fixed configuration)
-class TriRlmregP290 < RHDL::Sim::SequentialComponent
+class TriRlmregP154 < RHDL::Sim::SequentialComponent
   include RHDL::DSL::Behavior
   include RHDL::DSL::Sequential
 
   def self.verilog_module_name
-    "tri_rlmreg_p_290"
+    "tri_rlmreg_p_154"
   end
 
   input :vd
@@ -56,27 +56,27 @@ class TriRlmregP290 < RHDL::Sim::SequentialComponent
   input :delay_lclkr
   input :mpw1_b
   input :mpw2_b
-  input :scin, width: 32
-  input :din, width: 32
-  output :scout, width: 32
-  output :dout, width: 32
+  input :scin, width: 4
+  input :din, width: 4
+  output :scout, width: 4
+  output :dout, width: 4
 
   wire :sreset
-  wire :int_din, width: 32
-  wire :int_dout, width: 32
-  wire :unused, width: 33
-  wire :unused_32_32
+  wire :int_din, width: 4
+  wire :int_dout, width: 4
+  wire :unused, width: 5
+  wire :unused_4_4
 
   sequential clock: :clk do
-    int_dout <= mux(sreset, lit(1, width: 32), mux(((act | force_t) & thold_b), int_din, int_dout))
+    int_dout <= mux(sreset, lit(0, width: 4), mux(((act | force_t) & thold_b), int_din, int_dout))
   end
 
   behavior do
     sreset <= rst.resize(32).resize(1)
-    int_din <= mux(sreset, lit(1, width: 32), din)
+    int_din <= mux(sreset, lit(0, width: 4), din)
     dout <= int_dout
-    scout <= lit(0, width: 32)
-    unused_32_32 <= ((((d_mode | sg) | delay_lclkr) | mpw1_b) | mpw2_b)
-    unused <= cat(unused_32_32, scin)
+    scout <= lit(0, width: 4)
+    unused_4_4 <= ((((d_mode | sg) | delay_lclkr) | mpw1_b) | mpw2_b)
+    unused <= cat(unused_4_4, scin)
   end
 end

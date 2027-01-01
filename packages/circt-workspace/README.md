@@ -10,7 +10,7 @@ Each repository's README covers its standalone setup.
 | --- | --- |
 | [circt-contracts](https://github.com/circtio/circt-contracts) | Model and source map schemas, plan envelope |
 | [circt-conformance](https://github.com/circtio/circt-conformance) | Language-neutral input and output vectors |
-| [circt-host](https://github.com/circtio/circt-host) | Native typed CIRCT reader and import passes |
+| [circt-host](https://github.com/circtio/circt-host) | Shared Rust compiler, isolated CIRCT workers, C API and backend lowering |
 | [circt-runtime](https://github.com/circtio/circt-runtime) | Rust engines, FFI, traces, plans and WebAssembly |
 | [circt-rb](https://github.com/circtio/circt-rb) | Seventeen SDK gems, including the Ruby frontend, interpreter and CLI |
 | [circt-rb-examples](https://github.com/circtio/circt-rb-examples) | Seven optional board libraries and the examples umbrella |
@@ -34,6 +34,9 @@ runs package, compiler and system checks independently.
 | --- | --- |
 | `ruby packages/circt-workspace/verify.rb` | Compare local revisions and project URLs to the Git pins and repository map before installing gems |
 | `bundle exec rake packages:verify` | Also check cross-project documentation links, headings and screenshots |
+| `ruby --disable-gems packages/circt-workspace/verify_chisel.rb` | Compare the pinned Chisel source inventory to the typed API and test table |
+| `BACKENDS=ruby bundle exec rake packages:chisel` | Check ChiselSim traces, typed generators and the packet router without compiler tools |
+| `bundle exec rake packages:chisel packages:chisel_advanced` | Test the portable examples on six engines and exercise formal checks, RTL and the object model |
 | `bundle exec rake packages:check` | Strict gem builds and isolated SDK and board installs |
 | `bundle exec rake packages:contracts` | Validate live manifests, source maps and execution plans |
 | `bundle exec rake packages:native` | Native builds, exported HDL, source-language round trips and saved models |

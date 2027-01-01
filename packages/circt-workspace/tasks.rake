@@ -13,6 +13,7 @@ namespace :packages do
   desc 'Verify the project graph, Git checkouts and documentation links offline'
   task :verify do
     ruby File.join(__dir__, 'verify.rb')
+    ruby File.join(__dir__, 'verify_chisel.rb')
     ruby File.expand_path('../circt-docs/test/links.rb', __dir__), File.expand_path('../..', __dir__)
   end
 
@@ -34,5 +35,32 @@ namespace :packages do
   desc 'Validate the serialized artifacts from a live CIRCT compile'
   task :contracts do
     ruby File.expand_path('../circt-contracts/test/artifacts.rb', __dir__)
+  end
+end
+
+namespace :packages do
+  desc 'Compare independent ChiselSim traces and typed Ruby on every portable engine'
+  task :chisel do
+    engines = ENV.fetch('BACKENDS', 'ruby,interpreter,jit,compiler,arcilator,verilator')
+    require_relative '../circt-rb/test/typed_suite'
+    TypedSuite.verify!
+    env = { 'BACKENDS' => engines }
+    sh env, RbConfig.ruby, File.join(__dir__, 'chisel.rb')
+    TypedSuite::PORTABLE.each do |name|
+      sh env, RbConfig.ruby, File.expand_path("../circt-rb/test/typed/#{name}.rb", __dir__)
+    end
+    sh env, RbConfig.ruby, File.expand_path('../circt-rb-examples/test/packet_router.rb', __dir__)
+    engines.split(',').each do |engine|
+      ruby File.expand_path('../circt-docs/examples/typed.rb', __dir__), engine
+    end
+  end
+
+  desc 'Exercise export-only IP, properties, probes and formal contracts'
+  task :chisel_advanced do
+    require_relative '../circt-rb/test/typed_suite'
+    TypedSuite.verify!
+    TypedSuite::ADVANCED.each do |name|
+      ruby File.expand_path("../circt-rb/test/typed/#{name}.rb", __dir__)
+    end
   end
 end

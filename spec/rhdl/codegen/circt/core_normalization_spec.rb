@@ -12,10 +12,10 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling, 'core normalization' do
           %1 = llhd.constant_time <0ns, 0d, 1e>
           %true = hw.constant true
           %false = hw.constant false
-          %clk_0 = llhd.sig name "clk" %false : i1
+          %clk_0 = llhd.sig name "clk" %false : <i1>
           %2 = llhd.prb %clk_0 : i1
-          %d_1 = llhd.sig name "d" %false : i1
-          %q = llhd.sig %false : i1
+          %d_1 = llhd.sig name "d" %false : <i1>
+          %q = llhd.sig %false : <i1>
           llhd.process {
             %4 = llhd.prb %clk_0 : i1
             cf.br ^bb1(%4, %false, %false : i1, i1, i1)
@@ -65,7 +65,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling, 'core normalization' do
     input = <<~MLIR
       module {
         hw.module @passthrough(in %a : i1, out y : i1) {
-          %sig = llhd.sig %a : i1
+          %sig = llhd.sig %a : <i1>
           llhd.combinational {
             llhd.yield
           }

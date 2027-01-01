@@ -52,10 +52,22 @@ RSpec.describe RHDL::Examples::Apple2::ArcilatorRunner do
   end
 
   describe 'architecture-aware arcilator build commands' do
-    it 'adds a macOS arm64 target triple to clang compile commands' do
+    it 'uses CIRCT llc on Apple Silicon even when system clang is available' do
+      allow(runner).to receive(:llc_target_triple).and_return('arm64-apple-macosx')
+      allow(runner).to receive(:darwin_host?).and_return(true)
+      allow(runner).to receive(:command_available?).and_return(true)
+      allow(runner).to receive(:system).and_return(true)
+
+      runner.send(:compile_arcilator)
+
+      expect(runner).to have_received(:system).with(a_string_matching(/\Allc .* -mtriple=arm64-apple-macosx /))
+    end
+
+    it 'adds a macOS arm64 target triple to the clang fallback' do
       commands = []
       allow(runner).to receive(:llc_target_triple).and_return('arm64-apple-macosx')
       allow(runner).to receive(:darwin_host?).and_return(true)
+      allow(runner).to receive(:command_available?).with('llc').and_return(false)
       allow(runner).to receive(:command_available?).with('clang').and_return(true)
       allow(runner).to receive(:system) do |cmd|
         commands << cmd

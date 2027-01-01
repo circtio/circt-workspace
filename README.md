@@ -12,6 +12,33 @@ This workspace pins 14 component projects and includes board runners,
 test fixtures, build tasks and integration tests. The Ruby interpreter
 runs directly from the checkout without a compiler or native extensions.
 
+## Try typed hardware
+
+The workspace pins the SDK, native builder, conformance vectors and
+examples together. To try it with just Git and Ruby 3.1 or newer,
+start in a fresh directory.
+
+```sh
+git clone --depth 1 https://github.com/circtio/circt-workspace.git
+cd circt-workspace
+git submodule update --init --depth 1 -- packages
+RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib packages/circt-docs/examples/typed.rb
+ruby --disable-gems packages/circt-workspace/verify_chisel.rb
+```
+
+The [buffered adder](https://github.com/circtio/circt-docs/blob/main/examples/typed.rb) runs in pure
+Ruby. It tests a carry, backpressure and simultaneous queue operations.
+The [migration guide](https://github.com/circtio/circt-docs/blob/main/docs/public/basics/typed-generators.md)
+explains when typed arithmetic wraps and how to keep a carry. The
+[compatibility table](https://github.com/circtio/circt-docs/blob/main/docs/public/reference/chisel-compatibility.md)
+maps Chisel 7.17.0 capabilities to Ruby methods and executable tests.
+
+After installing the [development dependencies](https://github.com/circtio/circt-docs/blob/main/docs/public/installation/dev-environment.md), run
+`BACKENDS=ruby bundle exec rake packages:chisel` for the fast comparison.
+Run `bundle exec rake packages:chisel packages:chisel_advanced` for all
+six engines, the packet router, formal checks and RTL exports. Only
+refreshing the independent ChiselSim traces requires Scala.
+
 ## Install from RubyGems
 
 Use Ruby 3.1 or newer. The [`circt` prerelease](https://rubygems.org/gems/circt/versions/0.1.0.pre.1)
@@ -149,9 +176,14 @@ bundle exec rake build:circt_host native:build native:check
 bundle exec ruby packages/circt-docs/examples/frontend.rb interpreter
 ```
 
-In this source checkout the Ruby frontend emits FIRRTL. CIRCT's `firtool`
-lowers it to HW, Comb and Seq MLIR for the backends. You can inspect the
-compiler input with `design.firrtl` or compile FIRRTL from another frontend.
+Ruby elaborates the DSL and passes a construction batch to the shared
+[Rust compiler and C API](https://github.com/circtio/circt-host). The
+compiler builds annotated FIRRTL and runs the pinned CIRCT passes in
+isolated workers. Each backend receives a verified HW, Comb and Seq design.
+The Ruby interpreter stays independent of these tools and works in IRB.
+
+Inspect the exact FIRRTL input with `design.firrtl` or replay it from another
+frontend. The bytecode comparison below checks the entire lowered design.
 
 ```ruby
 require 'circt'
@@ -168,7 +200,7 @@ for source locations, memory initialization and feedback. The published
 `0.1.0.pre.1` gems predate this compiler path.
 
 New designs require the pinned [CIRCT](https://circt.llvm.org/) release
-`firtool-1.143.0`. The `frontend.rb` example emits MLIR from a custom frontend and tests
+`firtool-1.162.0`. The `frontend.rb` example emits MLIR from a custom frontend and tests
 all 16 inputs of a four-bit inverter. Select `jit`, `compiler`, `arcilator`
 or `verilator` to use another engine. For the latter, install Verilator **5.048**
 with `bundle exec rake deps:verilator` and follow its PATH instructions.
@@ -183,7 +215,7 @@ compiler backend also needs Rust and a linker when its code cache is cold.
 | Area | Repositories |
 | --- | --- |
 | Shared interfaces | [Contracts](https://github.com/circtio/circt-contracts) · [Conformance vectors](https://github.com/circtio/circt-conformance) |
-| Compilation and simulation | [Typed C++ host](https://github.com/circtio/circt-host) · [Rust runtime and WASM](https://github.com/circtio/circt-runtime) |
+| Compilation and simulation | [Rust compiler and C API](https://github.com/circtio/circt-host) · [Rust runtime and WASM](https://github.com/circtio/circt-runtime) |
 | Ruby | [SDK and interpreter](https://github.com/circtio/circt-rb) · [Hardware examples](https://github.com/circtio/circt-rb-examples) |
 | JavaScript | [`@circt/circt` SDK](https://github.com/circtio/circt-js) · [Examples](https://github.com/circtio/circt-js-examples) |
 | Rust | [SDK](https://github.com/circtio/circt-rs) · [Examples](https://github.com/circtio/circt-rs-examples) |

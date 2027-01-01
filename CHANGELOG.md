@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking changes
 
-- Design compilation now requires CIRCT `firtool-1.143.0`, including native simulator payloads and netlists. Pure Ruby simulation, compatible saved models and legacy runtime JSON can run without the CIRCT toolchain.
+- Design compilation now requires CIRCT `firtool-1.162.0`, including native simulator payloads and netlists. Pure Ruby simulation, compatible saved models and legacy runtime JSON can run without the CIRCT toolchain.
 - `to_ir` and `to_circt` now return HW/Comb/Seq MLIR. Use `to_circt_nodes` for the typed module, `to_flat_circt_nodes` for a flattened module and `to_firrtl` for FIRRTL. The native simulator is `RHDL::Sim::Native::IR::Simulator`. See the [migration guide](https://github.com/circtio/circt-docs/blob/main/docs/circt.md) before upgrading.
 - Verilog import uses `circt-verilog`. Export uses `firtool` by default. A failed batch export now exits with an error.
 - The checked-in web simulator binaries are paired with regenerated designs. CI verifies the pairings and runs the binaries before deployment.
@@ -19,7 +19,9 @@ public SDK uses the `circt` package name.
 
 ### FIRRTL frontend
 
-- Ruby elaborates the entire design into FIRRTL 5.1. The pinned CIRCT tools lower it to the verified HW, Comb and Seq operations shared by the compiled backends.
+- The Ruby frontend and native builder emit FIRRTL 5.1 for existing generators and FIRRTL 7.0 for typed generators. CIRCT lowers both to the verified HW, Comb and Seq operations shared by the compiled backends.
+- `CIRCT::TypedComponent` and `CIRCT::TypedRawComponent` add inferred widths, flipped interfaces, synchronous memories and reusable IP. Plain typed addition wraps. Use `add_full` to retain a carry. Existing arithmetic stays unchanged.
+- `CIRCT::Test` runs the same stimulus on the Ruby interpreter and five compiled engines. New [ChiselSim checks](packages/circt-workspace/chisel.rb) compare handwritten generators against independent upstream traces. See the [target table](packages/circt-docs/docs/public/reference/chisel-compatibility.md) for RTL, object model and bounded formal checks.
 - Read `design.firrtl` to inspect the exact compiler input. Use `CIRCT.compile(text, frontend: :firrtl)` to compile a circuit from another frontend. Pass `fresh: true` on Ruby builds to re-elaborate classes or live instances without using cached imports.
 - The CLI can export individual circuits or a whole component library with `circt export --lang firrtl`. Batch output defaults to `export/firrtl/`.
 - Vector and bundle ports keep their structure in FIRRTL. Simulation clients still address individual pins. See the [compiler guide](https://github.com/circtio/circt-docs/blob/main/docs/public/reference/compiler.md#compile-firrtl) for clocks, memory images, latch handling and source locations.

@@ -155,9 +155,9 @@ RSpec.describe 'IR compiler overwide runtime-only support' do
     )
   end
 
-  def build_large_distinct_concat_probe_package
+  def build_large_distinct_concat_probe_package(bits)
     word = ir::Signal.new(name: :word, width: 20)
-    parts = (19).downto(0).map do |bit|
+    parts = bits.map do |bit|
       ir::Slice.new(base: word, range: bit..bit, width: 1)
     end
 
@@ -768,20 +768,39 @@ RSpec.describe 'IR compiler overwide runtime-only support' do
     end
   end
 
+  let(:concat_words) { [0xABCDE, 0, 0xFFFFF] + Array.new(20) { |bit| 1 << bit } }
+
+  it 'preserves every bit when the frontend folds contiguous slices into a wire' do
+    sim = create_compiler(build_large_distinct_concat_probe_package(19.downto(0)))
+    sim.reset
+    expect(sim.compiled?).to be(true)
+    concat_words.each do |word|
+      sim.poke('word', word)
+      sim.evaluate
+      expect(sim.peek('packed')).to eq(word)
+    end
+  ensure
+    sim&.close
+  end
+
   it 'materializes large distinct narrow concat patterns on the compiler backend' do
-    sim = create_compiler(build_large_distinct_concat_probe_package)
+    # A high-to-low run reconstructs the input and CIRCT can fold it to a
+    # wire. Reverse the bit order so all 20 slices reach the Rust emitter.
+    sim = create_compiler(build_large_distinct_concat_probe_package(0.upto(19)))
     sim.reset
 
-    sim.poke('word', 0xABCDE)
-    sim.evaluate
-
+    concat_words.each do |word|
+      sim.poke('word', word)
+      sim.evaluate
+      expect(sim.peek('packed')).to eq(format('%020b', word).reverse.to_i(2))
+    end
     aggregate_failures do
       expect(sim.compiled?).to be(true)
-      expect(sim.peek('packed')).to eq(0xABCDE)
       expect(sim.generated_code).to include('let mut concat_')
-      expect(sim.generated_code.scan(/concat_\d+ \|=/).length).to be >= 20
-      expect(sim.generated_code).to include('signal_slice_u128(')
+      expect(sim.generated_code.scan(/concat_\d+ \|=.*signal_slice_u128\(/).length).to eq(20)
     end
+  ensure
+    sim&.close
   end
 
   it 'uses compact helpers for narrow compare and mux patterns on the compiler backend' do
