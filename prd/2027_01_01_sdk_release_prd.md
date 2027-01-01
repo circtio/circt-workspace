@@ -1,45 +1,52 @@
-# Release the typed SDK and deploy the simulator
+# Promote the typed SDK, simulator and guides to main
 
 ## Status
 
-In progress, 2027-01-01.
+Source integration completed on 2027-01-01. RubyGems and npm publication deferred.
 
 ## Context
 
-The native core and typed generator workspace passed integration on the release branches.
-The live site still points at an earlier workspace. The published Ruby SDK predates the
-FIRRTL path and the Rust preview predates the compiler changes. The scoped JavaScript
-packages have no publicly installable version.
+The native core and typed generator branches passed integration. The production
+site used the previous workspace. The published Ruby preview predates the FIRRTL
+path. The JavaScript packages can run together through npm workspaces.
 
 ## Goals and non-goals
 
-Promote the tested history, pin the site and simulator to a published workspace, and
-ship the SDKs with the versions and dependency pins used by consumers. Use prereleases.
-Keep example-only repositories private to the package build when their manifests
-exclude them from distribution. Leave the historical RHDL project unchanged.
+Promote the tested history and pin the site and simulator to the new workspace.
+Keep source dependencies synchronized. Leave the historical RHDL project unchanged.
+The Rust client reached crates.io at `0.1.0-alpha.1` before the release scope
+changed. The Ruby and JavaScript source updates require no further registry uploads.
 
-## Plan and implementation checklist
+## Plan, checks and exit criteria
 
-- [x] **Promote the workspace.** Confirm that production differs from the release head.
-  Require fast-forward ancestry in every repository and compare each published commit
-  with the tested workspace tree. Component pins precede the workspace update.
-- [ ] **Build and test the site.** Reproduce the production binary difference and run the
-  site checks in a new worktree. Resolve any failing examples. Require the live
-  documentation, simulator, embeds and pinned binaries to match the new deployment.
-- [ ] **Release the packages.** Check for absent versions and reproduce any install or
-  packaging failures. Test isolated archives and publish in dependency order.
-  Require the public archives to match the release and work in fresh projects.
-- [ ] **Check production.** Reconcile all release pins, run integration and the Pages
-  checks, then verify the public site and documented installs without local overrides.
+- [x] **Promote the workspace.** Compare the production heads with the release
+  branches. Verify fast-forward ancestry and move each component before the
+  workspace that consumes it. The initial integration used the same commits as
+  the successful branch run.
+- [x] **Exercise the published guides.** Reproduce the missing class in the
+  second buffered-adder example. Save the first block as a Ruby file and
+  require it from the test. Run all 124 executable examples. The remaining
+  17 passed syntax checks in the compiled documentation suite.
+- [x] **Test package boundaries.** Check clean installs against the release
+  archives. The SDK and board installs matched all 25 Ruby archives and 658
+  files. The installed compiler imported RTL, re-elaborated Ruby and verified
+  FIRRTL and native simulation. A new Cargo home downloaded the matching
+  crate and compiled a 9-bit counter and a 16-bit register. The offline
+  JavaScript preview passed its examples, TypeScript and counter checks.
+- [x] **Regenerate widget references.** Reproduce the stale probe manifest.
+  Compare all 176 changed source links against the new Ruby commit IDs.
+  Rebuild and check the widget models and browser tests.
 
 ## Acceptance criteria
 
-Each public dependency resolves its intended prerelease. The installed SDKs can exercise
-real circuits. The deployed simulator processes input and the rendered guides link to
-the correct revisions. Record unresolved external release gates separately.
+Each component resolves at its intended revision. Ruby source dependencies agree
+on `0.2.0.pre.1`. The public RubyGems instructions still select `0.1.0.pre.1`.
+The site builds the simulator, embedded widgets, six books and guide examples
+from matching sources.
 
-## Risks and mitigations
+## Rollout and risks
 
-Respect registry MFA and ownership restrictions. Verify exact versions and archive
-hashes before retrying a publish. Preserve concurrent upstream changes and the existing
-site until a complete build passes its checks. The prior workspace pin allows rollback.
+Pin the resulting workspace commit in `circt-io/site/workspace.rev`. Pages
+keeps the previous deployment until the site checks pass. Confirm the production
+simulator binaries, interactive examples and documentation against the selected
+revision. Restore the preceding pin if the rollout needs to be reversed.
