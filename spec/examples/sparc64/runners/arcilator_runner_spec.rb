@@ -245,7 +245,8 @@ RSpec.describe RHDL::Examples::SPARC64::ArcilatorRunner do
       File.realpath(File.join(root, 'dsl/codegen.rb')),
       File.realpath(File.join(root, 'codegen/source/component_tree.rb')),
       File.join(core, 'native_builder.rb'),
-      File.realpath(File.join(core, 'native/crates/circt-builder/src/emit.rs')),
+      File.realpath(File.join(core, 'native/crates/circt-builder/src/normalize.rs')),
+      File.realpath(File.join(core, 'native/crates/circt-builder/src/typed/emit.rs')),
       File.realpath(File.join(core, 'native/crates/circt-backends/src/tools.rs'))
     )
     expect(inputs.grep(%r{/gems/circt-(?:import|raise)/})).to be_empty

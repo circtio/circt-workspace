@@ -199,11 +199,13 @@ RSpec.describe 'RHDL DSL multiple sequential blocks' do
     end
   end
 
-  it 'exposes unread names to branch introspection and gives signal readers precedence over helpers' do
+  it 'exposes unread names to sequential branches and gives signal readers precedence over helpers' do
     contexts = []
+    observed = []
     klass = Class.new(RHDL::HDL::Component) do
       include RHDL::DSL::Sequential
       input :clk
+      input :enable
       input :hash, width: 7
       wire :pending_word, width: 7
       output :q, width: 7
@@ -213,19 +215,18 @@ RSpec.describe 'RHDL DSL multiple sequential blocks' do
       end
       sequential clock: :clk do
         contexts << @context
-        pending_word <= q
+        observed << [respond_to?(:pending_word), respond_to?(:undefined_signal), pending_word.width]
+        pending_word <= if_chain(width: 7).when_cond(enable, 19).else_val(q)
       end
     end
     first, second = klass.execute_sequential_for_synthesis
     expect(first.assignments.first.expr.name).to eq(:hash)
-    expect(second.assignments.first.target).to eq(:pending_word)
-    writes = {}
-    branch = RHDL::DSL::Behavior::BehaviorCaseBranchContext.new(contexts.first, writes)
-    expect(branch).to respond_to(:pending_word)
-    expect(branch).not_to respond_to(:undefined_signal)
-    expect(branch.pending_word.width).to eq(7)
-    branch.pending_word <= 19
-    expect(writes.keys).to eq([:pending_word])
+    expect(observed).to eq([[true, false, 7]])
+    expect(second.assignments.map(&:target)).to eq([:pending_word])
+    selection = second.assignments.first.expr
+    expect(selection.condition.name).to eq(:enable)
+    expect(selection.when_true.value).to eq(19)
+    expect(selection.when_false.name).to eq(:q)
     expect(contexts.first.proxies[:q]).not_to equal(contexts.last.proxies[:q])
   end
 

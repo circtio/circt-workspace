@@ -14,7 +14,8 @@ RSpec.describe RHDL::Examples::GameBoy::ArcilatorRunner do
     expect(inputs).to include(
       File.realpath(File.join(root, 'dsl/codegen.rb')),
       File.join(core, 'native_builder.rb'),
-      File.realpath(File.join(core, 'native/crates/circt-builder/src/emit.rs')),
+      File.realpath(File.join(core, 'native/crates/circt-builder/src/normalize.rs')),
+      File.realpath(File.join(core, 'native/crates/circt-builder/src/typed/emit.rs')),
       File.realpath(File.join(core, 'native/crates/circt-backends/src/tools.rs'))
     )
   end
