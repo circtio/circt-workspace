@@ -719,12 +719,11 @@ jobs:
         run: |
           bundle exec rspec spec/rhdl/codegen/netlist_design_spec.rb spec/rhdl/sim/native/netlist/state_parity_spec.rb
 
-      - name: Check the web simulator
+      - name: Install and typecheck the web simulator
         working-directory: packages/circt-web
         run: |
           bun install --frozen-lockfile
           bun run typecheck
-          bun run test:short
 
       - name: Check the desktop shell
         working-directory: packages/circt-desktop
@@ -755,6 +754,14 @@ jobs:
           presets=(app/components/runner/config/generated_presets.{mjs,ts})
           git ls-files --error-unmatch -- "${presets[@]}" > /dev/null
           git diff --exit-code HEAD -- "${presets[@]}"
+
+      # The editor, worker and widget tests need the designs and ROMs from web:check.
+      - name: Test web components against the generated workspace assets
+        working-directory: packages/circt-web
+        env:
+          RHDL_TEST_DIST_ONLY: "1"
+          CIRCT_WEB_CHIP8_FULL: ${{ needs.import-scope.outputs.chip8 == 'true' && '1' || '' }}
+        run: bun run test:short
 
       - name: Exercise packaged programs, simulation workers, Game Boy controls and panel rendering in Chromium
         working-directory: packages/circt-web

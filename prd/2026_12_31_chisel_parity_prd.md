@@ -1,6 +1,6 @@
 # Typed Ruby hardware and Chisel SDK conformance
 
-**Status** Completed on the feature branches on 2026-12-31. The integration record below covers the newer processor examples and the checks for merging into `main`.
+**Status** Completed on the feature branches on 2027-01-01. The parity work completed on 2026-12-31. The latest integration includes the MNIST simulator changes from `main`.
 
 ## Context and goals
 
@@ -129,3 +129,23 @@ The independent checkout fetched all 14 pinned components. The checks covered 2,
 The refreshed widget catalog resolves 176 links to 16 source files. The standalone ao486 archive reproduced its binary, metadata, hierarchy, source archive and browser bindings byte for byte. Fresh exports of BOOM, A2O, NVDLA, T1 and T2 matched the inputs used to compile their WebAssembly models. Repackaging those builds changed only the T2 guide and its checksums relative to the integration checkout. The production build verified the simulator binaries and Game Boy checkpoints. Chromium exercised the processor demos, Game Boy, ao486, the embedded widgets and the rebuilt Ruby terminal.
 
 The integration workflow runs the four new hardware comparisons and workload sweeps on the feature branch, alongside the existing CPU, Sun diagnostics and cross-backend tests. Follow the run in [GitHub Actions](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml?query=branch%3Acodex%2Fchisel-parity). These changes remain on the feature branches pending approval.
+
+### MNIST integration
+
+**Status** Completed on the feature branches on 2027-01-01.
+
+The [first reconciled workspace](https://github.com/circtio/circt-workspace/actions/runs/53054051650) passed 15 jobs, including 7,004 parallel Ruby examples. All 895 web core and component tests passed locally, including the tests requiring generated assets and the complete live T1 model.
+
+During that verification, the workspace at `f447ffc6`, guides at `d268ae4` and simulator at `0fb8963` added the five-layer MNIST network. The existing feature binary lacks the classifier interface. The incoming binary uses a different FIRRTL and SystemVerilog export. Neither binary alone represents the combined design.
+
+- [x] Rebuild the board with the current Ruby export and upstream classifier inputs. Check the helper digests for all five boards and reproduce the NVDLA binary from the packaged source.
+- [x] Check the filter and classifier with the independent reference, fresh exports, browser worker and packaged simulator. Keep the raw image input independent of the expected labels.
+- [x] Verify guides, resolved pins and a fresh checkout. Include the asset-dependent web tests in the workspace workflow.
+
+The implementation and dataset provenance are recorded in the [MNIST plan](2027_01_01_nvdla_mnist_prd.md).
+
+The new source archive reproduces the MNIST WebAssembly binary and port map byte for byte. The other four boards use the same hardware, WebAssembly and archives as the preceding revision. Only their packaging helper digests changed. All 39 targeted Ruby tests passed. The merged documentation passed 2,570 link checks across 176 guides. Chromium tested drawing at phone width, pausing at the layer interrupt, reading scores back from memory and running the original filters.
+
+The previous workspace run executed the web tests before generating their inputs. That skipped 28 tests and an optional T1 check. The workspace now runs those tests after `web:check`, requires the generated fixtures and enables the T1 check when the full chip8 comparison is selected. The standalone and local short test defaults stay unchanged.
+
+Independent native builds of the NVIDIA RTL and the Ruby design matched on 120,928 events across the ten digits and twelve filter inputs. The native build and the browser archive use the same FIRRTL and SystemVerilog. The independent calculation on the full test split reproduced the score digest in the MNIST plan. The browser model matched all ten scores on each of the first twelve test images.

@@ -156,7 +156,7 @@ RSpec.describe Processor::Runner do
   end
 
   it 'includes each default program exactly once in the extended inputs' do
-    { SparcT2 => 126, A2O => 63, Boom => 144, NVDLA => 12 }.each do |project, count|
+    { SparcT2 => 126, A2O => 63, Boom => 144, NVDLA => 22 }.each do |project, count|
       expect(project::SWEEP.uniq.size).to eq(count)
       expect(project::SWEEP.size).to eq(count)
       expect(project::SWEEP).to include(*project::CASES.values)

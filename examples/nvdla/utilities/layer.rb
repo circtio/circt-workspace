@@ -60,6 +60,10 @@ module NVDLA
       8.times { |i| words[0x640 + i * 8] = 0 } # 128-byte weight alignment
       words
     end
+
+    def dst = 0x800
+    def kernel = 0x400
+    def settings = SETTINGS
   end
 
   # Check the programmed layer independently of the C++ write order.
@@ -81,18 +85,37 @@ module NVDLA
   # Check accepted requests, responses and final data independently in
   # both traces. The common runner also compares cycle numbers verbatim.
   def self.validate(events, filter, pattern)
-    layer = Layer.new(filter, pattern)
+    network = Mnist.new(pattern) if filter == 3
+    layers = network ? network.stages : [Layer.new(filter, pattern)]
+    rows = events.last&.start_with?('DONE ') ? events[0...-1] : events
+    groups = rows.slice_after { |row| row.include?(' I ') }.to_a
+    raise 'Unexpected NVDLA event after completion' if groups.size > layers.size
+    raise 'Missing NVDLA completion' unless groups.size == layers.size
+
+    cycle = started = reads = writes = 0
+    layers.each_with_index do |layer, index|
+      cycle, started, r, w = validate_layer(groups[index], layer, index, cycle)
+      reads += r
+      writes += w
+    end
+    summary = "DONE #{cycle} #{started} #{reads} #{writes} #{writes * 8}"
+    if network
+      scores = network.scores
+      summary += " digit #{scores.index(scores.max)} scores #{scores.join(' ')}"
+    end
+    raise 'Wrong NVDLA completion summary' unless events.last == summary
+  end
+
+  def self.validate_layer(events, layer, stage, cycle)
     source = layer.inputs
     destination = layer.tensor.pack('c*').unpack('Q<*')
     reads = {}
     writes = {}
     registers = []
-    cycle = started = 0
+    started = 0
     read = address = response = poll = interrupt = nil
-    ready = false
-    events.each_with_index do |event, index|
-      break if index == events.length - 1 && event.start_with?('DONE ')
-
+    ready = stage.positive?
+    events.each do |event|
       match = /\ATRACE (\d+) ([A-Z]) ([a-f0-9]+) ([a-f0-9]+) ([a-f0-9]{16})\z/.match(event)
       raise 'Unexpected NVDLA event' unless match && !interrupt && match[1].to_i >= cycle
 
@@ -115,7 +138,7 @@ module NVDLA
         started = cycle if addr == 0x3010 && value == 1
       when 'A'
         unless started.positive? && !read && value.zero? && source.key?(addr) &&
-               !reads.key?(addr) && id == (addr < 0x400 ? 8 : 9)
+               !reads.key?(addr) && id == (addr < layer.kernel ? 8 : 9)
           raise 'Invalid AXI read request'
         end
 
@@ -130,8 +153,8 @@ module NVDLA
 
         address = [id, addr]
       when 'W'
-        index, offset = (addr - 0x800).divmod(8)
-        unless address == [id, addr] && offset.zero? && (0...64).cover?(index) && !writes.key?(index)
+        index, offset = (addr - layer.dst).divmod(8)
+        unless address == [id, addr] && offset.zero? && (0...destination.size).cover?(index) && !writes.key?(index)
           raise 'Invalid AXI write data'
         end
         raise "Wrong INT8 convolution at pixel #{index}" unless destination[index] == value
@@ -144,7 +167,7 @@ module NVDLA
 
         response = nil
       when 'I'
-        if read || address || response || poll || writes.size != 64 || value != 1 || !id.zero? || !addr.zero?
+        if read || address || response || poll || writes.size != destination.size || value != 1 || !id.zero? || !addr.zero?
           raise 'Invalid NVDLA completion interrupt'
         end
         interrupt = cycle
@@ -153,11 +176,18 @@ module NVDLA
       end
     end
 
-    unless registers.last(ENABLES.size) == ENABLES && registers.first == [0x1004, 0x3ffffe] &&
-           registers.length == SETTINGS.size + ENABLES.size && registers.first(SETTINGS.size).to_h == SETTINGS
+    if stage.positive?
+      switch = [[0x100c, 0x3f003f]] + [9, 7, 5, 6, 4, 3].map { |id| [id * 4096 + 4, stage % 2] }
+      raise 'Wrong NVDLA register group switch' unless registers.shift(switch.size) == switch
+    end
+    settings = layer.settings
+    unless registers.last(ENABLES.size) == ENABLES && registers.first == [0x1004, settings.fetch(0x1004)] &&
+           registers.length == settings.size + ENABLES.size && registers.first(settings.size).to_h == settings
       raise 'Wrong CSB start sequence'
     end
     raise 'Missing DMA reads' unless reads == source
-    raise 'Missing NVDLA completion' unless interrupt && events.last == "DONE #{interrupt} #{started} #{reads.size} 64 512"
+    raise 'Missing NVDLA completion' unless interrupt
+
+    [interrupt, started, reads.size, writes.size]
   end
 end

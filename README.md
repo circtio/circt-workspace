@@ -262,7 +262,7 @@ Use the original design as an independent reference when checking a change.
 | [OpenSPARC T2](examples/sparc_t2/README.md) | One FPGA core with eight strands, two pickers and a CCX | Strand selection and tagged Wishbone transfers with one, two and eight strands |
 | [IBM A2O](examples/a2o/README.md) | Single-thread POWER core with the LiteX bridge | Both completion lanes, instruction addresses, tag wrap and load/store results |
 | [SonicBOOM](examples/boom/README.md) | Chipyard RV64 SmallBoomV3Config tile | Branch recovery, register renaming, retirement and TileLink transactions at two memory latencies |
-| [NVIDIA NVDLA](examples/nvdla/README.md) | nv_small accelerator with 64 INT8 MAC lanes | CSB configuration, AXI transfers, all 512 convolution outputs and the completion interrupt |
+| [NVIDIA NVDLA](examples/nvdla/README.md) | nv_small accelerator with 64 INT8 MAC lanes | Five-layer MNIST CNN, register writes, AXI transfers, feature maps and ten signed scores |
 | [riscv-mini](examples/riscv_mini/README.md) | Two elaborated Berkeley Chisel cores | Cycle-by-cycle comparison across the RV32I suite |
 
 Regeneration reads Verilog with Moore and Slang, or Chisel output through
@@ -302,7 +302,7 @@ Choose **Demos** or use the same query strings on your local simulator.
 | [OpenSPARC T2](https://circt.io/simulator/?runner=sparc_t2&demo=strands) | Enable two strands from the same or different groups, then all eight. Compare dual picks and the rows written to memory. |
 | [IBM A2O](https://circt.io/simulator/?runner=a2o&demo=chains) | Measure the span of four dependent or independent multiply completions. |
 | [SonicBOOM](https://circt.io/simulator/?runner=boom&demo=pixels) | Count 16 lit pixels in three orders and compare branch recoveries. |
-| [NVIDIA NVDLA](https://circt.io/simulator/?runner=nvdla&demo=filters) | Inspect a 3 × 3 filter and the signed byte the accelerator wrote for a selected pixel. |
+| [NVIDIA NVDLA](https://circt.io/simulator/?runner=nvdla&demo=mnist) | Draw a digit or choose an MNIST sample. Follow a five-layer CNN from the input through the feature maps to ten signed scores. [Inspect a single filter](https://circt.io/simulator/?runner=nvdla&demo=filters). |
 
 The [web build guide](https://github.com/circtio/circt-web/tree/main/tools/processors)
 explains how to reproduce the binaries and source archives.
@@ -337,7 +337,8 @@ bundle exec ruby exe/rhdl examples boom replay --build "$work/run" --out "$work/
 
 The last command reuses both executables to check 144 BOOM inputs.
 The corresponding sweeps check 126 combinations of T2 strands and loop
-lengths, all 63 A2O loop lengths, and 12 NVDLA filter and input combinations.
+lengths, all 63 A2O loop lengths, and 22 NVDLA inputs including all ten
+digits and twelve filter cases.
 Omit `--sweep` to repeat the default
 programs. Only replay a trusted build. The recorded hashes detect a
 changed binary but cannot establish who made it.
