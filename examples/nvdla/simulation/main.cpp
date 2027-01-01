@@ -3,8 +3,8 @@
 #include <cstdio>
 
 int main(int argc, char** argv) {
-    if (argc != 3 || !argv[1][0] || argv[1][1] || argv[1][0] < '0' || argv[1][0] > '2' ||
-        !argv[2][0] || argv[2][1] || argv[2][0] < '0' || argv[2][0] > '3') return 2;
+    if (argc != 3 || !argv[1][0] || argv[1][1] || argv[1][0] < '0' || argv[1][0] > '3' ||
+        !argv[2][0] || argv[2][1] || argv[2][0] < '0' || argv[2][0] > (argv[1][0] == '3' ? '9' : '3')) return 2;
 
     VerilatedContext context;
     context.commandArgs(argc, argv);
@@ -21,6 +21,19 @@ int main(int argc, char** argv) {
     if (host.failure || !host.irq) {
         std::fprintf(stderr, "NVDLA failed (%u) at %u, writes to CSB %u, AXI reads %u, writes %u, IRQ %u, matched %u\n",
                      host.failure, host.cycle, host.pc, host.reads, host.writes, host.irq, host.checked);
+        if (host.classifier) {
+            std::fprintf(stderr, "Layer %u, last read %x, last write %x\n",
+                         host.stage + 1, host.last_read, host.last_write);
+            for (unsigned i = 0; i < host.shape.output_bytes(); ++i) {
+                unsigned addr = host.shape.dst + i;
+                auto golden = nvdla::mnist::expected(host.memory.data(), host.shape, i);
+                if (host.stored[addr / 8] && golden != int8_t(host.memory[addr])) {
+                    std::fprintf(stderr, "Byte %x expected %d got %d\n", addr, golden, int8_t(host.memory[addr]));
+                    break;
+                }
+            }
+            return 1;
+        }
         for (unsigned i = 0; i < nvdla::pixels; ++i) {
             uint64_t golden = 0;
             for (unsigned k = 0; k < nvdla::channels; ++k) {
@@ -36,6 +49,12 @@ int main(int argc, char** argv) {
         }
         return 1;
     }
-    std::printf("DONE %u %u %u %u %u\n", host.cycle, host.started, host.reads, host.writes, host.checked);
+    std::printf("DONE %u %u %u %u %u", host.cycle, host.started, host.reads, host.writes, host.checked);
+    if (host.classifier) {
+        std::printf(" digit %u scores", nvdla::mnist::predict(host.memory.data()));
+        for (unsigned i = 0; i < nvdla::mnist::classes; ++i)
+            std::printf(" %d", int8_t(host.memory[nvdla::mnist::scores + i]));
+    }
+    std::printf("\n");
     return 0;
 }

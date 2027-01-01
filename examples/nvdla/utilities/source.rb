@@ -3,21 +3,22 @@
 require 'open3'
 require_relative 'system'
 require_relative 'layer'
+require_relative 'mnist'
 
 module NVDLA
   ROOT = File.expand_path('..', __dir__)
   COMMAND = 'nvdla'
-  SUMMARY = 'NVIDIA nv_small INT8 convolution accelerator with CSB and 64-bit AXI memory'
+  SUMMARY = 'NVIDIA nv_small recognizes MNIST digits. The demo runs the final convolution on the editable INT8 MAC.'
   REVISION = '1a65f1f5b48268accaa47c95f95c2601918be095'
   SOURCES = %w[LICENSE spec/defs spec/manual/NVDLA_CFGROM.rdl tools/bin tools/make vmod].freeze
   NOTICE = 'Modified by circtio for Ruby and FIRRTL. NVDLA Open Source Project. Copyright (c) 2016-2017 NVIDIA Corporation. NVDLA Open Hardware License. See ../LICENSE.'
   EXPORT_NOTICE = NOTICE.sub('../LICENSE', 'the accompanying LICENSE').freeze
   BLOCK = 'NV_NVDLA_CMAC_CORE_mac'
   MODEL = System::TOP
-  DRIVER_HEADERS = %w[accelerator.hpp layer.hpp].freeze
+  DRIVER_HEADERS = %w[accelerator.hpp layer.hpp mnist.hpp mnist/weights.inc mnist/shifts.inc mnist/images.inc].freeze
   MAC_PATH = "outdir/nv_small/vmod/nvdla/cmac/#{BLOCK}.v"
-  CASES = { 'identity' => [0, 0], 'edges' => [1, 0], 'sharpen' => [2, 0] }.freeze
-  SWEEP = (0..2).to_a.product([0, 1, 2, 3]).freeze
+  CASES = { 'mnist' => [3, 7], 'identity' => [0, 0], 'edges' => [1, 0], 'sharpen' => [2, 0] }.freeze
+  SWEEP = ((0..2).to_a.product([0, 1, 2, 3]) + [3].product((0..9).to_a)).freeze
 
   module_function
 
@@ -102,6 +103,16 @@ module NVDLA
       raw[18].zero? ? raw : raw - (1 << 19)
     end
 
+    # Feed the last layer's 4 × 4 × 24 products in eight-lane groups.
+    # The final two valid outputs emerge during idle clocks.
+    def dot(data, weights)
+      parts = data.each_slice(8).with_index.map { |lanes, i| step(lanes, weights.slice(i * 8, 8)) }
+      results = (parts + [step, step]).compact
+      raise 'Incomplete NVDLA MAC pipeline' unless results.size == parts.size
+
+      results.sum
+    end
+
     private
 
     def pack(values)
@@ -114,14 +125,14 @@ module NVDLA
   end
 
   def demo(component)
-    mac = Mac.new(component)
-    data = [3, -4, 0, 7, -1, 5, 2, -6]
-    weights = [-2, 1, 5, 1, 3, -3, 1, 2]
-    puts "nv_small   INT8 data #{data.inspect}   weights #{weights.inspect}"
-    puts 'Clock   Input mask   Output after three stages'
-    [255, 15, nil, 240, nil, nil].each_with_index do |mask, t|
-      output = mask ? mac.step(data, weights, weight_mask: mask) : mac.step
-      puts format('%5d   %10s   %s', t + 1, mask ? format('%08b', mask) : 'idle', output || 'idle')
+    digit = CASES.fetch('mnist').last
+    puts "MNIST test image ##{Mnist::INDICES.fetch(digit)}   28 × 28"
+    Mnist::IMAGES.fetch(digit).each_slice(56) do |rows|
+      puts Array.new(28) { |x| ' .:-=+*#%@'[[rows[x], rows[x + 28]].max * 9 / 255] }.join.rstrip
     end
+    puts 'Layers 1–4 use the Ruby reference. Layer 5 uses the editable nv_small MAC.'
+    scores = Mnist.new(digit, mac: Mac.new(component)).scores
+    puts "INT8 scores for digits 0–9   #{scores.join(' ')}"
+    puts "Prediction #{scores.index(scores.max)}   Label #{digit}"
   end
 end
