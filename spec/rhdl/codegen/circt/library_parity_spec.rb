@@ -47,6 +47,29 @@ RSpec.describe 'CIRCT library parity', timeout: 90 do
     end
   end
 
+  it 'distinguishes a simultaneous latch update from an observable pulse' do
+    latch = RHDL::HDL::SRLatch.new
+    with_sim(latch.class.to_circt_design) do |sim|
+      drive = lambda do |values, q|
+        values.each do |name, value|
+          latch.set_input(name, value)
+          sim.poke(name.to_s, value)
+        end
+        latch.propagate
+        sim.evaluate
+        expect([latch.get_output(:q), latch.get_output(:qn)]).to eq([q, q ^ 1])
+        expect([sim.peek('q'), sim.peek('qn')]).to eq([q, q ^ 1])
+      end
+      drive.call({ s: 0, r: 1, en: 1 }, 0)
+      drive.call({ r: 0 }, 0)
+      drive.call({ s: 1, en: 0 }, 0)
+      drive.call({ s: 0, en: 1 }, 0)
+      drive.call({ s: 1 }, 1)
+      drive.call({ en: 0 }, 1)
+      drive.call({ s: 0 }, 1)
+    end
+  end
+
   it 'uses the stack pointer reset parameter for Ruby and compiled simulation' do
     component = RHDL::HDL::StackPointer.new('sp', width: 12, initial_rhdl: 0xabc)
     component.set_input(:rst, 1)
@@ -128,7 +151,7 @@ RSpec.describe 'CIRCT library parity', timeout: 90 do
   library = RHDL::Codegen.discover_components.select { |klass| klass.name.match?(/\ARHDL::HDL::[^:]+\z/) }
                          .sort_by(&:name)
 
-  # Ruby evaluates the original DSL independently of the generated FIRRTL.
+  # The Ruby frame and generated FIRRTL independently evaluate the same graph.
   # Sample both clock levels so an asynchronous reset cannot pass as synchronous.
   def compare_trace(klass, *simulators)
     chip = klass.new('reference')
@@ -154,16 +177,11 @@ RSpec.describe 'CIRCT library parity', timeout: 90 do
         chip.propagate
         expected = outputs.to_h { |name| [name, chip.get_output(name)] }
         simulators.each do |sim|
-          values.each do |name, value|
-            sim.poke(name.to_s, value)
-            # Ruby's unclocked input wires propagate on every change. In a
-            # transparent latch the order of data and enable changes matters.
-            sim.evaluate if clk.nil?
-          end
-          unless clk.nil?
-            sim.tick
-            sim.evaluate
-          end
+          # Each row is one sample. Settling between pins can introduce
+          # a spurious pulse on an enabled latch.
+          values.each { |name, value| sim.poke(name.to_s, value) }
+          sim.tick unless clk.nil?
+          sim.evaluate
           actual = outputs.to_h { |name| [name, sim.peek(name.to_s)] }
           expect(actual).to eq(expected), "step #{step}, inputs #{values}, Ruby #{expected}, compiled #{actual}"
         end

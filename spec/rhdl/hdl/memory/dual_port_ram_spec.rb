@@ -11,6 +11,25 @@ RSpec.describe RHDL::HDL::DualPortRAM do
   let(:dpram) { RHDL::HDL::DualPortRAM.new }
 
   describe 'simulation' do
+    it 'keeps an agreed word, marks conflicting writes unknown and recovers on the next write' do
+      { we_a: 1, we_b: 1, addr_a: 5, addr_b: 5, din_a: 0xAB, din_b: 0xAB }.each do |pin, value|
+        dpram.set_input(pin, value)
+      end
+      clock_cycle(dpram)
+      expect(dpram.peek(:dout_a)).to eq(0xAB)
+      expect(dpram.peek(:dout_b)).to eq(0xAB)
+
+      dpram.set_input(:din_b, 0xCD)
+      clock_cycle(dpram)
+      expect { dpram.peek(:dout_a) }.to raise_error(CIRCT::Typed::UnknownValue)
+      expect { dpram.peek(:dout_b) }.to raise_error(CIRCT::Typed::UnknownValue)
+
+      dpram.set_input(:we_a, 0)
+      clock_cycle(dpram)
+      expect(dpram.peek(:dout_a)).to eq(0xCD)
+      expect(dpram.peek(:dout_b)).to eq(0xCD)
+    end
+
     it 'writes and reads from port A' do
       # Write 0xAB via port A
       dpram.set_input(:addr_a, 0x10)
