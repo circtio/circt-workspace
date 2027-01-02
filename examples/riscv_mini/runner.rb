@@ -30,7 +30,7 @@ module RiscvMini
   # Start each program with fresh registers and memory, as for the RTL oracle.
   class RubyPins
     def self.open(core)
-      yield new(core.new.cache_combinational_behavior!(static_expressions: true))
+      yield new(core.new)
     end
 
     def initialize(dut)

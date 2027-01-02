@@ -569,7 +569,8 @@ RSpec.describe 'Apple II ROM Integration' do
     apple2.set_input(:reset, 0)
     apple2.set_input(:ram_do, 0)
     apple2.set_input(:pd, 0)
-    apple2.set_input(:k, 0)
+    apple2.set_input(:ps2_clk, 1)
+    apple2.set_input(:ps2_data, 1)
     apple2.set_input(:gameport, 0)
     apple2.set_input(:pause, 0)
 

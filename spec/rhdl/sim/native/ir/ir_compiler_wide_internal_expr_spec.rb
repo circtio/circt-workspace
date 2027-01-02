@@ -4,69 +4,40 @@ require 'spec_helper'
 require 'rhdl/codegen'
 
 RSpec.describe 'IR compiler wide internal expression lowering' do
-  let(:ir) { RHDL::Codegen::CIRCT::IR }
+  def packed_bus
+    Class.new(CIRCT::Component) do
+      input :choose
+      input :a, width: 64
+      input :sel8, width: 8
+      input :c, width: 64
+      input :we
+      input :cab
+      input :cyc
+      input :stb
+      output :adr, width: 64
+      output :byte_sel, width: 8
+      output :data_o, width: 64
+      output :cyc_o
+      output :stb_o
+      wire :bus_mux, width: 140
 
-  def build_runtime_package
-    a = ir::Signal.new(name: :a, width: 64)
-    c = ir::Signal.new(name: :c, width: 64)
-    sel8 = ir::Signal.new(name: :sel8, width: 8)
-    choose = ir::Signal.new(name: :choose, width: 1)
-    we = ir::Signal.new(name: :we, width: 1)
-    cab = ir::Signal.new(name: :cab, width: 1)
-    cyc = ir::Signal.new(name: :cyc, width: 1)
-    stb = ir::Signal.new(name: :stb, width: 1)
-    bus_mux = ir::Signal.new(name: :bus_mux, width: 140)
-
-    bus0 = ir::Concat.new(parts: [a, sel8, c, we, cab, cyc, stb], width: 140)
-    bus1 = ir::Concat.new(parts: [c, sel8, a, cab, we, stb, cyc], width: 140)
-
-    module_op = ir::ModuleOp.new(
-      name: 'compiler_wide_internal_expr',
-      ports: [
-        ir::Port.new(name: :choose, direction: :in, width: 1),
-        ir::Port.new(name: :a, direction: :in, width: 64),
-        ir::Port.new(name: :sel8, direction: :in, width: 8),
-        ir::Port.new(name: :c, direction: :in, width: 64),
-        ir::Port.new(name: :we, direction: :in, width: 1),
-        ir::Port.new(name: :cab, direction: :in, width: 1),
-        ir::Port.new(name: :cyc, direction: :in, width: 1),
-        ir::Port.new(name: :stb, direction: :in, width: 1),
-        ir::Port.new(name: :adr, direction: :out, width: 64),
-        ir::Port.new(name: :byte_sel, direction: :out, width: 8),
-        ir::Port.new(name: :data_o, direction: :out, width: 64),
-        ir::Port.new(name: :cyc_o, direction: :out, width: 1),
-        ir::Port.new(name: :stb_o, direction: :out, width: 1)
-      ],
-      nets: [
-        ir::Net.new(name: :bus_mux, width: 140)
-      ],
-      regs: [],
-      assigns: [
-        ir::Assign.new(
-          target: :bus_mux,
-          expr: ir::Mux.new(condition: choose, when_true: bus1, when_false: bus0, width: 140)
-        ),
-        ir::Assign.new(target: :adr, expr: ir::Slice.new(base: bus_mux, range: 139..76, width: 64)),
-        ir::Assign.new(target: :byte_sel, expr: ir::Slice.new(base: bus_mux, range: 75..68, width: 8)),
-        ir::Assign.new(target: :data_o, expr: ir::Slice.new(base: bus_mux, range: 67..4, width: 64)),
-        ir::Assign.new(target: :cyc_o, expr: ir::Slice.new(base: bus_mux, range: 1..1, width: 1)),
-        ir::Assign.new(target: :stb_o, expr: ir::Slice.new(base: bus_mux, range: 0..0, width: 1))
-      ],
-      processes: [],
-      instances: [],
-      memories: [],
-      write_ports: [],
-      sync_read_ports: [],
-      parameters: {}
-    )
-
-    ir::Package.new(modules: [module_op])
+      behavior do
+        bus0 = cat(a, sel8, c, we, cab, cyc, stb)
+        bus1 = cat(c, sel8, a, cab, we, stb, cyc)
+        bus_mux <= mux(choose, bus1, bus0)
+        adr <= bus_mux[139..76]
+        byte_sel <= bus_mux[75..68]
+        data_o <= bus_mux[67..4]
+        cyc_o <= bus_mux[1]
+        stb_o <= bus_mux[0]
+      end
+    end.to_circt_design(top_name: 'compiler_wide_internal_expr')
   end
 
   def create_sim
     skip 'IR compiler backend unavailable' unless RHDL::Sim::Native::IR::COMPILER_AVAILABLE
 
-    runtime_json = RHDL::Sim::Native::IR.sim_json(build_runtime_package, backend: :compiler)
+    runtime_json = RHDL::Sim::Native::IR.sim_json(packed_bus, backend: :compiler)
     RHDL::Sim::Native::IR::Simulator.new(runtime_json, backend: :compiler)
   end
 

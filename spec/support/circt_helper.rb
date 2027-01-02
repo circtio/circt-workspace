@@ -43,6 +43,13 @@ RSpec.configure { |config| config.include CirctInterfaceAssertions }
 module CirctHelper
   module_function
 
+  # Icarus does not support automatic block variables or packed arrays.
+  ICARUS_LOWERING = '--lowering-options=disallowLocalVariables,disallowPackedArrays'.freeze
+
+  def iverilog_source(component)
+    component.to_verilog(extra_args: [ICARUS_LOWERING])
+  end
+
   # Compile the exact FIRRTL submitted by the Ruby frontend.
   def firtool_to_verilog(firrtl_source, base_dir:)
     base_dir = File.expand_path(base_dir)
@@ -58,15 +65,12 @@ module CirctHelper
 
     File.write(firrtl_path, firrtl_source)
 
-    # Use lowering options for iverilog compatibility:
-    # - disallowLocalVariables: iverilog doesn't support 'automatic' lifetime
-    # - disallowPackedArrays: iverilog doesn't support packed arrays
     common_args = [
       "firtool",
       firrtl_path,
       "-o",
       verilog_path,
-      "--lowering-options=disallowLocalVariables,disallowPackedArrays"
+      ICARUS_LOWERING
     ]
 
     result = run_cmd(common_args + ["--format=fir"], cwd: base_dir)

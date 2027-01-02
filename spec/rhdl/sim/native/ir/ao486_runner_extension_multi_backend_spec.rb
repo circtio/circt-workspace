@@ -1,45 +1,10 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
-require 'rhdl/codegen'
+require_relative 'ao486_runner_harness'
 
 RSpec.describe 'IR AO486 runner extension across native backends' do
-  required_ports = [
-    ['clk', 'in', 1],
-    ['rst_n', 'in', 1],
-    ['a20_enable', 'in', 1],
-    ['cache_disable', 'in', 1],
-    ['interrupt_do', 'in', 1],
-    ['interrupt_vector', 'in', 8],
-    ['interrupt_done', 'out', 1],
-    ['avm_address', 'out', 30],
-    ['avm_writedata', 'out', 32],
-    ['avm_byteenable', 'out', 4],
-    ['avm_burstcount', 'out', 4],
-    ['avm_write', 'out', 1],
-    ['avm_read', 'out', 1],
-    ['avm_waitrequest', 'in', 1],
-    ['avm_readdatavalid', 'in', 1],
-    ['avm_readdata', 'in', 32],
-    ['dma_address', 'in', 24],
-    ['dma_16bit', 'in', 1],
-    ['dma_write', 'in', 1],
-    ['dma_writedata', 'in', 16],
-    ['dma_read', 'in', 1],
-    ['dma_readdata', 'out', 16],
-    ['dma_readdatavalid', 'out', 1],
-    ['dma_waitrequest', 'out', 1],
-    ['io_read_do', 'out', 1],
-    ['io_read_address', 'out', 16],
-    ['io_read_length', 'out', 3],
-    ['io_read_data', 'in', 32],
-    ['io_read_done', 'in', 1],
-    ['io_write_do', 'out', 1],
-    ['io_write_address', 'out', 16],
-    ['io_write_length', 'out', 3],
-    ['io_write_data', 'out', 32],
-    ['io_write_done', 'in', 1]
-  ].freeze
+  include AO486RunnerHarness
 
   def backend_available?(backend)
     case backend
@@ -54,57 +19,12 @@ RSpec.describe 'IR AO486 runner extension across native backends' do
     end
   end
 
-  let(:port_specs) { required_ports }
-
-  def harness(drives = {}, &block)
-    klass = Class.new(CIRCT::SequentialComponent)
-    constants = {}
-    port_specs.each do |name, direction, width|
-      klass.public_send(direction == 'in' ? :input : :output, name.to_sym, width: width)
-      constants[name] = [drives.fetch(name.to_sym, 0), width] if direction == 'out'
-    end
-    klass.behavior do
-      constants.each { |name, (value, width)| public_send(name) <= lit(value, width: width) }
-    end
-    klass.class_eval(&block) if block
-    klass.to_circt_design(top_name: 'ao486', fresh: true)
-  end
-
-  def signature_json(backend)
-    RHDL::Sim::Native::IR.sim_json(harness, backend: backend)
-  end
-
-  def read_harness_json(backend)
-    RHDL::Sim::Native::IR.sim_json(read_harness, backend: backend)
-  end
-
-  def io_read_harness_json(backend, address: 0x64)
-    design = harness(io_read_do: 1, io_read_address: address, io_read_length: 1) do
-      output :observed_word, width: 32
-      output :observed_done
-      sequential clock: :clk do
-        observed_word <= mux(io_read_done, io_read_data, observed_word)
-        observed_done <= mux(io_read_done, 1, observed_done)
-      end
-    end
-    RHDL::Sim::Native::IR.sim_json(design, backend: backend)
-  end
-
   def clock_probe(gated:)
     harness do
       output :bus_clk
       output :observed_count, width: 8
       behavior { bus_clk <= (gated ? clk & rst_n : clk) }
       sequential(clock: :bus_clk) { observed_count <= observed_count + 1 }
-    end
-  end
-
-  def read_harness(beats: 1)
-    harness(avm_address: 0xF0000 >> 2, avm_byteenable: 0xF, avm_burstcount: beats, avm_read: 1) do
-      output :observed_word, width: 32
-      output :memory_inst__icache_inst__readcode_address, width: 32
-      behavior { memory_inst__icache_inst__readcode_address <= lit(0x1000, width: 32) }
-      sequential(clock: :clk) { observed_word <= mux(avm_readdatavalid, avm_readdata, observed_word) }
     end
   end
 

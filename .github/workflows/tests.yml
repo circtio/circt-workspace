@@ -1,4 +1,4 @@
-name: Release test suite
+name: Extended release verification
 on:
   push:
     branches: [codex/extended-release-verification]
@@ -7,6 +7,124 @@ permissions:
   contents: read
 
 jobs:
+  hardware:
+    name: ${{ matrix.group }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: "SDK"
+            files: "spec/rhdl spec/examples/native_hdl_trace_smoke_spec.rb"
+          - group: "Apple II"
+            files: "spec/examples/apple2"
+          - group: "CPU8 and MOS6502"
+            files: "spec/examples/8bit spec/examples/mos6502"
+          - group: "Game Boy system"
+            files: "spec/examples/gameboy/hdl spec/examples/gameboy/headless_runner_spec.rb spec/examples/gameboy/utilities spec/examples/gameboy/import/integration_spec.rb spec/examples/gameboy/import/import_paths_spec.rb spec/examples/gameboy/import/unit"
+          - group: "Game Boy engines"
+            files: "spec/examples/gameboy/import/behavioral_ir_compiler_spec.rb spec/examples/gameboy/import/roundtrip_spec.rb spec/examples/gameboy/import/runtime_parity_3way_spec.rb spec/examples/gameboy/import/runtime_parity_3way_verilator_spec.rb"
+          - group: "RISC-V"
+            files: "spec/examples/riscv spec/examples/riscv_mini"
+          - group: "ao486 DOS"
+            files: "spec/examples/ao486/integration"
+          - group: "SPARC64 runners"
+            files: "spec/examples/sparc64/runners spec/examples/sparc64/integration/runner_contract_spec.rb spec/examples/sparc64/integration/startup_smoke_spec.rb spec/examples/sparc64/integration/verilator_benchmark_smoke_spec.rb"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    env:
+      OBJCACHE: ccache
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Initialize the pinned projects
+        run: git submodule update --init --depth 1 -- packages
+      - name: Check out reference hardware and xv6
+        run: |
+          git submodule update --init --depth 1 -- \
+            examples/apple2/reference examples/ao486/reference examples/gameboy/reference \
+            examples/sparc64/reference examples/riscv_mini/reference examples/riscv/software/xv6 \
+            examples/sparc_t1/reference
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+
+      - uses: ./.github/actions/setup-slang
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+      - uses: coursier/setup-action@v1
+        with:
+          version: '2.1.17'
+          apps: ''
+      - name: Cache the pinned riscv-mini compiler dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/coursier/v1
+          key: riscv-mini-${{ runner.os }}-${{ hashFiles('examples/riscv_mini/project.rb') }}
+      - name: Configure Maven Central with its mirror
+        run: echo 'COURSIER_REPOSITORIES=https://repo.maven.apache.org/maven2|https://maven-central.storage-download.googleapis.com/maven2' >> "$GITHUB_ENV"
+
+      - name: Install all simulator dependencies via rake deps
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y bison ccache ghdl llvm lld
+          bundle exec rake deps:install
+          echo "$HOME/.local/opt/verilator-$(cat web/tools/verilator.version)/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$HOME/.local/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+
+      - name: Cache Rust build outputs
+        uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+          workspaces: |
+            packages/circt-runtime/netlist/netlist_interpreter -> target
+            packages/circt-runtime/netlist/netlist_jit -> target
+            packages/circt-runtime/netlist/netlist_compiler -> target
+            packages/circt-runtime/ir/ir_interpreter -> target
+            packages/circt-runtime/ir/ir_jit -> target
+            packages/circt-runtime/ir/ir_compiler -> target
+            examples/mos6502/utilities/simulators/isa_simulator_native -> target
+
+      - name: Build the compiler hosts and native extensions
+        run: |
+          set -euo pipefail
+          bundle exec rake build:circt_host native:build native:check
+
+      - name: Fetch the Apple II diagnostic ROM for the MOS6502 netlist test
+        run: |
+          curl --fail --show-error --silent --location --retry 3 \
+            https://github.com/misterblack1/appleII_deadtest/releases/download/v1.0.1/apple2dead.bin \
+            -o "$RUNNER_TEMP/apple2dead.bin"
+          echo "RHDL_APPLE2_DEADTEST_ROM=$RUNNER_TEMP/apple2dead.bin" >> "$GITHUB_ENV"
+
+      - name: Run the opt-in hardware tests
+        env:
+          INCLUDE_SLOW_TESTS: "1"
+          RUN_SLOW_TESTS: "1"
+          RHDL_ENABLE_NON_VERILATOR_GAMEBOY_PARITY: "1"
+          RHDL_LINUX_INCLUDE_COMPILER: "1"
+          RHDL_FAIL_ON_PENDING: "1"
+          RHDL_IMPORT_PARITY_PROGRESS: "1"
+          TEST_FILES: ${{ matrix.files }}
+        run: |
+          set -euo pipefail
+          read -ra tests <<< "$TEST_FILES"
+          bundle exec rspec --tag slow --format documentation "${tests[@]}"
   rspec:
     name: All regular RSpec files
     runs-on: ubuntu-24.04

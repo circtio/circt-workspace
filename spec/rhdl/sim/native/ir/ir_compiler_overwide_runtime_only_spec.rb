@@ -4,8 +4,6 @@ require 'spec_helper'
 require 'rhdl/codegen'
 
 RSpec.describe 'IR compiler overwide runtime-only support' do
-  let(:ir) { RHDL::Codegen::CIRCT::IR }
-
   it 'clocks wide registers on a compiled Game Boy bus without discarding its clock schedule', timeout: 90 do
     skip 'IR compiler unavailable' unless RHDL::Sim::Native::IR::COMPILER_AVAILABLE
 
@@ -39,685 +37,209 @@ RSpec.describe 'IR compiler overwide runtime-only support' do
     sim&.close
   end
 
-  def build_packet_probe_package
-    flag = ir::Signal.new(name: :flag, width: 1)
-    opcode = ir::Signal.new(name: :opcode, width: 4)
-    tag = ir::Signal.new(name: :tag, width: 12)
-    payload_hi = ir::Signal.new(name: :payload_hi, width: 64)
-    payload_lo = ir::Signal.new(name: :payload_lo, width: 64)
-    packet_reg = ir::Signal.new(name: :packet_reg, width: 145)
+  def packet_probe
+    Class.new(CIRCT::SequentialComponent) do
+      input :clk
+      input :rst
+      input :load
+      input :flag
+      input :opcode, width: 4
+      input :tag, width: 12
+      input :payload_hi, width: 64
+      input :payload_lo, width: 64
+      wire :packet, width: 145
+      output :packet_msb
+      output :packet_opcode, width: 4
+      output :packet_tag, width: 12
+      output :packet_hi, width: 64
+      output :packet_lo, width: 64
 
-    packet_value = ir::Concat.new(
-      parts: [flag, opcode, tag, payload_hi, payload_lo],
-      width: 145
-    )
+      sequential(clock: :clk) do
+        packet <= mux(load, cat(flag, opcode, tag, payload_hi, payload_lo), packet)
+      end
 
-    ir::Package.new(
-      modules: [
-        ir::ModuleOp.new(
-          name: 'compiler_overwide_packet_probe',
-          ports: [
-            ir::Port.new(name: :clk, direction: :in, width: 1),
-            ir::Port.new(name: :rst, direction: :in, width: 1),
-            ir::Port.new(name: :load, direction: :in, width: 1),
-            ir::Port.new(name: :flag, direction: :in, width: 1),
-            ir::Port.new(name: :opcode, direction: :in, width: 4),
-            ir::Port.new(name: :tag, direction: :in, width: 12),
-            ir::Port.new(name: :payload_hi, direction: :in, width: 64),
-            ir::Port.new(name: :payload_lo, direction: :in, width: 64),
-            ir::Port.new(name: :packet_msb, direction: :out, width: 1),
-            ir::Port.new(name: :packet_opcode, direction: :out, width: 4),
-            ir::Port.new(name: :packet_tag, direction: :out, width: 12),
-            ir::Port.new(name: :packet_hi, direction: :out, width: 64),
-            ir::Port.new(name: :packet_lo, direction: :out, width: 64)
-          ],
-          nets: [],
-          regs: [
-            ir::Reg.new(name: :packet_reg, width: 145, reset_value: 0)
-          ],
-          assigns: [
-            ir::Assign.new(
-              target: :packet_msb,
-              expr: ir::Slice.new(base: packet_reg, range: 144..144, width: 1)
-            ),
-            ir::Assign.new(
-              target: :packet_opcode,
-              expr: ir::Slice.new(base: packet_reg, range: 143..140, width: 4)
-            ),
-            ir::Assign.new(
-              target: :packet_tag,
-              expr: ir::Slice.new(base: packet_reg, range: 139..128, width: 12)
-            ),
-            ir::Assign.new(
-              target: :packet_hi,
-              expr: ir::Slice.new(base: packet_reg, range: 127..64, width: 64)
-            ),
-            ir::Assign.new(
-              target: :packet_lo,
-              expr: ir::Slice.new(base: packet_reg, range: 63..0, width: 64)
-            )
-          ],
-          processes: [
-            ir::Process.new(
-              name: 'capture_packet',
-              clocked: true,
-              clock: 'clk',
-              statements: [
-                ir::SeqAssign.new(
-                  target: :packet_reg,
-                  expr: ir::Mux.new(
-                    condition: ir::Signal.new(name: :load, width: 1),
-                    when_true: packet_value,
-                    when_false: packet_reg,
-                    width: 145
-                  )
-                )
-              ]
-            )
-          ],
-          instances: [],
-          memories: [],
-          write_ports: [],
-          sync_read_ports: [],
-          parameters: {}
-        )
-      ]
-    )
+      behavior do
+        packet_msb <= packet[144]
+        packet_opcode <= packet[143..140]
+        packet_tag <= packet[139..128]
+        packet_hi <= packet[127..64]
+        packet_lo <= packet[63..0]
+      end
+    end.to_circt_design(top_name: 'compiler_overwide_packet_probe')
   end
 
-  def build_repeated_bit_concat_probe_package
-    bit = ir::Signal.new(name: :bit, width: 1)
-
-    ir::Package.new(
-      modules: [
-        ir::ModuleOp.new(
-          name: 'compiler_repeated_bit_concat_probe',
-          ports: [
-            ir::Port.new(name: :bit, direction: :in, width: 1),
-            ir::Port.new(name: :packed, direction: :out, width: 34)
-          ],
-          nets: [],
-          regs: [],
-          assigns: [
-            ir::Assign.new(
-              target: :packed,
-              expr: ir::Concat.new(parts: Array.new(34) { bit }, width: 34)
-            )
-          ],
-          processes: [],
-          instances: [],
-          memories: [],
-          write_ports: [],
-          sync_read_ports: [],
-          parameters: {}
-        )
-      ]
-    )
+  def repeated_bit_concat
+    Class.new(CIRCT::Component) do
+      input :bit
+      output :packed, width: 34
+      behavior { packed <= cat(*Array.new(34) { bit }) }
+    end.to_circt_design(top_name: 'compiler_repeated_bit_concat_probe')
   end
 
-  def build_large_distinct_concat_probe_package(bits)
-    word = ir::Signal.new(name: :word, width: 20)
-    parts = bits.map do |bit|
-      ir::Slice.new(base: word, range: bit..bit, width: 1)
-    end
-
-    ir::Package.new(
-      modules: [
-        ir::ModuleOp.new(
-          name: 'compiler_large_distinct_concat_probe',
-          ports: [
-            ir::Port.new(name: :word, direction: :in, width: 20),
-            ir::Port.new(name: :packed, direction: :out, width: 20)
-          ],
-          nets: [],
-          regs: [],
-          assigns: [
-            ir::Assign.new(
-              target: :packed,
-              expr: ir::Concat.new(parts: parts, width: 20)
-            )
-          ],
-          processes: [],
-          instances: [],
-          memories: [],
-          write_ports: [],
-          sync_read_ports: [],
-          parameters: {}
-        )
-      ]
-    )
+  def distinct_concat(bits)
+    Class.new(CIRCT::Component) do
+      input :word, width: 20
+      output :packed, width: 20
+      behavior { packed <= cat(*bits.map { |index| word[index] }) }
+    end.to_circt_design(top_name: 'compiler_large_distinct_concat_probe')
   end
 
-  def build_compare_mux_probe_package
-    a = ir::Signal.new(name: :a, width: 8)
-    b = ir::Signal.new(name: :b, width: 8)
-    sel = ir::Signal.new(name: :sel, width: 1)
-
-    ir::Package.new(
-      modules: [
-        ir::ModuleOp.new(
-          name: 'compiler_compare_mux_probe',
-          ports: [
-            ir::Port.new(name: :a, direction: :in, width: 8),
-            ir::Port.new(name: :b, direction: :in, width: 8),
-            ir::Port.new(name: :sel, direction: :in, width: 1),
-            ir::Port.new(name: :lt, direction: :out, width: 1),
-            ir::Port.new(name: :eq, direction: :out, width: 1),
-            ir::Port.new(name: :chosen, direction: :out, width: 8)
-          ],
-          nets: [],
-          regs: [],
-          assigns: [
-            ir::Assign.new(
-              target: :lt,
-              expr: ir::BinaryOp.new(op: :<, left: a, right: b, width: 1)
-            ),
-            ir::Assign.new(
-              target: :eq,
-              expr: ir::BinaryOp.new(op: :==, left: a, right: b, width: 1)
-            ),
-            ir::Assign.new(
-              target: :chosen,
-              expr: ir::Mux.new(condition: sel, when_true: a, when_false: b, width: 8)
-            )
-          ],
-          processes: [],
-          instances: [],
-          memories: [],
-          write_ports: [],
-          sync_read_ports: [],
-          parameters: {}
-        )
-      ]
-    )
+  def compare_mux
+    Class.new(CIRCT::Component) do
+      input :a, width: 8
+      input :b, width: 8
+      input :sel
+      output :lt
+      output :eq
+      output :chosen, width: 8
+      behavior do
+        lt <= (a < b)
+        eq <= (a == b)
+        chosen <= mux(sel, a, b)
+      end
+    end.to_circt_design(top_name: 'compiler_compare_mux_probe')
   end
 
-  def build_packet256_probe_package
-    word3 = ir::Signal.new(name: :word3, width: 64)
-    word2 = ir::Signal.new(name: :word2, width: 64)
-    word1 = ir::Signal.new(name: :word1, width: 64)
-    word0 = ir::Signal.new(name: :word0, width: 64)
-    packet_reg = ir::Signal.new(name: :packet256_reg, width: 256)
+  def word_packet(count)
+    indices = (count - 1).downto(0).to_a
+    slices = count == 5 ? [4, 3, 0] : indices
+    Class.new(CIRCT::SequentialComponent) do
+      input :clk
+      input :rst
+      input :load
+      indices.each { |i| input :"word#{i}", width: 64 }
+      wire :packet, width: count * 64
+      slices.each { |i| output :"packet_word#{i}", width: 64 }
 
-    packet_value = ir::Concat.new(
-      parts: [word3, word2, word1, word0],
-      width: 256
-    )
+      sequential(clock: :clk) do
+        packet <= mux(load, cat(*indices.map { |i| self[:"word#{i}"] }), packet)
+      end
 
-    ir::Package.new(
-      modules: [
-        ir::ModuleOp.new(
-          name: 'compiler_overwide_packet256_probe',
-          ports: [
-            ir::Port.new(name: :clk, direction: :in, width: 1),
-            ir::Port.new(name: :rst, direction: :in, width: 1),
-            ir::Port.new(name: :load, direction: :in, width: 1),
-            ir::Port.new(name: :word3, direction: :in, width: 64),
-            ir::Port.new(name: :word2, direction: :in, width: 64),
-            ir::Port.new(name: :word1, direction: :in, width: 64),
-            ir::Port.new(name: :word0, direction: :in, width: 64),
-            ir::Port.new(name: :packet_word3, direction: :out, width: 64),
-            ir::Port.new(name: :packet_word2, direction: :out, width: 64),
-            ir::Port.new(name: :packet_word1, direction: :out, width: 64),
-            ir::Port.new(name: :packet_word0, direction: :out, width: 64)
-          ],
-          nets: [],
-          regs: [
-            ir::Reg.new(name: :packet256_reg, width: 256, reset_value: 0)
-          ],
-          assigns: [
-            ir::Assign.new(
-              target: :packet_word3,
-              expr: ir::Slice.new(base: packet_reg, range: 255..192, width: 64)
-            ),
-            ir::Assign.new(
-              target: :packet_word2,
-              expr: ir::Slice.new(base: packet_reg, range: 191..128, width: 64)
-            ),
-            ir::Assign.new(
-              target: :packet_word1,
-              expr: ir::Slice.new(base: packet_reg, range: 127..64, width: 64)
-            ),
-            ir::Assign.new(
-              target: :packet_word0,
-              expr: ir::Slice.new(base: packet_reg, range: 63..0, width: 64)
-            )
-          ],
-          processes: [
-            ir::Process.new(
-              name: 'capture_packet256',
-              clocked: true,
-              clock: 'clk',
-              statements: [
-                ir::SeqAssign.new(
-                  target: :packet256_reg,
-                  expr: ir::Mux.new(
-                    condition: ir::Signal.new(name: :load, width: 1),
-                    when_true: packet_value,
-                    when_false: packet_reg,
-                    width: 256
-                  )
-                )
-              ]
-            )
-          ],
-          instances: [],
-          memories: [],
-          write_ports: [],
-          sync_read_ports: [],
-          parameters: {}
-        )
-      ]
-    )
+      behavior do
+        slices.each { |i| self[:"packet_word#{i}"] <= packet[(i * 64 + 63)..(i * 64)] }
+      end
+    end.to_circt_design(top_name: "compiler_overwide_packet#{count * 64}_probe")
   end
 
-  def build_repeated_packet256_probe_package
-    word = ir::Signal.new(name: :word, width: 64)
-    packed = ir::Signal.new(name: :packed, width: 256)
-    packed_expr = ir::Concat.new(
-      parts: [word, word, word, word],
-      width: 256
-    )
+  def repeated_packet
+    Class.new(CIRCT::Component) do
+      input :word, width: 64
+      output :packed, width: 256
+      4.times { |i| output :"packet_word#{i}", width: 64 }
 
-    ir::Package.new(
-      modules: [
-        ir::ModuleOp.new(
-          name: 'compiler_repeated_packet256_probe',
-          ports: [
-            ir::Port.new(name: :word, direction: :in, width: 64),
-            ir::Port.new(name: :packed, direction: :out, width: 256),
-            ir::Port.new(name: :packet_word3, direction: :out, width: 64),
-            ir::Port.new(name: :packet_word2, direction: :out, width: 64),
-            ir::Port.new(name: :packet_word1, direction: :out, width: 64),
-            ir::Port.new(name: :packet_word0, direction: :out, width: 64)
-          ],
-          nets: [],
-          regs: [],
-          assigns: [
-            ir::Assign.new(
-              target: :packed,
-              expr: packed_expr
-            ),
-            ir::Assign.new(
-              target: :packet_word3,
-              expr: ir::Slice.new(base: packed, range: 255..192, width: 64)
-            ),
-            ir::Assign.new(
-              target: :packet_word2,
-              expr: ir::Slice.new(base: packed, range: 191..128, width: 64)
-            ),
-            ir::Assign.new(
-              target: :packet_word1,
-              expr: ir::Slice.new(base: packed, range: 127..64, width: 64)
-            ),
-            ir::Assign.new(
-              target: :packet_word0,
-              expr: ir::Slice.new(base: packed, range: 63..0, width: 64)
-            )
-          ],
-          processes: [],
-          instances: [],
-          memories: [],
-          write_ports: [],
-          sync_read_ports: [],
-          parameters: {}
-        )
-      ]
-    )
+      behavior do
+        packed <= cat(word, word, word, word)
+        4.times { |i| self[:"packet_word#{i}"] <= packed[(i * 64 + 63)..(i * 64)] }
+      end
+    end.to_circt_design(top_name: 'compiler_repeated_packet256_probe')
   end
 
-  def build_packet320_probe_package
-    word4 = ir::Signal.new(name: :word4, width: 64)
-    word3 = ir::Signal.new(name: :word3, width: 64)
-    word2 = ir::Signal.new(name: :word2, width: 64)
-    word1 = ir::Signal.new(name: :word1, width: 64)
-    word0 = ir::Signal.new(name: :word0, width: 64)
-    packet_reg = ir::Signal.new(name: :packet320_reg, width: 320)
-
-    packet_value = ir::Concat.new(
-      parts: [word4, word3, word2, word1, word0],
-      width: 320
-    )
-
-    ir::Package.new(
-      modules: [
-        ir::ModuleOp.new(
-          name: 'compiler_overwide_packet320_probe',
-          ports: [
-            ir::Port.new(name: :clk, direction: :in, width: 1),
-            ir::Port.new(name: :rst, direction: :in, width: 1),
-            ir::Port.new(name: :load, direction: :in, width: 1),
-            ir::Port.new(name: :word4, direction: :in, width: 64),
-            ir::Port.new(name: :word3, direction: :in, width: 64),
-            ir::Port.new(name: :word2, direction: :in, width: 64),
-            ir::Port.new(name: :word1, direction: :in, width: 64),
-            ir::Port.new(name: :word0, direction: :in, width: 64),
-            ir::Port.new(name: :packet_word4, direction: :out, width: 64),
-            ir::Port.new(name: :packet_word3, direction: :out, width: 64),
-            ir::Port.new(name: :packet_word0, direction: :out, width: 64)
-          ],
-          nets: [],
-          regs: [
-            ir::Reg.new(name: :packet320_reg, width: 320, reset_value: 0)
-          ],
-          assigns: [
-            ir::Assign.new(
-              target: :packet_word4,
-              expr: ir::Slice.new(base: packet_reg, range: 319..256, width: 64)
-            ),
-            ir::Assign.new(
-              target: :packet_word3,
-              expr: ir::Slice.new(base: packet_reg, range: 255..192, width: 64)
-            ),
-            ir::Assign.new(
-              target: :packet_word0,
-              expr: ir::Slice.new(base: packet_reg, range: 63..0, width: 64)
-            )
-          ],
-          processes: [
-            ir::Process.new(
-              name: 'capture_packet320',
-              clocked: true,
-              clock: 'clk',
-              statements: [
-                ir::SeqAssign.new(
-                  target: :packet320_reg,
-                  expr: ir::Mux.new(
-                    condition: ir::Signal.new(name: :load, width: 1),
-                    when_true: packet_value,
-                    when_false: packet_reg,
-                    width: 320
-                  )
-                )
-              ]
-            )
-          ],
-          instances: [],
-          memories: [],
-          write_ports: [],
-          sync_read_ports: [],
-          parameters: {}
-        )
-      ]
-    )
-  end
-
-  def build_wide_expr_ref_probe_json
+  # Supply a shared expression explicitly. FIRRTL can legally inline these
+  # slices, which would no longer exercise the simulator's expr_ref cache.
+  def wide_expr_ref_json
+    source = { kind: 'signal', name: 'word', width: 64 }
+    parts = 3.downto(0).map { |i| "packet_word#{i}" }
     JSON.generate(
-      circt_json_version: 1,
-      dialects: %w[hw comb seq],
-      modules: [
-        {
-          name: 'compiler_wide_expr_ref_probe',
-          ports: [
-            { name: 'word', direction: 'in', width: 64 },
-            { name: 'packet_word3', direction: 'out', width: 64 },
-            { name: 'packet_word2', direction: 'out', width: 64 },
-            { name: 'packet_word1', direction: 'out', width: 64 },
-            { name: 'packet_word0', direction: 'out', width: 64 }
-          ],
-          nets: [],
-          regs: [],
-          exprs: [
-            {
-              kind: 'concat',
-              parts: Array.new(4) { { kind: 'signal', name: 'word', width: 64 } },
-              width: 256
-            }
-          ],
-          assigns: [
-            {
-              target: 'packet_word3',
-              expr: {
-                kind: 'slice',
-                base: { kind: 'expr_ref', id: 0, width: 256 },
-                range_begin: 255,
-                range_end: 192,
-                width: 64
-              }
-            },
-            {
-              target: 'packet_word2',
-              expr: {
-                kind: 'slice',
-                base: { kind: 'expr_ref', id: 0, width: 256 },
-                range_begin: 191,
-                range_end: 128,
-                width: 64
-              }
-            },
-            {
-              target: 'packet_word1',
-              expr: {
-                kind: 'slice',
-                base: { kind: 'expr_ref', id: 0, width: 256 },
-                range_begin: 127,
-                range_end: 64,
-                width: 64
-              }
-            },
-            {
-              target: 'packet_word0',
-              expr: {
-                kind: 'slice',
-                base: { kind: 'expr_ref', id: 0, width: 256 },
-                range_begin: 63,
-                range_end: 0,
-                width: 64
-              }
-            }
-          ],
-          processes: [],
-          instances: [],
-          memories: [],
-          write_ports: [],
-          sync_read_ports: [],
-          parameters: {}
-        }
-      ]
+      circt_json_version: 1, dialects: %w[hw comb seq],
+      modules: [{
+        name: 'compiler_wide_expr_ref_probe',
+        ports: [{ name: 'word', direction: 'in', width: 64 }] +
+               parts.map { |name| { name: name, direction: 'out', width: 64 } },
+        exprs: [{ kind: 'concat', parts: [source] * 4, width: 256 }],
+        assigns: parts.map.with_index do |name, index|
+          low = (3 - index) * 64
+          slice = { kind: 'slice', base: { kind: 'expr_ref', id: 0, width: 256 },
+                    range_begin: low + 63, range_end: low, width: 64 }
+          { target: name, expr: slice }
+        end,
+        nets: [], regs: [], processes: [], instances: [], memories: [], write_ports: [], sync_read_ports: [], parameters: {}
+      }]
     )
   end
 
-  def build_mul_acc_probe_package
-    a = ir::Signal.new(name: :a, width: 65)
-    b = ir::Signal.new(name: :b, width: 65)
-    load = ir::Signal.new(name: :load, width: 1)
-    product = ir::BinaryOp.new(op: :*, left: a, right: b, width: 130)
-    acc_value = ir::BinaryOp.new(
-      op: :+,
-      left: ir::Resize.new(expr: product, width: 139),
-      right: ir::Literal.new(value: 3, width: 139),
-      width: 139
-    )
-    acc_reg = ir::Signal.new(name: :acc_reg, width: 139)
+  def mul_acc
+    Class.new(CIRCT::SequentialComponent) do
+      input :clk
+      input :rst
+      input :load
+      input :a, width: 65
+      input :b, width: 65
+      wire :acc, width: 139
+      output :acc_hi, width: 11
+      output :acc_mid, width: 64
+      output :acc_lo, width: 64
 
-    ir::Package.new(
-      modules: [
-        ir::ModuleOp.new(
-          name: 'compiler_overwide_mul_acc_probe',
-          ports: [
-            ir::Port.new(name: :clk, direction: :in, width: 1),
-            ir::Port.new(name: :rst, direction: :in, width: 1),
-            ir::Port.new(name: :load, direction: :in, width: 1),
-            ir::Port.new(name: :a, direction: :in, width: 65),
-            ir::Port.new(name: :b, direction: :in, width: 65),
-            ir::Port.new(name: :acc_hi, direction: :out, width: 11),
-            ir::Port.new(name: :acc_mid, direction: :out, width: 64),
-            ir::Port.new(name: :acc_lo, direction: :out, width: 64)
-          ],
-          nets: [],
-          regs: [
-            ir::Reg.new(name: :acc_reg, width: 139, reset_value: 0)
-          ],
-          assigns: [
-            ir::Assign.new(
-              target: :acc_hi,
-              expr: ir::Slice.new(base: acc_reg, range: 138..128, width: 11)
-            ),
-            ir::Assign.new(
-              target: :acc_mid,
-              expr: ir::Slice.new(base: acc_reg, range: 127..64, width: 64)
-            ),
-            ir::Assign.new(
-              target: :acc_lo,
-              expr: ir::Slice.new(base: acc_reg, range: 63..0, width: 64)
-            )
-          ],
-          processes: [
-            ir::Process.new(
-              name: 'capture_acc',
-              clocked: true,
-              clock: 'clk',
-              statements: [
-                ir::SeqAssign.new(
-                  target: :acc_reg,
-                  expr: ir::Mux.new(
-                    condition: load,
-                    when_true: acc_value,
-                    when_false: acc_reg,
-                    width: 139
-                  )
-                )
-              ]
-            )
-          ],
-          instances: [],
-          memories: [],
-          write_ports: [],
-          sync_read_ports: [],
-          parameters: {}
-        )
-      ]
+      sequential(clock: :clk) do
+        acc <= mux(load, (a * b).resize(139).add_wrap(3), acc)
+      end
+
+      behavior do
+        acc_hi <= acc[138..128]
+        acc_mid <= acc[127..64]
+        acc_lo <= acc[63..0]
+      end
+    end.to_circt_design(top_name: 'compiler_overwide_mul_acc_probe')
+  end
+
+  # Exercise the simulator's signed JSON integer parser directly. The frontend
+  # masks and folds this literal before emitting the verified hardware.
+  def negative_literal_json
+    literal = { kind: 'literal', value: (-((1 << 140) - 0x1234)).to_s, width: 145 }
+    JSON.generate(
+      circt_json_version: 1, dialects: %w[hw comb seq],
+      modules: [{
+        name: 'compiler_overwide_negative_literal_probe',
+        ports: [
+          { name: 'literal_top', direction: 'out', width: 17 },
+          { name: 'literal_low', direction: 'out', width: 64 }
+        ],
+        assigns: [
+          { target: 'literal_top', expr: { kind: 'slice', base: literal, range_begin: 144, range_end: 128, width: 17 } },
+          { target: 'literal_low', expr: { kind: 'slice', base: literal, range_begin: 63, range_end: 0, width: 64 } }
+        ],
+        nets: [], regs: [], processes: [], instances: [], memories: [], write_ports: [], sync_read_ports: [], parameters: {}
+      }]
     )
   end
 
-  def build_negative_literal_probe_package
-    value = -((1 << 140) - 0x1234)
-    literal = ir::Literal.new(value: value, width: 145)
+  def overwide_memory
+    Class.new(CIRCT::Component) do
+      input :clk
+      input :rst
+      input :we
+      input :write_addr, width: 2
+      input :read_addr, width: 2
+      input :flag, width: 2
+      input :payload_hi, width: 64
+      input :payload_lo, width: 64
+      wire :packet, width: 130
+      %i[sync comb].each do |port|
+        wire :"#{port}_packet", width: 130
+        output :"#{port}_flag", width: 2
+        output :"#{port}_hi", width: 64
+        output :"#{port}_lo", width: 64
+      end
+      memory :packet_mem, depth: 4, width: 130
+      sync_write :packet_mem, clock: :clk, enable: :we, addr: :write_addr, data: :packet
+      sync_read :sync_packet, from: :packet_mem, clock: :clk, addr: :read_addr
+      async_read :comb_packet, from: :packet_mem, addr: :read_addr
 
-    ir::Package.new(
-      modules: [
-        ir::ModuleOp.new(
-          name: 'compiler_overwide_negative_literal_probe',
-          ports: [
-            ir::Port.new(name: :literal_top, direction: :out, width: 17),
-            ir::Port.new(name: :literal_low, direction: :out, width: 64)
-          ],
-          nets: [],
-          regs: [],
-          assigns: [
-            ir::Assign.new(
-              target: :literal_top,
-              expr: ir::Slice.new(base: literal, range: 144..128, width: 17)
-            ),
-            ir::Assign.new(
-              target: :literal_low,
-              expr: ir::Slice.new(base: literal, range: 63..0, width: 64)
-            )
-          ],
-          processes: [],
-          instances: [],
-          memories: [],
-          write_ports: [],
-          sync_read_ports: [],
-          parameters: {}
-        )
-      ]
-    )
+      behavior do
+        packet <= cat(flag, payload_hi, payload_lo)
+        %i[sync comb].each do |port|
+          data = self[:"#{port}_packet"]
+          self[:"#{port}_flag"] <= data[129..128]
+          self[:"#{port}_hi"] <= data[127..64]
+          self[:"#{port}_lo"] <= data[63..0]
+        end
+      end
+    end.to_circt_design(top_name: 'compiler_overwide_memory_probe')
   end
 
-  def build_overwide_memory_probe_package
-    write_addr = ir::Signal.new(name: :write_addr, width: 2)
-    read_addr = ir::Signal.new(name: :read_addr, width: 2)
-    flag = ir::Signal.new(name: :flag, width: 2)
-    payload_hi = ir::Signal.new(name: :payload_hi, width: 64)
-    payload_lo = ir::Signal.new(name: :payload_lo, width: 64)
-    packet = ir::Concat.new(parts: [flag, payload_hi, payload_lo], width: 130)
-    mem_read = ir::MemoryRead.new(memory: 'packet_mem', addr: read_addr, width: 130)
-    sync_packet = ir::Signal.new(name: :sync_packet, width: 130)
-
-    ir::Package.new(
-      modules: [
-        ir::ModuleOp.new(
-          name: 'compiler_overwide_memory_probe',
-          ports: [
-            ir::Port.new(name: :clk, direction: :in, width: 1),
-            ir::Port.new(name: :rst, direction: :in, width: 1),
-            ir::Port.new(name: :we, direction: :in, width: 1),
-            ir::Port.new(name: :write_addr, direction: :in, width: 2),
-            ir::Port.new(name: :read_addr, direction: :in, width: 2),
-            ir::Port.new(name: :flag, direction: :in, width: 2),
-            ir::Port.new(name: :payload_hi, direction: :in, width: 64),
-            ir::Port.new(name: :payload_lo, direction: :in, width: 64),
-            ir::Port.new(name: :sync_flag, direction: :out, width: 2),
-            ir::Port.new(name: :sync_hi, direction: :out, width: 64),
-            ir::Port.new(name: :sync_lo, direction: :out, width: 64),
-            ir::Port.new(name: :comb_flag, direction: :out, width: 2),
-            ir::Port.new(name: :comb_hi, direction: :out, width: 64),
-            ir::Port.new(name: :comb_lo, direction: :out, width: 64)
-          ],
-          nets: [
-            ir::Net.new(name: :sync_packet, width: 130)
-          ],
-          regs: [],
-          assigns: [
-            ir::Assign.new(
-              target: :sync_flag,
-              expr: ir::Slice.new(base: sync_packet, range: 129..128, width: 2)
-            ),
-            ir::Assign.new(
-              target: :sync_hi,
-              expr: ir::Slice.new(base: sync_packet, range: 127..64, width: 64)
-            ),
-            ir::Assign.new(
-              target: :sync_lo,
-              expr: ir::Slice.new(base: sync_packet, range: 63..0, width: 64)
-            ),
-            ir::Assign.new(
-              target: :comb_flag,
-              expr: ir::Slice.new(base: mem_read, range: 129..128, width: 2)
-            ),
-            ir::Assign.new(
-              target: :comb_hi,
-              expr: ir::Slice.new(base: mem_read, range: 127..64, width: 64)
-            ),
-            ir::Assign.new(
-              target: :comb_lo,
-              expr: ir::Slice.new(base: mem_read, range: 63..0, width: 64)
-            )
-          ],
-          processes: [],
-          instances: [],
-          memories: [
-            ir::Memory.new(name: :packet_mem, depth: 4, width: 130, initial_data: [])
-          ],
-          write_ports: [
-            ir::MemoryWritePort.new(
-              memory: :packet_mem,
-              clock: :clk,
-              addr: write_addr,
-              data: packet,
-              enable: ir::Signal.new(name: :we, width: 1)
-            )
-          ],
-          sync_read_ports: [
-            ir::MemorySyncReadPort.new(
-              memory: :packet_mem,
-              clock: :clk,
-              addr: read_addr,
-              data: :sync_packet
-            )
-          ],
-          parameters: {}
-        )
-      ]
-    )
-  end
-
-  def create_compiler(ir_package)
+  def create_compiler(design_or_runtime)
     skip 'IR compiler backend unavailable' unless RHDL::Sim::Native::IR::COMPILER_AVAILABLE
 
-    runtime_json = RHDL::Sim::Native::IR.sim_json(ir_package, backend: :compiler)
+    runtime_json = RHDL::Sim::Native::IR.sim_json(design_or_runtime, backend: :compiler)
     RHDL::Sim::Native::IR::Simulator.new(runtime_json, backend: :compiler)
   end
 
@@ -731,7 +253,7 @@ RSpec.describe 'IR compiler overwide runtime-only support' do
   end
 
   it 'captures and slices a 145-bit packet register on the compiler backend' do
-    sim = create_compiler(build_packet_probe_package)
+    sim = create_compiler(packet_probe)
     sim.reset
 
     sim.poke('rst', 0)
@@ -755,7 +277,7 @@ RSpec.describe 'IR compiler overwide runtime-only support' do
   end
 
   it 'uses the repeat helper for repeated narrow concat patterns on the compiler backend' do
-    sim = create_compiler(build_repeated_bit_concat_probe_package)
+    sim = create_compiler(repeated_bit_concat)
     sim.reset
 
     sim.poke('bit', 1)
@@ -771,7 +293,7 @@ RSpec.describe 'IR compiler overwide runtime-only support' do
   let(:concat_words) { [0xABCDE, 0, 0xFFFFF] + Array.new(20) { |bit| 1 << bit } }
 
   it 'preserves every bit when the frontend folds contiguous slices into a wire' do
-    sim = create_compiler(build_large_distinct_concat_probe_package(19.downto(0)))
+    sim = create_compiler(distinct_concat(19.downto(0)))
     sim.reset
     expect(sim.compiled?).to be(true)
     concat_words.each do |word|
@@ -786,7 +308,7 @@ RSpec.describe 'IR compiler overwide runtime-only support' do
   it 'materializes large distinct narrow concat patterns on the compiler backend' do
     # A high-to-low run reconstructs the input and CIRCT can fold it to a
     # wire. Reverse the bit order so all 20 slices reach the Rust emitter.
-    sim = create_compiler(build_large_distinct_concat_probe_package(0.upto(19)))
+    sim = create_compiler(distinct_concat(0.upto(19)))
     sim.reset
 
     concat_words.each do |word|
@@ -804,7 +326,7 @@ RSpec.describe 'IR compiler overwide runtime-only support' do
   end
 
   it 'uses compact helpers for narrow compare and mux patterns on the compiler backend' do
-    sim = create_compiler(build_compare_mux_probe_package)
+    sim = create_compiler(compare_mux)
     sim.reset
 
     sim.poke('a', 0x12)
@@ -823,7 +345,7 @@ RSpec.describe 'IR compiler overwide runtime-only support' do
   end
 
   it 'captures and slices a 256-bit packet register on the compiler backend' do
-    sim = create_compiler(build_packet256_probe_package)
+    sim = create_compiler(word_packet(4))
     sim.reset
 
     sim.poke('rst', 0)
@@ -845,7 +367,7 @@ RSpec.describe 'IR compiler overwide runtime-only support' do
   end
 
   it 'reuses a single wide signal load across repeated 256-bit slices on the compiler backend' do
-    sim = create_compiler(build_packet256_probe_package)
+    sim = create_compiler(word_packet(4))
     sim.reset
 
     sim.poke('rst', 0)
@@ -865,7 +387,7 @@ RSpec.describe 'IR compiler overwide runtime-only support' do
   end
 
   it 'uses a compact helper for repeated 256-bit concat patterns on the compiler backend' do
-    sim = create_compiler(build_repeated_packet256_probe_package)
+    sim = create_compiler(repeated_packet)
     sim.reset
 
     sim.poke('word', 0x0123_4567_89AB_CDEF)
@@ -882,7 +404,7 @@ RSpec.describe 'IR compiler overwide runtime-only support' do
   end
 
   it 'materializes reused wide expr_ref trees once on the compiler backend' do
-    sim = create_compiler(build_wide_expr_ref_probe_json)
+    sim = create_compiler(wide_expr_ref_json)
     sim.reset
 
     sim.poke('word', 0x0123_4567_89AB_CDEF)
@@ -899,7 +421,7 @@ RSpec.describe 'IR compiler overwide runtime-only support' do
   end
 
   it 'captures narrow slices from a >256-bit register on the compiler backend' do
-    sim = create_compiler(build_packet320_probe_package)
+    sim = create_compiler(word_packet(5))
     sim.reset
 
     sim.poke('rst', 0)
@@ -921,7 +443,7 @@ RSpec.describe 'IR compiler overwide runtime-only support' do
   end
 
   it 'evaluates overwide multiply-plus-resize expressions on the compiler backend' do
-    sim = create_compiler(build_mul_acc_probe_package)
+    sim = create_compiler(mul_acc)
     sim.reset
 
     a = (1 << 64) + 3
@@ -944,7 +466,7 @@ RSpec.describe 'IR compiler overwide runtime-only support' do
   end
 
   it 'parses and evaluates overwide negative literals on the compiler backend' do
-    sim = create_compiler(build_negative_literal_probe_package)
+    sim = create_compiler(negative_literal_json)
     sim.reset
     sim.evaluate
 
@@ -959,7 +481,7 @@ RSpec.describe 'IR compiler overwide runtime-only support' do
   end
 
   it 'preserves all 130 bits on synchronous and combinational memory reads' do
-    sim = create_compiler(build_overwide_memory_probe_package)
+    sim = create_compiler(overwide_memory)
     sim.reset
     sim.poke('we', 1)
     sim.poke('write_addr', 2)
@@ -987,7 +509,7 @@ RSpec.describe 'IR compiler overwide runtime-only support' do
     previous = ENV['RHDL_IR_COMPILER_FORCE_RUSTC']
     ENV['RHDL_IR_COMPILER_FORCE_RUSTC'] = '1'
 
-    sim = create_compiler(build_packet_probe_package)
+    sim = create_compiler(packet_probe)
     sim.reset
 
     sim.poke('rst', 0)

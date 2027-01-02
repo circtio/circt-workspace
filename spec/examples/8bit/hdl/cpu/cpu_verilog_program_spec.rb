@@ -50,8 +50,7 @@ RSpec.describe 'HDL CPU Verilog Program Execution', :slow do
   end
 
   def write_verilog_modules(base_dir)
-    # CPU.to_verilog is hierarchical and already contains submodule definitions.
-    File.write(File.join(base_dir, 'cpu.v'), RHDL::HDL::CPU::CPU.to_verilog)
+    File.write(File.join(base_dir, 'cpu.v'), CirctHelper.iverilog_source(RHDL::HDL::CPU::CPU))
   end
 
   def write_cpu_testbench(base_dir, program:, initial_memory:, check_addrs:, max_cycles:)

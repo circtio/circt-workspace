@@ -14,12 +14,12 @@ module GameBoyImportExpressions
     high.is_a?(ir::Literal) && high.value.zero? && expr.range.min >= expr.base.width - high.width
   end
 
-  # FIRRTL widens signed division by a bit. If the dividend is provably
-  # nonnegative and the divisor a positive power of two, the retained address
-  # bits are a slice of the input regardless of that extra quotient bit.
+  # The staged address calculation can use unsigned division (GHDL 4)
+  # or signed division (GHDL 5). With a zero-extended address and a positive
+  # power of two, both select the same bits even if FIRRTL widens the quotient.
   def self.quotient_slice(slice, quotient)
     ir = RHDL::Codegen::CIRCT::IR
-    return unless quotient.is_a?(ir::BinaryOp) && quotient.op == :divs
+    return unless quotient.is_a?(ir::BinaryOp) && %i[divs /].include?(quotient.op)
     return unless quotient.left.is_a?(ir::Concat) && quotient.left.parts.length >= 2
     return unless quotient.right.is_a?(ir::Literal)
 

@@ -1073,11 +1073,11 @@ RSpec.describe 'GameBoy mixed import Verilog roundtrip AST comparison', slow: tr
     expect(actual).not_to eq(signature.call(select.call(bit.call(left, 15), bit.call(right, 7))))
   end
 
-  it 'compares widened signed RAM addresses only when they describe the same nonnegative slice' do
+  it 'compares signed and unsigned RAM quotients only when they describe the same nonnegative slice' do
     ir = RHDL::Codegen::CIRCT::IR
     address = ir::Signal.new(name: 'address', width: 12)
     address_bits = ir::Slice.new(base: address, range: 1..11, width: 11)
-    signature = lambda do |bits, padding: 0, divisor: 2, extend: false|
+    signature = lambda do |bits, op: :divs, padding: 0, divisor: 2, extend: false|
       pad = ir::Literal.new(value: padding, width: bits - 12)
       input = ir::Concat.new(parts: [pad, address], width: bits)
       if extend
@@ -1085,10 +1085,14 @@ RSpec.describe 'GameBoy mixed import Verilog roundtrip AST comparison', slow: tr
         bits += 1
         input = ir::Concat.new(parts: [sign, input], width: bits)
       end
-      value = ir::BinaryOp.new(op: :divs, left: input, right: ir::Literal.new(value: divisor, width: bits), width: bits)
+      value = ir::BinaryOp.new(op: op, left: input, right: ir::Literal.new(value: divisor, width: bits), width: bits)
       expr_signature(simplify_expr(ir::Slice.new(base: value, range: 0..10, width: 11), {}))
     end
     expected = expr_signature(address_bits)
+    expect(signature.call(32, op: :/)).to eq(expected)
+    expect(signature.call(32, op: :/, divisor: 3)).not_to eq(expected)
+    expect(signature.call(32, op: :/, divisor: 4)).not_to eq(expected)
+    expect(signature.call(32, op: :%)).not_to eq(expected)
     expect(signature.call(32)).to eq(expected)
     expect(signature.call(33)).to eq(expected)
     expect(signature.call(32, extend: true)).to eq(expected)

@@ -4,87 +4,30 @@ require 'spec_helper'
 require 'rhdl/codegen'
 
 RSpec.describe 'IR compiler runtime tick lowering' do
-  let(:ir) { RHDL::Codegen::CIRCT::IR }
+  def runtime_tick
+    Class.new(CIRCT::SequentialComponent) do
+      input :clk
+      input :rst_n
+      input :enable
+      output :state_o, width: 32
+      wire :rst_local
+      wire :fire
+      wire :next_state, width: 32
 
-  def build_runtime_package
-    clk = ir::Signal.new(name: :clk, width: 1)
-    rst_n = ir::Signal.new(name: :rst_n, width: 1)
-    enable = ir::Signal.new(name: :enable, width: 1)
-    state = ir::Signal.new(name: :state, width: 32)
-    rst_local = ir::Signal.new(name: :rst_local, width: 1)
-    fire = ir::Signal.new(name: :fire, width: 1)
-    next_state = ir::Signal.new(name: :next_state, width: 32)
+      behavior do
+        rst_local <= rst_n
+        fire <= rst_local & enable
+        next_state <= mux(~rst_local, lit(0xFFF0, width: 32), mux(fire, state_o.add_wrap(1), state_o))
+      end
 
-    module_op = ir::ModuleOp.new(
-      name: 'compiler_runtime_tick',
-      ports: [
-        ir::Port.new(name: :clk, direction: :in, width: 1),
-        ir::Port.new(name: :rst_n, direction: :in, width: 1),
-        ir::Port.new(name: :enable, direction: :in, width: 1),
-        ir::Port.new(name: :state_o, direction: :out, width: 32)
-      ],
-      nets: [
-        ir::Net.new(name: :rst_local, width: 1),
-        ir::Net.new(name: :fire, width: 1),
-        ir::Net.new(name: :next_state, width: 32)
-      ],
-      regs: [
-        ir::Reg.new(name: :state, width: 32, reset_value: 0)
-      ],
-      assigns: [
-        ir::Assign.new(target: :rst_local, expr: rst_n),
-        ir::Assign.new(target: :fire, expr: ir::BinaryOp.new(op: :&, left: rst_local, right: enable, width: 1)),
-        ir::Assign.new(
-          target: :next_state,
-          expr: ir::Mux.new(
-            condition: ir::BinaryOp.new(
-              op: :^,
-              left: rst_local,
-              right: ir::Literal.new(value: 1, width: 1),
-              width: 1
-            ),
-            when_true: ir::Literal.new(value: 0xFFF0, width: 32),
-            when_false: ir::Mux.new(
-              condition: fire,
-              when_true: ir::BinaryOp.new(
-                op: :+,
-                left: state,
-                right: ir::Literal.new(value: 1, width: 32),
-                width: 32
-              ),
-              when_false: state,
-              width: 32
-            ),
-            width: 32
-          )
-        ),
-        ir::Assign.new(target: :state_o, expr: state)
-      ],
-      processes: [
-        ir::Process.new(
-          name: 'state_ff',
-          clocked: true,
-          clock: :clk,
-          sensitivity_list: [],
-          statements: [
-            ir::SeqAssign.new(target: :state, expr: next_state)
-          ]
-        )
-      ],
-      instances: [],
-      memories: [],
-      write_ports: [],
-      sync_read_ports: [],
-      parameters: {}
-    )
-
-    ir::Package.new(modules: [module_op])
+      sequential(clock: :clk) { state_o <= next_state }
+    end.to_circt_design(top_name: 'compiler_runtime_tick')
   end
 
   def create_sim
     skip 'IR compiler backend unavailable' unless RHDL::Sim::Native::IR::COMPILER_AVAILABLE
 
-    runtime_json = RHDL::Sim::Native::IR.sim_json(build_runtime_package, backend: :compiler)
+    runtime_json = RHDL::Sim::Native::IR.sim_json(runtime_tick, backend: :compiler)
     RHDL::Sim::Native::IR::Simulator.new(runtime_json, backend: :compiler)
   end
 
