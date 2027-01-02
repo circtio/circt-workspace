@@ -215,6 +215,11 @@ runs of 10,000 cycles. The reference simulator went from a median of 112 to
 
 For a controlled comparison, both web builds used the same generated bindings and 36 hardware WebAssembly files. The release tree including source maps fell from 174,639,624 to 171,735,507 bytes. The JavaScript entry point fell from 575,211 to 572,147 bytes at gzip level 6. The six retired Ruby runtime files accounted for a further 839,263 compressed bytes. They loaded on demand, so removing them saves that transfer only for sessions that used them.
 
+The clean production build with regenerated hardware measured 187,333,131
+bytes. The larger source archives account for most of the increase. Its
+36 hardware binaries totaled 48,944,439 bytes, up from 47,834,216. The
+Linux desktop package matched all 490 files in the production bundle.
+
 ### Check the generated hardware
 
 - Run `bundle exec rake packages:compile_components`. The compiler-only process loads the library, IP and example gems. It checks 149 standalone hardware configurations through the v2 request, FIRRTL 7 and verified MLIR. The generic PRNG gets a caller-supplied transition. The five RISC-V software peripherals must point to their actual callback if asked to compile. The baseline accepted the callback-based interrupt controller for compilation.
@@ -255,6 +260,10 @@ sources, after normalizing temporary roots and GHDL timestamps.
 | RISC-V Mini, both Chisel configurations | 16 |
 
 The four regular RSpec shards ran 6,926 examples without failures.
+The T1 wrapper bench follows the exported register that drives each
+`q` output, so changes in private register names no longer invalidate
+state initialization. All 332,216 vectors and 1,328,864 observations
+agreed with Sun RTL on the complete chip export.
 The web checks matched 203 compiler and source inputs and all 14 shipped
 simulation binaries. Three Game Boy engines produced matching title,
 menu and first-level display hashes through 57,333,752 dots. Each restored
