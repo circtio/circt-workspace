@@ -2,7 +2,7 @@
 
 ## Status
 
-In Progress
+Completed 2027-01-02. Awaiting approval to merge.
 
 ## Context and goals
 
@@ -48,15 +48,31 @@ with isolated gem paths so ambient workspace dependencies cannot mask omissions.
 
 ## Verification record
 
+### Reviewed revisions
+
+The links compare each implementation with its starting revision on main.
+All eight workflows passed. The workspace passed all 15 jobs, including
+7,056 examples across four parallel Ruby workers with no failures or pending
+examples. Counts below include focused reruns of some of the same tests.
+
+| Repository diff | Change | Passing run |
+| --- | --- | --- |
+| [circt-workspace](https://github.com/circtio/circt-workspace/compare/4c8dc02ed5c6fafedf879012333a5815759bd06d...c60c8f080befbe0978db2f3a04ecad0d867b995b) | Integration, pins and system regressions | [`c60c8f08`](https://github.com/circtio/circt-workspace/actions/runs/53217174355) |
+| [circt-host](https://github.com/circtio/circt-host/compare/06a4714101fae26d115e00d7d176616720964d5a...aaea254f4fb6749b97d403c187884e26dc61b257) | Typed builder, FIRRTL emission and source locations | [`aaea254f`](https://github.com/circtio/circt-host/actions/runs/53197191982) |
+| [circt-rb](https://github.com/circtio/circt-rb/compare/fbf8d55db01eac3eb1700fa471c9e0980139e178...2995e7f6bd6fbc2835cda60bc5f7f94e2ce2d852) | Frontend, reference interpreter and package boundaries | [`2995e7f6`](https://github.com/circtio/circt-rb/actions/runs/53214751079) |
+| [circt-rb-examples](https://github.com/circtio/circt-rb-examples/compare/d38aeae2f9478a441d6673046d809adcf0a28016...23d660beccdd41e45dace9c759c2b6f62110e4a4) | Board dependencies and install checks | [`23d660be`](https://github.com/circtio/circt-rb-examples/actions/runs/53214795071) |
+| [circt-contracts](https://github.com/circtio/circt-contracts/compare/c2a9fd6ef8292d742beeb46b72f98f44698bb7e9...ed67a3d45313b24958cf6626a0cb14829da92dd5) | Construction schemas and verification | [`ed67a3d4`](https://github.com/circtio/circt-contracts/actions/runs/53194176320) |
+| [circt-conformance](https://github.com/circtio/circt-conformance/compare/4abf374b92f243e06de83e997cded2232ac693d8...00e0659db8f6baf98be1e45a712f9bcff28f5a52) | Replay fixtures and expected results | [`00e0659d`](https://github.com/circtio/circt-conformance/actions/runs/53194176763) |
+| [circt-web](https://github.com/circtio/circt-web/compare/bdeead647e804fd5d0e65a81fab13cebf35e5482...e4a282ac902bb6327eecd75f1be3903c8663f1a3) | WebAssembly models, checkpoints and Ruby terminal | [`e4a282ac`](https://github.com/circtio/circt-web/actions/runs/53216930211) |
+| [circt-docs](https://github.com/circtio/circt-docs/compare/dec92f8b75082c3670f3bb58e8f7b2be1bb8025f...af76e228cad0787ad8ac92410e88b5c565c3bd56) | Install and usage guides | [`af76e228`](https://github.com/circtio/circt-docs/actions/runs/53203234556) |
+
+### Construction and source maps
+
 - The native compiler accepts the original fixed-width requests and typed graphs.
   `cargo test --workspace --locked -- --include-ignored` passed 108 tests after the
   conversion. The branch also passed Clippy, Rustdoc, C header and binding checks.
   `bundle exec rake packages:replay_boards` and the separate `BOARDS=sparc64` run
   reproduced the same FIRRTL, files and latches from the two inputs for 601 modules.
-- Isolated installs covered 19 SDK gems and 8 board gems. In a new gem directory
-  the support, frontend and interpreter gems ran the inverter in IRB. A separate
-  frontend and compiler installation compiled both syntaxes without the interpreter.
-  Use `ruby test/packages.rb` from the Ruby SDK checkout to repeat the package checks.
 - Four cold board builds exposed optimized-away driver locations. Port and bytecode
   checks now cover shared producers, forwarded outputs, flipped bundles, vectors
   and the original source digest. Independent ChiselSim vectors matched on Ruby
@@ -84,11 +100,18 @@ with isolated gem paths so ambient workspace dependencies cannot mask omissions.
   proved 13,499 points and covered 403 output ports and 647 child inputs under
   the same state assumption. All 32 initialization blocks matched textually.
   The two checks cover the same hardware at different stages.
+
+### Package isolation and simulation
+
+- Isolated installs covered 19 SDK gems and 8 board gems. In a new gem directory
+  the support, frontend and interpreter gems ran the inverter in IRB. A separate
+  frontend and compiler installation compiled both syntaxes without the interpreter.
+  Use `ruby test/packages.rb` from the Ruby SDK checkout to repeat the package checks.
 - `packages:check`, `packages:native` and `packages:matrix` passed from isolated gem
   directories. Four frontend inputs on five compiled engines agreed on 520 counter
   vectors. The router delivered 185 packets on the 3×2 configuration and 158 on 2×3
   on each of six engines under randomized backpressure.
-- On the final isolated SDK, ten ChiselSim traces passed on each of six engines
+- Ten ChiselSim traces passed on each of six engines
   (2,210 vectors per engine). An additional 21,504 checks covered mixed widths,
   branch priority, repeated writes, nested choices and clocked literals. Regression
   specs pin the legacy clocked rules independently of combinational sizing.
@@ -114,6 +137,9 @@ with isolated gem paths so ambient workspace dependencies cannot mask omissions.
 - An isolated source checkout exposed a missing namespace shim for `rhdl/dsl`.
   Both it and `circt/dsl` load without gems or tools, defer loading the simulator
   until instantiation and keep the compiler out of the reference session.
+
+### Systems and browser models
+
 - The W1 comparison ran the raised 494-module SPARC64 design on Arcilator and
   staged RTL on Verilator. All acknowledged memory transfers matched. Cold exports
   of T1, T2, A2O, BOOM and NVDLA reproduced the typed FIRRTL
@@ -128,6 +154,14 @@ with isolated gem paths so ambient workspace dependencies cannot mask omissions.
   Arcilator and Verilator also passed their 1,024-dot resume checks. A second
   cold compile of the 76 imported Ruby source files produced byte-identical MLIR
   for the raised hardware gameplay test.
+- All five paths in `spec/examples/gameboy/import/gameplay_spec.rb` passed
+  the 17 hardware checkpoints through the lower chamber. The staged RTL,
+  direct MLIR export and freshly raised Ruby agreed on LCD hashes, frame,
+  scanline and PC through 808,658,176 system clocks. Handwritten Ruby on
+  Verilator and Rust agreed with each other on those details. All five LCD
+  hashes matched at each checkpoint using eight system clocks per LCD dot.
+  This compares the same hardware frames as the existing test, including a
+  room transition where the reference hardware differs from PyBoy by one pixel.
 - Chromium booted both ao486 machines and ran `VER` and `ECHO` in DOS. The
   W1 hardware view and ao486 source integrity checks exceeded their timeouts
   during WebAssembly compilation and passed with unchanged limits on retry.
@@ -137,11 +171,26 @@ with isolated gem paths so ambient workspace dependencies cannot mask omissions.
   Game Boy checkpoints. The workspace verified all 14 component pins, 49 Chisel
   capability groups, 165 public Ruby APIs, 33 test references and 2,582 links
   across 178 guides. Workflow lint, live contracts and repository hygiene passed.
-  The complete short suite and hosted hardware comparisons remain in progress.
+- `RSPEC_SEED=17545 RHDL_FAIL_ON_PENDING=1 bundle exec rake spec:short`
+  passed 2,562 examples across 184 files with default timeouts and no profiler.
+  Earlier runs under concurrent builds exceeded the one-second wall limit even
+  with the smaller table. Once those jobs finished, the same order also passed
+  under instrumentation, which measured 170 ms elapsed for the export.
+- The web short suite passed 915 tests and the gated full T1 diagnostic passed
+  separately. In total 98 distinct Chromium checks passed, including 50 for
+  live processor panels, hidden tabs, worker isolation, terminal, editor
+  and schematic views. The live T1 worker completed 128 stores, released
+  all 32 strands and verified all 129 bytes through the CPU panel.
+- [Workspace CI](https://github.com/circtio/circt-workspace/actions/runs/53217174355)
+  exercised the complete ao486 board through `VER` and `ECHO`. Original and raised
+  T1 runs agreed on `red_pcr_pic`, `tso_fs8cvs`, `fitod_rnd_near`,
+  `fitos_rnd_near` and `red_tlb`. The memory-ordering case retired 21,053
+  instructions over 27,168 cycles, matching the browser model. The TLB
+  diagnostic ran 250,974 cycles on each implementation.
 
 ## Implementation checklist
 
 - [x] Shared typed builder and backward-compatible construction entry points
 - [x] Standalone Ruby simulation and dependency isolation
-- [ ] Frontend and system parity
-- [ ] Consumer artifacts, documentation, branch pins and verification
+- [x] Frontend and system parity
+- [x] Consumer artifacts, documentation, branch pins and verification
