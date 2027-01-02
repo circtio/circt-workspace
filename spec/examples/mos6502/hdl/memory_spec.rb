@@ -35,13 +35,16 @@ RSpec.describe RHDL::Examples::MOS6502::Memory do
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do
-      it 'firtool can compile FIRRTL to Verilog' do
+      # Flattening both 32 KiB banks for Icarus emits about 13 MB of RTL.
+      # A cold run also compiles the design before the independent firtool pass.
+      it 'firtool can compile FIRRTL to Verilog', timeout: 45 do
         result = CirctHelper.validate_firrtl_syntax(
           RHDL::Examples::MOS6502::Memory,
           base_dir: 'tmp/circt_test/mos6502_memory'
         )
 
         expect(result[:success]).to be(true), result[:error]
+        expect(result[:verilog]).to match(/\bmodule\s+mos6502_memory\b/)
       end
     end
   end
