@@ -55,10 +55,24 @@ module Chip8Wrappers
     end
     missing = wanted - bodies.keys
     raise "Missing modules #{missing.join(', ')}" unless missing.empty?
-    bodies.values.join.gsub(/\b(?:#{Regexp.union(wanted)})\b/) { |name| "export_#{name}" }
+    children = rows.values.flat_map { |info| info.fetch('instances').values }.uniq
+    registers = children.to_h { |name| [name, state_register(name, bodies.fetch(name))] }
+    export = bodies.values.join.gsub(/\b(?:#{Regexp.union(wanted)})\b/) { |name| "export_#{name}" }
+    [export, registers]
   end
 
-  def testbench(name, info)
+  # Only the q port belongs to the cell interface. Follow its direct
+  # driver for the state deposit and reject ambiguous or computed outputs.
+  def state_register(name, body)
+    code = body.gsub(%r{/\*.*?\*/|//[^\n]*}m, ' ')
+    drivers = code.scan(/^\s*assign\s+q\s*=\s*([^;]+);/).flatten.map(&:strip)
+    registers = code.scan(/^\s*reg\s+(?:\[[^\]]+\]\s*)?([a-zA-Z_][\w$]*)\s*;/).flatten
+    return drivers.first if drivers.one? && registers.include?(drivers.first)
+
+    raise "Expected a single register driving #{name}.q"
+  end
+
+  def testbench(name, info, registers)
     original = info.fetch('definition')
     size = info.fetch('parameters').fetch('SIZE')
     _, controls, children = CELLS.fetch(original)
@@ -67,9 +81,9 @@ module Chip8Wrappers
     states = children.each_index.map { |i| "state#{i}" }
     count = 1 << ((children.size + 1) * size + controls.size)
     pins = ([clk, din] + controls).map { |pin| ".#{pin}(#{pin})" }.join(', ')
-    # Sun stores the bit in q, while firtool emits q_q backing the q pin.
     deposit = children.zip(states).map do |ff, state|
-      "sun.#{ff}.q = #{state}; dut.#{ff}.q_q = #{state};"
+      storage = registers.fetch(info.fetch('instances').fetch(ff))
+      "sun.#{ff}.q = #{state}; dut.#{ff}.#{storage} = #{state};"
     end
     observed = children.product(['q', 'din', reset ? 'rst_l' : 'en', 'clk'])
     sun, dut = %w[sun dut].map do |side|
@@ -110,12 +124,13 @@ module Chip8Wrappers
     Source.verify_files!(Source::ROOT, sources)
     rows = select_modules(root)
     Dir.mktmpdir('chip8-wrappers') do |dir|
-      File.write(File.join(dir, 'export.sv'), renamed_export(file, rows))
+      export, registers = renamed_export(file, rows)
+      File.write(File.join(dir, 'export.sv'), export)
       File.open(File.join(dir, 'tb.sv'), 'w') do |io|
         io.puts 'module tb;'
         rows.each_key { |name| io.puts "test_#{name} check_#{name}();" }
         io.puts 'endmodule'
-        rows.each { |name, info| io.puts testbench(name, info) }
+        rows.each { |name, info| io.puts testbench(name, info, registers) }
       end
       system('iverilog', '-g2012', '-s', 'tb', '-o', 'probe', '-I', File.join(Source::ROOT, IOP, 'include'),
              *sources.map { |name| File.join(Source::ROOT, name) }, 'export.sv', 'tb.sv', chdir: dir, exception: true)
