@@ -81,6 +81,9 @@ module Workspace
     requests = Gem::RequestSet.new(*external)
     requests.resolve_current # Only installed gems, including their transitive dependencies.
     PackageConsumer.with_home(requests.specs) do |home, environment|
+      # An override may supply the library to the installer. Probes must load
+      # the installed copy even if the caller has an active source checkout.
+      environment = environment.merge('CIRCT_GRAPH_LIBRARY' => nil)
       Dir.mktmpdir('circt-consumer') do |dir|
         run = lambda do |test, *args|
           system(environment, RbConfig.ruby, File.join(ROOT, test), *args, chdir: dir, exception: true)

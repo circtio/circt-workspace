@@ -52,7 +52,25 @@ released SDKs or the browser build.
 
 ## Implementation checklist
 
-- [ ] JavaScript DSL and native builder checks.
-- [ ] Rust graph simulation and differential tests.
-- [ ] IRB and Node bindings, install tests and documentation.
+- [x] JavaScript DSL and native builder checks.
+- [x] Rust graph simulation and differential tests.
+- [x] IRB and Node bindings, install tests and documentation.
 - [ ] JavaScript examples, integration pins and matching CI.
+
+## Evidence
+
+* Fifteen independently authored JavaScript designs match their Ruby graphs
+  after removing source locations. Both clients replay 226 reference vectors.
+  The workspace matrix also compiles the JavaScript counter with the host
+  and compares the backends on counter and conditional-update sequences.
+* The runtime tests compare incremental and full evaluation. Six processor
+  traces cover 102,336 samples. The W1 trace compares 3,984 bus observations
+  against both the staged RTL and the design raised into Ruby.
+* Standalone package tests use IRB and Node with compiler tools off PATH.
+  Only software simulation callbacks select Ruby automatically. Missing
+  native libraries and unsupported hardware report errors. The installed
+  gem probes clear the build-time library override.
+* Component CI covers 86 generator configurations, 192 module shapes,
+  packet-router traffic, and fresh imports from the pinned ao486 and W1
+  sources. JavaScript consumers run without Ruby. Browser artifacts and
+  their Ruby build inputs remain on the existing path.
