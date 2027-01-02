@@ -120,12 +120,15 @@ RSpec.describe RHDL::CLI::Tasks::HygieneTask do
         package = File.join(dir, 'packages/circt-rb/gems/circt-dsl/lib')
         FileUtils.mkdir_p(package)
         File.write(File.join(package, 'stale.rb'), 'RHDL::Export.run!')
+        FileUtils.mkdir_p(File.join(dir, 'script'))
+        File.write(File.join(dir, 'script/benchmark.rb'), 'design.to_flat_circt_nodes')
 
         File.write(File.join(dir, 'lib/rhdl/legacy.rb'), <<~RUBY)
           module Legacy
             STRUCTURE = RHDL::Codegen::Structure
             IR = RHDL::Codegen::IR
             SYNTH = RHDL::HDL::SynthExpr
+            require 'rhdl/synth/expr'
             require 'rhdl/simulation'
             require_relative '../ir/ir'
             require 'rhdl/codegen/verilog/verilog'
@@ -139,6 +142,8 @@ RSpec.describe RHDL::CLI::Tasks::HygieneTask do
 
         expect(failures).to include(a_string_matching(/RHDL::Export/))
         expect(failures).to include(a_string_matching(%r{circt-dsl/lib/stale.rb}))
+        expect(failures).to include(a_string_matching(%r{removed IR export methods.*script/benchmark.rb}))
+        expect(failures).to include(a_string_matching(/removed synthesis context/))
         expect(failures).to include(a_string_matching(/removed codegen IR paths/))
         expect(failures).to include(a_string_matching(/removed Verilog generator/))
         expect(failures).to include(a_string_matching(/Codegen::Structure/))

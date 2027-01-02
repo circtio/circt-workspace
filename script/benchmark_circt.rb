@@ -2,7 +2,7 @@
 
 # Run this script from either checkout with the checkout's own bundle.
 # Give each invocation an empty TMPDIR to isolate compiled libraries.
-# See docs/performance.md for the paired, CPU-pinned comparison.
+# See docs/contributing/tools-benchmarks.md for the paired comparison.
 require 'benchmark'
 require 'json'
 require 'tmpdir'
@@ -32,12 +32,8 @@ module CIRCTBenchmark
   end
 
   def export(klass, cache)
-    if IR.respond_to?(:compiled_plan)
-      design = klass.to_circt_design
-      [design.mlir, IR.compiled_plan(design, backend: :compiler, cache: cache).bytes]
-    else
-      [klass.to_mlir_hierarchy, IR.sim_json(klass.to_flat_circt_nodes, backend: :compiler)]
-    end
+    design = klass.to_circt_design
+    [design.mlir, IR.compiled_plan(design, backend: :compiler, cache: cache).bytes]
   end
 
   def median(count)
@@ -46,7 +42,7 @@ module CIRCTBenchmark
 
   def run(name)
     klass = component(name)
-    results = { design: name, format: IR.respond_to?(:compiled_plan) ? 'rhdp' : 'json' }
+    results = { design: name, format: 'rhdp' }
     Dir.mktmpdir('models-') do |cache|
       output = sim = nil
       results[:cold_ms] = median(1) { output = export(klass, cache) }
