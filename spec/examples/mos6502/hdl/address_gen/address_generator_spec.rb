@@ -68,11 +68,7 @@ RSpec.describe RHDL::Examples::MOS6502::AddressGenerator do
 
   describe 'synthesis' do
     it 'generates valid Verilog' do
-      verilog = described_class.to_verilog
-      expect(verilog).to include('module mos6502_address_generator')
-      expect(verilog).to include('input [3:0] mode')
-      expect(verilog).to include('output')
-      expect(verilog).to include('eff_addr')
+      expect_verilog_interface(described_class, 'mos6502_address_generator')
     end
 
     it 'generates valid CIRCT MLIR' do

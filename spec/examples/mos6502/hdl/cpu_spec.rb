@@ -29,12 +29,7 @@ RSpec.describe RHDL::Examples::MOS6502::CPU do
 
   describe 'synthesis' do
     it 'generates valid Verilog' do
-      verilog = described_class.to_verilog
-      expect(verilog).to include('module mos6502_cpu')
-      expect(verilog).to include('input clk')
-      expect(verilog).to include('input rst')
-      expect(verilog).to include('output [15:0] addr')
-      expect(verilog).to include('output halted')
+      expect_verilog_interface(described_class, 'mos6502_cpu')
     end
 
     it 'includes component instances' do
@@ -58,19 +53,18 @@ RSpec.describe RHDL::Examples::MOS6502::CPU do
     end
 
     it 'generates hierarchical CIRCT MLIR with all submodules' do
-      mlir = described_class.to_circt_hierarchy
-      expect(mlir).to include('hw.output')
-      expect(mlir).to include('hw.module @mos6502_cpu')
-      # Should include submodule definitions
-      expect(mlir).to include('hw.module @mos6502_registers')
-      expect(mlir).to include('hw.module @mos6502_alu')
-      expect(mlir).to include('hw.module @mos6502_control_unit')
-      expect(mlir).to include('hw.module @mos6502_cpu')  # Top module marked as public
+      design = described_class.to_circt_design(fresh: true)
+      expect_typed_ruby_design(design)
+      expect(design.top_name).to eq('mos6502_cpu')
+      expect(design.definitions.keys).to include(
+        'mos6502_cpu', 'mos6502_registers', 'mos6502_alu', 'mos6502_control_unit'
+      )
+      expect(design.operations.last.name).to eq('hw.output')
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do
-      it 'firtool can compile hierarchical CIRCT MLIR to Verilog' do
-        result = CirctHelper.validate_hierarchical_firrtl(
+      it 'firtool can compile hierarchical FIRRTL to Verilog' do
+        result = CirctHelper.validate_firrtl_syntax(
           described_class,
           base_dir: 'tmp/circt_test/mos6502_cpu'
         )
@@ -81,8 +75,8 @@ RSpec.describe RHDL::Examples::MOS6502::CPU do
 
     context 'when iverilog is available', if: HdlToolchain.iverilog_available? do
       it 'behavior Verilog compiles and runs' do
-        # Use to_verilog_hierarchy to include all sub-module definitions
-        verilog = described_class.to_verilog_hierarchy
+        # Lower block-local temporaries in the control unit for Icarus.
+        verilog = CIRCT::Codegen.verilog(described_class.to_circt_design)
 
         inputs = { clk: 1, rst: 1, rdy: 1, irq: 1, nmi: 1, data_in: 8 }
         outputs = {

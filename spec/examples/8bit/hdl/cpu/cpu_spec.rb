@@ -39,13 +39,7 @@ RSpec.describe RHDL::HDL::CPU::CPU do
     end
 
     it 'generates valid Verilog' do
-      verilog = RHDL::HDL::CPU::CPU.to_verilog
-      expect(verilog).to include('module cpu')
-      expect(verilog).to include('input clk')
-      expect(verilog).to include('input rst')
-      expect(verilog).to include('input [7:0] mem_data_in')
-      expect(verilog).to include('output [15:0] mem_addr')
-      expect(verilog).to include('output halted')
+      expect_verilog_interface(described_class, 'cpu_cpu')
     end
 
     it 'includes submodule instantiations in Verilog' do

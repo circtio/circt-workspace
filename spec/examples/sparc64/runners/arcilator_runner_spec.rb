@@ -240,14 +240,16 @@ RSpec.describe RHDL::Examples::SPARC64::ArcilatorRunner do
     runner = build_runner_with_mock_sim(mock_sim)
     inputs = runner.send(:dependency_paths).map { |path| File.realpath(path) }
     root = File.expand_path('../../../../lib/rhdl', __dir__)
-    core = File.dirname(File.realpath(File.join(root, 'codegen/circt/firrtl.rb')))
+    frontend = File.dirname(File.realpath(File.join(root, 'dsl.rb')), 2)
+    core = File.dirname(File.realpath(File.join(root, 'codegen/circt/design.rb')))
     expect(inputs).to include(
-      File.realpath(File.join(root, 'dsl/codegen.rb')),
-      File.realpath(File.join(root, 'synth/mux.rb')),
+      File.join(frontend, 'rhdl/dsl/behavior.rb'),
+      File.join(frontend, 'circt/typed/definition.rb'),
+      File.join(frontend, 'circt/typed/value.rb'),
       File.realpath(File.join(root, 'support/signed.rb')),
       File.realpath(File.join(root, 'codegen/source/component_tree.rb')),
       File.join(core, 'native_builder.rb'),
-      File.realpath(File.join(core, 'native/crates/circt-builder/src/normalize.rs')),
+      File.realpath(File.join(core, 'native/crates/circt-builder/src/typed/batch.rs')),
       File.realpath(File.join(core, 'native/crates/circt-builder/src/typed/emit.rs')),
       File.realpath(File.join(core, 'native/crates/circt-backends/src/tools.rs'))
     )

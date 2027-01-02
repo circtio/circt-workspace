@@ -99,7 +99,7 @@ RSpec.describe RHDL::Examples::AO486::Unit::SourceFileDriver do
         hw.output %v : i1
       }
     MLIR
-    expect(top).not_to receive(:to_ir_hierarchy)
+    expect(top).to receive(:to_circt_design).with(top_name: 'Top', fresh: true).twice.and_call_original
     expect { compare!(reference, top) }.not_to raise_error
     expect { compare!(reference.sub('d: %a:', 'd: %b:'), top) }
       .to raise_error(RuntimeError, /q expected=.*actual=/)

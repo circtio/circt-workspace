@@ -1,6 +1,3 @@
-# CIRCT testing helper for CIRCT export validation
-# Converts RHDL CIRCT text to Verilog using firtool and validates against RHDL Verilog output
-
 require "fileutils"
 require "tmpdir"
 require "open3"
@@ -27,6 +24,18 @@ module CirctInterfaceAssertions
     expect(design.top_name).to eq(top_name)
     expect(actual).to eq(expected)
   end
+
+  # Check the actual exported top, including grouped ports. Column spacing
+  # and source locations in the SystemVerilog are up to firtool.
+  def expect_verilog_interface(component_class, top_name)
+    verilog = component_class.to_verilog
+    reference = component_class.new('reference')
+    expect(CirctHelper.extract_verilog_ports(verilog, top: top_name)).to eq(
+      inputs: reference.inputs.to_h { |name, pin| [name.to_s, pin.width] },
+      outputs: reference.outputs.to_h { |name, pin| [name.to_s, pin.width] }
+    )
+    verilog.gsub(%r{//[^\n]*}, '')
+  end
 end
 
 RSpec.configure { |config| config.include CirctInterfaceAssertions }
@@ -34,9 +43,7 @@ RSpec.configure { |config| config.include CirctInterfaceAssertions }
 module CirctHelper
   module_function
 
-  # Convert CIRCT text to Verilog using firtool.
-  # Tries MLIR input mode first and falls back to autodetect for compatibility.
-  # Returns a hash with success/error and generated Verilog text
+  # Compile the exact FIRRTL submitted by the Ruby frontend.
   def firtool_to_verilog(firrtl_source, base_dir:)
     base_dir = File.expand_path(base_dir)
     FileUtils.mkdir_p(base_dir)
@@ -46,12 +53,11 @@ module CirctHelper
   end
 
   def compile_in_workspace(firrtl_source, base_dir)
-    firrtl_path = File.join(base_dir, "design.circt")
+    firrtl_path = File.join(base_dir, "design.fir")
     verilog_path = File.join(base_dir, "design.v")
 
     File.write(firrtl_path, firrtl_source)
 
-    # Run firtool to convert CIRCT text to Verilog.
     # Use lowering options for iverilog compatibility:
     # - disallowLocalVariables: iverilog doesn't support 'automatic' lifetime
     # - disallowPackedArrays: iverilog doesn't support packed arrays
@@ -63,43 +69,9 @@ module CirctHelper
       "--lowering-options=disallowLocalVariables,disallowPackedArrays"
     ]
 
-    result = run_cmd(
-      common_args + ["--format=mlir"],
-      cwd: base_dir
-    )
-
+    result = run_cmd(common_args + ["--format=fir"], cwd: base_dir)
     unless result[:status].success?
-      fallback_result = run_cmd(
-        common_args + ["--format=autodetect"],
-        cwd: base_dir
-      )
-
-      legacy_fir_result = nil
-      unless fallback_result[:status].success?
-        legacy_fir_result = run_cmd(
-          common_args + ["--format=fir"],
-          cwd: base_dir
-        )
-      end
-
-      unless fallback_result[:status].success? || (legacy_fir_result && legacy_fir_result[:status].success?)
-        return {
-          success: false,
-          error: <<~ERROR.strip
-            firtool failed in MLIR mode:
-            #{result[:stderr]}
-            #{result[:stdout]}
-
-            firtool failed in autodetect mode:
-            #{fallback_result[:stderr]}
-            #{fallback_result[:stdout]}
-
-            firtool failed in FIR mode:
-            #{legacy_fir_result ? legacy_fir_result[:stderr] : "(not run)"}
-            #{legacy_fir_result ? legacy_fir_result[:stdout] : ""}
-          ERROR
-        }
-      end
+      return { success: false, error: "firtool failed in FIRRTL mode:\n#{result[:stderr]}#{result[:stdout]}" }
     end
 
     unless File.exist?(verilog_path)
@@ -282,20 +254,6 @@ module CirctHelper
   # Simple validation that just checks firtool can parse and compile CIRCT text
   # without running full simulation comparison
   def validate_firrtl_syntax(component_class, base_dir:)
-    rhdl_firrtl = component_class.to_circt_design.firrtl
-    result = firtool_to_verilog(rhdl_firrtl, base_dir: base_dir)
-
-    {
-      success: result[:success],
-      error: result[:error],
-      firrtl: rhdl_firrtl,
-      verilog: result[:verilog]
-    }
-  end
-
-  # Validate hierarchical CIRCT export using to_circt_hierarchy
-  # This includes all submodule definitions in a single circuit
-  def validate_hierarchical_firrtl(component_class, base_dir:)
     rhdl_firrtl = component_class.to_circt_design.firrtl
     result = firtool_to_verilog(rhdl_firrtl, base_dir: base_dir)
 

@@ -134,12 +134,7 @@ RSpec.describe RHDL::HDL::CPU::InstructionDecoder do
     end
 
     it 'generates valid Verilog' do
-      verilog = RHDL::HDL::CPU::InstructionDecoder.to_verilog
-      expect(verilog).to include('module cpu_instruction_decoder')
-      expect(verilog).to include('input [7:0] instruction')
-      expect(verilog).to include('input zero_flag')
-      expect(verilog).to include('output [3:0] alu_op')
-      expect(verilog).to include('output halt')
+      expect_verilog_interface(described_class, 'cpu_instruction_decoder')
     end
   end
 

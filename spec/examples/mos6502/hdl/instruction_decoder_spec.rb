@@ -57,11 +57,7 @@ RSpec.describe RHDL::Examples::MOS6502::InstructionDecoder do
 
   describe 'synthesis' do
     it 'generates valid Verilog' do
-      verilog = described_class.to_verilog
-      expect(verilog).to include('module mos6502_instruction_decoder')
-      expect(verilog).to include('input [7:0] opcode')
-      expect(verilog).to include('output')
-      expect(verilog).to include('addr_mode')
+      expect_verilog_interface(described_class, 'mos6502_instruction_decoder')
     end
 
     it 'generates a complete decoder module' do

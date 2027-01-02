@@ -47,9 +47,7 @@ RSpec.describe RHDL::Examples::MOS6502::ProgramCounter do
 
   describe 'synthesis' do
     it 'generates valid Verilog' do
-      verilog = described_class.to_verilog
-      expect(verilog).to include('module mos6502_program_counter')
-      expect(verilog).to include('output [15:0] pc')
+      verilog = expect_verilog_interface(described_class, 'mos6502_program_counter')
       expect(verilog).to match(/\balways(?:_ff)?\s+@\(posedge clk or posedge rst\)\s+begin\s+if \(rst\)/)
       expect(verilog).to include('assign pc =')
     end

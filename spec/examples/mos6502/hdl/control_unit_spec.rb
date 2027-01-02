@@ -58,9 +58,16 @@ RSpec.describe RHDL::Examples::MOS6502::ControlUnit do
     it 'exports the freshly compiled circuit through both the class and public batch APIs' do
       expect(design.top_name).to eq('mos6502_control_unit')
       expect(design.provenance.fetch('lowering')).to eq('firrtl')
-      compiled = CIRCT::Codegen.verilog(design)
-      expect(described_class.to_verilog).to eq(compiled)
-      expect(CIRCT::Codegen.export_verilog([described_class]).fetch(described_class)).to eq(compiled)
+      exported = described_class.to_verilog
+      expect(CIRCT::Codegen.export_verilog([described_class]).fetch(described_class)).to eq(exported)
+      # The class emits SystemVerilog. The simulator export additionally
+      # lowers local temporaries for Icarus. Both must expose the same pins.
+      [exported, CIRCT::Codegen.verilog(design)].each do |rtl|
+        expect(CirctHelper.extract_verilog_ports(rtl, top: design.top_name)).to eq(
+          inputs: cu.inputs.transform_keys(&:to_s).transform_values(&:width),
+          outputs: cu.outputs.transform_keys(&:to_s).transform_values(&:width)
+        )
+      end
     end
 
     it 'supports a caller-specified top for the control unit' do
@@ -85,7 +92,7 @@ RSpec.describe RHDL::Examples::MOS6502::ControlUnit do
     context 'when iverilog is available', if: HdlToolchain.iverilog_available? do
       it 'runs the complete reset and NOP sequence in exported Verilog' do
         result = NetlistHelper.run_behavior_simulation(
-          described_class.to_verilog, module_name: 'mos6502_control_unit',
+          CIRCT::Codegen.verilog(design), module_name: 'mos6502_control_unit',
           inputs: cu.inputs.transform_values(&:width), outputs: cu.outputs.transform_values(&:width),
           test_vectors: vectors, base_dir: 'tmp/behavior_test/mos6502_control_unit', has_clock: true
         )

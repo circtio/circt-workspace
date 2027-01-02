@@ -1,5 +1,4 @@
-# RISC-V Verilog Export Tests
-# Verifies that all RISC-V components can be exported to Verilog
+# frozen_string_literal: true
 
 require 'spec_helper'
 require_relative '../../../examples/riscv/hdl/alu'
@@ -23,142 +22,81 @@ RSpec.describe 'RISC-V Verilog Export' do
 
   describe 'Basic Components' do
     it 'exports ALU to Verilog' do
-      verilog = RHDL::Examples::RISCV::ALU.to_verilog
-      expect(verilog).to include('module riscv_alu')
-      expect(verilog).to include('input [31:0] a')
-      expect(verilog).to include('input [31:0] b')
-      expect(verilog).to include('output [31:0] result')
-      expect(verilog).to include('endmodule')
+      expect_verilog_interface(RHDL::Examples::RISCV::ALU, 'riscv_alu')
     end
 
     it 'exports Decoder to Verilog' do
-      verilog = RHDL::Examples::RISCV::Decoder.to_verilog
-      expect(verilog).to include('module riscv_decoder')
-      expect(verilog).to include('input [31:0] inst')
-      expect(verilog).to include('output [4:0] rs1')
-      expect(verilog).to include('output [4:0] rs2')
-      expect(verilog).to include('output [4:0] rd')
-      expect(verilog).to include('endmodule')
+      expect_verilog_interface(RHDL::Examples::RISCV::Decoder, 'riscv_decoder')
     end
 
     it 'exports ImmGen to Verilog' do
-      verilog = RHDL::Examples::RISCV::ImmGen.to_verilog
-      expect(verilog).to include('module riscv_imm_gen')
-      expect(verilog).to include('input [31:0] inst')
-      expect(verilog).to include('output [31:0] imm')
-      expect(verilog).to include('endmodule')
+      expect_verilog_interface(RHDL::Examples::RISCV::ImmGen, 'riscv_imm_gen')
     end
 
     it 'exports BranchCond to Verilog' do
-      verilog = RHDL::Examples::RISCV::BranchCond.to_verilog
-      expect(verilog).to include('module riscv_branch_cond')
-      expect(verilog).to include('output branch_taken')
-      expect(verilog).to include('endmodule')
+      expect_verilog_interface(RHDL::Examples::RISCV::BranchCond, 'riscv_branch_cond')
     end
 
     it 'exports ProgramCounter to Verilog' do
-      verilog = RHDL::Examples::RISCV::ProgramCounter.to_verilog
-      expect(verilog).to include('module riscv_program_counter')
-      expect(verilog).to include('input clk')
-      expect(verilog).to include('input rst')
-      expect(verilog).to match(/output\s+\[31:0\]\s+pc\b/)
+      verilog = expect_verilog_interface(RHDL::Examples::RISCV::ProgramCounter, 'riscv_program_counter')
       expect_async_reset_register(verilog)
       expect(verilog).to match(/assign\s+pc\s*=/)
-      expect(verilog).to include('endmodule')
     end
 
     it 'exports RegisterFile to Verilog' do
-      verilog = RHDL::Examples::RISCV::RegisterFile.to_verilog
-      expect(verilog).to include('module riscv_register_file')
-      expect(verilog).to include('input [4:0] rs1_addr')
-      expect(verilog).to include('input [4:0] rs2_addr')
-      expect(verilog).to include('output [31:0] rs1_data')
-      expect(verilog).to include('output [31:0] rs2_data')
-      expect(verilog).to include('endmodule')
+      expect_verilog_interface(RHDL::Examples::RISCV::RegisterFile, 'riscv_register_file')
     end
 
-    it 'exports Memory to Verilog' do
-      verilog = RHDL::Examples::RISCV::Memory.to_verilog
-      expect(verilog).to include('module riscv_memory')
-      expect(verilog).to include('input [31:0] addr')
-      expect(verilog).to include('output [31:0] read_data')
-      expect(verilog).to include('endmodule')
+    it 'supports the software memory peripheral only in the Ruby simulator' do
+      klass = RHDL::Examples::RISCV::Memory
+      memory = klass.new('ram', size: 64)
+      memory.write_word(4, 0xA5B6_C7D8)
+      memory.set_input(:addr, 4)
+      memory.set_input(:funct3, RHDL::Examples::RISCV::Funct3::WORD)
+      memory.set_input(:mem_read, 1)
+      memory.propagate
+      expect(memory.get_output(:read_data)).to eq(0xA5B6_C7D8)
+      expect { klass.to_verilog }.to raise_error(
+        CIRCT::Typed::Unsupported, %r{riscv_memory.*simulation-only propagate.*memory.rb:\d+}
+      )
     end
   end
 
   describe 'Pipeline Registers' do
     it 'exports IF_ID_Reg to Verilog' do
-      verilog = RHDL::Examples::RISCV::Pipeline::IF_ID_Reg.to_verilog
-      expect(verilog).to include('module riscv_pipeline_if_id_reg')
-      expect(verilog).to include('input clk')
-      expect(verilog).to include('input rst')
-      expect(verilog).to include('input stall')
-      expect(verilog).to include('input flush')
-      expect(verilog).to include('input [31:0] pc_in')
-      expect(verilog).to include('input [31:0] inst_in')
-      expect(verilog).to match(/output\s+\[31:0\]\s+pc_out\b/)
-      expect(verilog).to match(/output\s+\[31:0\]\s+inst_out\b/)
+      verilog = expect_verilog_interface(RHDL::Examples::RISCV::Pipeline::IF_ID_Reg, 'riscv_pipeline_if_id_reg')
       expect_async_reset_register(verilog)
       expect(verilog).to match(/assign\s+pc_out\s*=/)
       expect(verilog).to match(/assign\s+inst_out\s*=/)
-      expect(verilog).to include('endmodule')
     end
 
     it 'exports ID_EX_Reg to Verilog' do
-      verilog = RHDL::Examples::RISCV::Pipeline::ID_EX_Reg.to_verilog
-      expect(verilog).to include('module riscv_pipeline_id_ex_reg')
-      expect(verilog).to include('input clk')
-      expect(verilog).to include('input [31:0] rs1_data_in')
-      expect(verilog).to match(/output\s+\[31:0\]\s+rs1_data_out\b/)
+      verilog = expect_verilog_interface(RHDL::Examples::RISCV::Pipeline::ID_EX_Reg, 'riscv_pipeline_id_ex_reg')
       expect_async_reset_register(verilog)
       expect(verilog).to match(/assign\s+rs1_data_out\s*=/)
-      expect(verilog).to include('endmodule')
     end
 
     it 'exports EX_MEM_Reg to Verilog' do
-      verilog = RHDL::Examples::RISCV::Pipeline::EX_MEM_Reg.to_verilog
-      expect(verilog).to include('module riscv_pipeline_ex_mem_reg')
-      expect(verilog).to include('input clk')
-      expect(verilog).to include('input [31:0] alu_result_in')
-      expect(verilog).to match(/output\s+\[31:0\]\s+alu_result_out\b/)
+      verilog = expect_verilog_interface(RHDL::Examples::RISCV::Pipeline::EX_MEM_Reg, 'riscv_pipeline_ex_mem_reg')
       expect_async_reset_register(verilog)
       expect(verilog).to match(/assign\s+alu_result_out\s*=/)
-      expect(verilog).to include('endmodule')
     end
 
     it 'exports MEM_WB_Reg to Verilog' do
-      verilog = RHDL::Examples::RISCV::Pipeline::MEM_WB_Reg.to_verilog
-      expect(verilog).to include('module riscv_pipeline_mem_wb_reg')
-      expect(verilog).to include('input clk')
-      expect(verilog).to match(/output\s+\[31:0\]\s+alu_result_out\b/)
-      expect(verilog).to match(/output\s+\[31:0\]\s+mem_data_out\b/)
+      verilog = expect_verilog_interface(RHDL::Examples::RISCV::Pipeline::MEM_WB_Reg, 'riscv_pipeline_mem_wb_reg')
       expect_async_reset_register(verilog)
       expect(verilog).to match(/assign\s+alu_result_out\s*=/)
       expect(verilog).to match(/assign\s+mem_data_out\s*=/)
-      expect(verilog).to include('endmodule')
     end
   end
 
   describe 'Control Units' do
     it 'exports HazardUnit to Verilog' do
-      verilog = RHDL::Examples::RISCV::Pipeline::HazardUnit.to_verilog
-      expect(verilog).to include('module riscv_pipeline_hazard_unit')
-      expect(verilog).to include('input [4:0] id_rs1_addr')
-      expect(verilog).to include('input [4:0] id_rs2_addr')
-      expect(verilog).to include('output stall')
-      expect(verilog).to include('output flush_if_id')
-      expect(verilog).to include('output flush_id_ex')
-      expect(verilog).to include('endmodule')
+      expect_verilog_interface(RHDL::Examples::RISCV::Pipeline::HazardUnit, 'riscv_pipeline_hazard_unit')
     end
 
     it 'exports ForwardingUnit to Verilog' do
-      verilog = RHDL::Examples::RISCV::Pipeline::ForwardingUnit.to_verilog
-      expect(verilog).to include('module riscv_pipeline_forwarding_unit')
-      expect(verilog).to include('input [4:0] ex_rs1_addr')
-      expect(verilog).to include('input [4:0] ex_rs2_addr')
-      expect(verilog).to include('output [1:0] forward_a')
-      expect(verilog).to include('output [1:0] forward_b')
-      expect(verilog).to include('endmodule')
+      expect_verilog_interface(RHDL::Examples::RISCV::Pipeline::ForwardingUnit, 'riscv_pipeline_forwarding_unit')
     end
   end
 
