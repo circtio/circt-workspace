@@ -86,6 +86,32 @@ RSpec.describe 'OpenSPARC T1 editable chip8 tree', timeout: 60 do
     end
   end
 
+  it 'propagates the edited PCR bit through all four strand selections in both interpreters', :slow, timeout: 240 do
+    require 'circt/test'
+    load File.expand_path('../../../examples/sparc_t1/tools/verify-edit', __dir__)
+    Dir.mktmpdir('t1-pcr') do |edited|
+      # Use the same reserved-bit edit as the full Sun bad-trap control.
+      Chip8Edit.edit(root, edited)
+      {root => 0, edited => 8}.each do |tree, expected|
+        component = RHDL::Codegen::Source::ComponentTree.load(tree).const_get(:TluPib, false)
+        design = component.to_circt_design(top_name: 'tlu_pib', fresh: true)
+        expect_typed_ruby_design(design)
+
+        # ASR 16 reads the performance control register one rising edge
+        # after supplying the thread number and special-register address.
+        read = {arst_l: 1, grst_l: 1, ifu_tlu_rsr_inst_d: 1, ifu_tlu_sraddr_d: 16}
+        vectors = 4.times.flat_map do |strand|
+          [{inputs: read.merge(rclk: 0, ifu_tlu_thrid_d: strand), outputs: {}},
+           {inputs: {rclk: 1}, commit: true, outputs: {tlu_pib_rsr_data_e: expected}}]
+        end
+        reference = CIRCT::Test.check(component.new('pib'), vectors)
+        CIRCT::Session.open(design, backend: :interpreter) do |sim|
+          expect(CIRCT::Test.check(sim, vectors)).to eq(reference)
+        end
+      end
+    end
+  end
+
   it 'protects the entire Sun checkout even when staging a release subdirectory' do
     # A redirected checkout can have trailing symlinks and more than one release.
     Dir.mktmpdir do |dir|
