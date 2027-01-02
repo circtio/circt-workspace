@@ -12,11 +12,11 @@ This workspace pins 14 component projects and includes board runners,
 test fixtures, build tasks and integration tests. The Ruby interpreter
 runs directly from the checkout without a compiler or native extensions.
 
-Both existing component syntax and typed generators compile with the same
-native builder. Ruby elaborates the design, Rust constructs typed operations,
-and LLVM CIRCT lowers FIRRTL 7 to hardware MLIR. Continue using the same port
-names and arithmetic rules. For example, a typed adder uses `add_full` to
-keep the carry produced by a legacy `+`.
+Write hardware with `CIRCT::Component` and add `type:` where useful.
+Ruby elaborates one graph for the interpreter and compiler. Rust checks
+the graph and emits FIRRTL 7. LLVM CIRCT lowers it to hardware MLIR.
+The default `+` keeps the carry. Use `add_wrap` to drop it, or override
+`self.add` on a component family.
 
 ## Try typed hardware
 
@@ -35,7 +35,7 @@ ruby --disable-gems packages/circt-workspace/verify_chisel.rb
 The [buffered adder](https://github.com/circtio/circt-docs/blob/main/examples/typed.rb) runs in pure
 Ruby. It tests a carry, backpressure and simultaneous queue operations.
 The [migration guide](https://github.com/circtio/circt-docs/blob/main/docs/public/basics/typed-generators.md)
-explains when typed arithmetic wraps and how to keep a carry. The
+explains optional typing and how to choose the width of a sum. The
 [compatibility table](https://github.com/circtio/circt-docs/blob/main/docs/public/reference/chisel-compatibility.md)
 maps Chisel 7.17.0 capabilities to Ruby methods and executable tests.
 

@@ -39,7 +39,7 @@ runs package, compiler and system checks independently.
 | `bundle exec rake packages:chisel packages:chisel_advanced` | Test the portable examples on six engines and exercise formal checks, RTL and the object model |
 | `bundle exec rake packages:check` | Strict gem builds and isolated SDK and board installs |
 | `bundle exec rake packages:contracts` | Validate live manifests, source maps and execution plans |
-| `bundle exec rake packages:replay_boards` | Recompile Game Boy, MOS6502, Apple II, RISC-V and ao486 without loading the Ruby interpreter, then compare their exact FIRRTL and source file lists with typed Rust and JSON replay |
+| `bundle exec rake packages:replay_boards` | Compile Game Boy, MOS6502, Apple II, CPU8, both RISC-V CPUs and ao486 without the Ruby interpreter. Verify the handwritten boards’ output locations and replay every typed request through Rust and the host for identical FIRRTL, sources and latch policy. |
 | `BOARDS=sparc64 bundle exec rake packages:replay_boards` | Run the larger SPARC64 replay separately. Set `BOARDS` to a comma-separated selection to check specific designs |
 | `bundle exec rake packages:native` | Native builds, exported HDL, source-language round trips and saved models |
 | `bundle exec rake packages:matrix` | Compare Ruby, FIRRTL, JavaScript and Rust counters and check legacy Ruby conditionals across six engines |

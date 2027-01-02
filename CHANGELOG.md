@@ -10,7 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Breaking changes
 
 - Design compilation now requires CIRCT `firtool-1.162.0`, including native simulator payloads and netlists. Pure Ruby simulation, compatible saved models and legacy runtime JSON can run without the CIRCT toolchain.
-- `to_ir` and `to_circt` now return HW/Comb/Seq MLIR. Use `to_circt_nodes` for the typed module, `to_flat_circt_nodes` for a flattened module and `to_firrtl` for FIRRTL. The native simulator is `RHDL::Sim::Native::IR::Simulator`. See the [migration guide](https://github.com/circtio/circt-docs/blob/main/docs/circt.md) before upgrading.
+- Inspect the design returned by `CIRCT.compile` with `design.top`, `design.flat`, `design.firrtl` and `design.mlir`. The separate synthesis tree and Ruby MLIR writer have been removed. See the [migration guide](packages/circt-docs/docs/public/introduction/migration.md).
+- Rebuild the native host with ABI 2. It accepts `circt.construction.v2` graphs, FIRRTL and MLIR. The formatless fixed-width builder and v1 requests have been retired.
+- The browser runs compiled hardware models in workers. Use `circt-sim-ruby` in local IRB for interactive Ruby. The embedded Ruby engine and its browser console commands have been removed.
 - Verilog import uses `circt-verilog`. Export uses `firtool` by default. A failed batch export now exits with an error.
 - The checked-in web simulator binaries are paired with regenerated designs. CI verifies the pairings and runs the binaries before deployment.
 
@@ -19,10 +21,10 @@ public SDK uses the `circt` package name.
 
 ### FIRRTL frontend
 
-- The Ruby frontend and native builder emit FIRRTL 5.1 for existing generators and FIRRTL 7.0 for typed generators. CIRCT lowers both to the verified HW, Comb and Seq operations shared by the compiled backends.
-- `CIRCT::TypedComponent` and `CIRCT::TypedRawComponent` add inferred widths, flipped interfaces, synchronous memories and reusable IP. Plain typed addition wraps. Use `add_full` to retain a carry. Existing arithmetic stays unchanged.
+- Ruby elaborates each component specialization once per request. The interpreter evaluates that graph, and the Rust builder writes FIRRTL 7.0 for CIRCT to lower to verified hardware MLIR.
+- `CIRCT::Component` accepts optional `type:` annotations, flipped interfaces, synchronous memories and reusable IP. Use `clocked!` for an implicit clock and reset. Hardware `+` keeps the carry by default. Use `add_wrap` for wrapping arithmetic, `add_full` for a full-width sum or `self.add` to choose an inherited policy.
 - `CIRCT::Test` runs the same stimulus on the Ruby interpreter and five compiled engines. New [ChiselSim checks](packages/circt-workspace/chisel.rb) compare handwritten generators against independent upstream traces. See the [target table](packages/circt-docs/docs/public/reference/chisel-compatibility.md) for RTL, object model and bounded formal checks.
-- Read `design.firrtl` to inspect the exact compiler input. Use `CIRCT.compile(text, frontend: :firrtl)` to compile a circuit from another frontend. Pass `fresh: true` on Ruby builds to re-elaborate classes or live instances without using cached imports.
+- Read `design.firrtl` to inspect the exact compiler input. Use `CIRCT.compile(text, frontend: :firrtl)` to compile a circuit from another frontend. Pass a class to elaborate from source, a live instance to include its memory state or a definition to reuse its graph.
 - The CLI can export individual circuits or a whole component library with `circt export --lang firrtl`. Batch output defaults to `export/firrtl/`.
 - Vector and bundle ports keep their structure in FIRRTL. Simulation clients still address individual pins. See the [compiler guide](https://github.com/circtio/circt-docs/blob/main/docs/public/reference/compiler.md#compile-firrtl) for clocks, memory images, latch handling and source locations.
 - Out-of-range memory accesses now read zero and discard writes in both Ruby and compiled designs. Previously, a wide address could alias a valid word or grow the Ruby array.
@@ -61,13 +63,13 @@ public SDK uses the `circt` package name.
 
 | Earlier call or type | Use now |
 | --- | --- |
-| `component.to_ir` as a Ruby object | `component.to_circt_nodes` returns the typed top module. `to_ir` and `to_mlir` return MLIR text. |
+| `component.to_ir` as a Ruby object | `component.to_circt_design.top` for a verified module, `component.elaborate` to inspect a generator before compilation. |
 | Standalone MLIR for a hierarchy | `component.to_mlir_hierarchy` or `component.to_circt_design.mlir` includes the top and its dependencies. |
 | `component.collect_submodule_specs` | `component.to_circt_design.modules` and `design.component_names` preserve every parameter specialization. |
-| `component.to_flat_ir` | `component.to_flat_circt_nodes` returns the flattened typed module. |
-| `component.to_circt` as FIRRTL | `component.to_firrtl` or `to_firrtl_hierarchy`. `to_circt` now returns MLIR. |
+| `component.to_flat_ir` | `component.to_circt_design.flat` returns the flattened typed module. |
+| `component.to_circt` as FIRRTL | `component.export(:firrtl)` or `design.firrtl`. |
 | Ruby IR package or hand-encoded simulation hashes | Pass a verified `Design` to `RHDL::Sim::Session.open` with an explicit backend. Save a `Model` directory to run again without CIRCT. |
-| Previously exported runtime JSON | Use `input_format: :circt` on the native simulator. `component.to_circt_runtime_json` remains an explicit compatibility export. |
+| Runtime JSON | `design.runtime_json` provides a runtime projection when an engine requires one. |
 | Direct Rust text reader | Compile MLIR on the host. Load the resulting binary plan with `input_format: :plan`. |
 | `RHDL::Codegen::IR::IrSimulator` | `RHDL::Sim::Native::IR::Simulator` with `backend: :interpreter`, `:jit` or `:compiler`. |
 | Direct Verilog emission | `component.to_verilog` exports the hierarchy with `firtool`. |

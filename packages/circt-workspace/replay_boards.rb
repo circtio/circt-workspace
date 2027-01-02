@@ -9,8 +9,12 @@ require 'tmpdir'
 
 module ReplayBoards
   COMPONENTS = {
-    'gameboy' => 'GameBoy::Gameboy', 'mos6502' => 'MOS6502::CPU',
-    'apple2' => 'Apple2::Apple2', 'riscv' => 'RISCV::CPU'
+    'gameboy' => %w[gameboy GameBoy::Gameboy],
+    'mos6502' => %w[mos6502 MOS6502::CPU],
+    'apple2' => %w[apple2 Apple2::Apple2],
+    'cpu8' => %w[cpu8 CPU8::CPU],
+    'riscv' => %w[riscv RISCV::CPU],
+    'riscv_pipeline' => %w[riscv RISCV::Pipeline::CPU]
   }.freeze
   DEFAULT = (COMPONENTS.keys + %w[ao486]).freeze
 
@@ -29,8 +33,9 @@ module ReplayBoards
       component = RHDL::Codegen::Source::ComponentTree.load(path).const_get(:S1Top, false)
       CIRCT.compile(component, frontend: :ruby, top: 's1_top', fresh: true)
     else
-      require "circt/examples/#{board}"
-      component = RHDL::Examples.const_get(COMPONENTS.fetch(board))
+      library, name = COMPONENTS.fetch(board)
+      require "circt/examples/#{library}"
+      component = RHDL::Examples.const_get(name)
       CIRCT.compile(component, frontend: :ruby, fresh: true)
     end
   end

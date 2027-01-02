@@ -82,6 +82,8 @@ Expose `add_full` and `add_wrap` as direct operations that bypass the hook. Reso
 
 **Exit** — Clean and incremental builds, desktop packaging and browser tests run without mruby installed. Neither the distribution nor the browser's network requests contain a Ruby runtime. Standalone CRuby and IRB still work without native tools.
 
+Clean and incremental distributions matched. The clean web output shrank from 165,261,467 to 162,357,357 bytes before rebuilding hardware models. The six removed runtime assets accounted for 2,863,724 bytes. The default JavaScript entry shrank from 538,404 to 535,246 bytes with gzip level 6. The desktop development package matched the web output. The browser checks exercised the CPU8 terminal, editor and workers without requesting a Ruby runtime.
+
 ### 2. Establish one declaration and type model
 
 - Use the existing classic hardware corpus as the immutable source baseline. Record its hardware behavior, simulation vectors, port connections, build time, memory use and bundle sizes. Inventory typed-only consumers for migration.
@@ -89,6 +91,8 @@ Expose `add_full` and `add_wrap` as direct operations that bypass the hook. Reso
 - Run paired tests for unannotated, partially annotated and fully annotated components. No declaration should require a compiler, external tool or simulator at load time.
 
 **Exit** — Equivalent declarations resolve to the same interface. Parameterized siblings remain independent, and invalid declarations have source-located errors.
+
+The frontend now resolves omitted types, symbolic widths and explicit ground or aggregate types on each specialization. The standalone SDK tests compare the same adder written three ways and exercise defaults, flipped bundles, aliased pins and invalid connections. Installing the frontend alone is sufficient to elaborate an interface.
 
 ### 3. Replace duplicate expression and hardware generation
 
@@ -99,6 +103,8 @@ Expose `add_full` and `add_wrap` as direct operations that bypass the hook. Reso
 
 **Exit** — Every existing classic board elaborates directly. The generator executes once for a requested definition and its graph can feed either consumer without rerunning user code.
 
+The interpreter and compiler now consume the same indexed definition. Ruby frames keep instance state separate and expose live wires to the debugger. Tests count generator executions, change parameters and live memory, and exercise independent register and memory state. A custom addition policy is resolved once during elaboration. The native writer and Ruby reference evaluate its resulting operation.
+
 ### 4. Migrate consumers and delete the old paths
 
 - Move typed-only IP, including handshake, random and storage generators, the packet router and the verification harness, onto the unified API. Spell wrapping arithmetic explicitly where old typed code requires it. Remove `TypedRawComponent`, `TypedComponent` and other redundant public generator families after migration.
@@ -108,6 +114,8 @@ Expose `add_full` and `add_wrap` as direct operations that bypass the hook. Reso
 - Replace the board replay test's old request capture. Validate the typed request **before it enters Rust**. Today's native response alone cannot prove that Ruby skipped the old path.
 
 **Exit** — One public Ruby generator model, one elaborator, one typed construction contract and one native FIRRTL writer. No automatic fallback, old-format routing or separate signedness and width calculations in the simulator.
+
+The builder accepts `circt.construction.v2` through ABI 2. The old synthesis contexts, fixed-width decoder, handwritten MLIR reader and emitter, and duplicate clock scheduler are gone. Runtime and schematic consumers query a verified design. The board replay task checks requests before native dispatch, replays the result in Rust and compares FIRRTL, file names and latch policy. It verifies all 121 top-level output locations across CPU8, MOS 6502, Apple II, Game Boy and both RISC-V CPUs against their Ruby sources.
 
 ### 5. Verify and measure the reduction
 
@@ -148,8 +156,8 @@ Each phase starts with a failing check. Run the smallest matching tests after ch
 
 ## Implementation checklist
 
-- [ ] Remove embedded Ruby from build, web, desktop and Ruby packages.
-- [ ] Resolve declarations to a shared typed interface.
-- [ ] Elaborate all hardware into a single graph.
-- [ ] Migrate consumers, retire duplicate paths and verify the typed request boundary.
+- [x] Remove embedded Ruby from build, web, desktop and Ruby packages.
+- [x] Resolve declarations to a shared typed interface.
+- [x] Elaborate all hardware into a single graph.
+- [x] Migrate consumers, retire duplicate paths and verify the typed request boundary.
 - [ ] Run the acceptance matrix, measure changes and pin the reviewed components.

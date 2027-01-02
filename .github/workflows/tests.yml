@@ -20,6 +20,7 @@ on:
       - codex/native-core
       - codex/chisel-parity
       - codex/unified-typed-builder
+      - codex/single-ruby-elaboration
 
 permissions:
   contents: read
@@ -49,7 +50,7 @@ jobs:
           chip8=$FORCE
           cpus=$FORCE
           processors=$FORCE
-          if [[ "$GITHUB_REF" =~ ^refs/heads/codex/(native-core|chisel-parity|unified-typed-builder)$ ]]; then
+          if [[ "$GITHUB_REF" =~ ^refs/heads/codex/(native-core|chisel-parity|unified-typed-builder|single-ruby-elaboration)$ ]]; then
             chip8=true
             cpus=true
             processors=true
@@ -619,7 +620,7 @@ jobs:
           set -euo pipefail
           bundle exec rake build:circt_host native:build native:check
 
-      - name: Replay fresh board builds through typed and legacy construction
+      - name: Replay fresh typed board requests through Rust and the native host
         run: bundle exec rake packages:replay_boards
 
       - name: Replay the full SPARC64 module hierarchy
