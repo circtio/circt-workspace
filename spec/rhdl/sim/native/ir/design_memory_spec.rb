@@ -102,6 +102,26 @@ RSpec.describe 'Native CIRCT payload validation and design memory' do
       end
     end
 
+    it "keeps an uninitialized ROM loadable by name on #{backend}" do
+      component = stub_const('BootRom', Class.new(RHDL::Sim::Component))
+      component.include RHDL::DSL::Memory
+      component.input :addr, width: 8
+      component.output :q, width: 8
+      component.memory :rom, depth: 256, width: 8
+      component.async_read :q, from: :rom, addr: :addr
+
+      plan = RHDL::Sim::Native::IR.compiled_plan(component.to_circt_design, backend: backend)
+      sim = simulator.new(plan, backend: backend)
+      expect(sim.write_memory('rom', [0xa9, 0x2a], offset: 254)).to eq(2)
+      [253, 254, 255].zip([0, 0xa9, 0x2a]).each do |addr, expected|
+        sim.poke('addr', addr)
+        sim.evaluate
+        expect(sim.peek('q')).to eq(expected)
+      end
+    ensure
+      sim&.close
+    end
+
     it "initializes a named memory at a nonzero offset on #{backend}" do
       sim = simulator.new(RHDL::HDL::RAM.to_circt_design.runtime_json, backend: backend)
       expect(sim.write_memory('mem', [0x7d, 0x83], offset: 5)).to eq(2)
