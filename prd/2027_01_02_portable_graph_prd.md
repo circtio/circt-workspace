@@ -81,3 +81,8 @@ released SDKs or the browser build.
   packet-router traffic, and fresh imports from the pinned ao486 and W1
   sources. JavaScript consumers run without Ruby. Browser artifacts and
   their Ruby build inputs remain on the existing path.
+* An independent check against the pure Ruby interpreter found 177 incorrect
+  values across 19 configurations when the JS harness zeroed all registers.
+  Using the declared simulation defaults fixed all 8,916 output observations,
+  including the Apple II vertical counter before reset. The hardware graphs
+  remain unchanged.
