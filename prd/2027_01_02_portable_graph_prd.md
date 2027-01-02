@@ -1,6 +1,6 @@
 # Portable hardware graphs in JavaScript, IRB and Node
 
-**In Progress · 2 January 2027**
+**Completed · 2 January 2027**
 
 ## Context
 
@@ -55,7 +55,7 @@ released SDKs or the browser build.
 - [x] JavaScript DSL and native builder checks.
 - [x] Rust graph simulation and differential tests.
 - [x] IRB and Node bindings, install tests and documentation.
-- [ ] JavaScript examples, integration pins and matching CI.
+- [x] JavaScript examples, integration pins and matching CI.
 
 ## Evidence
 
@@ -102,3 +102,11 @@ released SDKs or the browser build.
   run loaded the 54 Ruby ao486 modules and 493 Ruby W1 modules through
   the graph gem. All 85,952 output observations matched Verilator and
   JavaScript for the same inputs.
+* The [regular workspace suite](https://github.com/circtio/circt-workspace/actions/runs/53279709210)
+  passed 6,938 examples with pending tests treated as failures. CI passed
+  on all five component branches. A clean JavaScript snapshot passed 237
+  checks with no skips. It contained neither Ruby project.
+* From IRB and Node with an empty PATH, the CPU8 harness in each SDK loaded
+  42 into the accumulator, advanced the program counter to 2 and halted
+  on the next instruction. Both sessions used their local Rust libraries.
+  The web simulator stayed pinned at the same Ruby-generated build.
