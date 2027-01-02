@@ -132,3 +132,7 @@ released SDKs or the browser build.
   and software callbacks still work. Two connected software devices and
   a clocked device shared one Ruby hierarchy, preserving instance names
   and sampling the previous outputs once per commit.
+* The cross-language check also paused a JavaScript CPU8 mid-instruction,
+  with the clock high and the accumulator still zero. Resuming in Ruby
+  captured 42 and halted with exactly the same snapshot as uninterrupted
+  execution in Node. Injecting an extra edge failed this check.
