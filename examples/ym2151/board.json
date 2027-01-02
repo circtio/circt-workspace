@@ -1,0 +1,37 @@
+{
+  "top": "jt51",
+  "frontend": "verilog",
+  "title": "Four operators",
+  "demo": "operators",
+  "description": "Compare the attack, sustain and release of an FM test tone. The scope and playback use both hardware outputs.",
+  "credit": "JT51 by José Tejada Gómez, GPLv3. This diagnostic uses original register settings.",
+  "scope": "The eight-channel JT51 receives a clock, half-rate operator enable and memory-mapped writes on channel zero. A single isolated hardware test tone exercises the four operators. No recording or song data.",
+  "run": 1200000,
+  "batch": 16384,
+  "panel": 65536,
+  "watch": [
+    "samples",
+    "writes",
+    "reg_address",
+    "gate",
+    "busy",
+    "pcm",
+    "peak",
+    "crossings"
+  ],
+  "memory": {
+    "addressSpace": 256,
+    "dumpStart": 32,
+    "dumpLength": 128
+  },
+  "sampleRate": 55930,
+  "checks": {
+    "samples": 16384,
+    "writes": 31,
+    "peak": 3624,
+    "peak_right": 3624,
+    "crossings": 111,
+    "status": 1,
+    "panel_fnv": 933633005
+  }
+}

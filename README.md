@@ -330,6 +330,38 @@ Choose **Demos** or use the same query strings on your local simulator.
 The [web build guide](https://github.com/circtio/circt-web/tree/main/tools/processors)
 explains how to reproduce the binaries and source archives.
 
+### Run twelve historical systems
+
+In the web simulator, choose **Projects → Hardware archive**. Try the
+[PDP-1](https://circt.io/simulator/#archive/pdp1), pause the display and
+choose **Open in simulator** to inspect the same clock in the debugger.
+While previewing another machine, press **Escape** to return to your
+project. The toolbar gear opens **Settings** even with Projects closed.
+
+Choose **Demos → Game ROMs** for four original open programs on the
+Atari 2600, Amiga, PlayStation and Super Nintendo.
+
+The [examples and commands](examples/common/retro/README.md) also cover
+the Apollo Guidance Computer, Cray-1 vector processor, PDP-1, Intel 4004,
+Yamaha YM2151, PDP-11/70, HP-35 and Altair 8800.
+The [controls and media guide](https://github.com/circtio/circt-docs/blob/main/docs/public/reference/historical-systems.md)
+includes a program you can enter with the Altair switches.
+
+Choose **Original** in the archive or **Normal** in the simulator to pace
+the Atari 2600, Apollo, PDP-1, Intel 4004, YM2151, HP-35 or Altair 8800
+against its hardware timebase. **Max** measures how
+fast your machine can run it. The [clock checks](examples/common/retro/README.md#measure-clock-rates)
+explain how to compare the board counter with the original system.
+
+Run a packaged model with Python 3.10+ and Node 22+ or Bun. Only hardware
+rebuilds need a reference checkout.
+
+```sh
+bundle exec ruby exe/rhdl examples atari2600 demo --png harvest.png
+bundle exec ruby exe/rhdl examples ym2151 demo --wav operators.wav
+bundle exec ruby exe/rhdl examples cray1 demo
+```
+
 ### Explore T2, A2O, BOOM and NVDLA
 
 Start with a small block in the Ruby simulator. These demos use the

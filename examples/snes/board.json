@@ -1,0 +1,50 @@
+{
+  "top": "SNES",
+  "frontend": "vhdl",
+  "title": "Firefly Grove",
+  "demo": "grove",
+  "description": "Guide a firefly between giant mushrooms, collect glimmers and watch the 65C816 update the sprite table.",
+  "credit": "MiSTer SNES, GPL-3.0. Original cartridge, tiles and sprites.",
+  "scope": "MiSTer’s system includes SCPU, 65C816, PPU, SMP, SPC700, DSP and work RAM controller. The host provides memory banks and a LoROM cartridge without expansion chips or save RAM. Displayed at 256×224 NTSC. Audio output is disconnected.",
+  "run": 1070000,
+  "batch": 4096,
+  "panel": 229376,
+  "watch": [
+    "address",
+    "cart_reads",
+    "ppu_writes",
+    "vram_writes",
+    "joypad",
+    "frames",
+    "firefly_x",
+    "pollen"
+  ],
+  "memory": {
+    "addressSpace": 131072,
+    "dumpStart": 0,
+    "dumpLength": 128
+  },
+  "video": [
+    256,
+    224
+  ],
+  "controls": [
+    "Left",
+    "Right",
+    "Up",
+    "Down",
+    "B",
+    "Start"
+  ],
+  "media": "32 KiB–4 MiB .sfc LoROM",
+  "sizeLimit": 4194304,
+  "checks": {
+    "frames": 3,
+    "ppu_writes": 44852,
+    "vram_writes": 175616,
+    "firefly_x": 60,
+    "firefly_y": 104,
+    "pollen": 0,
+    "panel_fnv": 2181980815
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "top": "MCS4",
+  "frontend": "systemverilog",
+  "title": "Fibonacci on four wires",
+  "demo": "fibonacci",
+  "description": "Follow sixteen sums through the four-bit accumulator, 4002 memory and output port. Watch the carry flag as the sequence wraps.",
+  "credit": "MCS-4 PYNQ by Argueta et al., Mozilla Public License 2.0. See LICENSE.hardware and source headers.",
+  "scope": "One 4004, one 256-byte 4001 and a 4002 share the multiplexed four-bit bus. The host programs the 4001 through its debug port during reset. No PYNQ AXI peripherals.",
+  "run": 2500,
+  "batch": 32,
+  "panel": 32,
+  "watch": [
+    "pc",
+    "instruction",
+    "bus",
+    "acc",
+    "carry",
+    "stored",
+    "terms",
+    "ram_port"
+  ],
+  "memory": {
+    "addressSpace": 256,
+    "dumpStart": 0,
+    "dumpLength": 112
+  },
+  "checks": {
+    "cycles": 1672,
+    "status": 1,
+    "stored": 16,
+    "terms": 16,
+    "sum": 99,
+    "panel_fnv": 1017672832
+  }
+}

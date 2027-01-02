@@ -139,6 +139,9 @@ Notes:
 - `rhdl examples apple2` defaults to Ruby. Use `--mode ir --sim compile` for native execution.
 - `rhdl examples gameboy import` and `rhdl examples ao486 import` require `--out DIR`.
 - `rhdl examples sparc64 import` defaults to `s1_top`. Use `--top W1` for the Wishbone interconnect.
+- [Historical systems](examples/common/retro/README.md) use `examples ID demo`
+  for the checked-in worker model, `build` for native Verilator and `check` for
+  comparison. Regenerate bindings after installing changed web assets.
 - `rhdl examples sparc-t1` targets Sun's eight-core OpenSPARC chip8 system.
   See [the example](examples/sparc_t1/README.md) for the submodule, tool setup and diagnostics.
 - `sparc-t2`, `a2o`, `boom` and `nvdla` default to an editable unit demo. Use `check` to

@@ -1,0 +1,37 @@
+{
+  "top": "classic",
+  "frontend": "vhdl",
+  "title": "The 3–4–5 triangle",
+  "demo": "hypotenuse",
+  "description": "Use the HP-35’s stack to square 3 and 4, add them, then take the square root. Try your own calculation on the keypad.",
+  "credit": "classicHp by Brian K. Nemetz, MIT. The calculator executes the HP-35 microcode supplied with that design.",
+  "scope": "The classic arithmetic core drives the display through its A and B registers. The adapter supplies timed keyboard closures. It omits the FPGA clock manager and PS/2 keyboard.",
+  "run": 115610,
+  "batch": 2500,
+  "panel": 14,
+  "watch": [
+    "pc",
+    "opcode",
+    "flags",
+    "key",
+    "keys",
+    "pressed",
+    "display",
+    "mantissa",
+    "low",
+    "error"
+  ],
+  "memory": {
+    "addressSpace": 1536,
+    "dumpStart": 0,
+    "dumpLength": 96
+  },
+  "checks": {
+    "keys": 8,
+    "display": 1,
+    "error": 0,
+    "mantissa": 327680,
+    "low": 0,
+    "panel_fnv": 903663854
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "top": "altair_top",
+  "frontend": "verilog",
+  "title": "Light ribbon",
+  "demo": "ribbon",
+  "description": "Flip the sense switches to reshape the moving pattern. The 8080 reads port FF and prints one row at a time on the serial console.",
+  "credit": "Altair 8800 for Tang Nano 20K by Charles Morais Magalhães, MIT.",
+  "scope": "The complete Tang Nano design includes an 8080, 64 KiB RAM, 88-2SIO, panel controller, debouncers and serial shift registers. The adapter drives physical switches and samples the LEDs and UART at the board pins.",
+  "run": 1200000,
+  "batch": 30000,
+  "panel": 512,
+  "watch": [
+    "pc",
+    "address",
+    "data",
+    "state",
+    "switches",
+    "lamps",
+    "outputs",
+    "chars"
+  ],
+  "memory": {
+    "addressSpace": 65536,
+    "dumpStart": 0,
+    "dumpLength": 128
+  },
+  "checks": {
+    "outputs": 39,
+    "lamps": 64,
+    "chars": 419,
+    "scans": 228,
+    "framing": 0,
+    "panel_fnv": 1056829725
+  }
+}

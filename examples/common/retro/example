@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Workspace CLI and release staging for pinned HDL boards."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+here = Path(__file__).resolve().parent
+root = here.parents[2]
+web = root / "packages/circt-web"
+tools = web / "tools/processors"
+catalog = json.loads((here / "systems.json").read_text())
+common = ["hardware.py", "structure.py", "rebuild.py", "machine.hpp", "run.mjs", "bridge.cpp"]
+shared = ["adapter.cpp", "compat.cpp", "rebuild.py", "LICENSE.runtime", "../verilator.version"]
+board = Path(sys.argv[0]).name
+example = root / "examples" / board
+dest = web / "assets/processors" / board
+
+
+def digest(file):
+    return hashlib.sha256(file.read_bytes()).hexdigest()
+
+
+def guest_sources(source, recipe):
+    for item in recipe.get("GUEST", []):
+        (source / "guest").mkdir(exist_ok=True)
+        shutil.copyfile(example / "guest" / item, source / "guest" / item)
+
+
+def assemble_only(source, out):
+    # Guest development does not require Git, the hardware or the web package.
+    recipe = runpy.run_path(str(example / "recipe.py"))
+    if "assemble" not in recipe:
+        raise ValueError(f"{board} has no separate ROM")
+    source.mkdir()
+    guest_sources(source, recipe)
+    shutil.copyfile(example / "recipe.py", source / "recipe.py")
+    shutil.copyfile(here / "hardware.py", source / "hardware.py")
+    subprocess.run([sys.executable, "-B", "-c", "import recipe; recipe.assemble()"], cwd=source, check=True)
+    print(shutil.copyfile(source / "demo.bin", out / (board + ".bin")))
+
+
+def stage(source, release):
+    source.mkdir(parents=True)
+    meta = dict(id=board, **catalog[board], **json.loads((example / "board.json").read_text()))
+    upstream = example / "reference"
+    if not (upstream / ".git").exists() or subprocess.check_output(
+            ["git", "-C", upstream, "rev-parse", "HEAD"], text=True).strip() != meta["revision"]:
+        raise ValueError(f'Run git submodule update --init -- examples/{board}/reference '
+                         f'to check out {meta["revision"]}')
+    if release and subprocess.run(["git", "-C", upstream, "diff", "--quiet", "HEAD", "--"]).returncode:
+        raise ValueError(f"{board}/reference has local edits. Only a clean pin can be installed")
+    recipe = runpy.run_path(str(example / "recipe.py"))
+    for item in common + (["clocked.py"] if recipe.get("TIMED") else []):
+        shutil.copyfile(here / item, source / item)
+    for item in shared:
+        name = "processor.py" if item == "rebuild.py" else Path(item).name
+        shutil.copyfile(tools / item, source / name)
+    for item in ["README.md", "pins.def", "board.hpp", "recipe.py", *recipe.get("EXTRA", [])]:
+        (source / item).parent.mkdir(exist_ok=True, parents=True)
+        shutil.copyfile(example / item, source / item)
+    if meta["entry"] not in recipe["FILES"]:
+        raise ValueError(f"Missing hardware entry {meta['entry']}")
+    for item in recipe["FILES"]:
+        path = source / "reference" / item
+        path.parent.mkdir(exist_ok=True, parents=True)
+        shutil.copyfile(upstream / item, path)
+    guest_sources(source, recipe)
+    licence = recipe.get("LICENSE", "LICENSE")
+    shutil.copyfile(upstream / licence if licence else example / "COPYING", source / "LICENSE.hardware")
+    shutil.copyfile(web / "LICENSE", source / "LICENSE.web")
+    shutil.copyfile(root / "LICENSE", source / "LICENSE.workspace")
+    notice = (f'{meta["label"]} — {meta["title"]}\n{meta["repository"]} at {meta["revision"]}\n'
+              f'{meta["credit"]}\n\n{meta["scope"]}\n\n'
+              "See LICENSE.hardware and retained source headers for upstream terms.\n"
+              "Original circt.io board, build helpers and demo code use LICENSE.workspace (MIT).\n"
+              "The simulator adapter and runtime use LICENSE.web and LICENSE.runtime.\n"
+              "Corresponding sources and modifications are in source.tar.gz, including recipe.py.\n"
+              "From the extracted processor directory, run python3 rebuild.py ../out --wasm\n"
+              "or omit --wasm for native. See README.md for tools and guest instructions.\n")
+    (source / "NOTICE").write_text(notice)
+    meta["web"] = {item: digest(tools / item) for item in shared}
+    meta["guest"] = {item: digest(source / "guest" / item) for item in recipe.get("GUEST", [])}
+    meta["lowering"] = "verilator"
+    meta["has_rom"] = "assemble" in recipe
+    (source / "model.json").write_text(json.dumps(meta, indent=2) + "\n")
+    contents = "".join(f"{digest(f)}  {f.relative_to(source)}\n"
+                       for f in sorted(source.rglob("*")) if f.is_file())
+    (source / "SHA256SUMS").write_text(contents)
+    return meta
+
+
+def verify(info, result):
+    if not info["checks"]:
+        raise ValueError("No test checkpoints")
+    for name, expected in info["checks"].items():
+        if result[name] != expected:
+            raise ValueError(f'{board} {name}: expected {expected}, observed {result[name]}')
+
+
+def run_module(wasm, metadata, args):
+    node = shutil.which("node") or "bun"
+    cmd = [node, here / "run.mjs", wasm, metadata, *args]
+    return json.loads(subprocess.check_output(cmd, text=True))
+
+
+def install(source, out, record):
+    sys.path.insert(0, str(tools))
+    from package import archive
+    wasm = out / (board + "_verilator.wasm")
+    data = wasm.read_bytes()
+    if not data.startswith(b"\0asm") or re.search(rb"/(?:home|workspace|tmp|Users)/", data):
+        raise ValueError("Unexpected binary or local paths in build")
+    dest.mkdir(exist_ok=True, parents=True)
+    archive(source, dest / "source.tar.gz")
+    shutil.copyfile(wasm, web / "assets/pkg" / wasm.name)
+    for name in ["hierarchy.json", "ports.json"]:
+        shutil.copyfile(out / name, dest / name)
+    notices = [source / "NOTICE", *sorted(source.glob("LICENSE*"))]
+    record["notices"] = {p.name: digest(p) for p in notices}
+    for path in notices:
+        shutil.copyfile(path, dest / path.name)
+    for name in record["guest"]:
+        shutil.copyfile(source / "guest" / name, dest / (name + ".txt"))
+    rom = out / (board + ".bin")
+    if record["has_rom"]:
+        shutil.copyfile(rom, dest / "demo.bin")
+        record["rom"] = digest(rom)
+    if record.get("video"):
+        preview = out / (board + ".png")
+        shutil.copyfile(preview, dest / "preview.png")
+        record["preview"] = digest(preview)
+    record["packaging"] = {"package.py": digest(tools / "package.py")}
+    record["assets"] = dict(path="./assets/pkg/" + wasm.name, sha256=digest(wasm),
+                            pins=hashlib.sha256((out / "ports.json").read_bytes().strip()).hexdigest(),
+                            hierarchy=digest(dest / "hierarchy.json"), source=digest(dest / "source.tar.gz"))
+    (dest / "provenance.json").write_text(json.dumps(record, indent=2) + "\n")
+    print("Installed", board, len(data), "bytes")
+
+
+def validate_outputs(paths):
+    """Do not write over the input ROM or another output, even through an alias."""
+    seen = {}
+    for flag, name in paths.items():
+        if name is None:
+            continue
+        path = Path(name).resolve()
+        for other, target in seen.items():
+            if path == target or (path.exists() and target.exists() and path.samefile(target)):
+                raise ValueError(f"{flag} and {other} must use different files")
+        seen[flag] = path
+
+
+def main():
+    parser = argparse.ArgumentParser(prog=f"circt examples {board}", description=catalog[board]["label"])
+    subs = parser.add_subparsers(dest="action", required=True)
+    demo = subs.add_parser("demo", help="Run the installed browser board with Node or Bun")
+    demo.add_argument("--cycles")
+    demo.add_argument("--input", help="Initial switch word")
+    demo.add_argument("--panel", help="Write raw panel bytes to this file")
+    demo.add_argument("--png", help="Save native video pixels as PNG (video displays)")
+    demo.add_argument("--wav", help="Save stereo PCM as WAVE (YM2151)")
+    demo.add_argument("--rom", help="Local cartridge or boot image if supported")
+    for key, help_text in [("build", "Build native Verilator or WebAssembly from source"),
+                           ("check", "Build both targets, compare and optionally install")]:
+        build = subs.add_parser(key, help=help_text)
+        build.add_argument("--out", type=Path, default=root / "tmp/retro" / board)
+        build.add_argument("-j", "--jobs", type=int, default=2)
+        build.add_argument("--clang")
+        build.add_argument("--keep", action="store_true")
+        if key == "build":
+            build.add_argument("--graph", action="store_true", help="Export the HDL hierarchy")
+            mode = build.add_mutually_exclusive_group()
+            mode.add_argument("--wasm", action="store_true", help="Compile a browser module instead of native")
+            mode.add_argument("--rtl-only", action="store_true", help="Elaborate the HDL and stop")
+            mode.add_argument("--rom-only", action="store_true", help="Assemble just the guest without the HDL")
+        else:
+            build.add_argument("--install", action="store_true")
+    args = parser.parse_args()
+    if args.action == "demo":
+        info = dest / "provenance.json"
+        wasm = web / f"assets/pkg/{board}_verilator.wasm"
+        validate_outputs({"--rom": args.rom, "--panel": args.panel, "--png": args.png, "--wav": args.wav})
+        result = run_module(wasm, info, sys.argv[2:])
+        print(json.dumps(result, indent=2))
+        if args.cycles is None and not args.rom and not args.input:
+            verify(json.loads(info.read_text()), result)
+        return
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
+    if getattr(args, "rom_only", False) and args.graph:
+        parser.error("--graph requires the HDL and cannot be combined with --rom-only")
+    out = args.out.resolve()
+    if (out / board).resolve() == Path(__file__).resolve():
+        parser.error("Choose a build directory separate from the example launcher")
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "processor"
+        if getattr(args, "rom_only", False):
+            return assemble_only(source, out)
+        record = stage(source, getattr(args, "install", False))
+        flags = ["-j", str(args.jobs)]
+        for name in ["keep", "wasm", "graph", "rtl_only"]:
+            if getattr(args, name, False):
+                flags.append("--" + name.replace("_", "-"))
+        if args.clang:
+            flags.extend(["--clang", args.clang])
+        if args.action == "check":
+            flags += ["--wasm", "--native", "--graph"]
+        subprocess.run([sys.executable, source / "rebuild.py", out, *flags], check=True)
+        if args.action == "check":
+            panel = Path(tmp) / "native.raw"
+            capture = Path(tmp) / "wasm.raw"
+            native = json.loads(subprocess.check_output([out / board, "--panel", panel], text=True).splitlines()[-1])
+            options = ["--twice", "--panel", capture]
+            if record.get("video"):
+                options += ["--png", out / (board + ".png")]
+            wasm = run_module(out / (board + "_verilator.wasm"), source / "model.json", options)
+            print(json.dumps(native))
+            if native != wasm or panel.read_bytes() != capture.read_bytes():
+                raise ValueError(f"Native/WebAssembly mismatch, wasm observed {wasm}")
+            verify(record, native)
+            if args.install:
+                install(source, out, record)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, subprocess.CalledProcessError) as e:
+        sys.exit(f"{board}: {e}")

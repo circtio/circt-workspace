@@ -1,0 +1,36 @@
+{
+  "top": "CPU",
+  "frontend": "verilog",
+  "title": "Vector wake",
+  "demo": "wake",
+  "description": "Load 64 samples, double each one in the integer vector pipeline and stream the results back to memory.",
+  "credit": "Cray-on-FPGA by Zorislav Shoyat, based on the Cray replica by Chris Fenton. GPLv3. See the original headers.",
+  "scope": "Cray VI's single CPU with the full functional unit configuration and register files executes Cray-1 parcels. A host memory board supplies an exchange package, instruction parcels and data bursts. No I/O processors or multiprocessor network.",
+  "run": 1000,
+  "batch": 16,
+  "panel": 256,
+  "watch": [
+    "pc",
+    "parcel",
+    "vl",
+    "issued",
+    "reads",
+    "writes",
+    "result",
+    "sum"
+  ],
+  "memory": {
+    "addressSpace": 8192,
+    "dumpStart": 1024,
+    "dumpLength": 128
+  },
+  "checks": {
+    "cycles": 178,
+    "status": 1,
+    "vl": 64,
+    "result": 64,
+    "writes": 64,
+    "sum": 21952,
+    "panel_fnv": 2523216357
+  }
+}

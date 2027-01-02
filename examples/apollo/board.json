@@ -1,0 +1,39 @@
+{
+  "top": "Apollo",
+  "frontend": "verilog",
+  "title": "Luminary 099",
+  "demo": "luminary",
+  "description": "Follow one 12-pulse memory cycle at a time as the lunar module guidance computer starts up.",
+  "credit": "Mike Stewart's MIT-licensed AGC replica. The included Luminary 099 rope is the Apollo 11 lunar module flight program from the Virtual AGC project.",
+  "scope": "The FPGA gate network, channel 77 restart monitor, 2K erasable core and 36K fixed rope use the repository's test-fixture sensor inputs. The 50 MHz clock models gate delay, with a separate 2.048 MHz AGC clock. No spacecraft dynamics or landing simulation.",
+  "run": 25000,
+  "batch": 1000,
+  "panel": 256,
+  "watch": [
+    "t01",
+    "t12",
+    "phase",
+    "s",
+    "lines",
+    "rope_reads",
+    "rope_addr",
+    "rope_word",
+    "core_writes",
+    "restart"
+  ],
+  "memory": {
+    "addressSpace": 73728,
+    "dumpStart": 4096,
+    "dumpLength": 96
+  },
+  "checks": {
+    "t01": 43,
+    "t12": 44,
+    "restart": 0,
+    "rope_reads": 31,
+    "rope_addr": 5579,
+    "rope_word": 5592,
+    "core_writes": 19,
+    "panel_fnv": 1307031891
+  }
+}

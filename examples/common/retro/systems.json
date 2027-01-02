@@ -1,0 +1,74 @@
+{
+  "atari2600": {
+    "label": "Atari 2600",
+    "repository": "https://github.com/rejunity/tiny-atari-2600.git",
+    "revision": "4682d2f60b97fdd8346e5ace65ea7b1bf481d7a5",
+    "entry": "src/atari2600.v"
+  },
+  "apollo": {
+    "label": "Apollo Guidance Computer",
+    "repository": "https://github.com/virtualagc/agc_simulation.git",
+    "revision": "95ebff500964fc3b35065840a5298b7f0771e32f",
+    "entry": "de0_nano/fpga_agc.v"
+  },
+  "cray1": {
+    "label": "Cray-1",
+    "repository": "https://github.com/Zorislav-Shoyat/Cray-on-FPGA.git",
+    "revision": "9f5fc1317731e4bb7caacac3c30a6a0108bff1ac",
+    "entry": "Cray_VI-v2.002/Virtue.Infrastructure.Elements/Cray-XMP_CPU/CPU.v"
+  },
+  "pdp1": {
+    "label": "DEC PDP-1",
+    "repository": "https://github.com/hrvach/fpg1.git",
+    "revision": "d89023632b475a1338dcf0bbca16fd05cdffb28f",
+    "entry": "src/cpu.v"
+  },
+  "amiga": {
+    "label": "Commodore Amiga",
+    "repository": "https://github.com/MiSTer-devel/Minimig-AGA_MiSTer.git",
+    "revision": "484b1b9042684a97decaa1f4caea3f916484e580",
+    "entry": "rtl/minimig.v"
+  },
+  "i4004": {
+    "label": "Intel 4004",
+    "repository": "https://github.com/argueta-xyz/mcs-4-pynq.git",
+    "revision": "c9af390d1c1ff37327ebef935976c4a5558399be",
+    "entry": "rtl/i4004.sv"
+  },
+  "ym2151": {
+    "label": "Yamaha YM2151",
+    "repository": "https://github.com/jotego/jt51.git",
+    "revision": "2ca6601e6e69e1a3a529920506ee0657ccd30513",
+    "entry": "hdl/jt51.v"
+  },
+  "pdp11": {
+    "label": "DEC PDP-11/70",
+    "repository": "https://github.com/wfjm/w11.git",
+    "revision": "7488b8cf110c8d106439bd5b7c1a8f84b7750ffb",
+    "entry": "rtl/w11a/pdp11_core.vhd"
+  },
+  "psx": {
+    "label": "Sony PlayStation",
+    "repository": "https://github.com/MiSTer-devel/PSX_MiSTer.git",
+    "revision": "63e2dd67b9524312af0c26c0ea8280f1ec010e96",
+    "entry": "rtl/psx_top.vhd"
+  },
+  "hp35": {
+    "label": "HP-35",
+    "repository": "https://github.com/vhdlnerd/classicHp.git",
+    "revision": "12f422ac858f875b07d32827cee57fcd23ff857e",
+    "entry": "src/classic.vhd"
+  },
+  "altair8800": {
+    "label": "MITS Altair 8800",
+    "repository": "https://github.com/charlesmmorais/altair8800-tang-nano-20k.git",
+    "revision": "fe1b518a759e905fde9b487f76efe189994525d6",
+    "entry": "src/altair_top.v"
+  },
+  "snes": {
+    "label": "Super Nintendo",
+    "repository": "https://github.com/MiSTer-devel/SNES_MiSTer.git",
+    "revision": "03fd65267b8fade7436e4680778dc0ed846985cc",
+    "entry": "rtl/SNES.vhd"
+  }
+}
