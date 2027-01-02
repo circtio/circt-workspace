@@ -39,7 +39,8 @@ released SDKs or the browser build.
    installations. Exit after independent reference comparisons and CI.
 5. Verify lifetime and build isolation. Reproduce leaked graph sessions
    on worker exit and termination, then make each native binding release
-   the sessions it opened. Keep the parent session live. Verify that
+   the sessions it opened. Keep the parent session live. Test the DSL
+   without the graph gem and run nested software callbacks. Verify that
    browser plans still match a clean build from the Ruby frontend.
 
 ## Acceptance and risks
@@ -109,7 +110,7 @@ released SDKs or the browser build.
   JavaScript for the same inputs.
 * The [regular workspace suite](https://github.com/circtio/circt-workspace/actions/runs/53279709210)
   passed 6,938 examples with pending tests treated as failures. CI passed
-  on all five component branches. A clean JavaScript snapshot passed 237
+  on all six component branches. A clean JavaScript snapshot passed 239
   checks with no skips. It contained neither Ruby project.
 * From IRB and Node with an empty PATH, the CPU8 harness in each SDK loaded
   42 into the accumulator, advanced the program counter to 2 and halted
@@ -125,3 +126,9 @@ released SDKs or the browser build.
 * The two guides ran in IRB and Node. A saved four-bit count of 13
   resumed at 13, then wrapped to 3 after six cycles. An independently
   generated five-bit counter reached 19 with the same stimulus.
+* A RubyGems session with only the reference packages installed used to
+  default to Ruby if it could not load the graph gem. Repeated attempts to
+  run hardware now raise an installation error. Explicit reference mode
+  and software callbacks still work. Two connected software devices and
+  a clocked device shared one Ruby hierarchy, preserving instance names
+  and sampling the previous outputs once per commit.
