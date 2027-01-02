@@ -147,6 +147,31 @@ Each phase starts with a failing check. Run the smallest matching tests after ch
 | 4 | Inspect the classic request entering Rust. It uses v1. | Capture only v2, reject the previous format, verify MLIR imports, source locations and independent instances. |
 | 5 | Compare every new board to the recorded source and reference behavior. | Repeat hardware, browser, installed SDK and conformance checks. Record performance and change size. |
 
+## Review record
+
+The comparison starts at [workspace e4d4dad8](https://github.com/circtio/circt-workspace/tree/e4d4dad83dc70e9b7a141b0033815501c7e18751) with its own pinned SDK and host. Each checkout used its matching ABI and the same CIRCT release. The handwritten circuit definitions were left intact. The changes in the board gems are in the runners, harnesses and CI pins.
+
+### Check the generated hardware
+
+- Run `bundle exec rake packages:compile_components`. The compiler-only process loads the library, IP and example gems. It checks 149 standalone hardware configurations through the v2 request, FIRRTL 7 and verified MLIR. The generic PRNG gets a caller-supplied transition. The five RISC-V software peripherals must point to their actual callback if asked to compile. The baseline accepted the callback-based interrupt controller for compilation.
+- Run `INCLUDE_SLOW_TESTS=1 bundle exec rspec spec/rhdl/codegen/circt/library_parity_spec.rb`. All 135 checks passed. For each of 57 components, drive identical complete input rows into Ruby and the compiled model. Repeat after converting to Verilog, importing in strict mode, raising to Ruby and compiling again. The suite also checks both clock levels, a short latch pulse and carry behavior.
+- Run `bundle exec rake packages:matrix` for the installed clients. All 520 pin comparisons passed across 40 combinations of input, width and backend. Another 21,504 checks covered untyped statements, signed literals, assignment priority and clock edges on Ruby, the Rust interpreter, JIT, native compiler, Arcilator and Verilator.
+- Run `bundle exec rake packages:chisel packages:chisel_advanced` for the upstream vectors, generators, formal examples and metadata. The independent ChiselSim traces supplied 2,210 expected rows per engine, 13,260 comparisons in total.
+
+### Compare against the prior compiler
+
+The Yosys check compared each module at its ports and at matched child connections. It required identical pin names, directions and widths. Five Game Boy specializations of two generators were aligned by child instance and compatible interface. Of 65 modules, 12 had identical generated RTL and 53 passed equivalence checks using `equiv_simple` and induction or a SAT miter for the RISC-V ALU. These checks assume matching initial state. The hardware traces separately exercise reset and startup behavior.
+
+| System | Same RTL | Proved | Signals with a Ruby location before | After | Top outputs with locations after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| MOS 6502 | 0 | 13 | 244 / 355 | 354 / 381 | 14 / 14 |
+| Apple II | 3 | 8 | 184 / 255 | 310 / 330 | 24 / 24 |
+| Game Boy | 4 | 18 | 788 / 995 | 1,146 / 1,231 | 39 / 39 |
+| RISC-V | 5 | 14 | 1,014 / 1,140 | 1,174 / 1,210 | 17 / 17 |
+| Total | 12 | 53 | 2,230 / 2,745 | 2,984 / 3,152 | 94 / 94 |
+
+The number of lowered signals changed. Each recorded source digest matched its file, and every mapped line fell within the source. Game Boy's `debug_const_one` gained the missing top-level location. `bundle exec rake packages:replay_boards` additionally checks CPU8 and pipelined RISC-V, for 121 of 121 outputs across the six handwritten boards.
+
 ## Risks and mitigations
 
 - Preserve the signedness, implicit holds, initial memory, edge timing and explicit pins of real hardware. Run identical vectors on the pinned baseline and the new graph.
