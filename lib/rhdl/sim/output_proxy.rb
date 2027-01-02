@@ -1,1 +1,0 @@
-../../../packages/circt-rb/gems/circt-sim-ruby/lib/rhdl/sim/output_proxy.rb
