@@ -3,7 +3,6 @@
 require 'spec_helper'
 require 'pathname'
 
-require_relative '../../../../../lib/rhdl/cli/tasks/import_task'
 require_relative 'support'
 
 RSpec.describe 'GameBoy import staged Verilog mapping', slow: true do

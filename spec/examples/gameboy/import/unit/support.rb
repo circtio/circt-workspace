@@ -4,10 +4,14 @@ require 'json'
 require 'set'
 require 'tmpdir'
 require 'fileutils'
+require 'rhdl/codegen/circt/mixed_sources'
 
+require_relative '../expressions'
 require_relative '../../../../../examples/gameboy/utilities/import/system_importer'
 
 module GameBoyImportUnitSupport
+  include GameBoyImportExpressions
+
   MAX_STRICT_OUTPUT_EXPR_COMPLEXITY = 128
   MAX_STRICT_OUTPUT_MUX_NODES = 7
   EARLY_COMPLEXITY_BAILOUT = 4096
@@ -195,13 +199,13 @@ module GameBoyImportUnitSupport
         File.read(original_source_path),
         source_path: original_source_path
       )
-      rewritten = import_task_private_helper(
-        fixture,
+      rewritten = mixed_sources(fixture).send(
         :rewrite_vhdl_specialized_instantiations,
         normalized,
         rewrite_plan: mixed_specialization(fixture).fetch(:rewrite_plan)
       )
-      import_task_private_helper(fixture, :materialize_vhdl_input_defaults, rewritten, mixed_specialization(fixture).fetch(:input_defaults))
+      mixed_sources(fixture).send(:materialize_vhdl_input_defaults, rewritten,
+                                  mixed_specialization(fixture).fetch(:input_defaults))
     when 'source_vhdl_generated', 'generated_helper'
       synth = component.fetch('vhdl_synth')
       expect(synth).not_to be_nil
@@ -222,7 +226,7 @@ module GameBoyImportUnitSupport
           #{synth_result[:stderr]}
         MSG
 
-        RHDL::CLI::Tasks::ImportTask.new(mode: :mixed, out: tmp_dir).send(
+        mixed_sources(fixture).send(
           :postprocess_generated_vhdl_verilog!,
           entity: synth.fetch('entity'),
           out_path: regenerated_path,
@@ -236,24 +240,19 @@ module GameBoyImportUnitSupport
     end
   end
 
-  def import_task_private_helper(fixture, method_name, *args, **kwargs)
-    fixture[:import_task_for_support] ||= RHDL::CLI::Tasks::ImportTask.new(mode: :mixed, out: fixture[:workspace])
-    fixture[:import_task_for_support].send(method_name, *args, **kwargs)
+  def mixed_sources(fixture)
+    fixture[:mixed_sources] ||= begin
+      manifest = fixture.dig(:report, 'mixed_import', 'manifest_path')
+      expect(File.file?(manifest)).to be(true)
+      RHDL::Codegen::CIRCT::MixedSources.new(manifest: manifest)
+    end
   end
 
   def mixed_specialization(fixture)
     fixture[:mixed_specialization] ||= begin
-      manifest_path = fixture.dig(:report, 'mixed_import', 'manifest_path')
-      expect(File.file?(manifest_path)).to be(true)
-
-      config = import_task_private_helper(
-        fixture,
-        :resolve_mixed_config_from_manifest,
-        manifest_path: manifest_path,
-        out_dir: fixture[:output_dir]
-      )
-      import_task_private_helper(
-        fixture,
+      stager = mixed_sources(fixture)
+      config = stager.send(:resolve_mixed_import_config, out_dir: fixture.fetch(:output_dir))
+      stager.send(
         :expand_vhdl_synth_targets_for_specializations,
         synth_targets: config.fetch(:vhdl_synth_targets),
         verilog_files: config.fetch(:verilog_files),
@@ -273,28 +272,24 @@ module GameBoyImportUnitSupport
     ).mlir
   end
 
-  def module_signatures_from_mlir(mlir_source, top: nil)
-    import_result = RHDL::Codegen.import_circt_mlir(mlir_source, strict: true, top: top)
+  def module_signatures_from_mlir(mlir_source)
+    import_result = RHDL::Codegen.import_circt_mlir(mlir_source, strict: true)
     expect(import_result.success?).to be(true), diagnostic_summary(import_result)
-
-    if top
-      target = import_result.modules.find { |mod| mod.name.to_s == top.to_s }
-      expect(target).not_to be_nil, "Target module #{top} not found in imported MLIR closure"
-      return { target.name.to_s => semantic_signature_for_module(target) }
-    end
 
     import_result.modules.each_with_object({}) { |mod, acc| acc[mod.name.to_s] = semantic_signature_for_module(mod) }
   end
 
-  def module_signature_from_component(component, module_name)
-    emitted_mlir =
-      if component.respond_to?(:to_ir_hierarchy)
-        component.to_ir_hierarchy(top_name: module_name, fresh: true)
-      else
-        component.to_ir(top_name: module_name)
-      end
-
-    module_signatures_from_mlir(emitted_mlir, top: module_name).fetch(module_name)
+  # Compile once as part of the shared import fixture. The full mixed-source
+  # closure takes longer to lower than an individual component check. Its
+  # verified modules preserve every child's actual specialization and binding.
+  def raised_module_signatures(fixture)
+    fixture[:raised_module_signatures] ||= begin
+      top = fixture.fetch(:report).fetch('top')
+      component = fixture.fetch(:raise_component_result).components.fetch(top)
+      design = component.to_circt_design(top_name: top, fresh: true)
+      expect_typed_ruby_design(design)
+      design.modules.to_h { |mod| [mod.name.to_s, semantic_signature_for_module(mod)] }
+    end
   end
 
   def semantic_signature_for_module(mod)
@@ -561,213 +556,6 @@ module GameBoyImportUnitSupport
                end
 
     memo[key] = resolved
-  end
-
-  def simplify_expr(expr, memo)
-    key = expr.object_id
-    return memo[key] if memo.key?(key)
-
-    simplified = case expr
-                 when RHDL::Codegen::CIRCT::IR::Literal
-                   RHDL::Codegen::CIRCT::IR::Literal.new(
-                     value: normalize_const(expr.value, expr.width),
-                     width: expr.width
-                   )
-                 when RHDL::Codegen::CIRCT::IR::Signal
-                   expr
-                 when RHDL::Codegen::CIRCT::IR::UnaryOp
-                   operand = simplify_expr(expr.operand, memo)
-                   if operand.is_a?(RHDL::Codegen::CIRCT::IR::Literal)
-                     value = evaluate_unary_literal(op: expr.op, operand: operand, width: expr.width)
-                     if value.nil?
-                       RHDL::Codegen::CIRCT::IR::UnaryOp.new(op: expr.op, operand: operand, width: expr.width)
-                     else
-                       RHDL::Codegen::CIRCT::IR::Literal.new(value: value, width: expr.width)
-                     end
-                   else
-                     RHDL::Codegen::CIRCT::IR::UnaryOp.new(op: expr.op, operand: operand, width: expr.width)
-                   end
-                 when RHDL::Codegen::CIRCT::IR::BinaryOp
-                   left = simplify_expr(expr.left, memo)
-                   right = simplify_expr(expr.right, memo)
-                   if expr.op.to_s == '|'
-                     collapsed = collapse_associative_binary(
-                       op: :'|',
-                       width: expr.width,
-                       exprs: [left, right]
-                     )
-                     return memo[key] = collapsed if collapsed
-                   end
-                   if expr.op.to_s == '^' && expr.width.to_i == 1
-                     one_literal_left = left.is_a?(RHDL::Codegen::CIRCT::IR::Literal) && left.width.to_i == 1 && left.value.to_i == 1
-                     one_literal_right = right.is_a?(RHDL::Codegen::CIRCT::IR::Literal) && right.width.to_i == 1 && right.value.to_i == 1
-                     other = one_literal_left ? right : (one_literal_right ? left : nil)
-                     if other.is_a?(RHDL::Codegen::CIRCT::IR::BinaryOp)
-                       case other.op.to_s
-                       when '=='
-                         return simplify_expr(
-                           RHDL::Codegen::CIRCT::IR::BinaryOp.new(
-                             op: :'!=',
-                             left: other.left,
-                             right: other.right,
-                             width: 1
-                           ),
-                           memo
-                         )
-                       when '!='
-                         return simplify_expr(
-                           RHDL::Codegen::CIRCT::IR::BinaryOp.new(
-                             op: :'==',
-                             left: other.left,
-                             right: other.right,
-                             width: 1
-                           ),
-                           memo
-                         )
-                       end
-                     end
-                   end
-                   if left.is_a?(RHDL::Codegen::CIRCT::IR::Literal) && right.is_a?(RHDL::Codegen::CIRCT::IR::Literal)
-                     value = evaluate_binary_literal(
-                       op: expr.op,
-                       left: left.value,
-                       right: right.value,
-                       width: expr.width,
-                       left_width: left.width,
-                       right_width: right.width
-                     )
-                     if value.nil?
-                       RHDL::Codegen::CIRCT::IR::BinaryOp.new(op: expr.op, left: left, right: right, width: expr.width)
-                     else
-                       RHDL::Codegen::CIRCT::IR::Literal.new(value: value, width: expr.width)
-                     end
-                   else
-                     RHDL::Codegen::CIRCT::IR::BinaryOp.new(op: expr.op, left: left, right: right, width: expr.width)
-                   end
-                 when RHDL::Codegen::CIRCT::IR::Mux
-                   cond = simplify_expr(expr.condition, memo)
-                   when_true = simplify_expr(expr.when_true, memo)
-                   when_false = simplify_expr(expr.when_false, memo)
-                   if expr.width.to_i == 1 &&
-                      when_true.is_a?(RHDL::Codegen::CIRCT::IR::Literal) &&
-                      when_false.is_a?(RHDL::Codegen::CIRCT::IR::Literal)
-                     t = when_true.value.to_i.zero? ? 0 : 1
-                     f = when_false.value.to_i.zero? ? 0 : 1
-                     if t == f
-                       when_true
-                     elsif t == 1 && f == 0
-                       cond
-                     elsif t == 0 && f == 1
-                       simplify_expr(
-                         RHDL::Codegen::CIRCT::IR::UnaryOp.new(op: :'~', operand: cond, width: 1),
-                         memo
-                       )
-                     else
-                       RHDL::Codegen::CIRCT::IR::Mux.new(
-                         condition: cond,
-                         when_true: when_true,
-                         when_false: when_false,
-                         width: expr.width
-                       )
-                     end
-                   elsif expr.width.to_i == 1 &&
-                         when_true.is_a?(RHDL::Codegen::CIRCT::IR::Literal) &&
-                         when_true.value.to_i == 1
-                     simplify_expr(
-                       RHDL::Codegen::CIRCT::IR::BinaryOp.new(
-                         op: :'|',
-                         left: cond,
-                         right: when_false,
-                         width: 1
-                       ),
-                       memo
-                     )
-                   elsif expr.width.to_i == 1 &&
-                         when_false.is_a?(RHDL::Codegen::CIRCT::IR::Literal) &&
-                         when_false.value.to_i.zero?
-                     simplify_expr(
-                       RHDL::Codegen::CIRCT::IR::BinaryOp.new(
-                         op: :'&',
-                         left: cond,
-                         right: when_true,
-                         width: 1
-                       ),
-                       memo
-                     )
-                   elsif expr_structurally_equal?(when_true, when_false)
-                     when_true
-                   elsif cond.is_a?(RHDL::Codegen::CIRCT::IR::Literal)
-                     cond.value.to_i.zero? ? when_false : when_true
-                   else
-                     mux_expr = RHDL::Codegen::CIRCT::IR::Mux.new(
-                       condition: cond,
-                       when_true: when_true,
-                       when_false: when_false,
-                       width: expr.width
-                     )
-                     canonicalize_small_selector_mux(mux_expr) || mux_expr
-                   end
-                 when RHDL::Codegen::CIRCT::IR::Concat
-                   parts = flatten_concat_parts(expr.parts.map { |part| simplify_expr(part, memo) })
-                   if parts.all? { |part| part.is_a?(RHDL::Codegen::CIRCT::IR::Literal) }
-                     acc = 0
-                     parts.each do |part|
-                       acc = (acc << part.width.to_i) | (part.value.to_i % (1 << part.width.to_i))
-                     end
-                     RHDL::Codegen::CIRCT::IR::Literal.new(value: normalize_const(acc, expr.width), width: expr.width)
-                   elsif parts.length == 1 && parts.first.width.to_i == expr.width.to_i
-                     parts.first
-                   else
-                     RHDL::Codegen::CIRCT::IR::Concat.new(parts: parts, width: expr.width)
-                   end
-                 when RHDL::Codegen::CIRCT::IR::Slice
-                   base = simplify_expr(expr.base, memo)
-                   if base.is_a?(RHDL::Codegen::CIRCT::IR::Literal)
-                     low = [expr.range.begin.to_i, expr.range.end.to_i].min
-                     value = ((base.value.to_i % (1 << base.width.to_i)) >> low) & ((1 << expr.width.to_i) - 1)
-                     RHDL::Codegen::CIRCT::IR::Literal.new(
-                       value: normalize_const(value, expr.width),
-                       width: expr.width
-                     )
-                   else
-                     RHDL::Codegen::CIRCT::IR::Slice.new(base: base, range: expr.range, width: expr.width)
-                   end
-                 when RHDL::Codegen::CIRCT::IR::Resize
-                   resized = simplify_expr(expr.expr, memo)
-                   if resized.is_a?(RHDL::Codegen::CIRCT::IR::Literal)
-                     RHDL::Codegen::CIRCT::IR::Literal.new(
-                       value: normalize_const(resized.value, expr.width),
-                       width: expr.width
-                     )
-                   else
-                     RHDL::Codegen::CIRCT::IR::Resize.new(expr: resized, width: expr.width)
-                   end
-                 when RHDL::Codegen::CIRCT::IR::Case
-                   selector = simplify_expr(expr.selector, memo)
-                   cases = expr.cases.transform_values { |value| simplify_expr(value, memo) }
-                   default = simplify_expr(expr.default, memo)
-                   if selector.is_a?(RHDL::Codegen::CIRCT::IR::Literal)
-                     hit = cases[selector.value] || default
-                     hit || RHDL::Codegen::CIRCT::IR::Literal.new(value: 0, width: expr.width)
-                   else
-                     RHDL::Codegen::CIRCT::IR::Case.new(
-                       selector: selector,
-                       cases: cases,
-                       default: default,
-                       width: expr.width
-                     )
-                   end
-                 when RHDL::Codegen::CIRCT::IR::MemoryRead
-                   RHDL::Codegen::CIRCT::IR::MemoryRead.new(
-                     memory: expr.memory,
-                     addr: simplify_expr(expr.addr, memo),
-                     width: expr.width
-                   )
-                 else
-                   expr
-                 end
-
-    memo[key] = simplified
   end
 
   def collapse_associative_binary(op:, width:, exprs:)
@@ -1335,4 +1123,15 @@ RSpec.shared_context 'gameboy import unit fixture' do
   def gameboy_module_provenance_by_name
     component_provenance_by_module(gameboy_import_report)
   end
+end
+
+RSpec.shared_context 'compiled Game Boy import fixture' do
+  include_context 'gameboy import unit fixture'
+
+  before(:context) { @raised = raised_module_signatures(gameboy_import_fixture) }
+
+  let(:fixture) { gameboy_import_fixture }
+  let(:provenance_by_module) { gameboy_module_provenance_by_name }
+  let(:expected_module_names) { gameboy_import_report.fetch('modules').map { |entry| entry.fetch('name') }.sort }
+  let(:raised) { @raised }
 end

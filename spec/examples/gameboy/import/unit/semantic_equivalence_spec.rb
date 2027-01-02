@@ -5,12 +5,7 @@ require 'spec_helper'
 require_relative 'support'
 
 RSpec.describe 'GameBoy import per-component semantic equivalence', slow: true do
-  include_context 'gameboy import unit fixture'
-  include GameBoyImportUnitSupport
-
-  let(:fixture) { gameboy_import_fixture }
-  let(:provenance_by_module) { gameboy_module_provenance_by_name }
-  let(:expected_module_names) { fixture[:report].fetch('modules').map { |entry| entry.fetch('name') }.sort }
+  include_context 'compiled Game Boy import fixture'
 
   it 'matches the expected imported module inventory on a fresh strict import' do
     expect(expected_module_names).to include(fixture[:report].fetch('top'))
@@ -19,9 +14,6 @@ RSpec.describe 'GameBoy import per-component semantic equivalence', slow: true d
   end
 
   it 'preserves staged closure semantics through raised RHDL', timeout: 240 do
-    top = fixture[:report].fetch('top')
-    component = fixture[:raise_component_result].components.fetch(top)
-    raised = module_signatures_from_mlir(component.to_mlir_hierarchy(top_name: top, fresh: true))
     expect(raised.keys.sort).to eq(expected_module_names)
     each_imported_component(fixture) do |module_name|
       provenance = provenance_by_module.fetch(module_name)

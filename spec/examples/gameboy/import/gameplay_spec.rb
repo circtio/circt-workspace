@@ -44,7 +44,6 @@ RSpec.describe 'Game Boy Prince of Persia gameplay', slow: true, timeout: 8 * 36
 
     return build_direct_board if source == :direct
 
-    expect(RHDL::Codegen::CIRCT::Import).not_to receive(:from_mlir) if source == :raised
     out_dir = import_runtime_sources!("gameboy_gameplay_#{source}", emit_runtime_json: false).fetch(source)
     return build_raised_board(out_dir) if source == :raised
 
@@ -64,7 +63,7 @@ RSpec.describe 'Game Boy Prince of Persia gameplay', slow: true, timeout: 8 * 36
     RSpec::Mocks.with_temporary_scope do
       expect(RHDL::Codegen::CIRCT::Raise).not_to receive(:to_dsl)
       expect(RHDL::Codegen::CIRCT::Raise).not_to receive(:to_components)
-      expect(RHDL::Codegen::CIRCT::Import).not_to receive(:from_mlir)
+      expect(RHDL::Codegen::CIRCT::Design).not_to receive(:import_mlir)
       design = importer.compile
       report = JSON.parse(File.read(File.join(out, 'import_report.json')))
       artifacts = report.fetch('artifacts')
@@ -78,7 +77,10 @@ RSpec.describe 'Game Boy Prince of Persia gameplay', slow: true, timeout: 8 * 36
   end
 
   def build_raised_board(root)
-    # This tree contains only the raised Ruby components.
+    # The source import has finished. The actual simulation must start from
+    # Ruby and cannot reload the imported MLIR to bypass elaboration.
+    expect(RHDL::Codegen::CIRCT::Design).not_to receive(:from_mlir)
+    expect(RHDL::Codegen::CIRCT::Design).not_to receive(:import_mlir)
     files = Dir.glob('**/*', File::FNM_DOTMATCH, base: root).select { |name| File.file?(File.join(root, name)) }
     expect(files).to include('gameboy.rb')
     expect(files.grep_v(/\.rb\z/)).to be_empty

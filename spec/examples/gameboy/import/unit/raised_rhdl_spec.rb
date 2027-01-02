@@ -5,7 +5,7 @@ require 'spec_helper'
 require_relative 'support'
 
 RSpec.describe 'GameBoy imported per-component raised RHDL', slow: true do
-  include GameBoyImportUnitSupport
+  include_context 'compiled Game Boy import fixture'
 
   raise_degrade_ops = %w[
     raise.behavior
@@ -15,26 +15,6 @@ RSpec.describe 'GameBoy imported per-component raised RHDL', slow: true do
     raise.sequential
     raise.sequential_if
   ].freeze
-
-  before(:context) do
-    @fixture = build_gameboy_import_fixture
-    @raised_signature_cache = {}
-  end
-
-  after(:context) do
-    cleanup_gameboy_import_fixture(@fixture)
-  end
-
-  let(:fixture) { @fixture }
-  let(:provenance_by_module) { component_provenance_by_module(fixture[:report]) }
-  let(:expected_module_names) { fixture[:report].fetch('modules').map { |entry| entry.fetch('name') }.sort }
-
-  def raised_component_signature(module_name)
-    @raised_signature_cache[module_name] ||= begin
-      component = fixture[:raise_component_result].components.fetch(module_name)
-      module_signature_from_component(component, module_name)
-    end
-  end
 
   it 'matches the expected imported module inventory on a fresh strict import' do
     expect(expected_module_names).to include(fixture[:report].fetch('top'))
@@ -96,7 +76,10 @@ RSpec.describe 'GameBoy imported per-component raised RHDL', slow: true do
       expect(Array(provenance['emitted_dsl_features']).include?('behavior')).to eq(expected_dsl.fetch('behavior'))
       expect(Array(provenance['emitted_dsl_features']).include?('sequential')).to eq(expected_dsl.fetch('sequential'))
       expect(Array(provenance['emitted_dsl_features']).include?('memory')).to eq(expected_dsl.fetch('memory'))
-      expect(raised_component_signature(module_name)).to eq(expected_signature)
+      component = fixture.fetch(:raise_component_result).components.fetch(module_name)
+      ports = component.component_port_defs.map { |pin| [pin[:name].to_s, pin[:direction], pin[:width]] }
+      expect(ports).to match_array(mod.ports.map { |pin| [pin.name.to_s, pin.direction, pin.width] })
+      expect(raised.fetch(module_name)).to eq(expected_signature)
     end
   end
 end

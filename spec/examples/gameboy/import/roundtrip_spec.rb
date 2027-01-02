@@ -7,9 +7,12 @@ require 'open3'
 require 'digest'
 require 'set'
 
+require_relative 'expressions'
 require_relative '../../../../examples/gameboy/utilities/import/system_importer'
 
 RSpec.describe 'GameBoy mixed import Verilog roundtrip AST comparison', slow: true do
+  include GameBoyImportExpressions
+
   MAX_STRICT_OUTPUT_EXPR_COMPLEXITY = 128
   MAX_STRICT_OUTPUT_MUX_NODES = 7
   EARLY_COMPLEXITY_BAILOUT = 4096
@@ -349,240 +352,6 @@ RSpec.describe 'GameBoy mixed import Verilog roundtrip AST comparison', slow: tr
                end
 
     memo[key] = resolved
-  end
-
-  def simplify_expr(expr, memo)
-    key = expr.object_id
-    return memo[key] if memo.key?(key)
-
-    simplified = case expr
-                 when RHDL::Codegen::CIRCT::IR::Literal
-                   RHDL::Codegen::CIRCT::IR::Literal.new(
-                     value: normalize_const(expr.value, expr.width),
-                     width: expr.width
-                   )
-                 when RHDL::Codegen::CIRCT::IR::Signal
-                   expr
-                 when RHDL::Codegen::CIRCT::IR::UnaryOp
-                   operand = simplify_expr(expr.operand, memo)
-                   if operand.is_a?(RHDL::Codegen::CIRCT::IR::Literal)
-                     value = evaluate_unary_literal(op: expr.op, operand: operand, width: expr.width)
-                     if value.nil?
-                       RHDL::Codegen::CIRCT::IR::UnaryOp.new(op: expr.op, operand: operand, width: expr.width)
-                     else
-                       RHDL::Codegen::CIRCT::IR::Literal.new(value: value, width: expr.width)
-                     end
-                   else
-                     RHDL::Codegen::CIRCT::IR::UnaryOp.new(op: expr.op, operand: operand, width: expr.width)
-                   end
-                when RHDL::Codegen::CIRCT::IR::BinaryOp
-                  left = simplify_expr(expr.left, memo)
-                  right = simplify_expr(expr.right, memo)
-                  if expr.op.to_s == '|'
-                    collapsed = collapse_associative_binary(
-                      op: :'|',
-                      width: expr.width,
-                      exprs: [left, right]
-                    )
-                    return memo[key] = collapsed if collapsed
-                  end
-                  if expr.op.to_s == '^' && expr.width.to_i == 1
-                    one_literal_left = left.is_a?(RHDL::Codegen::CIRCT::IR::Literal) && left.width.to_i == 1 && left.value.to_i == 1
-                    one_literal_right = right.is_a?(RHDL::Codegen::CIRCT::IR::Literal) && right.width.to_i == 1 && right.value.to_i == 1
-                    other = one_literal_left ? right : (one_literal_right ? left : nil)
-                    if other.is_a?(RHDL::Codegen::CIRCT::IR::BinaryOp)
-                      case other.op.to_s
-                      when '=='
-                        return simplify_expr(
-                          RHDL::Codegen::CIRCT::IR::BinaryOp.new(
-                            op: :'!=',
-                            left: other.left,
-                            right: other.right,
-                            width: 1
-                          ),
-                          memo
-                        )
-                      when '!='
-                        return simplify_expr(
-                          RHDL::Codegen::CIRCT::IR::BinaryOp.new(
-                            op: :'==',
-                            left: other.left,
-                            right: other.right,
-                            width: 1
-                          ),
-                          memo
-                        )
-                      end
-                    end
-                  end
-                  if left.is_a?(RHDL::Codegen::CIRCT::IR::Literal) && right.is_a?(RHDL::Codegen::CIRCT::IR::Literal)
-                    value = evaluate_binary_literal(
-                      op: expr.op,
-                      left: left.value,
-                      right: right.value,
-                      width: expr.width,
-                      left_width: left.width,
-                      right_width: right.width
-                    )
-                    if value.nil?
-                      RHDL::Codegen::CIRCT::IR::BinaryOp.new(op: expr.op, left: left, right: right, width: expr.width)
-                    else
-                      RHDL::Codegen::CIRCT::IR::Literal.new(value: value, width: expr.width)
-                    end
-                  else
-                    RHDL::Codegen::CIRCT::IR::BinaryOp.new(op: expr.op, left: left, right: right, width: expr.width)
-                  end
-                 when RHDL::Codegen::CIRCT::IR::Mux
-                   cond = simplify_expr(expr.condition, memo)
-                   when_true = simplify_expr(expr.when_true, memo)
-                   when_false = simplify_expr(expr.when_false, memo)
-                   if expr.width.to_i == 1 &&
-                      when_true.is_a?(RHDL::Codegen::CIRCT::IR::Literal) &&
-                      when_false.is_a?(RHDL::Codegen::CIRCT::IR::Literal)
-                     t = when_true.value.to_i.zero? ? 0 : 1
-                     f = when_false.value.to_i.zero? ? 0 : 1
-                     if t == f
-                       when_true
-                     elsif t == 1 && f == 0
-                       cond
-                     elsif t == 0 && f == 1
-                       simplify_expr(
-                         RHDL::Codegen::CIRCT::IR::UnaryOp.new(op: :'~', operand: cond, width: 1),
-                         memo
-                       )
-                     else
-                       RHDL::Codegen::CIRCT::IR::Mux.new(
-                         condition: cond,
-                         when_true: when_true,
-                         when_false: when_false,
-                         width: expr.width
-                       )
-                     end
-                   elsif expr.width.to_i == 1 &&
-                         when_true.is_a?(RHDL::Codegen::CIRCT::IR::Literal) &&
-                         when_true.value.to_i == 1
-                     simplify_expr(
-                       RHDL::Codegen::CIRCT::IR::BinaryOp.new(
-                         op: :'|',
-                         left: cond,
-                         right: when_false,
-                         width: 1
-                       ),
-                       memo
-                     )
-                   elsif expr.width.to_i == 1 &&
-                         when_false.is_a?(RHDL::Codegen::CIRCT::IR::Literal) &&
-                         when_false.value.to_i.zero?
-                     simplify_expr(
-                       RHDL::Codegen::CIRCT::IR::BinaryOp.new(
-                         op: :'&',
-                         left: cond,
-                         right: when_true,
-                         width: 1
-                       ),
-                       memo
-                     )
-                   elsif expr_structurally_equal?(when_true, when_false)
-                     when_true
-                   elsif cond.is_a?(RHDL::Codegen::CIRCT::IR::Literal)
-                     cond.value.to_i.zero? ? when_false : when_true
-                   else
-                     mux_expr = RHDL::Codegen::CIRCT::IR::Mux.new(
-                       condition: cond,
-                       when_true: when_true,
-                       when_false: when_false,
-                       width: expr.width
-                     )
-                     canonicalize_small_selector_mux(mux_expr) || mux_expr
-                   end
-                 when RHDL::Codegen::CIRCT::IR::Concat
-                   parts = flatten_concat_parts(expr.parts.map { |part| simplify_expr(part, memo) })
-                   if parts.all? { |part| part.is_a?(RHDL::Codegen::CIRCT::IR::Literal) }
-                     acc = 0
-                     parts.each do |part|
-                       acc = (acc << part.width.to_i) | (part.value.to_i % (1 << part.width.to_i))
-                     end
-                     RHDL::Codegen::CIRCT::IR::Literal.new(value: normalize_const(acc, expr.width), width: expr.width)
-                   elsif parts.length == 1 && parts.first.width.to_i == expr.width.to_i
-                     parts.first
-                   else
-                     RHDL::Codegen::CIRCT::IR::Concat.new(parts: parts, width: expr.width)
-                   end
-                 when RHDL::Codegen::CIRCT::IR::Slice
-                   base = simplify_expr(expr.base, memo)
-                   if base.is_a?(RHDL::Codegen::CIRCT::IR::Literal)
-                     low = [expr.range.begin.to_i, expr.range.end.to_i].min
-                     value = ((base.value.to_i % (1 << base.width.to_i)) >> low) & ((1 << expr.width.to_i) - 1)
-                     RHDL::Codegen::CIRCT::IR::Literal.new(
-                       value: normalize_const(value, expr.width),
-                       width: expr.width
-                     )
-                   elsif base.is_a?(RHDL::Codegen::CIRCT::IR::Slice)
-                     inner_low = [base.range.begin.to_i, base.range.end.to_i].min
-                     outer_low = [expr.range.begin.to_i, expr.range.end.to_i].min
-                     rebased = RHDL::Codegen::CIRCT::IR::Slice.new(
-                       base: base.base,
-                       range: (inner_low + outer_low)..(inner_low + outer_low + expr.width.to_i - 1),
-                       width: expr.width
-                     )
-                     simplify_expr(rebased, memo)
-                   elsif base.is_a?(RHDL::Codegen::CIRCT::IR::Mux)
-                     true_slice = simplify_expr(
-                       RHDL::Codegen::CIRCT::IR::Slice.new(base: base.when_true, range: expr.range, width: expr.width),
-                       memo
-                     )
-                     false_slice = simplify_expr(
-                       RHDL::Codegen::CIRCT::IR::Slice.new(base: base.when_false, range: expr.range, width: expr.width),
-                       memo
-                     )
-                     simplify_expr(
-                       RHDL::Codegen::CIRCT::IR::Mux.new(
-                         condition: base.condition,
-                         when_true: true_slice,
-                         when_false: false_slice,
-                         width: expr.width
-                       ),
-                       memo
-                     )
-                   else
-                     RHDL::Codegen::CIRCT::IR::Slice.new(base: base, range: expr.range, width: expr.width)
-                   end
-                 when RHDL::Codegen::CIRCT::IR::Resize
-                   resized = simplify_expr(expr.expr, memo)
-                   if resized.is_a?(RHDL::Codegen::CIRCT::IR::Literal)
-                     RHDL::Codegen::CIRCT::IR::Literal.new(
-                       value: normalize_const(resized.value, expr.width),
-                       width: expr.width
-                     )
-                   else
-                     RHDL::Codegen::CIRCT::IR::Resize.new(expr: resized, width: expr.width)
-                   end
-                 when RHDL::Codegen::CIRCT::IR::Case
-                   selector = simplify_expr(expr.selector, memo)
-                   cases = expr.cases.transform_values { |value| simplify_expr(value, memo) }
-                   default = simplify_expr(expr.default, memo)
-                   if selector.is_a?(RHDL::Codegen::CIRCT::IR::Literal)
-                     hit = cases[selector.value] || default
-                     hit || RHDL::Codegen::CIRCT::IR::Literal.new(value: 0, width: expr.width)
-                   else
-                     RHDL::Codegen::CIRCT::IR::Case.new(
-                       selector: selector,
-                       cases: cases,
-                       default: default,
-                       width: expr.width
-                     )
-                   end
-                 when RHDL::Codegen::CIRCT::IR::MemoryRead
-                   RHDL::Codegen::CIRCT::IR::MemoryRead.new(
-                     memory: expr.memory,
-                     addr: simplify_expr(expr.addr, memo),
-                     width: expr.width
-                   )
-                 else
-                   expr
-                 end
-
-    memo[key] = simplified
   end
 
   def collapse_associative_binary(op:, width:, exprs:)
@@ -1250,7 +1019,9 @@ RSpec.describe 'GameBoy mixed import Verilog roundtrip AST comparison', slow: tr
         expect(raise_result.success?).to be(true), diagnostic_summary(raise_result)
 
         roundtrip_mlir = timed_roundtrip_step('fresh Ruby hierarchy') do
-          raise_result.components.fetch('gb').to_mlir_hierarchy(top_name: 'gb', fresh: true)
+          design = raise_result.components.fetch('gb').to_circt_design(top_name: 'gb', fresh: true)
+          expect_typed_ruby_design(design)
+          design.mlir
         end
         roundtrip_verilog = timed_roundtrip_step('mlir_to_verilog') do
           convert_mlir_to_verilog(roundtrip_mlir, base_dir: workspace, stem: 'roundtrip')
@@ -1284,6 +1055,64 @@ RSpec.describe 'GameBoy mixed import Verilog roundtrip AST comparison', slow: tr
     reference = module_signatures_from_mlir(direct)
     expect(module_signatures_from_mlir(aliased)).to eq(reference)
     expect(module_signatures_from_mlir(tied)).not_to eq(reference)
+  end
+
+  it 'preserves selected bit positions when FIRRTL distributes a slice over a mux' do
+    ir = RHDL::Codegen::CIRCT::IR
+    pin = ir::Signal.new(name: 'select', width: 1)
+    sel = ir::BinaryOp.new(op: :'==', left: pin, right: ir::Literal.new(value: 0, width: 1), width: 1)
+    left = ir::Signal.new(name: 'left', width: 16)
+    right = ir::Signal.new(name: 'right', width: 16)
+    select = ->(a, b) { ir::Mux.new(condition: sel, when_true: a, when_false: b, width: a.width) }
+    bit = ->(x, n) { ir::Slice.new(base: x, range: n..n, width: 1) }
+    address = select.call(left, right)
+    slice = ir::Slice.new(base: address, range: 8..15, width: 8)
+    signature = ->(expr) { expr_signature(simplify_expr(expr, {})) }
+    actual = signature.call(bit.call(slice, 7))
+    expect(actual).to eq(signature.call(select.call(bit.call(left, 15), bit.call(right, 15))))
+    expect(actual).not_to eq(signature.call(select.call(bit.call(left, 15), bit.call(right, 7))))
+  end
+
+  it 'compares widened signed RAM addresses only when they describe the same nonnegative slice' do
+    ir = RHDL::Codegen::CIRCT::IR
+    address = ir::Signal.new(name: 'address', width: 12)
+    address_bits = ir::Slice.new(base: address, range: 1..11, width: 11)
+    signature = lambda do |bits, padding: 0, divisor: 2, extend: false|
+      pad = ir::Literal.new(value: padding, width: bits - 12)
+      input = ir::Concat.new(parts: [pad, address], width: bits)
+      if extend
+        sign = ir::Slice.new(base: input, range: (bits - 1)..(bits - 1), width: 1)
+        bits += 1
+        input = ir::Concat.new(parts: [sign, input], width: bits)
+      end
+      value = ir::BinaryOp.new(op: :divs, left: input, right: ir::Literal.new(value: divisor, width: bits), width: bits)
+      expr_signature(simplify_expr(ir::Slice.new(base: value, range: 0..10, width: 11), {}))
+    end
+    expected = expr_signature(address_bits)
+    expect(signature.call(32)).to eq(expected)
+    expect(signature.call(33)).to eq(expected)
+    expect(signature.call(32, extend: true)).to eq(expected)
+    expect(signature.call(32, padding: -1, extend: true)).not_to eq(expected)
+    expect(signature.call(33, padding: -1)).not_to eq(expected)
+    expect(signature.call(33, divisor: 3)).not_to eq(expected)
+    expect(signature.call(33, divisor: 4)).not_to eq(expected)
+    expect(signature.call(33, divisor: 1 << 32)).not_to eq(expected)
+  end
+
+  it 'eliminates a redundant byte selector only for the same address bit' do
+    ir = RHDL::Codegen::CIRCT::IR
+    bit = lambda do |name|
+      ir::Slice.new(base: ir::Signal.new(name: name, width: 12), range: 0..0, width: 1)
+    end
+    lo = ir::Signal.new(name: 'low', width: 8)
+    hi = ir::Signal.new(name: 'high', width: 8)
+    select = lambda do |name|
+      inverse = ir::BinaryOp.new(op: :^, left: bit.call(name), right: ir::Literal.new(value: 1, width: 1), width: 1)
+      other = ir::Mux.new(condition: inverse, when_true: lo, when_false: ir::Literal.new(value: 0, width: 8), width: 8)
+      simplify_expr(ir::Mux.new(condition: bit.call('addr'), when_true: hi, when_false: other, width: 8), {})
+    end
+    expect(select.call('addr').when_false).to equal(lo)
+    expect(select.call('other_addr').when_false).to be_a(ir::Mux)
   end
 
   it 'normalizes nested concats with equivalent flat packing the same way' do

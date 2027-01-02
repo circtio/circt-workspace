@@ -54,7 +54,7 @@ RSpec.describe RHDL::Examples::GameBoy::Import::IrRunner do
   end
 
   it 'uses the imported clock and reset sequence for precompiled designs, including a second reset' do
-    json = RHDL::SpecFixtures::ImportedGameBoyReset.to_circt_runtime_json
+    json = RHDL::SpecFixtures::ImportedGameBoyReset.to_circt_design.runtime_json(compact_exprs: true)
     runner = described_class.new(runtime_json: json, backend: :interpreter)
     2.times do
       runner.reset
