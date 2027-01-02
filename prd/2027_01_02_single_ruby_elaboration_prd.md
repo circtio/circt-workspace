@@ -260,6 +260,13 @@ sources, after normalizing temporary roots and GHDL timestamps.
 | RISC-V Mini, both Chisel configurations | 16 |
 
 The four regular RSpec shards ran 6,926 examples without failures.
+The short suite passed all 2,398 examples in 7 minutes 28 seconds with
+seed 17545. The MOS 6502 memory validation produced 13,260,512 bytes of
+flattened RTL. The independent firtool pass alone took 10.7 to 11 seconds
+against a 10-second limit. A cold run including the initial compile took
+27.4 seconds. That example now has a 45-second budget and also verifies
+the exported module name.
+
 The T1 wrapper bench follows the exported register that drives each
 `q` output, so changes in private register names no longer invalidate
 state initialization. All 332,216 vectors and 1,328,864 observations
