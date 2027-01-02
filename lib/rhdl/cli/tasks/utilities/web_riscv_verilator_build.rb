@@ -37,7 +37,7 @@ module RHDL
 
         # Build the Verilator RISC-V WASM module.
         # Returns true if built, false if skipped.
-        def build(dest_dir: PKG_DIR)
+        def build(dest_dir: PKG_DIR, design: nil)
           missing = missing_tools
           unless missing.empty?
             warn "WARNING: RISC-V verilator WASM build skipped; missing tools: #{missing.join(', ')}"
@@ -56,8 +56,7 @@ module RHDL
 
           puts "Building Verilator #{self::TOP_MODULE} WASM module..."
 
-          export_verilog
-          generate_cpp_wrapper
+          generate_model_sources(design || board_design)
           generate_compat_source
           build_model
           install_wasm(dest_dir)
@@ -74,17 +73,12 @@ module RHDL
           missing_tools.empty?
         end
 
-        def export_verilog
-          puts '  Exporting RISC-V CPU to Verilog...'
-          File.write(self::VERILOG_FILE, top_class.to_verilog_hierarchy)
-        end
-
         def load_runner_cycle_sources
           dir = File.join(PROJECT_ROOT, 'examples/riscv/utilities/runners')
           %w[hdl_memory.h hdl_cycles.h].map { |name| File.read(File.join(dir, name)) }
         end
 
-        def build_wrapper_source
+        def build_wrapper_source(design = board_design)
           common_types, run_cycles_impl = load_runner_cycle_sources
 
           <<~CPP
@@ -132,7 +126,7 @@ module RHDL
             #define DUT_DATA_PTW_ADDR1(c)     (CTX(c)->dut->data_ptw_addr1)
             #define DUT_DEBUG_PC(c)           (CTX(c)->dut->debug_pc)
             #define DUT_EVAL(c)               (CTX(c)->dut->eval())
-            #define DUT_PC_REG(c)             (CTX(c)->dut->rootp->#{self::TOP_MODULE}__DOT__pc_reg__DOT__pc_q)
+            #define DUT_PC_REG(c)             (CTX(c)->dut->#{internal_field(design.register_driver('pc_reg__pc'))})
 
             #{run_cycles_impl}
 
@@ -189,7 +183,7 @@ module RHDL
             #define RUNNER_PROBE_SIGNAL            9u
             #define RUNNER_PROBE_RISCV_UART_TX_LEN 17u
 
-            #{signal_adapter}
+            #{signal_adapter(design)}
 
             // Preserve the native runner_probe output numbering.
             static const char* k_output_signal_names[] = {
@@ -621,11 +615,6 @@ module RHDL
             } // extern "C"
           CPP
         end
-
-        def generate_cpp_wrapper
-          File.write(self::WRAPPER_SOURCE, build_wrapper_source)
-        end
-
       end
 
       module WebRiscvVerilatorBuild

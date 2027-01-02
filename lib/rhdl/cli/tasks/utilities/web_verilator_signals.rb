@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'rhdl/codegen/circt/typed_view'
+require 'rhdl/codegen'
 
 module RHDL
   module CLI
@@ -10,8 +10,24 @@ module RHDL
       # field references so a renamed/missing net fails the C++ build instead
       # of silently displaying zero. Only external inputs are writable.
       module WebVerilatorSignals
-        def build_signal_entries
-          view = RHDL::Codegen::CIRCT::TypedView.lower(top_class.to_circt_design)
+        def board_design
+          top_class.to_circt_design(top_name: self::TOP_MODULE, fresh: true)
+        end
+
+        # Use the same elaboration for both sides of the generated C++ ABI.
+        def generate_model_sources(design = board_design)
+          raise ArgumentError, "Expected top #{self::TOP_MODULE}, got #{design.top_name}" unless design.top_name == self::TOP_MODULE
+
+          File.write(self::VERILOG_FILE, RHDL::Codegen.verilog(design))
+          File.write(self::WRAPPER_SOURCE, build_wrapper_source(design))
+        end
+
+        def internal_field(name)
+          "rootp->#{self::TOP_MODULE}__DOT__#{name.gsub('__', '__DOT__')}"
+        end
+
+        def build_signal_entries(design = board_design)
+          view = design.flat
           ports = view.ports.map do |pin|
             { name: pin.name.to_s, width: pin.width, kind: pin.direction, field: pin.name.to_s }
           end
@@ -20,15 +36,14 @@ module RHDL
               next if signal.width > 32 # a snapshot slot is one u32
 
               name = signal.name.to_s
-              field = "#{self::TOP_MODULE}__DOT__#{name.gsub('__', '__DOT__')}"
-              { name: name, width: signal.width, kind: kind, field: "rootp->#{field}" }
+              { name: name, width: signal.width, kind: kind, field: internal_field(name) }
             end
           end
           ports + internals
         end
 
-        def signal_adapter
-          entries = build_signal_entries
+        def signal_adapter(design)
+          entries = build_signal_entries(design)
           ports = ->(kind) { entries.filter_map { |entry| entry[:name] if entry[:kind] == kind } }
           names = entries.map { |entry| entry[:name].dump }.join(', ')
           widths = entries.map { |entry| entry[:width] }.join(', ')

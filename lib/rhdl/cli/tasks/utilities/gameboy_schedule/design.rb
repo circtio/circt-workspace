@@ -102,8 +102,17 @@ module RHDL
             key
           end
 
+          # A public wire can be an alias of a renamed storage cell.
+          # A combinational expression has no single clocked update.
+          def register_update(name)
+            source = signal(name)
+            raise "Expected register driving #{name}" unless source.op == :signal
+
+            @updates.fetch(source.value)
+          end
+
           def enabled_source(name, bits)
-            value = @updates.fetch(name)
+            value = register_update(name)
             gate, source, hold = value.args
             unless value.op == :cond && value.width == bits && gate.width == 1 &&
                    source.width == bits && hold == signal(name)

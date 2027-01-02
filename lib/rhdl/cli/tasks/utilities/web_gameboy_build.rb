@@ -50,14 +50,15 @@ module RHDL
           require File.join(PROJECT_ROOT, 'examples/gameboy/hdl/gameboy')
           FileUtils.mkdir_p([BUILD_DIR, dest_dir])
           source = File.join(BUILD_DIR, 'gameboy.mlir')
-          mlir = RHDL::Examples::GameBoy::Gameboy.to_mlir_hierarchy(top_name: TOP_MODULE, fresh: true)
-          File.write(source, mlir)
+          design = RHDL::Examples::GameBoy::Gameboy.to_circt_design(top_name: TOP_MODULE, fresh: true)
+          File.write(source, design.mlir)
           Dir.mktmpdir('arc-', BUILD_DIR) do |dir|
             # Both hosts index pins using the same Arcilator port layout.
             model = compile_arc(source, dir)
             states = model.fetch('states').to_h { |state| [state.fetch('name'), state] }
             ports = states.select { |_, state| %w[input output].include?(state.fetch('type')) }
-            ports[LY] = states.fetch(LY)
+            scanline = design.register_driver(LY.gsub('/', '__')).gsub('__', '/')
+            ports[LY] = states.fetch(scanline)
             build_arc_model(dir, dest_dir, model, states, ports) if include_arcilator
             build_verilated_model(source, dest_dir, ports)
           end
@@ -133,8 +134,12 @@ module RHDL
             CPP
             prefix = "model.rootp->#{TOP_MODULE}__DOT__gb_core__DOT__"
             ram = RAM.map { |name| "memory(#{prefix}#{name}__DOT__mem_ext__DOT__Memory)" }
-            header << accessors(ports, ram) do |name, _|
-              name == LY ? "#{prefix}video_unit__DOT__v_cnt" : "model.#{name}"
+            header << accessors(ports, ram) do |name, entry|
+              if name == LY
+                "model.rootp->#{TOP_MODULE}__DOT__#{entry.fetch('name').gsub('/', '__DOT__')}"
+              else
+                "model.#{name}"
+              end
             end
             File.write(File.join(dir, 'model.hpp'), header)
             objects = compile_objects(dir, optimization: '-O3')

@@ -24,8 +24,45 @@ RSpec.describe 'Web simulator build inputs' do
     end
   end
 
+  let(:probe_board) do
+    counter = Class.new(RHDL::Sim::SequentialComponent) do
+      input :clk
+      input :d
+      output :pc
+      output :q
+      sequential clock: :clk do
+        pc <= d
+        q <= ~d
+      end
+    end
+    stub_const('ProbeCounter', counter)
+    Class.new(RHDL::Sim::Component) do
+      input :clk
+      input :a
+      output :y
+      instance :pc_reg, counter
+      port :clk => [:pc_reg, :clk]
+      port :a => [:pc_reg, :d]
+      port [:pc_reg, :q] => :y
+    end.tap { |board| stub_const('ProbeBoard', board) }
+  end
+
   [tasks::WebApple2VerilatorBuild, tasks::WebRiscvVerilatorBuild, tasks::WebRiscvPipelineVerilatorBuild,
    tasks::WebCpu8VerilatorBuild, tasks::WebMos6502VerilatorBuild].each do |builder|
+    it "emits #{builder} RTL and signal fields from one elaboration" do
+      Dir.mktmpdir do |dir|
+        rtl = File.join(dir, 'board.sv')
+        wrapper = File.join(dir, 'signals.cpp')
+        stub_const("#{builder}::VERILOG_FILE", rtl)
+        stub_const("#{builder}::WRAPPER_SOURCE", wrapper)
+        allow(builder).to receive(:top_class).and_return(probe_board)
+        expect(probe_board).to receive(:elaborate).once.and_call_original
+        builder.generate_model_sources
+        expect(File.read(rtl)).to match(/\bmodule #{builder::TOP_MODULE}\b/)
+        expect(File.read(wrapper)).to include('ctx->dut->a', 'ctx->dut->y')
+      end
+    end
+
     it "excludes checkout and tool paths from #{builder} diagnostics" do
       allow(builder).to receive(:check_verilator!)
       allow(builder).to receive(:resolved_verilator_root).and_return('/opt/test/verilator')

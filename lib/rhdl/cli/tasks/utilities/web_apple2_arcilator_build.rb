@@ -86,7 +86,7 @@ module RHDL
           require File.join(PROJECT_ROOT, 'examples/apple2/hdl/apple2')
           require 'rhdl/codegen'
 
-          mlir = RHDL::Examples::Apple2::Apple2.to_mlir_hierarchy(top_name: 'apple2_apple2')
+          mlir = RHDL::Examples::Apple2::Apple2.to_circt_design(top_name: 'apple2_apple2', fresh: true).mlir
           File.write(MLIR_FILE, mlir)
         end
 

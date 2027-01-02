@@ -27,8 +27,7 @@ module RHDL
 
         def build(dest_dir: PKG_DIR)
           FileUtils.mkdir_p(self::VERILOG_DIR)
-          File.write(self::VERILOG_FILE, top_class.to_verilog_hierarchy)
-          File.write(self::WRAPPER_SOURCE, build_wrapper_source)
+          generate_model_sources
           generate_compat_source
           build_model
           install_wasm(dest_dir)
@@ -36,7 +35,7 @@ module RHDL
           true
         end
 
-        def build_wrapper_source
+        def build_wrapper_source(design = board_design)
           <<~CPP
             #include "Vcore.h"
             #include "Vcore___024root.h"
@@ -57,7 +56,7 @@ module RHDL
 
               ~SimContext() { delete dut; }
 
-              #{bus_methods}
+              #{bus_methods(design)}
 
               void reset() {
                 dut->clk = 0;
@@ -89,7 +88,7 @@ module RHDL
               }
             };
 
-            #{signal_adapter}
+            #{signal_adapter(design)}
 
             extern "C" {
             void* sim_wasm_alloc(uint32_t size) { return std::malloc(size ? size : 1); }
@@ -198,10 +197,10 @@ module RHDL
           RHDL::HDL::CPU::CPU
         end
 
-        def bus_methods
+        def bus_methods(design)
           <<~CPP
             void setVector(uint16_t addr) { vector = addr; }
-            void resetCPU() { dut->rootp->cpu_cpu__DOT__pc_reg__DOT__q_q = vector; }
+            void resetCPU() { dut->#{internal_field(design.register_driver('pc_reg__q'))} = vector; }
             bool sendKey(uint8_t) { return false; } // keyboard uses mapped RAM
             void settle() {
               dut->mem_data_in = memory[dut->mem_addr];
@@ -237,7 +236,7 @@ module RHDL
           RHDL::Examples::MOS6502::CPU
         end
 
-        def bus_methods
+        def bus_methods(_design)
           <<~CPP
             void setVector(uint16_t addr) {
               memory[0xfffc] = addr;

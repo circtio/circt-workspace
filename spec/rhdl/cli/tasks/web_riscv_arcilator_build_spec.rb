@@ -11,11 +11,14 @@ RSpec.describe RHDL::CLI::Tasks::WebRiscvArcilatorBuild do
     state = [
       { name: 'riscv_program_counter', numStateBytes: 12, states: [] },
       { name: 'riscv_cpu', numStateBytes: 256,
-        states: signals + [{ name: 'pc_reg/pc_q', offset: 124, numBits: 32 }] }
+        states: signals + [{ name: 'pc_reg/private_storage', offset: 124, numBits: 32 }] }
     ]
+    allow(File).to receive(:read).and_call_original
     allow(File).to receive(:read).with(described_class::STATE_FILE).and_return(JSON.generate(state))
-    layout = described_class.parse_state_json
+    design = double
+    expect(design).to receive(:register_driver).with('pc_reg__pc').and_return('pc_reg__private_storage')
+    layout = described_class.parse_state_json(design)
     expect(layout[:state_size]).to eq(256)
-    expect(described_class.required_offset_defines(layout[:offsets])).to include('#define OFF_PC_REG__PC 124')
+    expect(described_class.build_wrapper_source(**layout)).to include('#define OFF_PC_REG__PC 124')
   end
 end

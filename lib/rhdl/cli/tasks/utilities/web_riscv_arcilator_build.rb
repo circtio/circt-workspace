@@ -64,9 +64,9 @@ module RHDL
 
           puts 'Building arcilator RISC-V WASM module...'
 
-          export_mlir
+          design = export_mlir
           compile_mlir_to_llvm_ir
-          state = parse_state_json
+          state = parse_state_json(design)
           generate_c_wrapper(state)
           compile_llvm_ir_to_wasm_obj
           compile_wrapper_to_wasm_obj
@@ -90,8 +90,9 @@ module RHDL
           require File.join(PROJECT_ROOT, 'examples/riscv/hdl/cpu')
           require 'rhdl/codegen'
 
-          mlir = RHDL::Examples::RISCV::CPU.to_mlir_hierarchy(top_name: 'riscv_cpu')
-          File.write(MLIR_FILE, mlir)
+          design = RHDL::Examples::RISCV::CPU.to_circt_design(top_name: 'riscv_cpu', fresh: true)
+          File.write(MLIR_FILE, design.mlir)
+          design
         end
 
         def compile_mlir_to_llvm_ir
@@ -113,7 +114,7 @@ module RHDL
           ))
         end
 
-        def parse_state_json
+        def parse_state_json(design)
           puts '  Parsing arcilator state layout...'
           raw = JSON.parse(File.read(STATE_FILE))
           mod = raw.find { |entry| entry['name'] == 'riscv_cpu' }
@@ -128,12 +129,14 @@ module RHDL
           state_size = [mod['numStateBytes'].to_i, actual_size].max
           puts "  State buffer: #{offsets.size} signals, #{state_size} bytes used"
 
-          { offsets: offsets, state_size: state_size, initial_fn: mod['initialFnSym'] }
+          pc = design.register_driver('pc_reg__pc').gsub('__', '/')
+          { offsets: offsets, pc_offset: offsets.fetch(pc).fetch(:offset),
+            state_size: state_size, initial_fn: mod['initialFnSym'] }
         end
 
         def generate_c_wrapper(state)
           puts '  Generating WASM C wrapper...'
-          source = build_wrapper_source(offsets: state[:offsets], state_size: state[:state_size], initial_fn: state[:initial_fn])
+          source = build_wrapper_source(**state)
           File.write(WRAPPER_SOURCE, source)
         end
 
@@ -185,11 +188,11 @@ module RHDL
           raise "Missing required RISC-V signals in arcilator state: #{missing.join(', ')}"
         end
 
-        def required_offset_defines(offsets)
+        def required_offset_defines(offsets, pc_offset)
           defines = REQUIRED_SIGNALS.map do |name|
             "#define OFF_#{name.upcase} #{offsets.fetch(name)[:offset]}"
           end
-          defines << "#define OFF_PC_REG__PC #{offsets.fetch('pc_reg/pc_q')[:offset]}"
+          defines << "#define OFF_PC_REG__PC #{pc_offset}"
           defines.join("\n")
         end
 
@@ -198,9 +201,9 @@ module RHDL
           %w[hdl_memory.h hdl_cycles.h].map { |name| File.read(File.join(dir, name)) }
         end
 
-        def build_wrapper_source(offsets:, state_size:, initial_fn: nil)
+        def build_wrapper_source(offsets:, pc_offset:, state_size:, initial_fn: nil)
           common_types, run_cycles_impl = load_runner_cycle_sources
-          offset_defines = required_offset_defines(offsets)
+          offset_defines = required_offset_defines(offsets, pc_offset)
 
           <<~C
             /* Auto-generated arcilator WASM wrapper for RISC-V web benchmark. */

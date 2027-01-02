@@ -146,6 +146,16 @@ RSpec.describe RHDL::CLI::Tasks::GameBoySchedule do
         expect(design.updates.fetch('chip.q').args).to eq([design.signal('chip.q')])
       end
 
+      it 'resolves the clocked update through the public wire without assuming a register suffix' do
+        assign['rhsp'] = [q]
+        expect(design.register_update('selected')).to equal(design.updates.fetch('chip.q'))
+      end
+
+      it 'refuses to treat a computed expression as a storage alias' do
+        assign['rhsp'] = [{ 'type' => 'NOT', 'lhsp' => [q], 'dtypep' => 'bit' }]
+        expect { design.register_update('selected') }.to raise_error(/Expected register driving selected/)
+      end
+
       it 'checks the select width against its data type' do
         bit['widthConst'] = 2
         expect { design }.to raise_error(/select width/)

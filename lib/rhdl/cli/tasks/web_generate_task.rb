@@ -5,7 +5,6 @@ require 'open3'
 require 'digest/sha2'
 require 'pathname'
 require_relative '../../codegen/circt/tooling'
-require_relative '../../codegen/circt/typed_view'
 require 'time'
 require 'base64'
 require_relative '../task'
@@ -593,7 +592,7 @@ module RHDL
             io.binmode
             IO.copy_stream(model.path, io)
           end
-          view = RHDL::Codegen::CIRCT::TypedView.lower(design)
+          view = design.flat
           relative = Pathname.new(path).relative_path_from(Pathname.new(WEB_ROOT))
           descriptor = model.manifest.slice('model_id', 'abi', 'sha256', 'target', 'profile', 'mlir_sha256')
           descriptor.merge!(design.provenance.slice('frontend', 'construction', 'lowering'))

@@ -61,7 +61,7 @@ module RHDL
             @bus = OUTPUTS.to_h { |name| [name, design.signal(name)] }
             @cart_data = design.signal('cart_di')
             @dma = signal('video_unit.dma_active')
-            @write_n = signal('cpu.wr_n_q')
+            @write_n = signal('cpu_wr_n')
             @ir = signal('cpu.ir')
             @dispatch = Dispatch.new(@logic, @ir)
             @read_data = design.enabled_source(ROOT + 'cpu.di_hold', 8)
@@ -105,7 +105,7 @@ module RHDL
           end
 
           def update(name)
-            @updates.fetch(ROOT + name)
+            @design.register_update(ROOT + name)
           end
 
           def bind(node, values)

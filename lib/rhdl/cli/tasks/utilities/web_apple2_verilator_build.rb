@@ -67,8 +67,7 @@ module RHDL
 
           puts 'Building verilator Apple II WASM module...'
 
-          export_verilog
-          generate_cpp_wrapper
+          generate_model_sources
           generate_compat_source
           build_model
           install_wasm(dest_dir)
@@ -90,7 +89,7 @@ module RHDL
           RHDL::Examples::Apple2::Apple2
         end
 
-        def build_wrapper_source
+        def build_wrapper_source(design = board_design)
           <<~CPP
             #include "Vapple2.h"
             #include "Vapple2___024root.h"
@@ -122,7 +121,7 @@ module RHDL
             static SimContext g_ctx{};
             static bool g_ctx_initialized = false;
 
-            #{signal_adapter}
+            #{signal_adapter(design)}
 
             static void run_14m_cycle(SimContext* ctx) {
               ctx->dut->clk_14m = 0;
@@ -480,15 +479,6 @@ module RHDL
             }
             }  // extern "C"
           CPP
-        end
-
-        def generate_cpp_wrapper
-          File.write(WRAPPER_SOURCE, build_wrapper_source)
-        end
-
-        def export_verilog
-          puts '  Exporting Apple2 to Verilog...'
-          File.write(VERILOG_FILE, top_class.to_verilog_hierarchy)
         end
       end
     end
