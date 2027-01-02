@@ -53,14 +53,14 @@ RSpec.describe 'RHDL::Examples::GameBoy::MBC2' do
     end
 
     it 'has the expected inputs' do
-      input_names = RHDL::Examples::GameBoy::MBC2._port_defs.select { |p| p[:direction] == :in }.map { |p| p[:name] }
+      input_names = mbc2.inputs.keys
       expect(input_names).to include(:clk, :ce, :reset)
       expect(input_names).to include(:cpu_addr, :cpu_di, :cpu_wr)
       expect(input_names).to include(:rom_mask, :cart_mbc_type)
     end
 
     it 'has the expected outputs' do
-      output_names = RHDL::Examples::GameBoy::MBC2._port_defs.select { |p| p[:direction] == :out }.map { |p| p[:name] }
+      output_names = mbc2.outputs.keys
       expect(output_names).to include(:rom_bank)
       expect(output_names).to include(:ram_addr, :ram_enable)
       expect(output_names).to include(:has_battery)

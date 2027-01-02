@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require_relative 'compiled_interface'
 require_relative 'test_cartridge'
 require_relative 'component_clock'
 require_relative '../../../../examples/gameboy/hdl/gameboy'
@@ -32,9 +33,7 @@ RSpec.describe 'GameBoy Timer' do
   end
 
   describe 'Timer Component Structure' do
-    let(:timer) { RHDL::Examples::GameBoy::Timer.new('timer') }
-    let(:ir) { timer.class.to_flat_circt_nodes }
-    let(:port_names) { ir.ports.map { |p| p.name.to_sym } }
+    include_context 'compiled Game Boy interface', RHDL::Examples::GameBoy::Timer
 
     describe 'Input Ports (via IR)' do
       it 'has reset input' do
@@ -77,16 +76,6 @@ RSpec.describe 'GameBoy Timer' do
     end
 
     describe 'IR Generation' do
-      it 'can generate IR representation' do
-        expect(ir).not_to be_nil
-        expect(ir.ports.length).to be > 0
-      end
-
-      it 'can generate flattened IR' do
-        flat_ir = timer.class.to_flat_circt_nodes
-        expect(flat_ir).not_to be_nil
-      end
-
       it 'has the correct number of ports' do
         # Reset, clk_sys, ce, cpu_sel, cpu_addr, cpu_wr, cpu_di (7 inputs)
         # irq, cpu_do (2 outputs)

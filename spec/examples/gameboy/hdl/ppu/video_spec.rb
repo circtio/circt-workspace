@@ -26,7 +26,7 @@ RSpec.describe RHDL::Examples::GameBoy::Video do
   let(:video) { build_video }
 
   def build_video
-    video = described_class.new.cache_combinational_behavior!(static_expressions: true)
+    video = described_class.new
     video.set_input(:reset, 0)
     video.set_input(:clk, 0)
     video.set_input(:ce, 1)

@@ -5,11 +5,15 @@ require_relative '../component_clock'
 require_relative '../../../../../examples/gameboy/hdl/gameboy'
 
 RSpec.describe RHDL::Examples::GameBoy::SM83 do
-  # Reuse only the compiled text. Each scenario receives fresh registers and RAM.
-  before(:context) { @mlir = described_class.to_mlir_hierarchy(fresh: true) }
+  # Both engines read one definition. Every run gets fresh registers and RAM.
+  before(:context) do
+    @definition = described_class.elaborate
+    @mlir = RHDL::Codegen::CIRCT::Design.from_definition(@definition, fresh: true).mlir
+  end
 
   def with_cpu(ruby: true, backend: :interpreter)
-    GameboyComponentClock.run(described_class, program: @mlir, clock: :clk, reset: :reset_n, ruby: ruby, backend: backend,
+    GameboyComponentClock.run(described_class, definition: @definition, program: @mlir,
+                             clock: :clk, reset: :reset_n, ruby: ruby, backend: backend,
                              clken: 1, wait_n: 1, int_n: 1, nmi_n: 1, busrq_n: 1) do |driver|
       @cpu = driver
       yield

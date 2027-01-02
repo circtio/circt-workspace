@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require_relative 'compiled_interface'
 require_relative 'test_cartridge'
 require_relative '../../../../examples/gameboy/hdl/gameboy'
 
@@ -33,9 +34,7 @@ RSpec.describe 'GameBoy GB Top-Level Module' do
   end
 
   describe 'GB Component Structure' do
-    let(:gb) { RHDL::Examples::GameBoy::GB.new('gb') }
-    let(:ir) { gb.class.to_flat_circt_nodes }
-    let(:port_names) { ir.ports.map { |p| p.name.to_sym } }
+    include_context 'compiled Game Boy interface', RHDL::Examples::GameBoy::GB
 
     describe 'Clock and Reset Inputs (via IR)' do
       it 'has reset input' do
@@ -152,15 +151,6 @@ RSpec.describe 'GameBoy GB Top-Level Module' do
     end
 
     describe 'IR Generation' do
-      it 'can generate IR representation' do
-        expect(ir).not_to be_nil
-        expect(ir.ports.length).to be > 0
-      end
-
-      it 'can generate flattened IR' do
-        expect(gb.class.to_flat_circt_nodes).not_to be_nil
-      end
-
       it 'has many ports (large component)' do
         # GB is a large top-level module with many I/O ports
         expect(ir.ports.length).to be > 30

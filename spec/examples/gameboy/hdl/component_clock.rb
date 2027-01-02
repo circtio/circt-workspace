@@ -1,13 +1,14 @@
 # frozen_string_literal: true
 
 # Drive the same pin-level stimulus through the Ruby component and its
-# generated MLIR or its CIRCT runtime projection. The caller also checks
+# compiled MLIR or the resulting simulation plan. The caller also checks
 # each result against hardware expectations to catch shared mistakes.
 class GameboyComponentClock
   def self.run(component, clock: :clk_sys, reset: :reset, ruby: true, backend: :interpreter,
-               program: component.to_mlir_hierarchy, **inputs)
+               definition: component.elaborate, program: nil, **inputs)
+    program ||= RHDL::Codegen::CIRCT::Design.from_definition(definition).mlir
     sim = RHDL::Sim::Native::IR::Simulator.new(program, backend: backend)
-    model = component.new.cache_combinational_behavior!(static_expressions: true) if ruby
+    model = component.from_definition(definition) if ruby
     driver = new(sim, model, clock)
     active = reset.to_s.end_with?('_n') ? 0 : 1
     driver.tick(reset => active, **inputs)

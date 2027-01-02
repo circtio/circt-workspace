@@ -8,9 +8,10 @@ RSpec.describe RHDL::Examples::GameBoy::Video do
   # Reuse only the program. Each scenario receives fresh registers and RAM.
   # The row and frame scans also exercise the native MLIR reader directly.
   before(:context) do
-    @mlir = described_class.to_mlir_hierarchy(fresh: true).freeze
-    design = RHDL::Codegen::CIRCT::Design.from_mlir(@mlir)
-    @program = design.runtime_json(compact_exprs: true).freeze
+    @definition = described_class.elaborate
+    design = RHDL::Codegen::CIRCT::Design.from_definition(@definition, fresh: true)
+    @mlir = design.mlir
+    @program = RHDL::Sim::Native::IR.compiled_plan(design, backend: :interpreter)
   end
 
   # The board's two VRAM ports return the previously requested byte.
@@ -46,7 +47,8 @@ RSpec.describe RHDL::Examples::GameBoy::Video do
 
   def with_lcd(color: false, ruby: true, backend: :interpreter, regs: {}, program: @program)
     cgb = color ? 1 : 0
-    GameboyComponentClock.run(described_class, program: program, clock: :clk, ce: 0, ce_cpu: 1,
+    GameboyComponentClock.run(described_class, definition: @definition, program: program,
+                             clock: :clk, ce: 0, ce_cpu: 1,
                              is_gbc: cgb, isGBC_mode: cgb, ruby: ruby, backend: backend) do |driver|
       @video = driver
       @banks = [Array.new(8192, 0), Array.new(8192, 0)]

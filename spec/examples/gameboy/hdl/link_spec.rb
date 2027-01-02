@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require_relative 'compiled_interface'
 require_relative 'component_clock'
 require_relative 'test_cartridge'
 require_relative '../../../../examples/gameboy/hdl/gameboy'
@@ -62,9 +63,7 @@ RSpec.describe 'GameBoy Link Port' do
   end
 
   describe 'Link Component Structure' do
-    let(:link) { RHDL::Examples::GameBoy::Link.new('link') }
-    let(:ir) { link.class.to_flat_circt_nodes }
-    let(:port_names) { ir.ports.map { |p| p.name.to_sym } }
+    include_context 'compiled Game Boy interface', RHDL::Examples::GameBoy::Link
 
     describe 'Input Ports (via IR)' do
       it 'has clk_sys input' do
@@ -145,16 +144,6 @@ RSpec.describe 'GameBoy Link Port' do
     end
 
     describe 'IR Generation' do
-      it 'can generate IR representation' do
-        expect(ir).not_to be_nil
-        expect(ir.ports.length).to be > 0
-      end
-
-      it 'can generate flattened IR' do
-        flat_ir = link.class.to_flat_circt_nodes
-        expect(flat_ir).not_to be_nil
-      end
-
       it 'has the correct number of ports' do
         # 11 inputs + 6 outputs = 17 ports minimum
         expect(ir.ports.length).to be >= 17

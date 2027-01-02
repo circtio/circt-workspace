@@ -241,7 +241,8 @@ RSpec.describe 'RHDL::Examples::GameBoy::Sound' do
     describe 'CPU-visible sound behavior', timeout: 90 do
       before(:context) do
         design = RHDL::Examples::GameBoy::Sound.to_circt_design(fresh: true)
-        @sound = RHDL::Sim::Native::IR::Simulator.new(design.runtime_json, backend: :compile)
+        plan = RHDL::Sim::Native::IR.compiled_plan(design, backend: :compiler)
+        @sound = RHDL::Sim::Native::IR::Simulator.new(plan, backend: :compile, input_format: :plan)
       end
 
       after(:context) { @sound&.close }
@@ -450,7 +451,6 @@ RSpec.describe 'RHDL::Examples::GameBoy::Sound' do
 
     describe 'Ruby register interface' do
       before do
-        apu.cache_combinational_behavior!(static_expressions: true)
         apu.set_input(:reset, 1)
         clock_cycle(apu)
         apu.set_input(:reset, 0)

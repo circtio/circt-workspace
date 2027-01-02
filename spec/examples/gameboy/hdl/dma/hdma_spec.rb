@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require_relative '../compiled_interface'
 require_relative '../../../../../examples/gameboy/hdl/dma/hdma'
 
 # Game Boy Color HDMA (H-Blank DMA) Tests
@@ -37,9 +38,7 @@ RSpec.describe 'GameBoy HDMA' do
   end
 
   describe 'HDMA Component Structure' do
-    let(:hdma) { RHDL::Examples::GameBoy::HDMA.new('hdma') }
-    let(:ir) { hdma.class.to_flat_circt_nodes }
-    let(:port_names) { ir.ports.map { |p| p.name.to_sym } }
+    include_context 'compiled Game Boy interface', RHDL::Examples::GameBoy::HDMA
 
     describe 'Input Ports (via IR)' do
       it 'has reset input' do
@@ -102,22 +101,16 @@ RSpec.describe 'GameBoy HDMA' do
     end
 
     describe 'IR Generation' do
-      it 'can generate IR representation' do
-        expect(ir).not_to be_nil
-        expect(ir.ports.length).to be > 0
+      it 'drives both public DMA address pins' do
+        expect(ir.assigns.map(&:target)).to include('hdma_source_addr', 'hdma_target_addr')
       end
 
-      it 'can generate flattened IR' do
-        flat_ir = hdma.class.to_flat_circt_nodes
-        expect(flat_ir).not_to be_nil
-      end
-
-      it 'includes behavior block in IR' do
-        expect(hdma.class.behavior_defined?).to eq(true)
-      end
-
-      it 'includes sequential block in IR' do
-        expect(hdma.class.sequential_defined?).to eq(true)
+      it 'retains the address and transfer registers' do
+        widths = ir.regs.to_h { |reg| [reg.name, reg.width] }
+        %w[source_hi source_lo dest_hi dest_lo].each do |name|
+          expect(widths.fetch(@component_design.register_driver(name))).to eq(8)
+        end
+        expect(widths.fetch(@component_design.register_driver('dma_active'))).to eq(1)
       end
     end
   end

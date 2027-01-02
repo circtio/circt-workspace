@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require_relative 'compiled_interface'
 require_relative 'component_clock'
 require_relative '../../../../examples/gameboy/hdl/gameboy'
 require_relative '../../../../examples/gameboy/utilities/clock_enable_waveform'
@@ -35,9 +36,7 @@ RSpec.describe 'GameBoy SpeedControl' do
   end
 
   describe 'SpeedControl Component Structure' do
-    let(:speed_ctrl) { RHDL::Examples::GameBoy::SpeedControl.new('speedcontrol') }
-    let(:ir) { speed_ctrl.class.to_flat_circt_nodes }
-    let(:port_names) { ir.ports.map { |p| p.name.to_sym } }
+    include_context 'compiled Game Boy interface', RHDL::Examples::GameBoy::SpeedControl
 
     describe 'Input Ports (via IR)' do
       it 'has clk_sys input' do
@@ -80,16 +79,6 @@ RSpec.describe 'GameBoy SpeedControl' do
     end
 
     describe 'IR Generation' do
-      it 'can generate IR representation' do
-        expect(ir).not_to be_nil
-        expect(ir.ports.length).to be > 0
-      end
-
-      it 'can generate flattened IR' do
-        flat_ir = speed_ctrl.class.to_flat_circt_nodes
-        expect(flat_ir).not_to be_nil
-      end
-
       it 'has the correct number of ports' do
         # 6 inputs + 3 outputs = 9 ports
         expect(ir.ports.length).to be >= 9

@@ -37,7 +37,7 @@ RSpec.describe RHDL::Examples::GameBoy::LCD do
   let(:lcd) { build_lcd }
 
   def build_lcd
-    lcd = described_class.new.cache_combinational_behavior!(static_expressions: true)
+    lcd = described_class.new
     lcd.set_input(:clk, 0)
     lcd.set_input(:ce, 1)
     lcd.set_input(:reset, 0)
@@ -88,7 +88,7 @@ RSpec.describe RHDL::Examples::GameBoy::LCD do
   end
 
   it 'limits the compiled display and active-low sync pulses to their scan windows', timeout: 60 do
-    sim = RHDL::Sim::Native::IR::Simulator.new(described_class.to_mlir_hierarchy, backend: :interpreter)
+    sim = RHDL::Sim::Native::IR::Simulator.new(described_class.to_circt_design.mlir, backend: :interpreter)
     # Resolve the clock once for all 70,224 low/high transitions.
     clk = sim.get_signal_idx('clk')
     expect(clk).to be_an(Integer)
