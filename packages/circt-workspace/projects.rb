@@ -34,7 +34,7 @@ module Workspace
     raise "Update projects.json for #{directories}" unless directories == PROJECTS.keys.sort
 
     PROJECTS.each do |name, project|
-      siblings = project.fetch('requires') + project.fetch('optional', [])
+      siblings = project.fetch('requires') + project.fetch('optional', []) + project.fetch('test_requires', [])
       invalid = siblings - (PROJECTS.keys - [name, 'circt-workspace'])
       raise "#{name} has invalid dependencies: #{invalid.join(', ')}" unless invalid.empty?
     end

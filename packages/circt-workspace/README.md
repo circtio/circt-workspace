@@ -11,11 +11,11 @@ Each repository's README covers its standalone setup.
 | [circt-contracts](https://github.com/circtio/circt-contracts) | Model and source map schemas, plan envelope |
 | [circt-conformance](https://github.com/circtio/circt-conformance) | Language-neutral input and output vectors |
 | [circt-host](https://github.com/circtio/circt-host) | Shared Rust compiler, isolated CIRCT workers, C API and backend lowering |
-| [circt-runtime](https://github.com/circtio/circt-runtime) | Rust engines, FFI, traces, plans and WebAssembly |
-| [circt-rb](https://github.com/circtio/circt-rb) | Nineteen SDK gems, including the Ruby frontend, standalone interpreter and CLI |
+| [circt-runtime](https://github.com/circtio/circt-runtime) | Rust graph interpreter, compiled simulation engines, FFI, traces, plans and WebAssembly |
+| [circt-rb](https://github.com/circtio/circt-rb) | Twenty SDK gems, including the Ruby frontend, graph binding, pure Ruby interpreter and CLI |
 | [circt-rb-examples](https://github.com/circtio/circt-rb-examples) | Seven optional board libraries and the examples umbrella |
 | [circt-js](https://github.com/circtio/circt-js) | JavaScript SDK with `@circt/circt` and individual `@circt/core` and `@circt/sim` packages |
-| [circt-js-examples](https://github.com/circtio/circt-js-examples) | JavaScript counter and testbench |
+| [circt-js-examples](https://github.com/circtio/circt-js-examples) | Editable JavaScript board generators, two RTL imports, a packet router and counter testbench |
 | [circt-rs](https://github.com/circtio/circt-rs) | Rust frontend and compiler client |
 | [circt-rs-examples](https://github.com/circtio/circt-rs-examples) | Rust register and counter examples |
 | [circt-visualizer](https://github.com/circtio/circt-visualizer) | Shared schematic rendering library |
@@ -53,10 +53,11 @@ also needs Node.js 20.6 or newer, npm, tar, Arcilator and Verilator. The
 [web build](https://github.com/circtio/circt-web) uses Bun. Run
 `bundle exec rake -T` to list tasks.
 
-The matrix runs in an isolated SDK installation. It compares each counter
-with a Ruby reference on the Rust interpreter, JIT, compiler, Arcilator and
-Verilator. It also checks 3,584 pin vectors on each of those five backends
-and on Ruby itself, for 21,504 legacy conditional checks. These cover
+The matrix runs in an isolated SDK installation. It checks Ruby and
+JavaScript graphs with the same in-process Rust interpreter, then compares
+five compiler inputs against a pure Ruby reference on the lowered Rust
+interpreter, JIT, compiler, Arcilator and Verilator. It also checks 3,584
+pin vectors on all seven engines, for 25,088 conditional checks. These cover
 clocked expression widths, negative literals, and ordered writes in both
 forms of the combinational DSL. Sampling both clock phases checks that
 registers hold their previous values until the rising edge.
@@ -90,7 +91,10 @@ and `RHDL_MINIMAL_RUNTIME` in the test programs.
 Run `ruby packages/circt-workspace/verify.rb` before installing gems. It
 checks the source tree, build order, platform workflows and linked sources.
 Each entry in [projects.json](projects.json) lists its direct dependencies
-under `requires`. Add a sibling here before using it in a workflow.
+under `requires`. Declare independent test oracles under `test_requires`.
+For example, the JavaScript example CI compares its modules against Ruby.
+The JavaScript source snapshot includes only build dependencies, so that
+its generators and simulation tests can run on machines without Ruby.
 The web package's `desktop` link is optional. A web-only build can run
 without the desktop shell.
 

@@ -4,6 +4,7 @@
 # temporary gem home. Exercise packaged clients, independent of workspace
 # links or pre-existing npm, Cargo and model build directories.
 require 'fileutils'
+require 'json'
 require 'tmpdir'
 
 module FrontendMatrix
@@ -22,6 +23,15 @@ module FrontendMatrix
       import { writeFile } from 'node:fs/promises'
       import { compileMLIR } from '@circt/core'
       import { counter } from './counter.mjs'
+      import { defineModule, elaborate, uint } from '@circt/core/dsl'
+      const Counter = defineModule('Counter', { bits: 8 }, (m, { bits }) => {
+        const { clock, reset } = m.clocked()
+        const state = m.reg('q', uint(bits), { clock, reset, init: 0 })
+        state.connect(state.addWrap(1))
+        m.output('count', uint(bits), state)
+      })
+      const graph = elaborate(Counter, { bits: Number(process.argv[2]) }, { locations:false })
+      await writeFile('counter.json', JSON.stringify(graph))
       await writeFile('js.mlirbc', await compileMLIR(counter(Number(process.argv[2]))))
     JS
 
@@ -51,14 +61,22 @@ module FrontendMatrix
     FIR
   end
 
-  def designs(bits, component)
+  def designs(bits, component, program, reference)
     system('node', 'emit.mjs', bits.to_s, exception: true)
+    # Both bindings consume the same construction graph. Check the installed
+    # Ruby binding on the JS generator before exercising the compiled engines.
+    graph = JSON.parse(File.read('counter.json'), symbolize_names: true)
+    CIRCT::GraphInterpreter.open(graph) do |sim|
+      raise "JS graph mismatch for #{bits} bits" unless CIRCT::Test.check(sim, program) == reference
+    end
+    generated = RHDL::Codegen::CIRCT::NativeBuilder.build(graph).fetch('firrtl')
     system('cargo', 'run', '--locked', '--offline', '--manifest-path', 'circt-rs-examples/Cargo.toml',
            '--', 'rs.mlirbc', bits.to_s, 'counter', exception: true)
     {
       rb: CIRCT.compile(component, frontend: :ruby, top: 'Counter', fresh: true),
       firrtl: CIRCT.compile(firrtl_counter(bits), frontend: :firrtl),
       js: CIRCT.compile(File.binread('js.mlirbc'), frontend: :mlir),
+      js_graph: CIRCT.compile(generated, frontend: :firrtl),
       rs: CIRCT.compile(File.binread('rs.mlirbc'), frontend: :mlir)
     }
   end
@@ -76,7 +94,7 @@ module FrontendMatrix
     cases = 0
     steps = 0
     CounterVectors.each do |bits, component, program, reference|
-      designs(bits, component).each do |language, design|
+      designs(bits, component, program, reference).each do |language, design|
         raise "Unexpected #{language} top" unless design.top_name == 'Counter'
 
         check_sessions("#{language} #{bits}-bit counter", design, program, reference, cache: language)
@@ -93,14 +111,22 @@ module FrontendMatrix
     steps = 0
     LegacyConditionals.each do |name, component, program|
       puts "Checking #{name} on ruby"
-      reference = CIRCT::Test.check(component.new('reference'), program)
+      definition = component.elaborate
+      reference = definition.simulate(backend: :ruby) do |sim|
+        raise 'Missing independent Ruby oracle' unless sim.backend == :ruby
+
+        CIRCT::Test.check(sim, program)
+      end
+      definition.simulate(backend: :graph) do |sim|
+        raise "Graph mismatch for #{name}" unless sim.backend == :graph && CIRCT::Test.check(sim, program) == reference
+      end
       design = CIRCT.compile(component, frontend: :ruby, top: name, fresh: true)
       check_sessions(name, design, program, reference, cache: 'legacy')
       steps += program.length
     end
     raise "Incomplete legacy conditional suite: #{steps} vectors" unless steps == 3_584
 
-    engines = [:ruby, *BACKENDS]
+    engines = [:ruby, :graph, *BACKENDS]
     puts "Verified #{steps * engines.size} legacy pin vectors on #{engines.join(', ')}."
   end
 

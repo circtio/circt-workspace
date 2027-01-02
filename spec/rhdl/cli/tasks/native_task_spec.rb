@@ -9,6 +9,7 @@ RSpec.describe RHDL::CLI::Tasks::NativeTask do
     it 'defines EXTENSIONS' do
       expect(described_class::EXTENSIONS).to be_a(Hash)
       expect(described_class::EXTENSIONS.keys).to include(
+        :graph,
         :isa_simulator,
         :netlist_interpreter,
         :netlist_jit,
@@ -20,6 +21,7 @@ RSpec.describe RHDL::CLI::Tasks::NativeTask do
     end
 
     it 'uses fiddle libs for native backends' do
+      expect(described_class::EXTENSIONS[:graph][:artifact]).to eq(:fiddle_lib)
       expect(described_class::EXTENSIONS[:isa_simulator][:artifact]).to eq(:fiddle_lib)
       expect(described_class::EXTENSIONS[:netlist_interpreter][:artifact]).to eq(:fiddle_lib)
       expect(described_class::EXTENSIONS[:netlist_jit][:artifact]).to eq(:fiddle_lib)
@@ -172,6 +174,27 @@ RSpec.describe RHDL::CLI::Tasks::NativeTask do
     end
 
     describe '#build_extension' do
+      it 'builds and cleans only the graph target, keeping the source checkout intact' do
+        Dir.mktmpdir('graph_build') do |dir|
+          source = File.join(dir, 'runtime')
+          build = File.join(dir, 'pkg', 'graph')
+          ext = described_class::EXTENSIONS.fetch(:graph).merge(ext_dir: source, build_dir: build)
+          manifest = File.join(source, 'Cargo.toml')
+          FileUtils.mkdir_p(source)
+          File.write(manifest, 'source')
+          expect(task).to receive(:system).with('cargo', 'build', '--manifest-path', manifest,
+                                                  '--lib', '--release', '--locked', '--target-dir', build,
+                                                  exception: true) do
+            FileUtils.mkdir_p(File.join(build, 'release'))
+            File.write(File.join(build, 'release', task.send(:src_lib_name, ext)), 'library')
+          end
+          expect { task.send(:build_extension, :graph, ext) }.to output(/Built:/).to_stdout
+          expect { task.send(:clean_extension, :graph, ext) }.to output(/Cleaned:/).to_stdout
+          expect(File).not_to exist(build)
+          expect(File.read(manifest)).to eq('source')
+        end
+      end
+
       it 'keeps the previous library intact for processes using it during a rebuild' do
         Dir.mktmpdir('native_task_rebuild') do |dir|
           ext = described_class::EXTENSIONS[:ir_compiler].merge(ext_dir: dir)

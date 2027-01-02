@@ -89,6 +89,9 @@ module Workspace
         run.call('circt-rb/test/entrypoints.rb')
         run.call('circt-rb/test/cli_installed.rb', *(native ? ['--compile'] : []))
         if native
+          run.call('circt-rb/test/graph_selection.rb')
+          run.call('circt-rb/test/graph_interpreter.rb')
+          run.call('circt-rb/test/graph_boards.rb')
           run.call('circt-rb/test/native_installed.rb')
           run.call('circt-rb/test/conformance.rb')
           run.call('circt-rb/test/compiler_installed.rb')

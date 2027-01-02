@@ -107,13 +107,16 @@ module Workspace
     raise "Cannot snapshot uncommitted project metadata: #{changed}" unless changed.empty?
   end
 
-  def check_workflows(name, paths)
+  def check_workflows(name, paths, actions)
     raise "#{name} has no standalone workflow" if paths.empty?
 
-    allowed = order(REQUIREMENTS, [name])
-    paths.each do |file|
-      jobs = YAML.safe_load_file(File.join(ROOT, name, file)).fetch('jobs')
-      jobs.each_value do |job|
+    # Cross-language oracles never enter the build dependency graph or an
+    # offline source snapshot. They may only be fetched during CI.
+    allowed = order(REQUIREMENTS, [name]) + PROJECTS.fetch(name).fetch('test_requires', [])
+    (paths + actions).each do |file|
+      config = YAML.safe_load_file(File.join(ROOT, name, file))
+      jobs = paths.include?(file) ? config.fetch('jobs').values : [config.fetch('runs')]
+      jobs.each do |job|
         job.fetch('steps', []).each do |step|
           repo = step.dig('with', 'repository')
           next unless repo&.start_with?('circtio/')
@@ -135,9 +138,10 @@ module Workspace
         end
       end
       links = files.keys.select { |path| files[path].first == '120000' }
-      check_committed(File.join(ROOT, name), '.github/workflows', *links) if snapshot
+      check_committed(File.join(ROOT, name), '.github/workflows', '.github/actions', *links) if snapshot
       links.each { |link| check_link(name, link, trees) }
-      check_workflows(name, files.keys.grep(%r{\A\.github/workflows/[^/]+\.ya?ml\z}))
+      check_workflows(name, files.keys.grep(%r{\A\.github/workflows/[^/]+\.ya?ml\z}),
+                      files.keys.grep(%r{\A\.github/actions/.+/action\.ya?ml\z}))
     end
     repos
   end

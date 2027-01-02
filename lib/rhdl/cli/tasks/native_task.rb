@@ -13,6 +13,17 @@ module RHDL
       class NativeTask < Task
         # Native extension definitions
         EXTENSIONS = {
+          # Build into the Ruby checkout's ignored graph directory. Installed
+          # packages load their native library from the gem extension path.
+          graph: {
+            name: 'Graph Interpreter',
+            ext_dir: File.expand_path('packages/circt-runtime/crates/circt-graph-interpreter', Config.project_root),
+            build_dir: File.expand_path('packages/circt-rb/pkg/graph', Config.project_root),
+            crate_name: 'circt_graph_interpreter',
+            load_path: 'lib',
+            require_path: 'circt/graph_interpreter',
+            artifact: :fiddle_lib
+          },
           # MOS 6502 ISA simulator (behavioral)
           isa_simulator: {
             name: 'ISA Simulator',
@@ -151,6 +162,17 @@ module RHDL
         def build_extension(key, ext)
           puts_header "Building #{ext[:name]}"
 
+          if ext[:build_dir]
+            manifest = File.join(ext[:ext_dir], 'Cargo.toml')
+            system('cargo', 'build', '--manifest-path', manifest, '--lib', '--release',
+                   '--locked', '--target-dir', ext[:build_dir], exception: true)
+            library = File.join(ext[:build_dir], 'release', src_lib_name(ext))
+            raise "Built library not found at #{library}" unless File.file?(library)
+
+            puts "  Built: #{library}"
+            return
+          end
+
           lib_dir = File.join(ext[:ext_dir], 'lib')
           ensure_dir(lib_dir)
 
@@ -181,6 +203,12 @@ module RHDL
         end
 
         def clean_extension(_key, ext)
+          if ext[:build_dir]
+            FileUtils.rm_rf(ext[:build_dir])
+            puts "  Cleaned: #{ext[:name]}"
+            return
+          end
+
           target_dir = File.join(ext[:ext_dir], 'target')
           lib_dir = File.join(ext[:ext_dir], 'lib')
 
@@ -196,10 +224,7 @@ module RHDL
 
           begin
             require(ext[:require_path] || ext[:crate_name])
-            const_parts = ext[:check_const].split('::')
-            const_value = const_parts.reduce(Object) { |mod, name| mod.const_get(name) }
-
-            if const_value
+            if available_extension?(key, ext)
               puts "#{ext[:name]}: AVAILABLE"
               print_extension_info(key, ext) if key == :isa_simulator
               true
@@ -212,6 +237,20 @@ module RHDL
             puts "#{ext[:name]}: NOT AVAILABLE"
             puts "  Error: #{e.message}"
             puts "  Run 'rake native:build' to build it."
+            false
+          end
+        end
+
+        def available_extension?(key, ext)
+          unless key == :graph
+            return ext.fetch(:check_const).split('::').reduce(Object) { |mod, name| mod.const_get(name) }
+          end
+
+          begin
+            CIRCT::GraphInterpreter::Library.load
+            true
+          rescue CIRCT::GraphInterpreter::Error => e
+            puts "  #{e.message}"
             false
           end
         end

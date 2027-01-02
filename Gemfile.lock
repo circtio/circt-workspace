@@ -114,6 +114,13 @@ PATH
       circt-support (= 0.2.0.pre.1)
 
 PATH
+  remote: packages/circt-rb/gems/circt-graph-interpreter
+  specs:
+    circt-graph-interpreter (0.2.0.pre.1)
+      circt-sim-ruby (= 0.2.0.pre.1)
+      fiddle (~> 1.1.1)
+
+PATH
   remote: packages/circt-rb/gems/circt-import
   specs:
     circt-import (0.2.0.pre.1)
@@ -201,6 +208,7 @@ PATH
       circt-debug (= 0.2.0.pre.1)
       circt-diagram (= 0.2.0.pre.1)
       circt-dsl (= 0.2.0.pre.1)
+      circt-graph-interpreter (= 0.2.0.pre.1)
       circt-import (= 0.2.0.pre.1)
       circt-raise (= 0.2.0.pre.1)
       circt-sim (= 0.2.0.pre.1)
@@ -329,6 +337,7 @@ DEPENDENCIES
   circt-dsl (= 0.2.0.pre.1)!
   circt-examples (= 0.2.0.pre.1)!
   circt-gameboy (= 0.2.0.pre.1)!
+  circt-graph-interpreter (= 0.2.0.pre.1)!
   circt-import (= 0.2.0.pre.1)!
   circt-mos6502 (= 0.2.0.pre.1)!
   circt-raise (= 0.2.0.pre.1)!

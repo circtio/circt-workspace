@@ -21,6 +21,7 @@ on:
       - codex/chisel-parity
       - codex/unified-typed-builder
       - codex/single-ruby-elaboration
+      - codex/portable-graph
 
 permissions:
   contents: read
@@ -50,7 +51,7 @@ jobs:
           chip8=$FORCE
           cpus=$FORCE
           processors=$FORCE
-          if [[ "$GITHUB_REF" =~ ^refs/heads/codex/(native-core|chisel-parity|unified-typed-builder|single-ruby-elaboration)$ ]]; then
+          if [[ "$GITHUB_REF" =~ ^refs/heads/codex/(native-core|chisel-parity|unified-typed-builder|single-ruby-elaboration|portable-graph)$ ]]; then
             chip8=true
             cpus=true
             processors=true
@@ -62,7 +63,7 @@ jobs:
             else
               git fetch --no-tags --depth=1 origin "$BEFORE"
               changes=$(git diff --name-only "$BEFORE" HEAD)
-              if grep -Eq '^packages/circt-(host|rb|contracts|conformance)$' <<< "$changes"; then
+              if grep -Eq '^packages/circt-(host|rb|contracts|conformance|runtime)$' <<< "$changes"; then
                 chip8=true
                 cpus=true
                 processors=true
@@ -127,7 +128,7 @@ jobs:
   packages:
     needs: import-scope
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Initialize the pinned projects
@@ -169,6 +170,8 @@ jobs:
             --example conformance -- packages/circt-conformance
           echo "CIRCT_HOST_BIN=$CARGO_TARGET_DIR/debug" >> "$GITHUB_ENV"
       - uses: ./.github/actions/setup-slang
+      - name: Build and load the graph interpreter from the workspace
+        run: bundle exec rake 'native:build[graph]' 'native:check[graph]'
       - name: Build, install and exercise Ruby packages outside the checkout
         run: |
           env -u CIRCT_HOST_BIN bundle exec rake packages:native
@@ -178,12 +181,19 @@ jobs:
           export BUNDLE_PATH="$GITHUB_WORKSPACE/vendor/bundle"
           cd packages/circt-rb-examples
           BUNDLE_GEMFILE="$PWD/Gemfile" bundle exec ruby test/compiled.rb
-      - name: Test the JavaScript SDK, visualizer and isolated examples
+      - name: Compare Ruby and JS graphs and test the standalone Node examples
         run: |
-          for package in circt-js circt-visualizer; do
-            (cd "packages/$package" && npm ci --ignore-scripts && npm test)
-          done
+          (cd packages/circt-visualizer && npm ci --ignore-scripts && npm test)
+          export CIRCT_GRAPH_VECTORS="$RUNNER_TEMP/vectors.json"
+          ruby --disable-gems packages/circt-rb/test/graph_vectors.rb > "$CIRCT_GRAPH_VECTORS"
           ruby packages/circt-workspace/verify.rb --snapshot circt-js-examples "$RUNNER_TEMP/examples"
+          cd "$RUNNER_TEMP/examples/circt-js"
+          test ! -d ../circt-rb
+          npm ci --ignore-scripts --offline
+          npm run build:graph
+          npm test
+          npm run test:graph
+          npm run test:parity
           cd "$RUNNER_TEMP/examples/circt-js-examples"
           npm ci --ignore-scripts --offline
           npm test
@@ -198,7 +208,7 @@ jobs:
             cargo test --locked --manifest-path packages/circt-runtime/Cargo.toml -p circt-gates --features "$feature"
           done
           bundle exec ruby packages/circt-runtime/test/conformance.rb --all
-      - name: Compare four installed frontend inputs across the five simulation engines
+      - name: Compare five installed frontend inputs across the compiled engines and graph interpreter
         if: needs.import-scope.outputs.cpus == 'true'
         run: |
           bundle exec rake deps:verilator
@@ -235,6 +245,8 @@ jobs:
           bundle exec rspec spec/rhdl/gemspec_spec.rb spec/rhdl/codegen/circt/{verified_module,origins,arc_probes,native_core}_spec.rb \
             spec/rhdl/cli/tasks/deps_task_spec.rb
 
+      - name: Build the Rust graph interpreter for source-level simulation
+        run: bundle exec rake 'native:build[graph]' 'native:check[graph]'
       - name: Verify web plan and metadata separation
         run: bundle exec rspec spec/rhdl/cli/tasks/web_generate_task_spec.rb
       - name: Verify the optional Synth backend on the Ruby lane simulator
@@ -316,6 +328,7 @@ jobs:
         with:
           ruby-version: "3.3"
           bundler-cache: true
+      - run: bundle exec rake 'native:build[graph]'
       - name: Install the board and compiler dependencies
         run: |
           sudo apt-get update -qq
@@ -373,6 +386,7 @@ jobs:
           ruby_bin=$(command -v ruby)
           PATH=/nonexistent "$ruby_bin" --disable-gems "examples/${BOARD/-/_}/bin/$BOARD" demo
       - uses: ./.github/actions/setup-slang
+      - run: bundle exec rake 'native:build[graph]'
       - name: Install the compiler and Icarus
         run: |
           sudo apt-get update -qq
@@ -427,6 +441,7 @@ jobs:
         with:
           ruby-version: "3.3"
           bundler-cache: true
+      - run: bundle exec rake 'native:build[graph]'
       - name: Install CIRCT and Verilator
         run: |
           bundle exec rake deps:circt deps:verilator

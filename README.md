@@ -3,10 +3,11 @@
 [![Integration tests](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/circtio/circt-workspace/actions/workflows/tests.yml)
 [circt.io](https://circt.io/) · [Blog](https://circt.io/blog/) · [Web simulator](https://circt.io/simulator/) · [Documentation](https://circt.io/docs/) · [Technical reference](https://circt.io/docs/reference/) · [Repository map](packages/circt-workspace/README.md)
 
-CIRCT provides a Ruby hardware DSL, simulation backends and a compiler for
-Verilog export and synthesis. Frontends feed a common MLIR pipeline.
-Ruby is the first language frontend in the [developer guides](https://circt.io/docs/).
-You can also import existing HDL and regenerate editable Ruby.
+CIRCT provides Ruby and JavaScript hardware generators, simulation backends
+and a compiler for Verilog export and synthesis. Both frontends elaborate
+the same typed graph. Run it in IRB or Node with the Rust interpreter, or
+compile it through FIRRTL and CIRCT. Existing HDL can also be imported as
+editable source. Start with the [developer guides](https://circt.io/docs/).
 
 This workspace pins 14 component projects and includes board runners,
 test fixtures, build tasks and integration tests. The Ruby interpreter
@@ -25,7 +26,7 @@ examples together. To try it with just Git and Ruby 3.1 or newer,
 start in a fresh directory.
 
 ```sh
-git clone --depth 1 https://github.com/circtio/circt-workspace.git
+git clone --depth 1 -b codex/portable-graph https://github.com/circtio/circt-workspace.git
 cd circt-workspace
 git submodule update --init --depth 1 -- packages
 RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib packages/circt-docs/examples/typed.rb
@@ -45,21 +46,54 @@ Run `bundle exec rake packages:chisel packages:chisel_advanced` for all
 six engines, the packet router, formal checks and RTL exports. Only
 refreshing the independent ChiselSim traces requires Scala.
 
+## Run the same graph in IRB and Node
+
+In this checkout, use stable Rust, a C compiler, Ruby with Bundler and
+Node.js 20.6 or newer with development headers. Build once from source.
+The interactive sessions need no CIRCT compiler or subprocess.
+
+```sh
+bundle install
+bundle exec rake 'native:build[graph]' 'native:check[graph]'
+(cd packages/circt-js && npm ci --offline --ignore-scripts && npm run build:graph)
+(cd packages/circt-js-examples && npm ci --offline --ignore-scripts && npm run test:graph)
+```
+
+Start `bundle exec irb -Ilib -rcirct/graph_interpreter` at the root.
+Try the [Ruby counter](packages/circt-rb/README.md) and inspect
+`dut.backend` for `:graph`. In `packages/circt-js`, start `node` and try
+the [JavaScript counter](packages/circt-js/README.md). The [board
+examples](packages/circt-js-examples/README.md) run with Node alone after
+the build. Ruby supplies an independent reference during CI.
+
+Both bindings consume `circt.construction.v2` without translating it to a
+lower-level runtime plan. A raw `CIRCT::GraphInterpreter.open` or
+`openGraph` session can step clocks, read memories, drain verification
+events, take a snapshot and restore it. Close the session when finished.
+The web simulator continues to ship binaries compiled from Ruby sources.
+
 ## Select Ruby packages in the checkout
 
 | Task | Packages | Ruby entry point |
 | --- | --- | --- |
 | Declare hardware and elaborate generators | `circt-dsl` | `require 'circt/dsl'` |
-| Run a circuit in IRB | `circt-sim-ruby`, which brings in the DSL | `require 'circt/sim/ruby'` |
+| Select the pure Ruby reference explicitly | `circt-sim-ruby`, which brings in the DSL | `require 'circt/sim/ruby'` |
+| Step hardware in IRB | `circt-graph-interpreter` | `require 'circt/graph_interpreter'` |
 | Compile a generator | `circt-dsl` and `circt-core` | Require `circt/dsl` and `circt/core` |
 | Use the full SDK | `circt` | `require 'circt'` |
 
 The first two configurations need only Ruby. Try `irb -Ilib -rcirct/sim/ruby`
-from this directory. The full SDK includes the interpreter and compiler.
+from this directory. In this checkout, the full SDK defaults to Rust.
+Software-only Ruby callbacks execute in Ruby. Missing native libraries
+and unsupported hardware surface errors. Use `backend: :ruby` to run an
+independent reference simulation deliberately.
 See the [local installation guide](packages/circt-docs/docs/public/installation/ruby-sdk.md#install-the-standalone-interpreter)
 to build the interpreter gems from source.
 
 ## Install from RubyGems
+
+These commands refer to the earlier SDK release. The graph interpreter
+and JavaScript generators are available from source on this branch.
 
 For interactive simulation, run `gem install circt-sim-ruby -v 0.2.0.pre.1`
 and start `irb -rcirct/sim/ruby`. This installs three pure Ruby gems.
@@ -421,8 +455,9 @@ tests.
 
 The optional `bundle exec rake packages:matrix` builds the local SDK
 archives and compares Ruby, FIRRTL, JavaScript and Rust counters on five
-simulator backends. It also checks 3,584 legacy conditional vectors on
-each backend and the Ruby reference interpreter. The
+compiled backends. It checks the JavaScript and Ruby construction graphs
+on the shared Rust interpreter, plus 3,584 conditional vectors on seven
+engines including the pure Ruby reference. The
 [workspace guide](packages/circt-workspace/README.md) lists prerequisites
 and explains how to update a pin. The [command reference](https://github.com/circtio/circt-docs/blob/main/docs/contributing/verification.md#rake-tasks)
 includes coverage, benchmarks and build tasks.
