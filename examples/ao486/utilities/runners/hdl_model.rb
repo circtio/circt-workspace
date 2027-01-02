@@ -80,9 +80,14 @@ module RHDL
           library = File.join(dir, "ao486.#{RbConfig::CONFIG.fetch('DLEXT')}")
           state_path = File.join(dir, 'cpu.state.json')
           obj = File.join(dir, 'cpu.o')
+          # Arcilator emits LLVM IR that older system Clang versions cannot parse.
+          # Use the optimizer and code generator shipped with the verified CIRCT.
+          bin = File.join(RHDL::Codegen::CIRCT::Host.prefix, 'bin')
+          opt = File.join(bin, 'opt')
+          llc = File.join(bin, 'llc')
           RHDL::Codegen::BuildManifest.build(
             inputs: inputs, input_names: { mlir => 'ao486.mlir' }, outputs: [obj, state_path],
-            tools: %w[circt-opt arcilator clang llc],
+            tools: ['circt-opt', 'arcilator', opt, llc],
             options: { top: 'ao486', flags: ARC_FLAGS }
           ) do
             prepared = tooling.prepare_arcilator_input_from_circt_mlir(
@@ -93,11 +98,9 @@ module RHDL
               mlir_path: tooling.arcilator_input_path!(prepared), state_file: state_path,
               out_path: llvm, extra_args: ARC_FLAGS
             ))
-            # Keep Clang's IR optimizations for long guest runs. The llc
-            # shipped with CIRCT selects instructions much faster on this CPU.
-            optimized = File.join(dir, 'cpu.opt.ll')
-            run!('clang', '-fPIC', '-O2', '-S', '-emit-llvm', llvm, '-o', optimized)
-            run!('llc', '-O2', '-filetype=obj', '-relocation-model=pic', optimized, '-o', obj)
+            optimized = File.join(dir, 'cpu.opt.bc')
+            run!(opt, '-passes=default<O2>', llvm, '-o', optimized)
+            run!(llc, '-O2', '-filetype=obj', '-relocation-model=pic', optimized, '-o', obj)
             File.unlink(optimized)
           end
 

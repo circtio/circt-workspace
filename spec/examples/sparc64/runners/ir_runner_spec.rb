@@ -724,9 +724,14 @@ RSpec.describe RHDL::Examples::SPARC64::IrRunner do
     end
 
     it 'compiles once on a cold cache and isolates the state of simultaneous runners' do
-      expect(RHDL::Sim::Native::IR::Plan).to receive(:compile).once.and_call_original
       first = build
+      plans = Dir.glob(File.join(@cache, '*', 'model.rhdp'))
+      expect(plans.size).to eq(1)
+      path = plans.fetch(0)
+      original = File.stat(path)
       second = build
+      current = File.stat(path)
+      expect([current.dev, current.ino, current.mtime]).to eq([original.dev, original.ino, original.mtime])
       [first, second].each_with_index { |runner, i| runner.sim.poke('a', i) }
       [first, second].each { |runner| runner.sim.evaluate }
       expect([first.sim.peek('y'), second.sim.peek('y')]).to eq([255, 254])
@@ -755,8 +760,19 @@ RSpec.describe RHDL::Examples::SPARC64::IrRunner do
 
     it 'publishes no partial model or report change when compilation fails' do
       before = File.read(@report)
-      allow(RHDL::Sim::Native::IR::Plan).to receive(:compile).and_raise('interrupted')
-      expect { build }.to raise_error('interrupted')
+      # This unit verifies in CIRCT but its operation is not supported
+      # by the Rust plan backend. Fail inside the native build transaction.
+      component = Class.new do
+        def self.to_circt_design(fresh:)
+          RHDL::Codegen::CIRCT::Design.from_mlir(<<~MLIR)
+            hw.module @Reverse(in %d: i8, out q: i8) {
+              %r = comb.reverse %d : i8 loc("reverse.sv":4:8)
+              hw.output %r : i8
+            }
+          MLIR
+        end
+      end
+      expect { build(component) }.to raise_error(ArgumentError, /comb.reverse.*reverse.sv/)
       expect(File.read(@report)).to eq(before)
       expect(Dir.children(@cache).reject { |name| name.end_with?('.lock') }).to be_empty
     end

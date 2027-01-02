@@ -2,30 +2,19 @@
 
 require 'fileutils'
 require_relative 'web_verilator_build'
+require_relative 'web_verilator_signals'
 
 module RHDL
   module CLI
     module Tasks
-      # Builds a Verilator-compiled RISC-V WASM module for web benchmarking.
-      #
-      # Pipeline:
-      #   RHDL -> Verilog -> Verilator C++ -> em++ -> riscv_verilator.wasm
-      #
-      # The produced module exports the lightweight sim_* ABI used by
-      # web/bench/riscv_wasm_bench.mjs.
-      module WebRiscvVerilatorBuild
+      # The single-cycle and five-stage RV32 cores share a physical memory
+      # map, device bus and pin ABI. Each has a distinct generated RTL model.
+      module WebRiscvVerilatorAdapter
+        include WebVerilatorBuild
+        include WebVerilatorSignals
+
         PROJECT_ROOT = File.expand_path('../../../../..', __dir__)
-        BUILD_DIR = File.join(PROJECT_ROOT, 'web', 'build', 'verilator', 'riscv_build')
-        VERILOG_DIR = File.join(BUILD_DIR, 'verilog')
-        VERILOG_FILE = File.join(VERILOG_DIR, 'riscv_cpu.v')
-        WRAPPER_SOURCE = File.join(BUILD_DIR, 'riscv_verilator_wasm_wrapper.cpp')
-        COMPAT_SOURCE = File.join(BUILD_DIR, 'riscv_verilator_wasm_compat.cpp')
-        WASM_OUTPUT = File.join(BUILD_DIR, 'riscv_verilator.wasm')
-
         PKG_DIR = File.join(PROJECT_ROOT, 'web', 'assets', 'pkg')
-        PKG_OUTPUT = File.join(PKG_DIR, 'riscv_verilator.wasm')
-
-        TOP_MODULE = 'riscv_cpu'
         VERILATOR_PREFIX = 'Vriscv'
 
         # Match the canonical RISC-V headless runner RAM size so linux_kernel +
@@ -46,9 +35,6 @@ module RHDL
         CXX_FLAGS = %w[-include cstdint].freeze
         INITIAL_MEMORY = 128 * 1024 * 1024
 
-        extend WebVerilatorBuild
-        module_function
-
         # Build the Verilator RISC-V WASM module.
         # Returns true if built, false if skipped.
         def build(dest_dir: PKG_DIR)
@@ -64,11 +50,11 @@ module RHDL
             return false
           end
 
-          FileUtils.mkdir_p(BUILD_DIR)
-          FileUtils.mkdir_p(VERILOG_DIR)
+          FileUtils.mkdir_p(self::BUILD_DIR)
+          FileUtils.mkdir_p(self::VERILOG_DIR)
           FileUtils.mkdir_p(dest_dir)
 
-          puts 'Building verilator RISC-V WASM module...'
+          puts "Building Verilator #{self::TOP_MODULE} WASM module..."
 
           export_verilog
           generate_cpp_wrapper
@@ -76,7 +62,7 @@ module RHDL
           build_model
           install_wasm(dest_dir)
 
-          puts "  Wrote #{File.join(dest_dir, 'riscv_verilator.wasm')}"
+          puts "  Wrote #{File.join(dest_dir, File.basename(self::WASM_OUTPUT))}"
           true
         end
 
@@ -90,10 +76,7 @@ module RHDL
 
         def export_verilog
           puts '  Exporting RISC-V CPU to Verilog...'
-          require File.join(PROJECT_ROOT, 'examples/riscv/hdl/cpu')
-
-          verilog_code = RHDL::Examples::RISCV::CPU.to_verilog_hierarchy
-          File.write(VERILOG_FILE, verilog_code)
+          File.write(self::VERILOG_FILE, top_class.to_verilog_hierarchy)
         end
 
         def load_runner_cycle_sources
@@ -149,20 +132,13 @@ module RHDL
             #define DUT_DATA_PTW_ADDR1(c)     (CTX(c)->dut->data_ptw_addr1)
             #define DUT_DEBUG_PC(c)           (CTX(c)->dut->debug_pc)
             #define DUT_EVAL(c)               (CTX(c)->dut->eval())
-            #define DUT_PC_REG(c)             (CTX(c)->dut->rootp->riscv_cpu__DOT__pc_reg__DOT__pc_q)
+            #define DUT_PC_REG(c)             (CTX(c)->dut->rootp->#{self::TOP_MODULE}__DOT__pc_reg__DOT__pc_q)
 
             #{run_cycles_impl}
 
             #define SIM_CAP_SIGNAL_INDEX      (1u << 0)
             #define SIM_CAP_TRACE             (1u << 2)
             #define SIM_CAP_RUNNER_INTERP_JIT (1u << 4)
-
-            #define SIM_SIGNAL_HAS        0u
-            #define SIM_SIGNAL_GET_INDEX  1u
-            #define SIM_SIGNAL_PEEK       2u
-            #define SIM_SIGNAL_POKE       3u
-            #define SIM_SIGNAL_PEEK_INDEX 4u
-            #define SIM_SIGNAL_POKE_INDEX 5u
 
             #define SIM_EXEC_EVALUATE       0u
             #define SIM_EXEC_TICK           1u
@@ -192,12 +168,6 @@ module RHDL
             #define SIM_TRACE_SET_MODULE_NAME   13u
             #define SIM_TRACE_SAVE_VCD          14u
 
-            #define SIM_BLOB_INPUT_NAMES       0u
-            #define SIM_BLOB_OUTPUT_NAMES      1u
-            #define SIM_BLOB_TRACE_TO_VCD      2u
-            #define SIM_BLOB_TRACE_TAKE_LIVE_VCD 3u
-            #define SIM_BLOB_GENERATED_CODE    4u
-
             #define RUNNER_KIND_RISCV          5
 
             #define RUNNER_MEM_OP_LOAD         0u
@@ -219,58 +189,17 @@ module RHDL
             #define RUNNER_PROBE_SIGNAL            9u
             #define RUNNER_PROBE_RISCV_UART_TX_LEN 17u
 
-            static const char* k_input_signal_names[] = {
-              "clk", "rst", "irq_software", "irq_timer", "irq_external",
-              "inst_data", "data_rdata", "debug_reg_addr",
-              "inst_ptw_pte0", "inst_ptw_pte1", "data_ptw_pte0", "data_ptw_pte1"
-            };
+            #{signal_adapter}
+
+            // Preserve the native runner_probe output numbering.
             static const char* k_output_signal_names[] = {
               "inst_addr", "inst_ptw_addr0", "inst_ptw_addr1",
               "data_addr", "data_wdata", "data_we", "data_re", "data_funct3",
               "data_ptw_addr0", "data_ptw_addr1",
               "debug_pc", "debug_inst", "debug_x1", "debug_x2", "debug_x10", "debug_x11", "debug_reg_data"
             };
-            static const char k_input_names_csv[] =
-              "clk,rst,irq_software,irq_timer,irq_external,inst_data,data_rdata,debug_reg_addr,"
-              "inst_ptw_pte0,inst_ptw_pte1,data_ptw_pte0,data_ptw_pte1";
-            static const char k_output_names_csv[] =
-              "inst_addr,inst_ptw_addr0,inst_ptw_addr1,data_addr,data_wdata,data_we,data_re,data_funct3,"
-              "data_ptw_addr0,data_ptw_addr1,debug_pc,debug_inst,debug_x1,debug_x2,debug_x10,debug_x11,debug_reg_data";
-            static const uint32_t k_input_signal_count = static_cast<uint32_t>(sizeof(k_input_signal_names) / sizeof(k_input_signal_names[0]));
-            static const uint32_t k_output_signal_count = static_cast<uint32_t>(sizeof(k_output_signal_names) / sizeof(k_output_signal_names[0]));
-
-            static uint32_t total_signal_count() {
-              return k_input_signal_count + k_output_signal_count;
-            }
-
-            static const char* signal_name_from_index(uint32_t idx) {
-              if (idx < k_input_signal_count) return k_input_signal_names[idx];
-              idx -= k_input_signal_count;
-              if (idx < k_output_signal_count) return k_output_signal_names[idx];
-              return nullptr;
-            }
-
-            static int32_t signal_index_from_name(const char* name) {
-              if (!name) return -1;
-              for (uint32_t i = 0; i < k_input_signal_count; i++) {
-                if (!std::strcmp(name, k_input_signal_names[i])) return static_cast<int32_t>(i);
-              }
-              for (uint32_t i = 0; i < k_output_signal_count; i++) {
-                if (!std::strcmp(name, k_output_signal_names[i])) return static_cast<int32_t>(k_input_signal_count + i);
-              }
-              return -1;
-            }
-
             static void write_out_u32(uint32_t* out, uint32_t value) {
               if (out) *out = value;
-            }
-
-            static uint32_t blob_write_text(const char* text, uint8_t* ptr, uint32_t max_bytes) {
-              const auto len = static_cast<uint32_t>(std::strlen(text));
-              if (!ptr || max_bytes == 0) return len;
-              const uint32_t n = len < max_bytes ? len : max_bytes;
-              if (n > 0) std::memcpy(ptr, text, n);
-              return n;
             }
 
             static uint32_t read_mem_bytes(SimContext* ctx, int32_t mem_type, uint32_t offset, uint8_t* out, uint32_t len) {
@@ -386,42 +315,13 @@ module RHDL
             void sim_poke(void* sim, const char* name, uint32_t value) {
               auto* ctx = static_cast<SimContext*>(sim);
               if (!ctx || !ctx->dut || !name) return;
-              if      (!std::strcmp(name, "clk"))             ctx->dut->clk = value;
-              else if (!std::strcmp(name, "rst"))             ctx->dut->rst = value;
-              else if (!std::strcmp(name, "irq_software"))    ctx->dut->irq_software = value;
-              else if (!std::strcmp(name, "irq_timer"))       ctx->dut->irq_timer = value;
-              else if (!std::strcmp(name, "irq_external"))    ctx->dut->irq_external = value;
-              else if (!std::strcmp(name, "inst_data"))       ctx->dut->inst_data = value;
-              else if (!std::strcmp(name, "data_rdata"))      ctx->dut->data_rdata = value;
-              else if (!std::strcmp(name, "debug_reg_addr"))  ctx->dut->debug_reg_addr = value;
-              else if (!std::strcmp(name, "inst_ptw_pte0"))   ctx->dut->inst_ptw_pte0 = value;
-              else if (!std::strcmp(name, "inst_ptw_pte1"))   ctx->dut->inst_ptw_pte1 = value;
-              else if (!std::strcmp(name, "data_ptw_pte0"))   ctx->dut->data_ptw_pte0 = value;
-              else if (!std::strcmp(name, "data_ptw_pte1"))   ctx->dut->data_ptw_pte1 = value;
+              signal_write(ctx, signal_index(name), value);
             }
 
             __attribute__((export_name("sim_peek")))
             uint32_t sim_peek(void* sim, const char* name) {
               auto* ctx = static_cast<SimContext*>(sim);
-              if (!ctx || !ctx->dut || !name) return 0;
-              if      (!std::strcmp(name, "inst_addr"))       return ctx->dut->inst_addr;
-              else if (!std::strcmp(name, "inst_ptw_addr0"))  return ctx->dut->inst_ptw_addr0;
-              else if (!std::strcmp(name, "inst_ptw_addr1"))  return ctx->dut->inst_ptw_addr1;
-              else if (!std::strcmp(name, "data_addr"))       return ctx->dut->data_addr;
-              else if (!std::strcmp(name, "data_wdata"))      return ctx->dut->data_wdata;
-              else if (!std::strcmp(name, "data_we"))         return ctx->dut->data_we;
-              else if (!std::strcmp(name, "data_re"))         return ctx->dut->data_re;
-              else if (!std::strcmp(name, "data_funct3"))     return ctx->dut->data_funct3;
-              else if (!std::strcmp(name, "data_ptw_addr0"))  return ctx->dut->data_ptw_addr0;
-              else if (!std::strcmp(name, "data_ptw_addr1"))  return ctx->dut->data_ptw_addr1;
-              else if (!std::strcmp(name, "debug_pc"))        return ctx->dut->debug_pc;
-              else if (!std::strcmp(name, "debug_inst"))      return ctx->dut->debug_inst;
-              else if (!std::strcmp(name, "debug_x1"))        return ctx->dut->debug_x1;
-              else if (!std::strcmp(name, "debug_x2"))        return ctx->dut->debug_x2;
-              else if (!std::strcmp(name, "debug_x10"))       return ctx->dut->debug_x10;
-              else if (!std::strcmp(name, "debug_x11"))       return ctx->dut->debug_x11;
-              else if (!std::strcmp(name, "debug_reg_data"))  return ctx->dut->debug_reg_data;
-              return 0;
+              return ctx && ctx->dut ? signal_read(ctx, signal_index(name)) : 0;
             }
 
             __attribute__((export_name("sim_write_pc")))
@@ -503,52 +403,6 @@ module RHDL
               return 1;
             }
 
-            __attribute__((export_name("sim_signal")))
-            uint32_t sim_signal(void* sim, uint32_t op, const char* name, uint32_t idx, uint32_t value, uint32_t* out_value) {
-              int32_t resolved_idx = -1;
-              const char* resolved_name = nullptr;
-              if (name && name[0]) {
-                resolved_idx = signal_index_from_name(name);
-                resolved_name = name;
-              } else {
-                resolved_name = signal_name_from_index(idx);
-                resolved_idx = resolved_name ? static_cast<int32_t>(idx) : -1;
-              }
-
-              switch (op) {
-                case SIM_SIGNAL_HAS:
-                  write_out_u32(out_value, resolved_idx >= 0 ? 1u : 0u);
-                  return resolved_idx >= 0 ? 1u : 0u;
-                case SIM_SIGNAL_GET_INDEX:
-                  if (resolved_idx < 0) {
-                    write_out_u32(out_value, 0xFFFFFFFFu);
-                    return 0;
-                  }
-                  write_out_u32(out_value, static_cast<uint32_t>(resolved_idx));
-                  return 1;
-                case SIM_SIGNAL_PEEK:
-                case SIM_SIGNAL_PEEK_INDEX:
-                  if (resolved_idx < 0 || !resolved_name) {
-                    write_out_u32(out_value, 0u);
-                    return 0;
-                  }
-                  write_out_u32(out_value, sim_peek(sim, resolved_name));
-                  return 1;
-                case SIM_SIGNAL_POKE:
-                case SIM_SIGNAL_POKE_INDEX:
-                  if (resolved_idx < 0 || !resolved_name) {
-                    write_out_u32(out_value, 0u);
-                    return 0;
-                  }
-                  sim_poke(sim, resolved_name, value);
-                  write_out_u32(out_value, 1u);
-                  return 1;
-                default:
-                  write_out_u32(out_value, 0u);
-                  return 0;
-              }
-            }
-
             __attribute__((export_name("sim_exec")))
             uint32_t sim_exec(void* sim, uint32_t op, uint32_t arg0, uint32_t arg1, uint32_t* out_value, uint32_t* err_out) {
               (void)arg1;
@@ -578,10 +432,10 @@ module RHDL
                   write_out_u32(out_value, 0u);
                   return 1;
                 case SIM_EXEC_SIGNAL_COUNT:
-                  write_out_u32(out_value, total_signal_count());
+                  write_out_u32(out_value, SIGNAL_COUNT);
                   return 1;
                 case SIM_EXEC_REG_COUNT:
-                  write_out_u32(out_value, 0u);
+                  write_out_u32(out_value, REGISTER_COUNT);
                   return 1;
                 case SIM_EXEC_COMPILE:
                 case SIM_EXEC_IS_COMPILED:
@@ -619,7 +473,7 @@ module RHDL
                   write_out_u32(out_value, 0u);
                   return 1;
                 case SIM_TRACE_SIGNAL_COUNT:
-                  write_out_u32(out_value, total_signal_count());
+                  write_out_u32(out_value, SIGNAL_COUNT);
                   return 1;
                 case SIM_TRACE_CAPTURE:
                 case SIM_TRACE_ADD_SIGNAL:
@@ -636,18 +490,6 @@ module RHDL
                   write_out_u32(out_value, 0u);
                   return 0;
               }
-            }
-
-            __attribute__((export_name("sim_blob")))
-            uint32_t sim_blob(void* sim, uint32_t op, uint8_t* ptr, uint32_t max_bytes) {
-              (void)sim;
-              if (op == SIM_BLOB_INPUT_NAMES) {
-                return blob_write_text(k_input_names_csv, ptr, max_bytes);
-              }
-              if (op == SIM_BLOB_OUTPUT_NAMES) {
-                return blob_write_text(k_output_names_csv, ptr, max_bytes);
-              }
-              return blob_write_text("", ptr, max_bytes);
             }
 
             __attribute__((export_name("runner_get_caps")))
@@ -769,7 +611,7 @@ module RHDL
               if (op == RUNNER_PROBE_IS_MODE) return 1u;
               if (op == RUNNER_PROBE_RISCV_UART_TX_LEN) return sim_uart_tx_len(sim);
               if (op == RUNNER_PROBE_SIGNAL) {
-                if (arg0 < k_output_signal_count) {
+                if (arg0 < sizeof(k_output_signal_names) / sizeof(k_output_signal_names[0])) {
                   return sim_peek(sim, k_output_signal_names[arg0]);
                 }
                 return 0u;
@@ -781,34 +623,45 @@ module RHDL
         end
 
         def generate_cpp_wrapper
-          File.write(WRAPPER_SOURCE, build_wrapper_source)
+          File.write(self::WRAPPER_SOURCE, build_wrapper_source)
         end
 
-        def generate_compat_source
-          source = <<~CPP
-            #include <pthread.h>
-            #include <sched.h>
-            #include <stddef.h>
+      end
 
-            extern "C" int pthread_getaffinity_np(pthread_t thread, size_t cpusetsize, cpu_set_t* cpuset) {
-              (void)thread;
-              (void)cpusetsize;
-              (void)cpuset;
-              return 0;
-            }
+      module WebRiscvVerilatorBuild
+        include WebRiscvVerilatorAdapter
+        extend self
 
-            extern "C" int pthread_setaffinity_np(pthread_t thread, size_t cpusetsize, const cpu_set_t* cpuset) {
-              (void)thread;
-              (void)cpusetsize;
-              (void)cpuset;
-              return 0;
-            }
+        TOP_MODULE = 'riscv_cpu'
+        BUILD_DIR = File.join(PROJECT_ROOT, 'web', 'build', 'verilator', 'riscv_build')
+        VERILOG_DIR = File.join(BUILD_DIR, 'verilog')
+        VERILOG_FILE = File.join(VERILOG_DIR, "#{TOP_MODULE}.v")
+        WRAPPER_SOURCE = File.join(BUILD_DIR, 'riscv_verilator_wasm_wrapper.cpp')
+        COMPAT_SOURCE = File.join(BUILD_DIR, 'riscv_verilator_wasm_compat.cpp')
+        WASM_OUTPUT = File.join(BUILD_DIR, 'riscv_verilator.wasm')
+        PKG_OUTPUT = File.join(PKG_DIR, 'riscv_verilator.wasm')
 
-            extern "C" int sched_getcpu(void) {
-              return 0;
-            }
-          CPP
-          File.write(COMPAT_SOURCE, source)
+        def top_class
+          require File.join(PROJECT_ROOT, 'examples/riscv/hdl/cpu')
+          RHDL::Examples::RISCV::CPU
+        end
+      end
+
+      module WebRiscvPipelineVerilatorBuild
+        include WebRiscvVerilatorAdapter
+        extend self
+
+        TOP_MODULE = 'riscv_pipelined_cpu'
+        BUILD_DIR = File.join(PROJECT_ROOT, 'web', 'build', 'verilator', 'riscv_pipeline')
+        VERILOG_DIR = File.join(BUILD_DIR, 'verilog')
+        VERILOG_FILE = File.join(VERILOG_DIR, "#{TOP_MODULE}.v")
+        WRAPPER_SOURCE = File.join(BUILD_DIR, 'riscv_pipeline_wrapper.cpp')
+        COMPAT_SOURCE = File.join(BUILD_DIR, 'riscv_pipeline_compat.cpp')
+        WASM_OUTPUT = File.join(BUILD_DIR, 'riscv_pipeline_verilator.wasm')
+
+        def top_class
+          require File.join(PROJECT_ROOT, 'examples/riscv/hdl/pipeline/cpu')
+          RHDL::Examples::RISCV::Pipeline::CPU
         end
       end
     end

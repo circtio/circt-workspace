@@ -18,7 +18,7 @@ RSpec.describe 'SPARC64 raised sources', slow: true do
     fresh = with_raised_s1(dir) do |root|
       design = loader.load_component_class(import_dir: root).to_circt_design(fresh: true)
       expect(design.top_name).to eq('s1_top')
-      expect(design.source_map.values.uniq).to eq([:generated])
+      expect_typed_ruby_design(design)
       Digest::SHA256.hexdigest(design.mlir)
     end
     expect(Dir.glob(File.join(dir, '**', '*.mlir'), File::FNM_DOTMATCH)).to be_empty

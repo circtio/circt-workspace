@@ -54,7 +54,7 @@ RSpec.describe RHDL::Examples::AO486::IrRunner, timeout: 240 do
       # before the Rust backend receives any hardware operations.
       expect(design.firrtl).to include('or(a, pad(UInt<1>(0), 8))')
       expected = design.mlir
-      expect(design.provenance.fetch('lowering')).to eq('firrtl')
+      expect_typed_ruby_design(design)
       expect(expected).to include('comb.icmp bin sge')
       expect(RHDL::Sim::Native::IR).not_to receive(:sim_json)
       bundle = described_class.runtime_bundle(backend: :compile, package: package)

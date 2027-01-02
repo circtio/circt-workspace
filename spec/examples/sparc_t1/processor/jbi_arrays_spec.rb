@@ -55,7 +55,9 @@ RSpec.describe 'OpenSPARC T1 JBI clock-crossing arrays', timeout: 120 do
       end
     VERILOG
     oracle = simulate_source(paths, bench)
-    generated = arrays.zip(paths).map { |array, path| raise_verilog(array, [path]) }
+    generated = arrays.zip(paths).map do |array, path|
+      raise_verilog(array, [path], simulator: :verilator)
+    end
     tb = File.join(@directory, 'consumer.sv')
     # The three monitor parameters do not exist in the raised module.
     candidate = bench.gsub(' #(1,1,1)', '').gsub('.do(', '.sun_do(')

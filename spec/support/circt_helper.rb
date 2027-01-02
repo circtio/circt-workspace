@@ -6,6 +6,16 @@ require "tmpdir"
 require "open3"
 
 module CirctInterfaceAssertions
+  # A Ruby import must elaborate its editable modules, including every child.
+  # A cached MLIR payload can produce correct pins without exercising the frontend.
+  def expect_typed_ruby_design(design)
+    expect(design.provenance).to include(
+      'frontend' => 'ruby', 'construction' => 'circt.construction.v2', 'lowering' => 'firrtl'
+    )
+    expect(design.source_map.values.uniq).to eq([:generated])
+    expect(design.firrtl.each_line.first).to start_with('FIRRTL version 7.')
+  end
+
   # Check the serialized design against all elaborated Ruby ports. MLIR
   # assembly may freely change whitespace and SSA names between releases.
   def expect_circt_interface(component_class, top_name)

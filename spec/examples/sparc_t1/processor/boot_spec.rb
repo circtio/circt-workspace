@@ -150,9 +150,7 @@ RSpec.describe 'OpenSPARC T1 isolated core boot', :slow, timeout: 600 do
     verify_boot(original.fetch('fast'), base: 0x40020, strands: 4)
     verify_boot(original.fetch('fast_red'), base: 0x40020, strands: 1, red: true)
 
-    # Icarus cannot elaborate the packed assignment pattern in the MBIST ROM.
-    options = RHDL::Codegen::CIRCT::Tooling::DEFAULT_FIRTOOL_LOWERING_OPTIONS
-    generated = raise_verilog('sparc', paths, extra_args: ["--lowering-options=#{options},disallowPackedArrays"])
+    generated = raise_verilog('sparc', paths)
     expect(simulate(['-g2012', generated], bench(generated: true), modes: modes)).to eq(original)
   end
 end

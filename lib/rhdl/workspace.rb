@@ -1,1 +1,1 @@
-../../packages/circt-rb/gems/circt-core/lib/rhdl/workspace.rb
+../../packages/circt-rb/gems/circt-support/lib/rhdl/workspace.rb

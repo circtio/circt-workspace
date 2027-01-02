@@ -91,7 +91,7 @@ RSpec.describe 'Verified CIRCT designs' do
       tool = File.join(dir, 'circt-opt')
       File.write(tool, "#!/bin/sh\necho 'CIRCT firtool-1.0.0'\n")
       File.chmod(0o755, tool)
-      with_path(dir) { expect { top.to_ir }.to raise_error(/firtool-1\.143\.0.*1\.0\.0/) }
+      with_path(dir) { expect { top.to_ir }.to raise_error(/firtool-1\.162\.0.*1\.0\.0/) }
     end
   end
 
@@ -181,7 +181,7 @@ RSpec.describe 'Verified CIRCT designs' do
     end
 
     it 'keeps the exact child hierarchy when the selected module is itself instantiated' do
-      expect(circt::Verifier).to receive(:compile).with(hierarchy).and_call_original
+      expect(circt::NativeCore).to receive(:compile).with(:mlir, hierarchy, top: 'Selected').and_call_original
       design = circt::Design.from_mlir(hierarchy, top: 'Selected')
       simulate(design, 99) do |text|
         expect(text).to include('@Leaf', '@Selected', 'test.source')
@@ -360,8 +360,8 @@ RSpec.describe 'Verified CIRCT designs' do
     expect(updated.modules.first.assigns.first.expr.value).to eq(1)
   end
 
-  it 'reuses a complete verified scope with locations from text and bytecode' do
-    source = <<~MLIR
+  let(:verified_scope_mlir) do
+    <<~MLIR
       #pin = loc("chip.sv":12:4)
       module attributes {test.part = "cell"} {
         hw.module @leaf(in %a: i8, out y: i8) {
@@ -376,10 +376,14 @@ RSpec.describe 'Verified CIRCT designs' do
         hw.module @sibling() { hw.output }
       }
     MLIR
-    bytecode = circt::Design.from_mlir(source, top: 'chip').bytecode
-    Dir.mktmpdir do |dir|
-      file = File.join(dir, 'chip.mlir')
-      [source, bytecode].each do |unit|
+  end
+
+  %i[text bytecode].each do |format|
+    it "reuses a complete verified scope with locations from #{format}" do
+      unit = verified_scope_mlir
+      unit = circt::Design.from_mlir(unit, top: 'chip').bytecode if format == :bytecode
+      Dir.mktmpdir do |dir|
+        file = File.join(dir, 'chip.mlir')
         File.binwrite(file, unit)
         result = RHDL::Codegen.raise_circt_components(unit, top: 'chip', strict: true)
         expect(result).to be_success

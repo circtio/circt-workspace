@@ -6686,7 +6686,7 @@ class IuqCplCtrl < RHDL::Sim::Component
   port [:cp2_async_int_val_latch, :scout] => :cp2_async_int_val_latch_scout
   port [:cp2_async_int_val_latch, :dout] => :cp2_async_int_val_q
 
-  instance :cp2_async_int_latch, TriRlmregP290
+  instance :cp2_async_int_latch, TriRlmregP289
   port :vdd => [:cp2_async_int_latch, :vd]
   port :gnd => [:cp2_async_int_latch, :gd]
   port :clk => [:cp2_async_int_latch, :clk]

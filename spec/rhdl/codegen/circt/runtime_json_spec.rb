@@ -558,6 +558,39 @@ RSpec.describe RHDL::Codegen::CIRCT::RuntimeJSON do
     expect(runtime_mod.fetch('nets')).to eq([])
   end
 
+  it 'deduplicates only live declarations in source order before collapsing aliases' do
+    live = [
+      ir::Net.new(name: :upper, width: 5),
+      ir::Net.new(name: 'lower', width: 3),
+      ir::Net.new(name: 'upper', width: 1),
+      ir::Net.new(name: :lower, width: 2),
+      ir::Net.new(name: :copy, width: 5)
+    ]
+    mod = ir::ModuleOp.new(
+      name: 'runtime_duplicate_nets',
+      ports: [ir::Port.new(name: :y, direction: :out, width: 8)],
+      nets: [ir::Net.new(name: 'unused', width: 140), *live].freeze,
+      regs: [],
+      assigns: [
+        ir::Assign.new(target: :lower, expr: ir::Literal.new(value: 2, width: 3)),
+        ir::Assign.new(target: 'upper', expr: ir::Literal.new(value: 19, width: 5)),
+        ir::Assign.new(target: :copy, expr: ir::Signal.new(name: :upper, width: 5)),
+        ir::Assign.new(target: :y, expr: ir::Concat.new(
+          parts: [ir::Signal.new(name: :copy, width: 5), ir::Signal.new(name: 'lower', width: 3)], width: 8
+        ))
+      ],
+      processes: []
+    )
+
+    expect(described_class).to receive(:dedupe_by_name).with(live).twice.and_call_original
+    [false, true].each do |compact|
+      payload = JSON.parse(described_class.dump(mod, compact_exprs: compact))
+      expect(payload.fetch('modules').first.fetch('nets')).to eq(
+        [{ 'name' => 'upper', 'width' => 5 }, { 'name' => 'lower', 'width' => 3 }]
+      )
+    end
+  end
+
   it 'collapses duplicate live assigns with identical targets during dump export' do
     runtime_mod = JSON.parse(described_class.dump(build_duplicate_live_assign_runtime_module)).fetch('modules').fetch(0)
 

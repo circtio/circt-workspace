@@ -35,12 +35,13 @@ RSpec.describe 'RHDL gem' do
     expect(files).to match_array(RHDL::Codegen::CIRCT::Host::SOURCES.map { |path| File.realpath(path) })
   end
 
-  it 'ships the complete Slang reader in the import gem without Python caches' do
+  it 'ships only the source extractor in the compiler workspace and no Python caches' do
     dir = File.join(root, 'packages/circt-rb/gems/circt-import')
     files = Gem::Specification.load(File.join(dir, 'circt-import.gemspec')).files
-    expect(files.grep(/\.pyc?$/)).to match_array(
-      %w[slang_reader source_control source_expr source_module].map { |name| "lib/rhdl/codegen/circt/source/#{name}.py" }
-    )
+    expect(files.grep(/\.pyc?$/)).to be_empty
+    sources = RHDL::Codegen::CIRCT::Host::SOURCES
+    expect(sources.grep(/\.pyc?$/).map { |f| File.basename(f) }).to eq(['slang.py'])
+    expect(sources.grep(%r{/target/|/tests/|__pycache__})).to be_empty
   end
 
   it 'resolves every local path gem from within a board checkout with a frozen lockfile' do
@@ -79,16 +80,16 @@ RSpec.describe 'RHDL gem' do
   it 'packages the typed host, built-in adapters and independent frontend and backend examples' do
     host = RHDL::Codegen::CIRCT::Host
     sources = host::SOURCES.map { |path| path.delete_prefix("#{root}/") }
-    expect(gemspec.files).to include(*sources, 'lib/rhdl/sim/native/port_abi.h',
+    expect(gemspec.files).to include(*sources,
                                      'lib/rhdl/sim/native/ir/common/runtime_plan.rs',
                                      'examples/frontends/adder.mjs', 'examples/backends/truth_table.rb')
   end
 
-  it 'ships a lockfile beside each native crate and no orphaned locks' do
+  it 'ships one lockfile per Cargo workspace or standalone crate' do
     manifests = gemspec.files.grep(%r{/Cargo\.toml\z})
     expect(manifests).to include('examples/mos6502/utilities/simulators/isa_simulator_native/Cargo.toml')
     expect(gemspec.files.grep(%r{/Cargo\.lock\z})).to match_array(
-      manifests.map { |path| path.sub(/\.toml\z/, '.lock') }
+      manifests.reject { |path| path.include?('/circt/native/crates/') }.map { |path| path.sub(/\.toml\z/, '.lock') }
     )
   end
 

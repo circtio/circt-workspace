@@ -15,7 +15,7 @@
     "romPath": "./assets/fixtures/apple2/memory/appleiigo.rom",
     "preferredTab": "ioTab",
     "traceEnabledOnLoad": false,
-    "preferredBackend": "compiler",
+    "preferredBackend": "verilator",
     "arcilatorWasmPath": "./assets/pkg/apple2_arcilator.wasm",
     "verilatorWasmPath": "./assets/pkg/apple2_verilator.wasm",
     "enableApple2Ui": true,

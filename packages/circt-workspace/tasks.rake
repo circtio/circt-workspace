@@ -13,6 +13,7 @@ namespace :packages do
   desc 'Verify the project graph, Git checkouts and documentation links offline'
   task :verify do
     ruby File.join(__dir__, 'verify.rb')
+    ruby File.join(__dir__, 'verify_chisel.rb')
     ruby File.expand_path('../circt-docs/test/links.rb', __dir__), File.expand_path('../..', __dir__)
   end
 
@@ -26,7 +27,7 @@ namespace :packages do
     check_packages('--native')
   end
 
-  desc 'Compare Ruby, FIRRTL, JavaScript and Rust counters on all five session backends'
+  desc 'Check four counter frontends and legacy Ruby conditionals across six simulation engines'
   task :matrix do
     check_packages('--matrix')
   end
@@ -34,5 +35,42 @@ namespace :packages do
   desc 'Validate the serialized artifacts from a live CIRCT compile'
   task :contracts do
     ruby File.expand_path('../circt-contracts/test/artifacts.rb', __dir__)
+  end
+
+  desc 'Replay board generators through both construction APIs (BOARDS=gameboy,ao486,sparc64)'
+  task :replay_boards do
+    # Exclude both the interpreter gem and the workspace lib symlinks.
+    # Retain Bundler's resolved paths for compiler dependencies like Fiddle.
+    paths = $LOAD_PATH.reject { |path| File.file?(File.join(path, 'circt/sim/ruby.rb')) }
+    env = { 'RUBYOPT' => nil, 'RUBYLIB' => paths.join(File::PATH_SEPARATOR) }
+    boards = ENV.fetch('BOARDS', '').split(',').map(&:strip)
+    sh env, RbConfig.ruby, '--disable-gems', File.join(__dir__, 'replay_boards.rb'), *boards, verbose: false
+  end
+end
+
+namespace :packages do
+  desc 'Compare independent ChiselSim traces and typed Ruby on every portable engine'
+  task :chisel do
+    engines = ENV.fetch('BACKENDS', 'ruby,interpreter,jit,compiler,arcilator,verilator')
+    require_relative '../circt-rb/test/typed_suite'
+    TypedSuite.verify!
+    env = { 'BACKENDS' => engines }
+    sh env, RbConfig.ruby, File.join(__dir__, 'chisel.rb')
+    TypedSuite::PORTABLE.each do |name|
+      sh env, RbConfig.ruby, File.expand_path("../circt-rb/test/typed/#{name}.rb", __dir__)
+    end
+    sh env, RbConfig.ruby, File.expand_path('../circt-rb-examples/test/packet_router.rb', __dir__)
+    engines.split(',').each do |engine|
+      ruby File.expand_path('../circt-docs/examples/typed.rb', __dir__), engine
+    end
+  end
+
+  desc 'Exercise export-only IP, properties, probes and formal contracts'
+  task :chisel_advanced do
+    require_relative '../circt-rb/test/typed_suite'
+    TypedSuite.verify!
+    TypedSuite::ADVANCED.each do |name|
+      ruby File.expand_path("../circt-rb/test/typed/#{name}.rb", __dir__)
+    end
   end
 end

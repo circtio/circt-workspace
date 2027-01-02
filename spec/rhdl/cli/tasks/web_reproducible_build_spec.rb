@@ -6,6 +6,7 @@ require_relative '../../../../lib/rhdl/cli/tasks/utilities/web_riscv_arcilator_b
 require_relative '../../../../lib/rhdl/cli/tasks/utilities/web_apple2_verilator_build'
 require_relative '../../../../lib/rhdl/cli/tasks/utilities/web_riscv_verilator_build'
 require_relative '../../../../lib/rhdl/cli/tasks/utilities/web_compiler_build'
+require_relative '../../../../lib/rhdl/cli/tasks/utilities/web_byte_cpu_verilator_build'
 
 RSpec.describe 'Web simulator build inputs' do
   tasks = RHDL::CLI::Tasks
@@ -23,7 +24,8 @@ RSpec.describe 'Web simulator build inputs' do
     end
   end
 
-  [tasks::WebApple2VerilatorBuild, tasks::WebRiscvVerilatorBuild].each do |builder|
+  [tasks::WebApple2VerilatorBuild, tasks::WebRiscvVerilatorBuild, tasks::WebRiscvPipelineVerilatorBuild,
+   tasks::WebCpu8VerilatorBuild, tasks::WebMos6502VerilatorBuild].each do |builder|
     it "excludes checkout and tool paths from #{builder} diagnostics" do
       allow(builder).to receive(:check_verilator!)
       allow(builder).to receive(:resolved_verilator_root).and_return('/opt/test/verilator')

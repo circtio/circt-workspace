@@ -11,6 +11,10 @@ module RHDL
               "target datalayout = \"e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-n32:64-S128-ni:1:10:20\"\n"
             elsif line.start_with?('target triple')
               "target triple = \"wasm32-unknown-unknown\"\n"
+            elsif line.start_with?('attributes #')
+              # The LLVM 24 Arcilator adds this optimization promise. Clang
+              # in the WASM SDK predates it. Preserve quoted string attributes.
+              line.gsub(/"(?:\\.|[^"\\])*"| nocreateundeforpoison(?= )/) { |word| word.start_with?('"') ? word : '' }
             elsif line.include?('i64') && line.include?('ptrtoint')
               # Convert i64 ptrtoint to i32 for wasm32 pointer size
               line.gsub(/ptrtoint\s+([^)]+)\s+to\s+i64/, 'ptrtoint \\1 to i32')

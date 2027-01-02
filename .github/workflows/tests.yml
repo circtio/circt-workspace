@@ -17,6 +17,9 @@ on:
       - main
       - codex/import-integration
       - codex/import-sparct1
+      - codex/native-core
+      - codex/chisel-parity
+      - codex/unified-typed-builder
 
 permissions:
   contents: read
@@ -37,7 +40,7 @@ jobs:
       - uses: actions/checkout@v4
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
       - id: scope
-        name: Select extended comparisons for changed imports on main
+        name: Select extended comparisons for compiler and import changes
         env:
           FORCE: ${{ inputs.native_imports || false }}
           BEFORE: ${{ github.event.before }}
@@ -46,7 +49,11 @@ jobs:
           chip8=$FORCE
           cpus=$FORCE
           processors=$FORCE
-          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+          if [[ "$GITHUB_REF" =~ ^refs/heads/codex/(native-core|chisel-parity|unified-typed-builder)$ ]]; then
+            chip8=true
+            cpus=true
+            processors=true
+          elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
             if [[ "$BEFORE" =~ ^0+$ ]]; then
               chip8=true
               cpus=true
@@ -54,6 +61,11 @@ jobs:
             else
               git fetch --no-tags --depth=1 origin "$BEFORE"
               changes=$(git diff --name-only "$BEFORE" HEAD)
+              if grep -Eq '^packages/circt-(host|rb|contracts|conformance)$' <<< "$changes"; then
+                chip8=true
+                cpus=true
+                processors=true
+              fi
               if grep -Eq '^(spec/)?examples/sparc_t1/' <<< "$changes"; then chip8=true; fi
               if grep -Eq '^(spec/)?examples/(ao486|sparc64)/' <<< "$changes"; then cpus=true; fi
               if grep -Eq '^(spec/)?examples/(sparc_t2/|a2o/|boom/|nvdla/|common/processor/|processor_spec.rb)' <<< "$changes"; then processors=true; fi
@@ -80,8 +92,13 @@ jobs:
       - name: Run the reference interpreter without gems or external tools
         run: |
           ruby_bin=$(command -v ruby)
-          RHDL_MINIMAL_RUNTIME=1 PATH=/nonexistent "$ruby_bin" --disable-gems -Ilib -rcirct/dsl \
+          PATH=/nonexistent "$ruby_bin" --disable-gems -Ilib -rcirct/sim/ruby \
             spec/fixtures/circt/accumulator.rb
+          RHDL_MINIMAL_RUNTIME=1 PATH=/nonexistent "$ruby_bin" --disable-gems -Ilib \
+            packages/circt-conformance/test/construction.rb
+          RHDL_MINIMAL_RUNTIME=1 PATH=/nonexistent "$ruby_bin" --disable-gems -Ilib \
+            packages/circt-docs/examples/typed.rb
+          PATH=/nonexistent "$ruby_bin" --disable-gems packages/circt-workspace/verify_chisel.rb
       - name: Check the workspace and guides before bundle install
         env:
           LC_ALL: C
@@ -107,8 +124,9 @@ jobs:
           (cd circt-rb-examples && bundle install && ruby ../circt-rb/test/packages.rb)
 
   packages:
+    needs: import-scope
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - name: Initialize the pinned projects
@@ -131,6 +149,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
+            packages/circt-host -> target
             packages/circt-runtime -> target
             packages/circt-rs -> target
             packages/circt-rs-examples -> target
@@ -141,12 +160,23 @@ jobs:
           echo "LD_LIBRARY_PATH=$HOME/.local/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
       - name: Build standalone host tools
         run: |
-          cmake -S packages/circt-host -B "$RUNNER_TEMP/host"
+          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/packages/circt-host/target"
+          cmake -S packages/circt-host -B "$RUNNER_TEMP/host" -DCMAKE_BUILD_TYPE=Debug
           cmake --build "$RUNNER_TEMP/host" --parallel 2
           ctest --test-dir "$RUNNER_TEMP/host" --output-on-failure
+          cargo run --locked --manifest-path packages/circt-host/Cargo.toml -p circt-builder \
+            --example conformance -- packages/circt-conformance
+          echo "CIRCT_HOST_BIN=$CARGO_TARGET_DIR/debug" >> "$GITHUB_ENV"
       - uses: ./.github/actions/setup-slang
       - name: Build, install and exercise Ruby packages outside the checkout
-        run: bundle exec rake packages:native packages:contracts
+        run: |
+          env -u CIRCT_HOST_BIN bundle exec rake packages:native
+          bundle exec rake packages:contracts
+      - name: Replay board hierarchy and FIRRTL in the standalone examples bundle
+        run: |
+          export BUNDLE_PATH="$GITHUB_WORKSPACE/vendor/bundle"
+          cd packages/circt-rb-examples
+          BUNDLE_GEMFILE="$PWD/Gemfile" bundle exec ruby test/compiled.rb
       - name: Test the JavaScript SDK, visualizer and isolated examples
         run: |
           for package in circt-js circt-visualizer; do
@@ -167,6 +197,12 @@ jobs:
             cargo test --locked --manifest-path packages/circt-runtime/Cargo.toml -p circt-gates --features "$feature"
           done
           bundle exec ruby packages/circt-runtime/test/conformance.rb --all
+      - name: Compare four installed frontend inputs across the five simulation engines
+        if: needs.import-scope.outputs.cpus == 'true'
+        run: |
+          bundle exec rake deps:verilator
+          export PATH="$HOME/.local/opt/verilator-$(cat web/tools/verilator.version)/bin:$PATH"
+          bundle exec rake packages:matrix
       - name: Compare the WebAssembly interpreter interface and execute a register
         run: |
           cargo build --locked --manifest-path packages/circt-runtime/Cargo.toml -p circt-wasm --release --target wasm32-unknown-unknown
@@ -176,7 +212,7 @@ jobs:
 
   compiler:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Initialize the pinned projects
@@ -195,7 +231,7 @@ jobs:
       - name: Verify the CIRCT host API without a native simulator
         run: |
           bundle exec rake build:circt_host
-          bundle exec rspec spec/rhdl/gemspec_spec.rb spec/rhdl/codegen/circt/{verified_module,origins,arc_probes}_spec.rb \
+          bundle exec rspec spec/rhdl/gemspec_spec.rb spec/rhdl/codegen/circt/{verified_module,origins,arc_probes,native_core}_spec.rb \
             spec/rhdl/cli/tasks/deps_task_spec.rb
 
       - name: Verify web plan and metadata separation
@@ -208,6 +244,12 @@ jobs:
         run: |
           cargo test --locked --manifest-path packages/circt-runtime/ir/ir_interpreter/Cargo.toml model::plan::tests
           cargo build --release --locked --manifest-path packages/circt-runtime/ir/ir_interpreter/Cargo.toml
+          bundle exec ruby packages/circt-conformance/test/construction.rb
+          bin=$(bundle exec ruby -rcirct/core -e 'print CIRCT::NativeCore.bin_dir')
+          cc -Wall -Wextra -Werror -Ipackages/circt-host/include packages/circt-host/test/session.c \
+            -L"$bin" -lcirctio -Wl,-rpath,"$bin" -o "$RUNNER_TEMP/circt-session"
+          "$RUNNER_TEMP/circt-session" "$bin" interpreter \
+            "$GITHUB_WORKSPACE/packages/circt-runtime/ir/ir_interpreter/target/release/libir_interpreter.so"
           bundle exec rspec spec/rhdl/sim/native/ir/plan_spec.rb
           bundle exec rspec spec/rhdl/sim/native/ir/ir_simulator_input_format_spec.rb \
             --example 'seq.firmem' --example 'hw.array_create'
@@ -222,6 +264,12 @@ jobs:
           cargo build --release --locked --manifest-path packages/circt-runtime/ir/ir_compiler/Cargo.toml
           bundle exec rspec spec/examples/ao486/integration/ir_runner_boot_smoke_spec.rb \
             --example "regenerates the native" --example "failed CPU optimization" --example "rejects unsupported"
+      - name: Check folded wires and 20-slice concatenations in the Rust compiler
+        env:
+          RHDL_FAIL_ON_PENDING: "1"
+        run: |
+          bundle exec rspec spec/rhdl/sim/native/ir/ir_compiler_overwide_runtime_only_spec.rb \
+            --example "folds contiguous slices" --example "materializes large distinct"
       - name: Test model identity and SPARC64 import isolation
         run: |
           bundle exec rspec spec/examples/sparc64/runners/{ir_runner,import_loader}_spec.rb \
@@ -234,14 +282,25 @@ jobs:
       - name: Check standalone RTL adapters
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y ghdl ccache
+          sudo apt-get install -y ghdl ccache iverilog libz3-dev
           bundle exec rake deps:verilator
+          echo "$HOME/.local/opt/verilator-$(cat web/tools/verilator.version)/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/opt/verilator-$(cat web/tools/verilator.version)/bin:$PATH"
           bundle exec rspec spec/rhdl/codegen/verilog/toolchain_spec.rb \
             spec/rhdl/cli/tasks/utilities/{gameboy_schedule,web_gameboy_build}_spec.rb \
             spec/rhdl/cli/tasks/{web_apple2_verilator_build,web_reproducible_build}_spec.rb
           bundle exec rspec spec/rhdl/sim/session_spec.rb --example "on arcilator" --example "on verilator"
           bundle exec rspec spec/rhdl/codegen/circt/{compiler,mixed_sources}_spec.rb
+      - name: Compare independent ChiselSim traces and typed generators across all six engines
+        env:
+          OBJCACHE: ccache
+        run: |
+          cargo build --release --locked --manifest-path packages/circt-runtime/ir/ir_jit/Cargo.toml
+          bundle exec rake packages:chisel
+      - name: Check formal contracts, properties, probes and linked RTL
+        env:
+          OBJCACHE: ccache
+        run: bundle exec rake packages:chisel_advanced
 
   ao486-board:
     name: Boot the MiSTer board with both CPUs
@@ -524,6 +583,13 @@ jobs:
         with:
           version: '2.1.17'
           apps: ''
+      - name: Cache the pinned riscv-mini compiler dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/coursier/v1
+          key: riscv-mini-${{ runner.os }}-${{ hashFiles('examples/riscv_mini/project.rb') }}
+      - name: Configure Maven Central with its mirror
+        run: echo 'COURSIER_REPOSITORIES=https://repo.maven.apache.org/maven2|https://maven-central.storage-download.googleapis.com/maven2' >> "$GITHUB_ENV"
 
       - name: Install all simulator dependencies via rake deps
         run: |
@@ -552,6 +618,29 @@ jobs:
         run: |
           set -euo pipefail
           bundle exec rake build:circt_host native:build native:check
+
+      - name: Replay fresh board builds through typed and legacy construction
+        run: bundle exec rake packages:replay_boards
+
+      - name: Replay the full SPARC64 module hierarchy
+        if: needs.import-scope.outputs.cpus == 'true'
+        run: BOARDS=sparc64 bundle exec rake packages:replay_boards
+
+      - name: Replay the same saved model from C and Ruby on each native engine
+        run: |
+          set -euo pipefail
+          bin=$(bundle exec ruby -rcirct/core -e 'print CIRCT::NativeCore.bin_dir')
+          cc -Wall -Wextra -Werror -Ipackages/circt-host/include packages/circt-host/test/session.c \
+            -L"$bin" -lcirctio -Wl,-rpath,"$bin" -o "$RUNNER_TEMP/circt-session"
+          target=$(ruby -e 'print RUBY_PLATFORM')
+          for engine in interpreter jit compiler arcilator verilator; do
+            case "$engine" in
+              arcilator|verilator) library="" ;;
+              *) library="$GITHUB_WORKSPACE/packages/circt-runtime/ir/ir_${engine}/target/release/libir_${engine}.so" ;;
+            esac
+            model=$("$RUNNER_TEMP/circt-session" "$bin" "$engine" "$library" "$target")
+            bundle exec ruby spec/fixtures/circt/replay_native.rb "$model" "$engine"
+          done
 
       - name: Test editable imports, source diagnostics and Ruby clock sampling
         env:
@@ -603,7 +692,7 @@ jobs:
       - name: Check the FIRRTL frontend and Ruby parity on the component library
         run: |
           RHDL_FAIL_ON_PENDING=1 bundle exec rspec spec/rhdl/codegen/circt/firrtl_*_spec.rb \
-            spec/rhdl/codegen/circt/library_parity_spec.rb
+            spec/rhdl/codegen/circt/{unified_builder,native_builder,library_parity}_spec.rb
 
       - name: Exercise the native compiler and backend contracts
         run: |
@@ -638,12 +727,11 @@ jobs:
         run: |
           bundle exec rspec spec/rhdl/codegen/netlist_design_spec.rb spec/rhdl/sim/native/netlist/state_parity_spec.rb
 
-      - name: Check the web simulator
+      - name: Install and typecheck the web simulator
         working-directory: packages/circt-web
         run: |
           bun install --frozen-lockfile
           bun run typecheck
-          bun run test:short
 
       - name: Check the desktop shell
         working-directory: packages/circt-desktop
@@ -674,6 +762,14 @@ jobs:
           presets=(app/components/runner/config/generated_presets.{mjs,ts})
           git ls-files --error-unmatch -- "${presets[@]}" > /dev/null
           git diff --exit-code HEAD -- "${presets[@]}"
+
+      # The editor, worker and widget tests need the designs and ROMs from web:check.
+      - name: Test web components against the generated workspace assets
+        working-directory: packages/circt-web
+        env:
+          RHDL_TEST_DIST_ONLY: "1"
+          CIRCT_WEB_CHIP8_FULL: ${{ needs.import-scope.outputs.chip8 == 'true' && '1' || '' }}
+        run: bun run test:short
 
       - name: Exercise packaged programs, simulation workers, Game Boy controls and panel rendering in Chromium
         working-directory: packages/circt-web

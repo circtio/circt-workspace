@@ -22,6 +22,7 @@ require 'rhdl/codegen/build_manifest'
 require 'rhdl/codegen/atomic_file'
 require 'rhdl/codegen/circt/tooling'
 require 'rhdl/sim/native/mlir/arcilator/runtime'
+require_relative '../../../common/compiler_inputs'
 
 require_relative 'run_control'
 require_relative '../integration/import_loader'
@@ -254,19 +255,11 @@ module RHDL
         end
 
         def dependency_paths
-          # Resolve the owning compiler package. The workspace codegen
-          # directory also links to the importer and source-to-Ruby emitters,
-          # which are never executed when building an editable design.
-          library = File.expand_path('../../../../lib/rhdl', __dir__)
-          core = File.dirname(File.realpath(File.join(library, 'codegen/circt/firrtl.rb')))
           paths = [
             __FILE__,
             File.join(__dir__, 'wishbone_cycle.hpp'),
-            *RHDL::Codegen::CIRCT::Host::SOURCES,
             File.expand_path('../integration/constants.rb', __dir__),
-            File.join(library, 'codegen/source/component_tree.rb'),
-            *Dir[File.join(core, '*.rb'), File.join(core, 'firrtl/**/*.rb'),
-                 File.join(library, 'dsl/**/*.rb'), File.join(library, 'sim/*.rb')].sort
+            *CompilerInputs.paths
           ]
           paths.concat(@ruby_sources)
           paths.select { |path| path && File.exist?(path) }.uniq
@@ -315,19 +308,15 @@ module RHDL
         end
 
         def compile_llvm_ir_object!(ll_path:, obj_path:)
-          if darwin_host? && command_available?('clang')
-            compile_object_with_clang(ll_path: ll_path, obj_path: obj_path) or raise "clang compile failed"
-            return
+          # Xcode's clang may predate the LLVM IR emitted by Arcilator.
+          if command_available?('llc')
+            compile_object_with_llc(ll_path: ll_path, obj_path: obj_path) or raise 'llc compile failed'
+          else
+            compile_object_with_clang(ll_path: ll_path, obj_path: obj_path) or raise 'clang compile failed'
           end
-
-          return if compile_object_with_llc(ll_path: ll_path, obj_path: obj_path)
-
-          raise "Neither llc nor clang available for LLVM IR compilation"
         end
 
         def compile_object_with_llc(ll_path:, obj_path:)
-          return false unless command_available?('llc')
-
           cmd = String.new("llc -filetype=obj -O2 -relocation-model=pic")
           cmd << " -mtriple=#{llc_target_triple}" if llc_target_triple
           cmd << " #{ll_path} -o #{obj_path}"

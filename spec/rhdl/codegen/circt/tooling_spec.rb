@@ -11,10 +11,10 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
           %1 = llhd.constant_time <0ns, 0d, 1e>
           %true = hw.constant true
           %false = hw.constant false
-          %clk_0 = llhd.sig name "clk" %false : i1
+          %clk_0 = llhd.sig name "clk" %false : <i1>
           %2 = llhd.prb %clk_0 : i1
-          %d_1 = llhd.sig name "d" %false : i1
-          %q = llhd.sig %false : i1
+          %d_1 = llhd.sig name "d" %false : <i1>
+          %q = llhd.sig %false : <i1>
           llhd.process {
             %4 = llhd.prb %clk_0 : i1
             cf.br ^bb1(%4, %false, %false : i1, i1, i1)
@@ -74,7 +74,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
           out_path: 'out.ll'
         )
       ).to eq(
-        ['arcilator', 'in.mlir', '--split-funcs-threshold=100', '--state-file=state.json', '-o', 'out.ll']
+        ['arcilator', 'in.mlir', '--no-generate-driver', '--split-funcs-threshold=100', '--state-file=state.json', '-o', 'out.ll']
       )
     end
 
@@ -87,7 +87,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
           extra_args: ['--observe-registers', '--split-funcs-threshold=250']
         )
       ).to eq(
-        ['arcilator', 'in.mlir', '--observe-registers', '--split-funcs-threshold=250', '--state-file=state.json', '-o', 'out.ll']
+        ['arcilator', 'in.mlir', '--no-generate-driver', '--observe-registers', '--split-funcs-threshold=250', '--state-file=state.json', '-o', 'out.ll']
       )
     end
   end
@@ -95,58 +95,40 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
   describe '.verilog_to_circt_mlir' do
     it 'passes original sources through Moore and feeds typed bytecode to the HW lowering' do
       Dir.mktmpdir('tooling_spec_import') do |dir|
-        status = instance_double(Process::Status, success?: true)
+        path = File.join(dir, 'in.sv')
+        File.write(path, <<~VERILOG)
+          module initialized(input clk, input d, output reg q);
+            initial q = 1'b1;
+            always @(posedge clk) q <= d;
+          endmodule
+        VERILOG
         out_path = File.join(dir, 'out.mlir')
-        expect(Open3).to receive(:capture3).with('circt-verilog', '--detect-memories', '--ir-moore', 'in.v')
-                                            .and_return(['moore input', 'frontend warning', status])
-        allow(RHDL::Codegen::CIRCT::Host).to receive(:executable).and_return('/opt/rhdl/host')
-        expect(RHDL::Codegen::CIRCT::Host).to receive(:materialize_initializers).with('moore input').and_return("llhd\0")
-        expect(Open3).to receive(:capture3).with(
-          'circt-opt', '--llhd-wrap-procedural-ops', '--emit-bytecode', stdin_data: "llhd\0"
-        ).and_return(["wrapped\0", '', status])
-        expect(RHDL::Codegen::CIRCT::Host).to receive(:lower_scf).with("wrapped\0").and_return("flow\0")
-        expect(Open3).to receive(:capture3).with(
-          'circt-opt', '--llhd-inline-calls', '--symbol-dce', '--llhd-mem2reg',
-          '--llhd-hoist-signals', '--llhd-deseq', '--emit-bytecode', stdin_data: "flow\0"
-        ).and_return(["inferred\0", '', status])
-        expect(RHDL::Codegen::CIRCT::Host).to receive(:attach_presets).with("inferred\0").and_return("bc\0")
-        expect(Open3).to receive(:capture3).with(
-          'circt-verilog', '--format=mlir', '--ir-hw', '--detect-memories', '-', stdin_data: "bc\0"
-        ).and_return(["hw.module @in() {\n  hw.output\n}\n", '', status])
-
-        result = described_class.verilog_to_circt_mlir(verilog_path: 'in.v', out_path: out_path)
-        expect(result[:success]).to be(true)
-        expect(result[:command]).to include('--ir-moore', '/opt/rhdl/host materialize-initializers', '--llhd-deseq', 'attach-presets', '--ir-hw')
-        expect(result[:stderr]).to eq('frontend warning')
+        result = described_class.verilog_to_circt_mlir(verilog_path: path, out_path: out_path)
+        expect(result[:success]).to be(true), result[:stderr]
+        expect(result[:command]).to include('--ir-moore', 'materialize-initializers', 'lower-scf', '--llhd-deseq',
+                                            'attach-presets', '--ir-hw')
         expect(result[:output_path]).to eq(out_path)
-        expect(File.read(out_path)).to include('hw.module @in')
+        expect(File.read(out_path)).to include('hw.module @initialized', 'seq.firreg', 'preset 1')
       end
     end
 
     it 'keeps the ordinary lowering for uninitialized hardware' do
-      status = instance_double(Process::Status, success?: true)
-      host = RHDL::Codegen::CIRCT::Host
-      expect(Open3).to receive(:capture3).with('circt-verilog', '--detect-memories', '--ir-moore', 'in.v')
-                                         .and_return(['original', '', status])
-      expect(host).to receive(:materialize_initializers).with('original').and_return(nil)
-      expect(host).not_to receive(:lower_scf)
-      expect(host).not_to receive(:attach_presets)
-      expect(Open3).to receive(:capture3).with(
-        'circt-verilog', '--format=mlir', '--ir-hw', '--detect-memories', '-', stdin_data: 'original'
-      ).and_return(["hw.module @in() { hw.output }\n", '', status])
       Dir.mktmpdir do |dir|
-        result = described_class.verilog_to_circt_mlir(verilog_path: 'in.v', out_path: File.join(dir, 'out.mlir'))
-        expect(result[:success]).to be(true)
+        path = File.join(dir, 'in.sv')
+        File.write(path, 'module plain(input clk,d, output reg q); always @(posedge clk) q<=d; endmodule')
+        result = described_class.verilog_to_circt_mlir(verilog_path: path, out_path: File.join(dir, 'out.mlir'))
+        expect(result[:success]).to be(true), result[:stderr]
         expect(result[:command]).not_to include('--llhd-deseq')
+        expect(result[:stdout]).to include('seq.firreg')
+        expect(result[:stdout]).not_to include('preset')
       end
     end
 
     it 'refuses an incompatible toolchain before writing an import or export' do
-      expect(Open3).not_to receive(:capture3)
       Dir.mktmpdir('tooling_version') do |dir|
         tools = %w[circt-verilog firtool circt-opt].map do |name|
           path = File.join(dir, name)
-          File.write(path, "#!/bin/sh\necho CIRCT firtool-1.4.0\n")
+          File.write(path, "#!/bin/sh\nif [ \"$1\" != --version ]; then touch '#{dir}/invoked'; exit 1; fi\necho CIRCT firtool-1.4.0\n")
           File.chmod(0o755, path)
           path
         end
@@ -159,21 +141,20 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
           expect(result[:success]).to be(false)
           expect(result[:stderr]).to include(RHDL::Codegen::CIRCT::Verifier::RELEASE, 'firtool-1.4.0')
         end
+        expect(File.exist?(File.join(dir, 'invoked'))).to be(false)
       end
     end
 
     it 'selects the requested top before lowering and keeps the frontend diagnostic on failure' do
       Dir.mktmpdir('tooling_spec_import_top') do |dir|
-        status = instance_double(Process::Status, success?: false)
+        path = File.join(dir, 'in.sv')
+        File.write(path, 'module bar; endmodule')
         out_path = File.join(dir, 'out.mlir')
-        expect(Open3).to receive(:capture3).with('circt-verilog', '--detect-memories', '--ir-moore', '--top=foo', 'in.v')
-                                             .and_return(['', 'invalid foo', status])
-        expect(RHDL::Codegen::CIRCT::Host).not_to receive(:materialize_initializers)
         result = described_class.verilog_to_circt_mlir(
-          verilog_path: 'in.v', out_path: out_path, extra_args: ['--top=foo']
+          verilog_path: path, out_path: out_path, extra_args: ['--top=foo']
         )
         expect(result[:success]).to be(false)
-        expect(result[:stderr]).to eq('invalid foo')
+        expect(result[:stderr]).to include('foo')
         expect(result[:command]).to include('--ir-moore', '--top')
         expect(File.exist?(out_path)).to be(false)
       end
@@ -194,93 +175,82 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
   end
 
   describe '.circt_mlir_to_verilog' do
-    it 'invokes firtool export command with expected args by default' do
-      status = instance_double(Process::Status, success?: true)
-      expect(Open3).to receive(:capture3).with(
-        'firtool',
-        'in.mlir',
-        '--verilog',
-        '-o',
-        'out.v',
-        "--lowering-options=#{described_class::DEFAULT_FIRTOOL_LOWERING_OPTIONS}",
-        '--format=mlir'
-      ).and_return(['', '', status])
+    let(:passthrough) { 'hw.module @Pass(in %a: i1, out y: i1) { hw.output %a : i1 }' }
 
-      result = described_class.circt_mlir_to_verilog(mlir_path: 'in.mlir', out_path: 'out.v')
-      expect(result[:success]).to be(true)
-      expect(result[:tool]).to eq('firtool')
-      expect(result[:command]).to match(/--format\\?=mlir/)
-      expect(result[:command]).to include('--verilog')
-      expect(result[:command]).to match(/--lowering-options\\?=/)
-      expect(result[:output_path]).to eq('out.v')
+    it 'uses the same compiled design handle for Verilog and Arcilator exports' do
+      unit = RHDL::Codegen::CIRCT::NativeCore.compile(:mlir, passthrough, top: 'Pass')
+      original = unit.call('bytecode')
+      expect(unit.call('rtl.verilog')).to include('module Pass')
+      expect(unit.call('rtl.arcilator-input')).to include('hw.module @Pass')
+      expect(unit.call('bytecode')).to eq(original)
+    ensure
+      unit&.close
     end
 
-    it 'invokes the canonical export tool when explicitly requested' do
-      status = instance_double(Process::Status, success?: true)
-      expect(Open3).to receive(:capture3).with(
-        described_class::DEFAULT_VERILOG_EXPORT_TOOL,
-        'in.mlir',
-        '--verilog',
-        '-o',
-        'out.v',
-        "--lowering-options=#{described_class::DEFAULT_FIRTOOL_LOWERING_OPTIONS}",
-        '--format=mlir',
-        '--split-verilog'
-      ).and_return(['', '', status])
+    it 'exports Verilog with the shared native lowering options' do
+      Dir.mktmpdir('tooling_verilog') do |dir|
+        input = File.join(dir, 'source file.mlir')
+        output = File.join(dir, 'out.v')
+        File.write(input, passthrough)
+        result = described_class.circt_mlir_to_verilog(mlir_path: input, out_path: output)
+        expect(result[:success]).to be(true), result[:stderr]
+        expect(result).to include(tool: 'firtool', output_path: output)
+        expect(Shellwords.split(result[:command])).to eq(
+          ['firtool', input, '--verilog', '-o', output,
+           "--lowering-options=#{described_class::DEFAULT_FIRTOOL_LOWERING_OPTIONS}", '--format=mlir']
+        )
+        expect(File.read(output)).to include('module Pass')
+      end
+    end
 
-      result = described_class.circt_mlir_to_verilog(
-        mlir_path: 'in.mlir',
-        out_path: 'out.v',
-        tool: described_class::DEFAULT_VERILOG_EXPORT_TOOL,
-        extra_args: ['--split-verilog']
-      )
-      expect(result[:success]).to be(true)
-      expect(result[:command]).to include('--verilog')
-      expect(result[:command]).to include('--split-verilog')
+    it 'writes split outputs and respects explicit lowering options' do
+      Dir.mktmpdir('tooling_verilog') do |dir|
+        input = File.join(dir, 'source.mlir')
+        output = File.join(dir, 'generated')
+        File.write(input, passthrough)
+        result = described_class.circt_mlir_to_verilog(
+          mlir_path: input, out_path: output, split: true, tool: described_class::DEFAULT_VERILOG_EXPORT_TOOL,
+          extra_args: ['--format=mlir', '--lowering-options=omitVersionComment']
+        )
+        expect(result[:success]).to be(true), result[:stderr]
+        expect(Shellwords.split(result[:command])).to eq(
+          ['firtool', input, '--split-verilog', '-o', output, '--format=mlir', '--lowering-options=omitVersionComment']
+        )
+        expect(File.read(File.join(output, 'Pass.sv'))).to include('module Pass')
+      end
     end
 
     it 'returns a failure result when tool is missing' do
-      allow(Open3).to receive(:capture3).and_raise(Errno::ENOENT)
-
-      result = described_class.circt_mlir_to_verilog(mlir_path: 'in.mlir', out_path: 'out.v')
-      expect(result[:success]).to be(false)
-      expect(result[:stderr]).to include('Tool not found')
+      Dir.mktmpdir('tooling_verilog') do |dir|
+        result = described_class.circt_mlir_to_verilog(mlir_path: 'in.mlir', out_path: 'out.v',
+                                                       tool: File.join(dir, 'firtool'))
+        expect(result[:success]).to be(false)
+        expect(result[:stderr]).to include('Tool not found')
+      end
     end
   end
 
-  describe '.ghdl_analyze' do
-    it 'invokes ghdl analyze command with expected args' do
-      status = instance_double(Process::Status, success?: true)
-      expect(Open3).to receive(:capture3).with(
-        'ghdl', '-a', '--std=08', '--workdir=/tmp/ghdl_work', '--work=work', '-P/tmp/ghdl_work', 'leaf.vhd'
-      ).and_return(['', '', status])
-
-      result = described_class.ghdl_analyze(
-        vhdl_path: 'leaf.vhd',
-        workdir: '/tmp/ghdl_work'
-      )
-      expect(result[:success]).to be(true)
-      expect(result[:command]).to include('ghdl')
-      expect(result[:command]).to match(/--workdir\\?=\/tmp\/ghdl_work/)
-    end
-  end
-
-  describe '.ghdl_synth_to_verilog' do
-    it 'invokes ghdl synth command and writes stdout to output file' do
-      status = instance_double(Process::Status, success?: true)
-      expect(Open3).to receive(:capture3).with(
-        'ghdl', '--synth', '--std=08', '--workdir=/tmp/ghdl_work', '--work=work', '-P/tmp/ghdl_work', '--out=verilog', 'leaf'
-      ).and_return(["module leaf; endmodule\n", '', status])
-
+  describe 'GHDL worker commands' do
+    it 'passes argv without shell splitting, preserves diagnostics and writes synth output' do
       Dir.mktmpdir('tooling_spec_ghdl') do |dir|
-        out = File.join(dir, 'leaf.v')
-        result = described_class.ghdl_synth_to_verilog(
-          entity: 'leaf',
-          out_path: out,
-          workdir: '/tmp/ghdl_work'
-        )
+        tool = File.join(dir, 'ghdl')
+        File.write(tool, <<~'SH')
+          #!/bin/sh
+          printf '%s\n' "$@" > "$0.args"
+          echo 'frontend warning' >&2
+          if [ "$1" = '--synth' ]; then echo 'module leaf; endmodule'; fi
+        SH
+        File.chmod(0o755, tool)
+        work = File.join(dir, 'work dir')
+        shared = ['--std=08', "--workdir=#{work}", '--work=work', "-P#{work}"]
+        result = described_class.ghdl_analyze(tool: tool, vhdl_path: 'leaf.vhd', workdir: work)
         expect(result[:success]).to be(true)
-        expect(File.exist?(out)).to be(true)
+        expect(result[:stderr]).to include('frontend warning')
+        expect(File.readlines("#{tool}.args", chomp: true)).to eq(['-a', *shared, 'leaf.vhd'])
+        out = File.join(dir, 'leaf.v')
+        result = described_class.ghdl_synth_to_verilog(tool: tool, entity: 'leaf', out_path: out, workdir: work)
+        expect(result[:success]).to be(true)
+        expect(File.readlines("#{tool}.args", chomp: true)).to eq(['--synth', *shared, '--out=verilog', 'leaf'])
         expect(File.read(out)).to include('module leaf')
       end
     end
@@ -312,12 +282,55 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
         hwseq = File.read(result.fetch(:hwseq_mlir_path))
         expect(hwseq).not_to include('llhd.')
         expect(hwseq).to include('seq.firreg').or include('seq.compreg')
-        expect(File.read(result.fetch(:arc_mlir_path))).to include('arc.')
+        # A bare register now remains a seq.firreg. Require the downstream
+        # simulator to accept this file even if no arc.define was necessary.
+        state = File.join(dir, 'state.json')
+        ir = File.join(dir, 'sim.ll')
+        cmd = described_class.arcilator_command!(mlir_path: result.fetch(:arc_mlir_path), state_file: state, out_path: ir)
+        log, status = Open3.capture2e(*cmd)
+        expect(status).to be_success, log
+        expect(File.read(ir)).to include('dff')
+        expect(File.read(state)).to include('clk', 'd', 'q')
       end
     end
   end
 
   describe '.prepare_arc_mlir_from_circt_mlir' do
+    it 'rejects traversal, mismatched stub widths, unknown stages and unknown tops before flattening' do
+      Dir.mktmpdir('tooling_invalid_arc') do |dir|
+        input = File.join(dir, 'in.mlir')
+        File.write(input, 'hw.module @Leaf(in %a: i1, in %b: i8, out q: i8) { hw.output %b : i8 }')
+        opts = { mlir_path: input, work_dir: File.join(dir, 'work'), strict: true }
+        expect {
+          described_class.prepare_arc_mlir_from_circt_mlir(**opts, base_name: '../outside')
+        }.to raise_error(ArgumentError, /base name/)
+        expect {
+          described_class.prepare_arc_mlir_from_circt_mlir(**opts, include: [:bogus])
+        }.to raise_error(ArgumentError, /include step/)
+        expect(described_class.normalize_arc_prep_include_steps([:cannonicalize])).to eq([:canonicalize])
+        result = described_class.prepare_arc_mlir_from_circt_mlir(**opts, top: 'Missing')
+        expect(result[:success]).to be(false)
+        expect(result.dig(:normalize, :stderr)).to include('Missing')
+        result = described_class.prepare_arc_mlir_from_circt_mlir(
+          **opts, stub_modules: [{ module: 'Leaf', outputs: { q: { input: 'a' } } }]
+        )
+        expect(result.dig(:normalize, :stderr)).to include('Stub type mismatch')
+        expect(result[:flattened_hwseq_mlir_path]).to be_nil
+      end
+    end
+
+    it 'tracks the native ARC commands and worker sources in the build manifest' do
+      sources = described_class::ARC_SOURCES
+      expect(sources).to all(satisfy { |path| File.file?(path) })
+      if File.directory?(RHDL::Codegen::CIRCT::NativeCore::PREBUILT)
+        expect(sources).to include(a_string_ending_with('/manifest.json'))
+      else
+        %w[rtl/prepare.rs rtl/commands.rs rtl/steps.rs rtl/normalize.rs circt-mlir/src/arc.rs circt-worker/src/lib.rs].each do |name|
+          expect(sources).to include(a_string_ending_with("/#{name}"))
+        end
+      end
+    end
+
     it 'builds shared hwseq and arc artifacts from canonical LLHD MLIR' do
       skip 'circt-opt not available' unless HdlToolchain.which('circt-opt')
 
@@ -325,7 +338,6 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
         mlir_path = File.join(dir, 'dff.normalized.llhd.mlir')
         File.write(mlir_path, simple_dff_llhd)
 
-        expect(RHDL::Codegen::CIRCT::Compiler).to receive(:normalize).and_call_original
         expect(RHDL::Codegen::CIRCT::ImportCleanup).not_to receive(:cleanup_imported_core_mlir)
         result = described_class.prepare_arc_mlir_from_circt_mlir(
           mlir_path: mlir_path,
@@ -334,6 +346,9 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
         )
 
         expect(result[:success]).to be(true), result.dig(:arc, :stderr).to_s
+        expect(result.dig(:normalize, :tool)).to eq('circt-normalize')
+        expect(result.dig(:normalize, :passes)).to include('--llhd-lower-processes', '--llhd-deseq')
+        expect(result.dig(:transform, :output_text)).to eq(File.read(result.fetch(:hwseq_mlir_path)))
         expect(result.fetch(:unsupported_modules)).to be_empty
         expect(result.fetch(:transformed_modules)).to eq(['dff'])
         expect(result.dig(:flatten, :success)).to be(true), result.dig(:flatten, :stderr).to_s
@@ -374,19 +389,14 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
       end
     end
 
-    it 'supports llhd-only ARC cleanup through the shallow importer cleanup mode' do
+    it 'lowers LLHD in llhd-only mode without raising through frontend objects' do
       skip 'circt-opt not available' unless HdlToolchain.which('circt-opt')
 
       Dir.mktmpdir('tooling_prepare_arc_circt_llhd_only') do |dir|
         mlir_path = File.join(dir, 'dff.normalized.llhd.mlir')
         File.write(mlir_path, simple_dff_llhd)
 
-        called_llhd_only = false
-        allow(RHDL::Codegen::CIRCT::ImportCleanup).to receive(:cleanup_imported_core_mlir).and_wrap_original do |orig, text, **kwargs|
-          called_llhd_only ||= kwargs[:llhd_only] == true
-          orig.call(text, **kwargs)
-        end
-
+        expect(RHDL::Codegen::CIRCT::ImportCleanup).not_to receive(:cleanup_imported_core_mlir)
         result = described_class.prepare_arc_mlir_from_circt_mlir(
           mlir_path: mlir_path,
           work_dir: File.join(dir, 'work'),
@@ -395,7 +405,8 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
         )
 
         expect(result[:success]).to be(true), result.dig(:arc, :stderr).to_s
-        expect(called_llhd_only).to be(true)
+        expect(result.dig(:normalize, :passes)).to include('--llhd-deseq')
+        expect(File.read(result.fetch(:hwseq_mlir_path))).to include('seq.firreg')
         expect(File.read(result.fetch(:hwseq_mlir_path))).not_to include('llhd.')
       end
     end
@@ -453,8 +464,6 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
     end
 
     it 'runs a cleanup opt pass on flattened hwseq before ARC conversion' do
-      status = instance_double(Process::Status, success?: true)
-
       Dir.mktmpdir('tooling_prepare_arc_circt_cleanup') do |dir|
         mlir_path = File.join(dir, 'top.mlir')
         work_dir = File.join(dir, 'work')
@@ -470,45 +479,6 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
         cleaned_path = File.join(work_dir, '06.top.flattened.cleaned.hwseq.mlir')
         arc_path = File.join(work_dir, '07.top.arc.mlir')
 
-        expect(Open3).to receive(:capture3).with(
-          'circt-opt',
-          hwseq_path,
-          "--pass-pipeline=#{described_class::DEFAULT_ARC_FLATTEN_PIPELINE}",
-          '-o',
-          flattened_path
-        ).ordered do
-          FileUtils.mkdir_p(work_dir)
-          File.write(flattened_path, "hw.module @top(out out : i1) {\n  %false = hw.constant false\n  hw.output %false : i1\n}\n")
-          ['', '', status]
-        end
-
-        expect(Open3).to receive(:capture3).with(
-          'circt-opt',
-          flattened_path,
-          '--canonicalize',
-          '--cse',
-          '-o',
-          cleaned_path
-        ).ordered do
-          FileUtils.mkdir_p(work_dir)
-          File.write(cleaned_path, "hw.module @top(out out : i1) {\n  %false = hw.constant false\n  hw.output %false : i1\n}\n")
-          ['', '', status]
-        end
-
-        expect(Open3).to receive(:capture3).with(
-          'circt-opt',
-          cleaned_path,
-          '--convert-to-arcs',
-          '--arc-split-loops',
-          '--arc-canonicalizer',
-          '-o',
-          arc_path
-        ).ordered do
-          FileUtils.mkdir_p(work_dir)
-          File.write(arc_path, "arc.define @top() {\n}\n")
-          ['', '', status]
-        end
-
         result = described_class.prepare_arc_mlir_from_circt_mlir(
           mlir_path: mlir_path,
           work_dir: work_dir,
@@ -516,14 +486,22 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
         )
 
         expect(result[:success]).to be(true)
+        expect(Shellwords.split(result.dig(:flatten, :command))).to eq(
+          ['circt-opt', hwseq_path, "--pass-pipeline=#{described_class::DEFAULT_ARC_FLATTEN_PIPELINE}", '-o', flattened_path]
+        )
+        expect(Shellwords.split(result.dig(:flatten_cleanup, :command))).to eq(
+          ['circt-opt', flattened_path, '--canonicalize', '--cse', '-o', cleaned_path]
+        )
+        expect(Shellwords.split(result.dig(:arc, :command))).to eq(
+          ['circt-opt', cleaned_path, '--convert-to-arcs', '--arc-split-loops', '--arc-canonicalizer', '-o', arc_path]
+        )
+        expect([hwseq_path, flattened_path, cleaned_path, arc_path]).to all(satisfy { |path| File.size?(path) })
         expect(result.dig(:flatten_cleanup, :success)).to be(true)
         expect(result.fetch(:flattened_cleaned_hwseq_mlir_path)).to eq(cleaned_path)
       end
     end
 
     it 'supports explicit include steps and can convert directly to ARC with loop splitting and ARC canonicalization' do
-      status = instance_double(Process::Status, success?: true)
-
       Dir.mktmpdir('tooling_prepare_arc_circt_direct_arc') do |dir|
         mlir_path = File.join(dir, 'top.mlir')
         work_dir = File.join(dir, 'work')
@@ -536,20 +514,6 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
           }
         MLIR
 
-        expect(Open3).to receive(:capture3).with(
-          'circt-opt',
-          source_path,
-          '--convert-to-arcs',
-          '--arc-split-loops',
-          '--arc-canonicalizer',
-          '-o',
-          arc_path
-        ) do
-          FileUtils.mkdir_p(work_dir)
-          File.write(arc_path, "arc.define @top() {\n}\n")
-          ['', '', status]
-        end
-
         result = described_class.prepare_arc_mlir_from_circt_mlir(
           mlir_path: mlir_path,
           work_dir: work_dir,
@@ -558,6 +522,10 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
         )
 
         expect(result[:success]).to be(true)
+        expect(Shellwords.split(result.dig(:arc, :command))).to eq(
+          ['circt-opt', source_path, '--convert-to-arcs', '--arc-split-loops', '--arc-canonicalizer', '-o', arc_path]
+        )
+        expect(File.size?(arc_path)).to be_positive
         expect(result.fetch(:include_steps)).to eq([:to_arc])
         expect(result.fetch(:dbg_stripped_mlir_path)).to be_nil
         expect(result.fetch(:normalized_core_mlir_path)).to be_nil

@@ -11,6 +11,7 @@ require 'shellwords'
 require 'rhdl/codegen'
 require 'rhdl/codegen/build_manifest'
 require 'rhdl/sim/native/mlir/arcilator/runtime'
+require_relative '../../../common/compiler_inputs'
 require_relative '../hdl_loader'
 require_relative '../output/speaker'
 require_relative '../renderers/lcd_renderer'
@@ -871,8 +872,7 @@ module RHDL
         def runner_sources
           [__FILE__, File.join(__dir__, 'lcd_capture.hpp'), File.join(__dir__, '../import/verilog_wrapper.rb'),
            File.join(__dir__, '../import/system_importer.rb'), File.join(__dir__, '../import/cpu_probes.rb'),
-           *RHDL::Codegen::CIRCT::Host::SOURCES,
-           *Dir[File.expand_path('../../../../lib/rhdl/codegen/circt/**/*.rb', __dir__)].sort]
+           *CompilerInputs.paths]
         end
 
         def runner_source_digest

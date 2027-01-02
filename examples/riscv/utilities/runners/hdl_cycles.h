@@ -57,14 +57,8 @@ static void run_cycles_impl(void* raw_ctx, MemState* m, uint32_t n_cycles) {
 
         // Data memory / MMIO access
         uint32_t data_addr = DUT_DATA_ADDR(raw_ctx);
-        uint32_t data_wdata = DUT_DATA_WDATA(raw_ctx);
-        uint32_t data_we = DUT_DATA_WE(raw_ctx);
         uint32_t data_re = DUT_DATA_RE(raw_ctx);
         uint32_t data_funct3 = DUT_DATA_FUNCT3(raw_ctx);
-        uint32_t write_addr = data_addr;
-        uint32_t write_wdata = data_wdata;
-        uint32_t write_we = data_we;
-        uint32_t write_funct3 = data_funct3;
         uint32_t read_addr = data_addr;
         uint32_t read_re = data_re;
         uint32_t read_funct3 = data_funct3;
@@ -81,6 +75,14 @@ static void run_cycles_impl(void* raw_ctx, MemState* m, uint32_t n_cycles) {
         DUT_IRQ_TIMER(raw_ctx) = m->irq_timer;
         DUT_IRQ_EXTERNAL(raw_ctx) = m->irq_external;
         DUT_EVAL(raw_ctx);
+
+        // Atomic operations derive both the value (AMOADD) and the write
+        // enable (AMOCAS) from this cycle's read. Sample the settled bus
+        // before the rising edge, even in the middle of a cycle batch.
+        const uint32_t write_addr = DUT_DATA_ADDR(raw_ctx);
+        const uint32_t write_wdata = DUT_DATA_WDATA(raw_ctx);
+        const uint32_t write_we = DUT_DATA_WE(raw_ctx);
+        const uint32_t write_funct3 = DUT_DATA_FUNCT3(raw_ctx);
 
         // --- Phase 2: CLK high (rising edge) ---
         DUT_CLK(raw_ctx) = 1;

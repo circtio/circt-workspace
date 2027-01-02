@@ -21,8 +21,8 @@ shortcut that remains accessible with the sidebar closed.
 - Keep the selected board alive when opening it in System. Preserve the original
   session on Back, including a paused clock and any program loaded locally.
 - Reuse the production asset, verification and execution paths. The offline
-  prototype, new hardware builds, public deployment and ROM redistribution are
-  outside this change.
+  prototype, new hardware builds and third-party game ROMs are outside
+  this change. The site publishes the archive by pinning the workspace.
 
 ## Phased plan and exit criteria
 
@@ -144,6 +144,22 @@ the previous project releases the preview and its controls.
 - A clean component checkout using just tracked web assets passed 41
   project, archive, instrument, timing and packaging tests. The standalone
   CI check for stamped binaries also passed.
+
+### Release integration
+
+The updated processor packager rejected the older recorded digest during
+standalone verification. Running the current packager on all twelve boards
+reproduced the same source archives, demo files and simulator binaries.
+Only the packaging records and their bindings changed.
+
+The merged simulator keeps Verilator and Max as the workspace defaults.
+The standalone export passed 57 checks, including the phone controls for
+every machine and the paused clock handoff. It skipped two full DOS boots
+and one extended T1 check. All 28 historical workspace checks passed.
+
+The Pages workflow builds the selected workspace and checks the archive
+against the links in the published guide. It pauses the PDP-1, opens it
+in the debugger at the same clock and steps it once before deployment.
 
 ### Measuring the archive
 

@@ -631,7 +631,7 @@ class Xu1Byp < RHDL::Sim::Component
   wire :xu1_lq_ex2_stq_dvc2_cmp_6_6
   wire :xu1_lq_ex2_stq_dvc2_cmp_7_7
 
-  instance :exx_xu0_act_latch, TriRlmregP155
+  instance :exx_xu0_act_latch, TriRlmregP154
   port :vdd => [:exx_xu0_act_latch, :vd]
   port :gnd => [:exx_xu0_act_latch, :gd]
   port :clk => [:exx_xu0_act_latch, :clk]
@@ -649,7 +649,7 @@ class Xu1Byp < RHDL::Sim::Component
   port [:exx_xu0_act_latch, :scout] => :exx_xu0_act_latch_scout
   port [:exx_xu0_act_latch, :dout] => :exx_xu0_act_q
 
-  instance :exx_xu1_act_latch, TriRlmregP156
+  instance :exx_xu1_act_latch, TriRlmregP155
   port :vdd => [:exx_xu1_act_latch, :vd]
   port :gnd => [:exx_xu1_act_latch, :gd]
   port :clk => [:exx_xu1_act_latch, :clk]
@@ -1999,7 +1999,7 @@ class Xu1Byp < RHDL::Sim::Component
   port [:ex2_xer3_latch, :scout] => :ex2_xer3_latch_scout
   port [:ex2_xer3_latch, :dout] => :ex2_xer3_q
 
-  instance :exx_xu0_abort_latch, TriRlmregP157
+  instance :exx_xu0_abort_latch, TriRlmregP156
   port :vdd => [:exx_xu0_abort_latch, :vd]
   port :gnd => [:exx_xu0_abort_latch, :gd]
   port :clk => [:exx_xu0_abort_latch, :clk]
@@ -2017,7 +2017,7 @@ class Xu1Byp < RHDL::Sim::Component
   port [:exx_xu0_abort_latch, :scout] => :exx_xu0_abort_latch_scout
   port [:exx_xu0_abort_latch, :dout] => :exx_xu0_abort_q
 
-  instance :exx_xu1_abort_latch, TriRlmregP158
+  instance :exx_xu1_abort_latch, TriRlmregP157
   port :vdd => [:exx_xu1_abort_latch, :vd]
   port :gnd => [:exx_xu1_abort_latch, :gd]
   port :clk => [:exx_xu1_abort_latch, :clk]

@@ -49,6 +49,61 @@ RSpec.describe RHDL::CLI::Tasks::GameBoySchedule do
     end
   end
 
+  describe 'packed Verilator byte registers' do
+    let(:bank) { logic.signal('samples', 128) }
+    let(:address) { logic.signal('address', 4) }
+    let(:write) { logic.signal('write', 1) }
+    let(:data) { logic.signal('data', 8) }
+    let(:lanes) do
+      Array.new(16) do |i|
+        selected = if i == 15
+                     logic.apply(:redand, 1, address)
+                   else
+                     logic.apply(:eq, 1, logic.literal(4, i), address)
+                   end
+        held = logic.apply(:sel, 8, bank, logic.literal(7, i * 8))
+        logic.apply(:cond, 8, logic.apply(:and, 1, write, selected), data, held)
+      end
+    end
+
+    def combined
+      lanes.reduce { |low, high| logic.apply(:concat, high.width + low.width, high, low) }
+    end
+
+    def decode
+      described_class::Design::Write.from_lanes(logic, bank, combined)
+    end
+
+    it 'reconstructs a byte write only after checking every enable, data and hold path' do
+      memory = decode
+      expect(memory.packed).to be(true)
+      expect(memory.data).to equal(data)
+      expect(memory.enable).to equal(write)
+      old = 0xfedcba98765432100123456789abcdef
+      16.times do |i|
+        [0, 1].each do |enabled|
+          bound = logic.bind({ bit: memory.index, original: combined },
+                             address => i, bank => old, write => enabled, data => 0x43)
+          offset = bound[:bit].constant
+          expect(offset).to eq(8 * i)
+          stored = (old & ~(0xff << offset)) | (0x43 << offset)
+          expect(bound[:original].constant).to eq(enabled == 1 ? stored : old)
+        end
+      end
+    end
+
+    it 'rejects a swapped lane, different data, other guard, or changed old byte' do
+      original = lanes.fetch(7)
+      gate, payload, held = original.args
+      [lanes[6], logic.apply(:cond, 8, gate, logic.literal(8, 13), held),
+       logic.apply(:cond, 8, write, payload, held),
+       logic.apply(:cond, 8, gate, payload, lanes[8].args.last)].each do |bad|
+        lanes[7] = bad
+        expect(decode).to be_nil
+      end
+    end
+  end
+
   describe 'Verilator JSON compatibility' do
     # Projection of Verilator 5.048 --json-only --flatten. No compiler is needed.
     let(:clock) { { 'type' => 'VARREF', 'name' => 'clk_sys', 'dtypep' => 'bit' } }
@@ -105,6 +160,19 @@ RSpec.describe RHDL::CLI::Tasks::GameBoySchedule do
         always.fetch('stmtsp').first['lhsp'] = [wire]
         expect { design }.to raise_error(/Multiple.*writers.*selected/)
       end
+    end
+
+    it 'leaves initial blocks and static register presets to the first eval' do
+      %w[INITIAL INITIALSTATIC].each do |kind|
+        blocks.unshift('type' => kind, 'stmtsp' => [{'type' => 'ASSIGN', 'lhsp' => [q], 'rhsp' => [zero]}])
+      end
+      expect(design.updates.keys).to eq(['chip.q'])
+      expect(design.updates.fetch('chip.q').op).to eq(:not)
+    end
+
+    it 'rejects unfamiliar runtime blocks' do
+      blocks.unshift('type' => 'UNSUPPORTED')
+      expect { design }.to raise_error(/Unsupported Verilator block UNSUPPORTED/)
     end
 
     it 'preserves a positive-edge register and its old value' do

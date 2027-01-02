@@ -21,7 +21,7 @@ bundle exec examples/sparc_t2/bin/sparc-t2 source
 ```
 
 Use the [compiler setup](https://github.com/circtio/circt-docs/blob/main/docs/public/installation/dev-environment.md)
-with firtool 1.143.0. Set `CIRCT_SLANG_PYTHON` to a Python interpreter with
+with firtool 1.162.0. Set `CIRCT_SLANG_PYTHON` to a Python interpreter with
 `pyslang==10.0.0` for import and verification. Icarus is needed for
 `check`. Write outputs to fresh directories.
 

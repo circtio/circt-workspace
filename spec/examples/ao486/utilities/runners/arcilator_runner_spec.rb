@@ -34,6 +34,7 @@ RSpec.describe RHDL::Examples::AO486::ArcilatorRunner do
     tooling = RHDL::Codegen::CIRCT::Tooling
     # The commands below are synthetic. Keep their versions deterministic
     # without starting the installed LLVM binaries for every cache lookup.
+    allow(RHDL::Codegen::CIRCT::Host).to receive(:prefix).and_return('/pinned')
     allow(RHDL::Codegen::BuildManifest).to receive(:version) { |tool| "#{tool} test version" }
     allow(tooling).to receive(:prepare_arcilator_input_from_circt_mlir).and_return({})
     allow(tooling).to receive(:arcilator_input_path!).and_return(mlir)
@@ -68,7 +69,7 @@ RSpec.describe RHDL::Examples::AO486::ArcilatorRunner do
 
       input = double('Ruby CPU package', mlir_path: mlir)
       model.build_arcilator(input)
-      expect(commands).to eq(%w[arcilator clang llc clang++])
+      expect(commands).to eq(%w[arcilator /pinned/bin/opt /pinned/bin/llc clang++])
       commands.clear
       expect { model.build_arcilator(input) }.not_to change(commands, :size)
       File.write(header, 'new host')
@@ -77,7 +78,7 @@ RSpec.describe RHDL::Examples::AO486::ArcilatorRunner do
       commands.clear
       File.write(mlir, 'changed CPU')
       model.build_arcilator(input)
-      expect(commands).to eq(%w[arcilator clang llc clang++])
+      expect(commands).to eq(%w[arcilator /pinned/bin/opt /pinned/bin/llc clang++])
     end
   end
 

@@ -1,1 +1,1 @@
-../../../packages/circt-rb/gems/circt-dsl/lib/rhdl/sim/vec.rb
+../../../packages/circt-rb/gems/circt-sim-ruby/lib/rhdl/sim/vec.rb

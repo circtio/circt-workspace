@@ -397,15 +397,12 @@ module RHDL
             extra_args: ['--async-resets-as-sync']
           )
           system(*cmd) or raise "arcilator failed"
-          # LLVM IR -> object file
-          if darwin_host? && command_available?('clang')
-            compile_object_with_clang(ll_file: ll_file, obj_file: obj_file) or raise "clang failed"
-            return
+          # Xcode's clang may predate the LLVM IR emitted by Arcilator.
+          if command_available?('llc')
+            compile_object_with_llc(ll_file: ll_file, obj_file: obj_file) or raise 'llc failed'
+          else
+            compile_object_with_clang(ll_file: ll_file, obj_file: obj_file) or raise 'clang failed'
           end
-
-          return if compile_object_with_llc(ll_file: ll_file, obj_file: obj_file)
-
-          raise "llc failed"
         end
 
         def build_shared_library
@@ -940,8 +937,6 @@ module RHDL
         end
 
         def compile_object_with_llc(ll_file:, obj_file:)
-          return false unless command_available?('llc')
-
           llc_cmd = String.new("llc -filetype=obj -O2 -relocation-model=pic")
           if (target_triple = llc_target_triple)
             llc_cmd << " -mtriple=#{target_triple}"

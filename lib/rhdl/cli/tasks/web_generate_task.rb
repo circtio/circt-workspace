@@ -37,9 +37,17 @@ module RHDL
           'gameboy' => [GAMEBOY_AOT_IR_PATH, 'ir_compiler_gameboy.wasm'],
           'riscv' => [RISCV_AOT_IR_PATH, 'ir_compiler_riscv.wasm']
         }.freeze
-        AUXILIARY_TOPS = { 'apple2' => 'apple2_apple2', 'gameboy' => 'game_boy_gameboy', 'riscv' => 'riscv_cpu' }.freeze
-        AUXILIARY_WASM = AUXILIARY_TOPS.keys.product(%w[arcilator verilator]).map do |runner, backend|
-          "#{runner}_#{backend}.wasm"
+        # Every generated design has a Verilator model. Only three have
+        # an Arcilator build. Linux shares the single-stage RV32 design.
+        AUXILIARY_TOPS = {
+          'apple2' => 'apple2_apple2', 'gameboy' => 'game_boy_gameboy', 'riscv' => 'riscv_cpu',
+          'cpu' => 'cpu_cpu', 'mos6502' => 'mos6502_cpu'
+        }.freeze
+        AUXILIARY_BACKENDS = AUXILIARY_TOPS.keys.to_h do |id|
+          [id, %w[cpu mos6502].include?(id) ? %w[verilator] : %w[arcilator verilator]]
+        end.freeze
+        AUXILIARY_WASM = AUXILIARY_BACKENDS.flat_map do |id, backends|
+          backends.map { |backend| "#{id}_#{backend}.wasm" }
         end.freeze
         APPLE2_ROM_SOURCE = File.join(PROJECT_ROOT, 'examples/apple2/software/roms/appleiigo.rom')
         KARATEKA_MEM_SOURCE = File.join(PROJECT_ROOT, 'examples/apple2/software/disks/karateka_mem.bin')
@@ -185,11 +193,13 @@ module RHDL
             id = runner[:id]
             next unless AUXILIARY_TOPS.key?(id)
 
-            mlir = load_runner_top_class(runner).to_mlir_hierarchy(top_name: AUXILIARY_TOPS.fetch(id))
-            inputs["hierarchy/#{id}"] = Digest::SHA256.hexdigest(mlir)
+            design = runner_design(load_runner_top_class(runner), top_name: AUXILIARY_TOPS.fetch(id))
+            inputs["construction/#{id}"] = design.provenance.fetch('construction')
+            inputs["hierarchy/#{id}"] = Digest::SHA256.hexdigest(design.mlir)
           end
           wrappers = ['lib/rhdl/cli/tasks/web_generate_task.rb',
                       'lib/rhdl/cli/tasks/utilities/web_*_build.rb',
+                      'lib/rhdl/cli/tasks/utilities/web_verilator_signals.rb',
                       'lib/rhdl/cli/tasks/utilities/gameboy_schedule/*.rb',
                       'examples/riscv/utilities/runners/hdl_*.h']
           # Arcilator also runs the native CIRCT host after the hierarchy
@@ -261,7 +271,13 @@ module RHDL
           WebRiscvArcilatorBuild.build(dest_dir: PKG_DIR)
         end
 
+        def build_byte_cpu_verilator_wasm
+          require_relative 'utilities/web_byte_cpu_verilator_build'
+          WebCpu8VerilatorBuild.build(dest_dir: PKG_DIR) && WebMos6502VerilatorBuild.build(dest_dir: PKG_DIR)
+        end
+
         def build_verilator_wasm
+          raise 'Failed to build standalone 8-bit Verilator models' unless build_byte_cpu_verilator_wasm
           raise 'Failed to build apple2_verilator.wasm' unless build_apple2_verilator_wasm
           raise 'Failed to build riscv_verilator.wasm' unless build_riscv_verilator_wasm
         end
@@ -293,7 +309,8 @@ module RHDL
             raise "Failed to clone mruby #{MRUBY_VERSION}" unless cloned
           end
 
-          config_path = write_mruby_emscripten_config(source_dir)
+          sources = mruby_sources
+          config_path = write_mruby_emscripten_config(source_dir, sources)
           config_relative_path = config_path.sub(%r{\A#{Regexp.escape(source_dir)}/?}, '')
 
           # The mruby linker embeds Ruby source files, which are not listed
@@ -339,7 +356,8 @@ module RHDL
             binaries: %w[mruby mirb],
             embedded: {
               rhdl: true,
-              files: %w[/rhdl.rb /rhdl]
+              gems: MRUBY_SOURCES.keys,
+              files: sources.keys.sort.map { |path| "/#{path}" }
             }
           }
           File.write(version_out, JSON.pretty_generate(metadata) + "\n")
@@ -367,32 +385,43 @@ module RHDL
           puts "Wrote #{out}"
         end
 
-        def mruby_artifacts_embed_rhdl?
-          metadata_path = File.join(PKG_DIR, 'mruby.version.json')
-          return false unless File.file?(metadata_path)
+        # mruby has neither RubyGems nor the checkout loader. Expose only the
+        # classic DSL and the standalone interpreter at their installed paths.
+        # The typed frontend depends on Regexp which this mruby build omits.
+        MRUBY_SOURCES = {
+          'circt' => %w[circt.rb rhdl.rb rhdl/version.rb],
+          'circt-support' => %w[circt/version.rb circt/namespace.rb circt/support.rb rhdl/workspace.rb rhdl/support/*.rb],
+          'circt-dsl' => %w[circt/dsl.rb rhdl/dsl.rb rhdl/examples.rb rhdl/dsl/expressions/*.rb] + %w[
+            assignment behavior bit_range block_collector branching bundle bundle_type case_context case_statement
+            component component_instance constant falling_edge for_loop if_context if_statement loaders memory port
+            ports process_block process_context rising_edge sequential sequential_assignment signal signed state_machine
+            structure vec
+          ].map { |name| "rhdl/dsl/#{name}.rb" },
+          'circt-sim-ruby' => %w[circt/sim/ruby.rb rhdl/sim.rb rhdl/sim/**/*.rb]
+        }.freeze
 
-          metadata = JSON.parse(File.read(metadata_path))
-          embedded = metadata['embedded']
-          embedded.is_a?(Hash) && embedded['rhdl'] == true
-        rescue StandardError
-          false
-        end
+        def mruby_sources
+          gems = File.join(PROJECT_ROOT, 'packages', 'circt-rb', 'gems')
+          MRUBY_SOURCES.each_with_object({}) do |(gem, patterns), sources|
+            lib = File.join(gems, gem, 'lib')
+            patterns.each do |pattern|
+              paths = Dir.glob(pattern, base: lib)
+              raise "Missing mruby source in #{gem}: #{pattern}" if paths.empty?
 
-        def write_mruby_emscripten_config(source_dir)
-          config_path = File.join(source_dir, MRUBY_EMSCRIPTEN_CONFIG_RELATIVE_PATH)
-          # mruby has no RubyGems or checkout loader. Mount each gem's Ruby
-          # files at the same require paths used by installed gems. Exclude
-          # native builds and the workspace-only lib/rhdl.rb entrypoint.
-          gem_dirs = File.join(PROJECT_ROOT, 'packages', 'circt-rb', 'gems')
-          sources = {}
-          Dir.glob(File.join(gem_dirs, '*', 'lib')).sort.each do |lib_dir|
-            Dir.glob('**/*.rb', base: lib_dir).each do |path|
-              raise "Duplicate mruby load path: #{path}" if sources.key?(path)
+              paths.each do |path|
+                raise "Duplicate mruby load path: #{path}" if sources.key?(path)
 
-              sources[path] = File.join(lib_dir, path)
+                sources[path] = File.join(lib, path)
+              end
             end
           end
-          raise 'Missing circt-rb sources for the Ruby terminal' unless sources.key?('rhdl.rb')
+        end
+
+        def write_mruby_emscripten_config(source_dir, sources = mruby_sources)
+          config_path = File.join(source_dir, MRUBY_EMSCRIPTEN_CONFIG_RELATIVE_PATH)
+          unless File.file?(File.join(MRUBY_REQUIRE_SHIM_GEM_PATH, 'mrbgem.rake'))
+            raise "Missing mruby require shim gem at #{MRUBY_REQUIRE_SHIM_GEM_PATH}"
+          end
 
           content_lines = [
             '# Auto-generated by RHDL web build. Do not edit manually.',
@@ -406,16 +435,11 @@ module RHDL
             "  conf.gembox 'metaprog'",
             "  conf.gem :core => 'mruby-bin-mirb'",
             "  conf.gem :core => 'mruby-bin-mruby'",
+            "  conf.gem #{MRUBY_REQUIRE_SHIM_GEM_PATH.inspect}",
             '',
             "  conf.linker.flags << '-sFORCE_FILESYSTEM=1'",
             "  conf.linker.flags << %q{-sEXPORTED_RUNTIME_METHODS=['callMain']}"
           ]
-
-          if File.file?(File.join(MRUBY_REQUIRE_SHIM_GEM_PATH, 'mrbgem.rake'))
-            content_lines << "  conf.gem #{MRUBY_REQUIRE_SHIM_GEM_PATH.inspect}"
-          else
-            warn "WARNING: missing mruby require shim gem at #{MRUBY_REQUIRE_SHIM_GEM_PATH}; require will be unavailable in mirb"
-          end
 
           sources.sort.each do |path, source|
             spec = "#{source}@/#{path}"
@@ -424,7 +448,9 @@ module RHDL
           end
 
           content_lines << 'end'
-          File.write(config_path, content_lines.join("\n") + "\n")
+          # Avoid rebuilding the entire VM when only embedded Ruby changed.
+          content = content_lines.join("\n") + "\n"
+          File.write(config_path, content) unless File.file?(config_path) && File.read(config_path) == content
           config_path
         end
 
@@ -471,7 +497,7 @@ module RHDL
           metadata = runner.fetch(:sim_ir)
           raise "Inconsistent AOT fixture path for #{id}" unless path == plan_path(metadata)
 
-          write_model(load_runner_top_class(runner).to_circt_design, metadata)
+          write_model(runner_design(load_runner_top_class(runner)), metadata)
         end
 
         def command_available?(command)
@@ -646,7 +672,7 @@ module RHDL
           ensure_dir(File.dirname(runner[:sim_ir]))
           top_class = load_runner_top_class(runner)
 
-          design = top_class.to_circt_design
+          design = runner_design(top_class)
           flat_ir = write_model(design, runner[:sim_ir])
 
           hier_ir_hash = RHDL::Codegen::Schematic.hierarchical_ir_hash(top_class: top_class, design: design)
@@ -664,6 +690,15 @@ module RHDL
           File.write(runner[:schematic_output], JSON.pretty_generate(schematic_bundle, { max_nesting: false }))
           puts "Wrote #{runner[:schematic_output]} (#{Array(schematic_bundle[:components]).length} component scopes)"
           puts
+        end
+
+        def runner_design(component, top_name: nil)
+          design = component.to_circt_design(top_name: top_name, fresh: true)
+          unless design.provenance.values_at('frontend', 'construction', 'lowering') == %w[ruby circt.construction.v2 firrtl] &&
+                 design.source_map.values.uniq == [:generated]
+            raise "Expected typed Ruby construction through FIRRTL for #{component}"
+          end
+          design
         end
 
         def load_runner_top_class(runner)
@@ -730,6 +765,7 @@ module RHDL
           view = RHDL::Codegen::CIRCT::TypedView.lower(design)
           relative = Pathname.new(path).relative_path_from(Pathname.new(WEB_ROOT))
           descriptor = model.manifest.slice('model_id', 'abi', 'sha256', 'target', 'profile', 'mlir_sha256')
+          descriptor.merge!(design.provenance.slice('frontend', 'construction', 'lowering'))
           descriptor['path'] = "./#{relative}"
           signal = ->(item) { { name: item.name.to_s, width: item.width } }
           info = {
@@ -756,9 +792,7 @@ module RHDL
           end
           outputs = stamp.fetch('outputs')
           files = { 'interpreter' => 'ir_interpreter.wasm', 'compiler' => AOT_INPUTS.fetch(model_name).last }
-          if AUXILIARY_TOPS.key?(model_name)
-            %w[arcilator verilator].each { |name| files[name] = "#{model_name}_#{name}.wasm" }
-          end
+          AUXILIARY_BACKENDS.fetch(model_name).each { |name| files[name] = "#{model_name}_#{name}.wasm" }
           files.transform_values do |file|
             { 'path' => "./assets/pkg/#{file}", 'sha256' => outputs.fetch(file), 'model_id' => plan.fetch('model_id') }
           end

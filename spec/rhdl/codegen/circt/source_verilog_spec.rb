@@ -516,22 +516,27 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
     end
   end
 
-  it 'imports a 257-entry lookup table without a Python stack frame per case item' do
-    entries = (0..256).map { |i| "9'd#{i}: y = 9'd#{256 - i};" }.join("\n")
-    with_source(<<~SV) do |report|
-      module Counter(input logic [8:0] address, output logic [8:0] y);
-        always_comb case (address)
-          #{entries}
-          default: y = 9'd511;
-        endcase
-      endmodule
-    SV
-      expect(report.diagnostics.map(&:message)).to be_empty
-      rom = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter').new('rom')
-      [0, 1, 127, 255, 256, 257, 511].each do |index|
-        rom.set_input(:address, index)
-        rom.propagate
-        expect(rom.get_output(:y)).to eq(index > 256 ? 511 : 256 - index)
+  [257, 8193].each do |size|
+    it "imports a #{size}-entry lookup table without recursing through the case arms" do
+      last = size - 1
+      width = last.bit_length
+      missing = (1 << width) - 1
+      entries = (0..last).map { |i| "#{width}'d#{i}: y = #{width}'d#{last - i};" }.join("\n")
+      with_source(<<~SV) do |report|
+        module Counter(input logic [#{width - 1}:0] address, output logic [#{width - 1}:0] y);
+          always_comb case (address)
+            #{entries}
+            default: y = #{width}'d#{missing};
+          endcase
+        endmodule
+      SV
+        expect(report.diagnostics.map(&:message)).to be_empty
+        rom = CIRCT::Raise.to_components(report, strict: true).components.fetch('Counter').new('rom')
+        [0, 1, 127, 255, 256, 257, 511, last / 2, last - 1, last, size, missing].uniq.each do |index|
+          rom.set_input(:address, index)
+          rom.propagate
+          expect(rom.get_output(:y)).to eq(index > last ? missing : last - index)
+        end
       end
     end
   end
@@ -843,37 +848,39 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
   end
 
   it 'does not pair a generate block with events outside the procedure span' do
-    host = RHDL::Codegen::CIRCT::Host
-    allow(host).to receive(:inspect_source_modules).and_wrap_original do |reader, data|
-      modules = reader.call(data)
-      process = modules.fetch('Counter').fetch(:processes).first
-      process.fetch(:events).first[:origins] = [{ file: 'different.svh', line: 3, column: 22 }]
-      modules
-    end
-    with_source(<<~SV) do |report|
-      module Counter(input clk, d, output reg q);
-        generate if (1) begin: gated
-          always @(posedge clk) q <= d;
-        end endgenerate
-      endmodule
-    SV
-      expect(report).not_to be_success
-      expect(report.diagnostics.first.message).to match(/Moore process/)
+    core = RHDL::Codegen::CIRCT::NativeCore
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'source.sv')
+      File.write(path, <<~SV)
+        module Counter(input clk, d, output reg q);
+          generate if (1) begin: gated
+            always @(posedge clk) q <= d;
+          end endgenerate
+        endmodule
+      SV
+      facts = core.request('import.verilog_facts', path: path, top: 'Counter')
+      expect(core.request('raise.verilog', facts).dig('modules', 'Counter', 'sequential', 0, 'clock')).to eq('clk')
+      process = facts.fetch('moore').fetch('Counter').fetch('processes').first
+      event = process.fetch('events').first
+      [[File.join(dir, 'different.svh'), 3, 22], [path, 3, 1], [path, 4, 22]].each do |file, line, column|
+        event['origins'] = [{ 'file' => file, 'line' => line, 'column' => column }]
+        expect { core.request('raise.verilog', facts) }.to raise_error(ArgumentError, /source.sv:3:5:.*Moore process/)
+      end
     end
   end
 
   it 'requires the two source readers to agree on the file owning each clocked process' do
-    host = RHDL::Codegen::CIRCT::Host
-    allow(host).to receive(:inspect_source_modules).and_wrap_original do |reader, data|
-      modules = reader.call(data)
+    core = RHDL::Codegen::CIRCT::NativeCore
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'source.sv')
+      File.write(path, "module Counter(input clk, d, output reg q);\n  always @(posedge clk) q <= d;\nendmodule")
+      facts = core.request('import.verilog_facts', path: path, top: 'Counter')
+      expect(core.request('raise.verilog', facts).dig('modules', 'Counter', 'sequential', 0, 'clock')).to eq('clk')
+
       # A second include can have exactly the same line and column.
-      modules.fetch('Counter').fetch(:processes).first[:origins] = [{ file: 'different.svh', line: 2, column: 3 }]
-      modules
-    end
-    with_source("module Counter(input clk, d, output reg q);\n  always @(posedge clk) q <= d;\nendmodule") do |report|
-      expect(report).not_to be_success
-      expect(report.sources).to be_empty
-      expect(report.diagnostics.first.message).to match(/source.sv:2:3:.*Moore process/)
+      origins = facts.fetch('moore').fetch('Counter').fetch('processes').first.fetch('origins')
+      origins.each { |origin| origin['file'] = File.join(dir, 'different.svh') }
+      expect { core.request('raise.verilog', facts) }.to raise_error(ArgumentError, /source.sv:2:3:.*Moore process/)
     end
   end
 

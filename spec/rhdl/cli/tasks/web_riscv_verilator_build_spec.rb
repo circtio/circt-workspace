@@ -49,6 +49,14 @@ RSpec.describe RHDL::CLI::Tasks::WebRiscvVerilatorBuild do
     end
   end
 
+  it 'uses the pipelined PC and stage registers only on the pipeline model' do
+    pipeline = RHDL::CLI::Tasks::WebRiscvPipelineVerilatorBuild
+    wrapper = pipeline.build_wrapper_source
+    expect(wrapper).to include('riscv_pipelined_cpu__DOT__pc_reg__DOT__pc_q', 'riscv_pipelined_cpu__DOT__ex_pc')
+    expect(wrapper).not_to include('riscv_cpu__DOT__pc_reg')
+    expect(mod.build_wrapper_source).not_to include('riscv_pipelined_cpu__DOT__')
+  end
+
   describe '.build' do
     it 'returns false with warning when required tools are missing' do
       allow(mod).to receive(:missing_tools).and_return(['verilator'])

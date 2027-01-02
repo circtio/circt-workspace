@@ -236,8 +236,11 @@ RSpec.describe 'FIRRTL compiler boundary' do
     end
     mod = ir::ModuleOp.new(name: 'Shared', ports: ports, nets: [], regs: [], assigns: assigns, processes: [])
     fir = core::FIRRTL.generate(mod)
-    expect(fir.lines.grep(/node /).map(&:strip)).to eq(['node _expr = cat(a, a)'])
-    expect(fir).to include('connect y, _expr @[same.rb 11:1]', 'connect z, _expr @[same.rb 12:1]')
+    nodes = fir.lines.grep(/node /)
+    expect(nodes.size).to eq(1)
+    node = nodes.first.strip.match(/\Anode (\w+) = cat\(a, a\)\z/)
+    expect(node).not_to be_nil
+    expect(fir).to include("connect y, #{node[1]} @[same.rb 11:1]", "connect z, #{node[1]} @[same.rb 12:1]")
   end
 
   it 'rejects ambiguous FIRRTL port names before wiring up an instance' do
@@ -292,14 +295,9 @@ RSpec.describe 'FIRRTL compiler boundary' do
           connect b.d, cat(d, a.y)
           connect z, b.y
     FIR
-    tools = []
-    allow(core::FIRRTL::Lowering).to receive(:run).and_wrap_original do |original, tool, flags, source|
-      tools.concat(flags)
-      original.call(tool, flags, source)
-    end
     unit = CIRCT.compile(circuit, frontend: :firrtl, allow_latches: true)
     expect(unit.hierarchy.keys).to contain_exactly('Top', 'Slice')
-    expect(tools.grep(/hw-flatten/)).to be_empty
+    expect(unit.independent_feedback?).to be(true)
     unstable = circuit.sub('cat(not(b.y), q)', 'cat(q, not(b.y))')
     expect { CIRCT.compile(unstable, frontend: :firrtl, allow_latches: true) }
       .to raise_error(core::TypedView::Unsupported, /combinational cycle/)
@@ -333,7 +331,7 @@ RSpec.describe 'FIRRTL compiler boundary' do
           connect y, words.y
     FIR
     design = CIRCT.compile(memory, frontend: :firrtl, allow_latches: true)
-    expect(core::FIRRTL::Feedback.independent?(design.hierarchy)).to be(true)
+    expect(design.independent_feedback?).to be(true)
     expect { CIRCT.compile(memory.sub('smem data', 'cmem data'), frontend: :firrtl, allow_latches: true) }
       .to raise_error(core::TypedView::Unsupported, /combinational cycle/)
   end

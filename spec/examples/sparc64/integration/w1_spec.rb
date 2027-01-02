@@ -12,7 +12,7 @@ RSpec.describe 'SPARC64 W1 board', slow: true, timeout: 5400 do
     loader = RHDL::Examples::SPARC64::Integration::ImportLoader
     board = loader.load_component_class(top: 'W1')
     design = Sparc64W1MemoryBus.wrap(board).to_circt_design(top_name: 'W1MemoryBus', fresh: true)
-    expect(design.source_map.values.uniq).to eq([:generated])
+    expect_typed_ruby_design(design)
     expect(design.source_map.size).to eq(494)
     expect(design.source_map.keys).to include('W1MemoryBus', 'W1', 's1_top', 'wb_conbus_top', 'wb_conbus_arb')
 

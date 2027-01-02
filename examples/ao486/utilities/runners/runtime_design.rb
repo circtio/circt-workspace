@@ -58,8 +58,8 @@ module RHDL
           def design
             @lock.synchronize do
               @design ||= @top.to_circt_design(top_name: 'ao486', fresh: true).tap do |cpu|
-                unless cpu.provenance.values_at('frontend', 'lowering') == %w[ruby firrtl]
-                  raise 'AO486 requires fresh Ruby to FIRRTL lowering'
+                unless cpu.provenance.values_at('frontend', 'construction', 'lowering') == %w[ruby circt.construction.v2 firrtl]
+                  raise 'AO486 requires fresh typed Ruby to FIRRTL lowering'
                 end
               end
             end

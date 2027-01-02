@@ -1,4 +1,4 @@
 # frozen_string_literal: true
 
 require_relative 'workspace'
-require_relative '../../packages/circt-rb/gems/circt-core/lib/circt/version'
+require_relative '../../packages/circt-rb/gems/circt-support/lib/circt/version'

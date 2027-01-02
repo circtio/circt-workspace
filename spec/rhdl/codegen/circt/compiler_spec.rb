@@ -22,7 +22,7 @@ RSpec.describe 'CIRCT frontend contract' do
       hw.module @bus(in %a: i4, in %b: i4, out result: i4) {
         %time = llhd.constant_time <0ns, 0d, 1e>
         %zero = hw.constant 0 : i4
-        %shared = llhd.sig %zero : i4
+        %shared = llhd.sig %zero : <i4>
         llhd.drv %shared, %a after %time : i4
         llhd.drv %shared, %b after %time : i4
         %y = llhd.prb %shared : i4

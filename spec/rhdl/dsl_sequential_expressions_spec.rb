@@ -2,6 +2,7 @@
 
 require 'spec_helper'
 require 'rhdl/sim/native/ir/simulator'
+require_relative '../../packages/circt-workspace/legacy_conditionals'
 
 RSpec.describe 'Sequential case and priority expressions' do
   let(:fixture) do
@@ -42,6 +43,30 @@ RSpec.describe 'Sequential case and priority expressions' do
       outputs.map { |name| component.get_output(name) }
     end
     expect(actual).to eq(expected)
+  end
+
+  it 'preserves clocked choice widths before concatenation in Ruby and verified hardware' do
+    selector = stub_const('SequentialWidths', LegacyConditionals.clocked)
+    pins = %i[joined other table integer_case sized negative mask raw guarded computed incremented sized_mask]
+    component = selector.new
+    sim = RHDL::Sim::Native::IR::Simulator.new(selector.to_circt_design.mlir, backend: :interpreter, input_format: :mlir)
+    rows = [[2, 2, 2, 256, 462, 2, 462, 1, 1, 1, 1, 255], [3, 3, 3, 257, 257, 3, 511, 1, 206, 207, 207, 255]]
+    rows.each_with_index do |row, sel|
+      { flag: 1, sel: sel, a: 0xce }.each do |name, value|
+        component.set_input(name, value)
+        sim.poke(name.to_s, value)
+      end
+      [0, 1].each do |level|
+        component.set_input(:clk, level)
+        component.propagate
+        sim.poke('clk', level)
+        level.zero? ? sim.evaluate : sim.tick
+      end
+      expect(pins.map { |name| component.get_output(name) }).to eq(row)
+      expect(pins.map { |name| sim.peek(name.to_s) }).to eq(row)
+    end
+  ensure
+    sim&.close
   end
 
   it 'lowers nested and reused expressions to verified MLIR and clocks the same results' do

@@ -420,6 +420,8 @@ RSpec.describe 'Rakefile interface' do
 
   describe 'web tasks' do
     it 'web:start serves live reload with isolation headers without modifying the static bundle' do
+      # Check the default server even when the caller runs a custom web build.
+      previous = %w[HOST PORT WEB_WATCH SKIP_WEB_BUNDLE].to_h { |name| [name, ENV.delete(name)] }
       require 'tmpdir'
       require 'webrick'
       Dir.mktmpdir do |dir|
@@ -467,6 +469,8 @@ RSpec.describe 'Rakefile interface' do
         Rake::Task['web:start'].invoke
         expect(File.read(index)).to eq(html)
       end
+    ensure
+      ENV.update(previous)
     end
 
     it 'web:build invokes WebGenerateTask#run_build' do

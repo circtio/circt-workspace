@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'open3'
+require 'rbconfig'
 require_relative '../../fixtures/circt/accumulator'
 
 RSpec.describe 'Backend-neutral simulation sessions' do
@@ -8,9 +10,30 @@ RSpec.describe 'Backend-neutral simulation sessions' do
   let(:session) { RHDL::Sim::Session }
   let(:ruby_trace) { AccumulatorVectors.ruby_trace }
 
+  # A second process cannot reuse the compiler library or LLVM handles of
+  # the process that built the model. Only the chosen runtime is available.
+  def verify_standalone_model(directory, backend)
+    script = <<~'RUBY'
+      require 'rhdl'
+      model = RHDL::Sim::Model.load(ARGV.fetch(0), backend: ARGV.fetch(1))
+      RHDL::Sim::Session.open(model) do |sim|
+        sim.poke(:rst, 1).poke(:clk, 0).evaluate.expect(:q, 0)
+        sim.poke(:rst, 0).poke(:d, 32).poke(:en, 1).step(:clk).expect(:q, 32)
+      end
+    RUBY
+    env = {
+      'PATH' => '/nonexistent', 'CIRCT_HOST_BIN' => '/nonexistent', 'CIRCT_ROOT' => nil,
+      'RUBYOPT' => nil, 'RUBYLIB' => nil, 'LD_LIBRARY_PATH' => nil, 'DYLD_LIBRARY_PATH' => nil
+    }
+    lib = File.expand_path('../../../lib', __dir__)
+    log, status = Open3.capture2e(env, RbConfig.ruby, '--disable-gems', "-I#{lib}", '-e', script,
+                                 directory, backend.to_s)
+    expect(status).to be_success, log
+  end
+
   %i[interpreter jit compiler arcilator verilator].each do |backend|
     it "agrees with the reference and independent oracle on #{backend}", timeout: 90 do
-      session.open(design, backend: backend) do |sim|
+      directory = session.open(design, backend: backend) do |sim|
         trace = AccumulatorVectors.check(backend) do |pins|
           pins.each { |key, value| sim.poke(key, value) }
           pins[:clk].zero? ? sim.evaluate : sim.commit
@@ -19,7 +42,9 @@ RSpec.describe 'Backend-neutral simulation sessions' do
         expect(trace).to eq(ruby_trace)
         expect { sim.poke(:q, 1) }.to raise_error(ArgumentError, /Cannot drive q/)
         expect(sim.peek(:q)).to eq(trace.last)
+        File.dirname(sim.model.path)
       end
+      verify_standalone_model(directory, backend) if %i[interpreter arcilator verilator].include?(backend)
     end
   end
 
@@ -118,18 +143,25 @@ RSpec.describe 'Backend-neutral simulation sessions' do
     end
   end
 
-  it 'invalidates a cached Rust plan when a host lowering header changes' do
+  it 'invalidates a cached Rust plan when the native worker changes' do
     builder = RHDL::Sim::Backends.default.fetch(:interpreter).builder
-    host = RHDL::Codegen::CIRCT::Host
+    core = RHDL::Codegen::CIRCT::NativeCore
+    original = ENV['CIRCT_HOST_BIN']
     Dir.mktmpdir do |root|
-      file = File.join(root, 'lowering.h')
+      bin = core.bin_dir
+      core::FILES.each do |name|
+        File.symlink(File.join(bin, name), File.join(root, name)) unless name == 'circt-host'
+      end
+      file = File.join(root, 'circt-host')
       File.write(file, 'before')
-      stub_const('RHDL::Codegen::CIRCT::Host::SOURCES', host::SOURCES + [file])
+      File.chmod(0o755, file)
+      ENV['CIRCT_HOST_BIN'] = root
       first = builder.lowering_digest
       expect(builder.lowering_digest).to equal(first)
       stamp = File.mtime(file)
-      staged = File.join(root, 'replacement.h')
+      staged = File.join(root, 'replacement')
       File.write(staged, 'second')
+      File.chmod(0o755, staged)
       File.utime(stamp, stamp, staged)
       File.rename(staged, file)
       second = builder.lowering_digest
@@ -137,6 +169,8 @@ RSpec.describe 'Backend-neutral simulation sessions' do
       File.write(file, 'edited in place')
       expect(builder.lowering_digest).not_to eq(second)
     end
+  ensure
+    ENV['CIRCT_HOST_BIN'] = original
   end
 
   it 'rejects changes to a saved model manifest before opening its binary' do

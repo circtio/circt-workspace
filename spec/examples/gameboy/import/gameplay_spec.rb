@@ -83,7 +83,9 @@ RSpec.describe 'Game Boy Prince of Persia gameplay', slow: true, timeout: 8 * 36
     expect(files).to include('gameboy.rb')
     expect(files.grep_v(/\.rb\z/)).to be_empty
     top = RHDL::Examples::GameBoy::HdlLoader.component_class(hdl_dir: root, top: 'Gameboy')
-    fresh = Digest::SHA256.hexdigest(top.to_mlir_hierarchy(fresh: true))
+    design = top.to_circt_design(fresh: true)
+    expect_typed_ruby_design(design)
+    fresh = Digest::SHA256.hexdigest(design.mlir)
     # Verify the actual MLIR handed to the Verilog exporter before boot.
     RSpec::Mocks.with_temporary_scope do
       expect(RHDL::Codegen).to receive(:verilog_from_mlir).and_wrap_original do |export, mlir, **options|

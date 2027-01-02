@@ -181,7 +181,7 @@ RSpec.describe 'CIRCT memory parity', timeout: 90 do
       hw.module @shared(in %clk : i1, in %we : i1, in %addr : i2, in %data : i8, out y : i8) {
         %delay = llhd.constant_time <0ns, 0d, 1e>
         %empty = hw.aggregate_constant [0 : i8, 0 : i8, 0 : i8, 0 : i8] : !hw.array<4xi8>
-        %Memory = llhd.sig %empty : !hw.array<4xi8>
+        %Memory = llhd.sig %empty : <!hw.array<4xi8>>
         %clock = seq.to_clock %clk
         %zero = hw.constant 0 : i2
         %const = hw.constant 42 : i8
@@ -218,6 +218,12 @@ RSpec.describe 'CIRCT memory parity', timeout: 90 do
     expect(result.sources.values.first).to include("initial: #{(2032..2047).to_a.reverse}")
   end
 
+  # The MLIR optimizer can fold a bitcast into an SV assignment pattern,
+  # unsupported by Icarus. Use the portable export for this simulator.
+  def icarus_source(component, name)
+    component.to_verilog_via_circt(top_name: name, extra_args: CIRCT::Tooling::ICARUS_EXPORT_ARGS)
+  end
+
   def simulate_memory_verilog(dut, bench)
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, 'mem.sv'), "#{dut}\n#{bench}")
@@ -231,7 +237,7 @@ RSpec.describe 'CIRCT memory parity', timeout: 90 do
   it 'addresses initialized ROM words in firtool output with Icarus' do
     skip 'Icarus Verilog is required' unless HdlToolchain.iverilog_available?
 
-    dut = RHDL::SpecFixtures::SynthRom.to_verilog_hierarchy(top_name: 'rom')
+    dut = icarus_source(RHDL::SpecFixtures::SynthRom, 'rom')
     simulate_memory_verilog(dut, <<~SV)
       module bench;
         reg [1:0] addr;
@@ -321,7 +327,7 @@ RSpec.describe 'CIRCT memory parity', timeout: 90 do
   it 'initializes the same writable image in firtool output' do
     skip 'Icarus Verilog is required' unless HdlToolchain.iverilog_available?
 
-    dut = RHDL::SpecFixtures::InitializedRam.to_verilog_hierarchy(top_name: 'ram')
+    dut = icarus_source(RHDL::SpecFixtures::InitializedRam, 'ram')
     bench = <<~SV
       module bench;
         reg clk = 0, we = 0;
