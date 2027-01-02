@@ -1,6 +1,6 @@
 # One Ruby elaborator with optional hardware types
 
-**In Progress · 2 January 2027**
+**Completed · 2 January 2027**
 
 ## Context, goals and non-goals
 
@@ -213,12 +213,14 @@ runs of 10,000 cycles. The reference simulator went from a median of 112 to
 
 ### Browser download size
 
-For a controlled comparison, both web builds used the same generated bindings and 36 hardware WebAssembly files. The release tree including source maps fell from 174,639,624 to 171,735,507 bytes. The JavaScript entry point fell from 575,211 to 572,147 bytes at gzip level 6. The six retired Ruby runtime files accounted for a further 839,263 compressed bytes. They loaded on demand, so removing them saves that transfer only for sessions that used them.
+For a controlled comparison, both web builds used the same generated bindings and 36 WebAssembly files. The release tree including source maps fell from 174,639,624 to 171,735,507 bytes. The JavaScript entry point fell from 575,211 to 572,147 bytes at gzip level 6. The six retired Ruby runtime files accounted for a further 839,263 compressed bytes. They loaded on demand, so removing them saves that transfer only for sessions that used them.
 
-The clean production build with regenerated hardware measured 187,333,131
+The clean production build with regenerated hardware measured 187,333,134
 bytes. The larger source archives account for most of the increase. Its
-36 hardware binaries totaled 48,944,439 bytes, up from 47,834,216. The
-Linux desktop package matched all 490 files in the production bundle.
+36 WebAssembly files totaled 48,944,442 bytes, up from 47,834,216.
+The 35 simulator binaries accounted for 48,521,397 bytes and the terminal
+used 423,045 bytes. The Linux desktop package matched all 490 files in
+the production bundle.
 
 ### Check the generated hardware
 
@@ -260,19 +262,37 @@ sources, after normalizing temporary roots and GHDL timestamps.
 | RISC-V Mini, both Chisel configurations | 16 |
 
 The four regular RSpec shards ran 6,926 examples without failures.
-The short suite passed all 2,398 examples in 7 minutes 28 seconds with
-seed 17545. The MOS 6502 memory validation produced 13,260,512 bytes of
+With the host built from the release sources, a cold run of the short
+suite passed all 2,398 examples in 8 minutes 51 seconds with seed 17545.
+The MOS 6502 memory validation produced 13,260,512 bytes of
 flattened RTL. The independent firtool pass alone took 10.7 to 11 seconds
 against a 10-second limit. A cold run including the initial compile took
-27.4 seconds. That example now has a 45-second budget and also verifies
-the exported module name.
+27.4 seconds. With different test order or CPU contention, any of the
+four compiler and gate checks can pay for that first compilation. Those
+checks now have a 45-second budget. All four passed in separate processes
+with empty caches. The direct RAM tests retain the 10-second budget.
+
+The RISC-V pipeline wrapper check compiled the single-cycle CPU a second
+time and sometimes exceeded the same 10-second limit. Its isolation
+assertion now runs alongside the single-cycle accessor checks. The pipeline
+check went from 7.73 to 3.80 seconds in focused runs. The wrapper checks
+use the real runner headers. All seven tests kept the original time limit.
 
 The T1 wrapper bench follows the exported register that drives each
 `q` output, so changes in private register names no longer invalidate
 state initialization. All 332,216 vectors and 1,328,864 observations
 agreed with Sun RTL on the complete chip export.
-The web checks matched 203 compiler and source inputs and all 14 shipped
-simulation binaries. Three Game Boy engines produced matching title,
+
+CI exposed a stale local host build. Its lowering source digest changed
+the design IDs despite identical executable plans. The previous CPU8 AOT
+binary rejected the new plan as intended. Rebuilding the host from the
+pinned sources reproduced all five CI IDs. Two independent builds then
+produced identical plans and AOT binaries for CPU8, Apple II, MOS 6502,
+Game Boy and RISC-V. A compiler built from the installed gems reproduced
+the executable contents of all five plans, with package source locations.
+
+The web checks matched 203 compiler and source inputs and the 14 runner
+binaries in the build stamp. Three Game Boy engines produced matching title,
 menu and first-level display hashes through 57,333,752 dots. Each restored
 checkpoint continued for a further 1,024 dots. Publication remains gated
 on CI for the combined workspace revision.
@@ -290,4 +310,4 @@ on CI for the combined workspace revision.
 - [x] Resolve declarations to a shared typed interface.
 - [x] Elaborate all hardware into a single graph.
 - [x] Migrate consumers, retire duplicate paths and verify the typed request boundary.
-- [ ] Run the acceptance matrix, measure changes and pin the reviewed components.
+- [x] Run the acceptance matrix, measure changes and pin the reviewed components.

@@ -25,14 +25,8 @@ RSpec.describe RHDL::CLI::Tasks::WebRiscvVerilatorBuild do
   end
 
   describe '.build_wrapper_source' do
-    before do
-      allow(mod).to receive(:load_runner_cycle_sources).and_return(['/* common */', '/* run */'])
-    end
-
-    let(:design) { mod.board_design }
-    subject(:source) { mod.build_wrapper_source(design) }
-
     it 'contains required exported sim API symbols' do
+      source = mod.build_wrapper_source
       %w[
         sim_create sim_destroy sim_reset sim_eval sim_poke sim_peek
         sim_write_pc sim_load_mem sim_read_mem_word sim_run_cycles
@@ -44,8 +38,11 @@ RSpec.describe RHDL::CLI::Tasks::WebRiscvVerilatorBuild do
     end
 
     it 'includes RISC-V Verilator model accessors' do
+      design = mod.board_design
+      source = mod.build_wrapper_source(design)
       expect(source).to include('#include "Vriscv.h"')
       expect(source).to include('ctx->dut->debug_pc')
+      expect(source).not_to include('riscv_pipelined_cpu__DOT__')
       pc = mod.internal_field(design.register_driver('pc_reg__pc'))
       expect(source.lines.grep(/#define DUT_PC_REG/).first).to include("CTX(c)->dut->#{pc}")
     end
@@ -59,7 +56,6 @@ RSpec.describe RHDL::CLI::Tasks::WebRiscvVerilatorBuild do
     expect(wrapper.lines.grep(/#define DUT_PC_REG/).first).to include("CTX(c)->dut->#{pc}")
     expect(wrapper).to include('riscv_pipelined_cpu__DOT__ex_pc')
     expect(wrapper).not_to include('riscv_cpu__DOT__pc_reg')
-    expect(mod.build_wrapper_source).not_to include('riscv_pipelined_cpu__DOT__')
   end
 
   describe '.build' do

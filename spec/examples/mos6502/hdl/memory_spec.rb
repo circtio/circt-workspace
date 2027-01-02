@@ -24,7 +24,10 @@ RSpec.describe RHDL::Examples::MOS6502::Memory do
     expect(mem.read(0xFFFD)).to eq(0x80)
   end
 
-  describe 'synthesis' do
+  # Any of these checks can trigger the first full 64 KiB compilation.
+  # Flattening both banks for Icarus emits about 13 MB of RTL. Keep the
+  # cold-build budget local to the compiler and gate backend checks.
+  describe 'synthesis', timeout: 45 do
     it 'generates valid Verilog' do
       verilog = RHDL::Examples::MOS6502::Memory.to_verilog
       expect(verilog).to include('module mos6502_memory')
@@ -35,9 +38,7 @@ RSpec.describe RHDL::Examples::MOS6502::Memory do
     end
 
     context 'CIRCT firtool validation', if: HdlToolchain.firtool_available? do
-      # Flattening both 32 KiB banks for Icarus emits about 13 MB of RTL.
-      # A cold run also compiles the design before the independent firtool pass.
-      it 'firtool can compile FIRRTL to Verilog', timeout: 45 do
+      it 'firtool can compile FIRRTL to Verilog' do
         result = CirctHelper.validate_firrtl_syntax(
           RHDL::Examples::MOS6502::Memory,
           base_dir: 'tmp/circt_test/mos6502_memory'
@@ -49,7 +50,7 @@ RSpec.describe RHDL::Examples::MOS6502::Memory do
     end
   end
 
-  describe 'gate-level netlist' do
+  describe 'gate-level netlist', timeout: 45 do
     # Memory uses behavior RAM which cannot be lowered to primitive gates
     # Gate-level synthesis is not supported for memory components
     it 'is not supported for behavior memory' do
