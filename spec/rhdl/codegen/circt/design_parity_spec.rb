@@ -64,9 +64,10 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
   end
 
   def strict_import(text)
-    result = RHDL::Codegen.import_circt_mlir(text, strict: true)
+    result, unit = CIRCT::Design.import_mlir(text, strict: true)
     expect(result.success?).to be(true), result.diagnostics.map(&:message).join("\n")
-    result.modules
+    expect(unit).to be_a(CIRCT::Design)
+    unit
   end
 
   def with_sim(backend, payload, **kwargs)
@@ -143,7 +144,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
 
     it 'exports the whole translation unit without elaborating the class again' do
       unit = design
-      expect(RHDL::SpecFixtures::DefaultParent).not_to receive(:build_circt_module)
+      expect(RHDL::SpecFixtures::DefaultParent).not_to receive(:elaborate)
       expect(RHDL::Codegen.mlir(unit)).to eq(unit.mlir)
       expect(RHDL::Codegen.firrtl(unit)).to eq(unit.firrtl)
       expect(RHDL::Codegen.verilog(unit)).to match(/module bound\b/)
@@ -251,7 +252,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
       output :result
       behavior { result <= reduce_xor(bits) }
     end)
-    expect(ParityReduction.to_mlir.scan(/comb\.parity(?: bin)? %bits : i17\b/).size).to eq(1)
+    expect(ParityReduction.to_mlir_hierarchy.scan(/comb\.parity(?: bin)? %bits(?: \{[^}]*\})? : i17\b/).size).to eq(1)
     unit = ParityReduction.to_circt_design(top_name: 'parity')
     raised = RHDL::Codegen.raise_circt_components(unit, strict: true)
     expect(raised).to be_success
@@ -267,7 +268,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
   end
 
   it 'round-trips signed operators through strict import' do
-    mlir = RHDL::Codegen::CIRCT::MLIR.generate(strict_import(signed))
+    mlir = CIRCT::Design.from_mlir(strict_import(signed).bytecode).mlir
     expect(mlir).to include('comb.shrs', 'comb.divs', 'comb.mods')
     expect(mlir).to match(/comb\.icmp(?: bin)? slt\b/)
   end
@@ -296,7 +297,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
     MLIR
     component = RHDL::Codegen.raise_circt_components(text, namespace: Module.new, top: 'threshold', strict: true)
                              .components.fetch('threshold')
-    [component.to_mlir_hierarchy, component.to_mlir_hierarchy(fresh: true), component.to_circt_runtime_json].each do |payload|
+    [component.to_mlir_hierarchy, component.to_mlir_hierarchy(fresh: true), component.to_circt_design.runtime_json].each do |payload|
       with_sim(:interpreter, payload) do |sim|
         [0, 7, 8, 9, 15].each do |value|
           sim.poke('n', value)
@@ -402,7 +403,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
   end
 
   it 'preserves both operands of a two-state comparison' do
-    mlir = RHDL::Codegen::CIRCT::MLIR.generate(strict_import(equality('bin eq')))
+    mlir = CIRCT::Design.from_mlir(strict_import(equality('bin eq')).bytecode).mlir
     expect(mlir).to include('eq %a, %b')
   end
 
@@ -433,7 +434,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
     ruby.set_input(:lo, 0x3)
     ruby.propagate
     expect(%i[direct chained stored].map { |name| ruby.get_output(name) }).to eq([0xA3] * 3)
-    with_sim(:interpreter, component.to_mlir) do |sim|
+    with_sim(:interpreter, component.to_mlir_hierarchy) do |sim|
       sim.poke('hi', 0xA)
       sim.poke('lo', 0x3)
       sim.evaluate
@@ -493,7 +494,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
       end
       expect(top.to_circt_design.modules.size).to eq(3)
       expect(top.to_verilog).to include('module parity_top')
-      [top.to_mlir_hierarchy, top.to_circt_runtime_json].each do |text|
+      [top.to_mlir_hierarchy, top.to_circt_design.runtime_json].each do |text|
         with_sim(:interpreter, text) do |sim|
           sim.poke('a0', 1)
           sim.poke('a1', 2)
@@ -513,7 +514,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
             hw.output %p : i1
           }
         MLIR
-        json = RHDL::Sim::Native::IR.sim_json(strict_import(source).first, backend: backend)
+        json = RHDL::Sim::Native::IR.sim_json(strict_import(source), backend: backend)
         [source, json].each do |payload|
           with_sim(backend, payload) do |sim|
             [0, 1, 2, 3, 1 << (width - 1), (1 << width) - 1].each do |bits|
@@ -528,7 +529,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
 
     it "honors default operands in both formats on #{backend}" do
       top = RHDL::SpecFixtures::DefaultParent
-      [top.to_circt_runtime_json, top.to_mlir_hierarchy].each do |text|
+      [top.to_circt_design.runtime_json, top.to_mlir_hierarchy].each do |text|
         with_sim(backend, text) do |sim|
           sim.evaluate
           expect(sim.peek('result')).to eq(1)
@@ -537,7 +538,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
     end
 
     it "agrees with signed arithmetic on #{backend}" do
-      json = RHDL::Sim::Native::IR.sim_json(strict_import(signed).first, backend: backend)
+      json = RHDL::Sim::Native::IR.sim_json(strict_import(signed), backend: backend)
       [signed, json].each do |text|
         with_sim(backend, text) do |sim|
           [[-127, 2], [-3, -2], [127, -2], [-128, -1], [42, 3], [-1, 8], [0, -128]].each do |a, b|
@@ -589,7 +590,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
             hw.output %q, %r : i#{width}, i#{width}
           }
         MLIR
-        payload = RHDL::Sim::Native::IR.sim_json(strict_import(text).first, backend: backend)
+        payload = RHDL::Sim::Native::IR.sim_json(strict_import(text), backend: backend)
         [text, payload].each do |source|
           with_sim(backend, source) do |sim|
             top = 1 << (width - 1)
@@ -624,7 +625,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
             hw.output %word : i#{width}
           }
         MLIR
-        json = RHDL::Sim::Native::IR.sim_json(strict_import(mlir).first, backend: backend)
+        json = RHDL::Sim::Native::IR.sim_json(strict_import(mlir), backend: backend)
         [mlir, json].each do |text|
           with_sim(backend, text) do |sim|
             sim.evaluate
@@ -644,7 +645,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
       top.behavior do
         widths.each { |w| send(:"y#{w}") <= send(:"a#{w}") }
       end
-      [top.to_mlir_hierarchy, top.to_circt_runtime_json].each do |text|
+      [top.to_mlir_hierarchy, top.to_circt_design.runtime_json].each do |text|
         with_sim(backend, text) do |sim|
           widths.each do |w|
             value = (1 << (w - 1)) + 17

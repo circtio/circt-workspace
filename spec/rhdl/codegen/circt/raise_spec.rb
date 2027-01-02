@@ -10,7 +10,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
   let(:tmp_dir) { Dir.mktmpdir('rhdl_circt_raise_spec') }
   let(:simple_mlir) do
     <<~MLIR
-      hw.module @simple(%a: i8, %b: i8) -> (y: i8) {
+      hw.module @simple(in %a: i8, in %b: i8, out y: i8) {
         %sum = comb.add %a, %b : i8
         hw.output %sum : i8
       }
@@ -70,6 +70,27 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
     ensure
       sim&.close
     end
+  end
+
+  it 'retains shared projected expression IDs without loading a construction encoder' do
+    a = ir::Signal.new(name: :a, width: 8)
+    one = ir::Literal.new(value: 1, width: 8)
+    increment = ir::BinaryOp.new(op: :+, left: a, right: one, width: 8)
+    expr = ir::BinaryOp.new(op: :^, left: increment, right: increment, width: 8)
+    mod = ir::ModuleOp.new(name: 'Shared', nets: [], regs: [], processes: [],
+                           ports: [ir::Port.new(name: :a, direction: :in, width: 8),
+                                   ir::Port.new(name: :y, direction: :out, width: 8)],
+                           assigns: [ir::Assign.new(target: :y, expr: expr, origin: [__FILE__, __LINE__])])
+    expect(RHDL::Codegen::CIRCT::NativeCore).to receive(:request).once.and_wrap_original do |call, op, request|
+      expect(op).to eq('raise.hw')
+      projection = request.fetch(:module)
+      expect(projection.fetch(:exprs)).to eq([{ signal: [8, 'a'] }, { literal: [8, '1'] },
+                                              { binary: [8, '+', 0, 1] }, { binary: [8, '^', 2, 2] }])
+      expect(projection.fetch(:assigns)).to eq([{ target: 'y', expr: 3 }])
+      call.call(op, request)
+    end
+    features = described_class.dsl_features_for_module(mod)
+    expect(features.fetch(:behavior_plan).fetch(:assignments).first.expr).to equal(expr)
   end
 
   describe '.dsl_features_for_module' do
@@ -293,8 +314,8 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
 
     it 'sanitizes invalid ruby identifiers and class names from CIRCT symbols' do
       mlir = <<~MLIR
-        hw.module @0.top$mod(%0a: i8, %class: i8) -> (%0y: i8) {
-          %sum = comb.add %0a, %class : i8
+        hw.module @"0.top$mod"(in %a "0a": i8, in %class: i8, out "0y": i8) {
+          %sum = comb.add %a, %class : i8
           hw.output %sum : i8
         }
       MLIR
@@ -388,7 +409,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
 
     it 'keeps mixed-case imported module names readable in raised class names' do
       mlir = <<~MLIR
-        hw.module @eReg_SavestateV__vhdl_0a463cf78de5(%clk: i1) -> (Dout: i8) {
+        hw.module @eReg_SavestateV__vhdl_0a463cf78de5(in %clk: i1, out Dout: i8) {
           %zero = hw.constant 0 : i8
           hw.output %zero : i8
         }
@@ -403,7 +424,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
 
     it 'raises integer module parameters into DSL parameter declarations' do
       mlir = <<~MLIR
-        hw.module @param_mod<WIDTH: i32 = 8>(%a: i8) -> (y: i8) {
+        hw.module @param_mod<WIDTH: i32 = 8>(in %a: i8, out y: i8) {
           hw.output %a : i8
         }
       MLIR
@@ -735,7 +756,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
       expect(source).to include('case_expr(sel, { 0 => lit(1, width: 8), [2, 3] => lit(5, width: 8) }, default: lit(9, width: 8), width: 8)')
     end
 
-    it 'round-trips raised IR case expressions back through to_circt_nodes' do
+    it 'round-trips raised case expressions through a fresh typed design' do
       mod = ir::ModuleOp.new(
         name: 'raised_case_roundtrip',
         ports: [
@@ -770,11 +791,6 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
       expect(result.success?).to be(true), result.diagnostics.map(&:message).join("\n")
 
       component = result.components.fetch('raised_case_roundtrip')
-      rebuilt = component.to_circt_nodes(top_name: 'raised_case_roundtrip')
-      expr = rebuilt.assigns.find { |assign| assign.target.to_s == 'y' }&.expr
-
-      expect(expr).not_to be_nil
-
       # CIRCT may replace the case muxes with a constant lookup table.
       # Exercise all selectors on the fresh artifact after this optimization.
       design = component.to_circt_design(top_name: 'raised_case_roundtrip', fresh: true)
@@ -847,7 +863,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
       expect(result.diagnostics.map(&:message).join).to match(/a_b.*a__b.*AB/)
     end
 
-    it 'raises text and bytecode from typed operations with the legacy assembly reader disabled' do
+    it 'raises text and bytecode from typed operations through the same verifier' do
       text = <<~MLIR
         hw.module @increment(in %x: i8, out y: i8) {
           %one = hw.constant 1 : i8
@@ -856,7 +872,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
         }
       MLIR
       bytecode = RHDL::Codegen::CIRCT::Design.from_mlir(text).bytecode
-      expect(RHDL::Codegen::CIRCT::Import).not_to receive(:from_mlir)
+
       [text, bytecode].each do |input|
         result = RHDL::Codegen.raise_circt_components(input, top: 'increment', strict: true)
         expect(result).to be_success
@@ -869,8 +885,8 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
       end
     end
 
-    it 'does not silently reinterpret broken modern assembly as a legacy source' do
-      expect(RHDL::Codegen::CIRCT::Import).not_to receive(:from_mlir)
+    it 'diagnoses invalid assembly before loading components' do
+
       malformed = "hw.module @broken(out y: i8) { hw.output %undeclared : i8 }"
       result = described_class.to_components(malformed, strict: true)
       expect(result).not_to be_success
@@ -878,10 +894,11 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
       expect(result.diagnostics.first.op).to eq('raise.verify')
     end
 
-    it 'keeps pre-profile arrow signatures available to existing Ruby source generators' do
-      result = described_class.to_sources(simple_mlir, strict: true)
-      expect(result).to be_success
-      expect(result.sources.keys).to eq(['simple'])
+    it 'rejects nonstandard HW module signatures before generating source' do
+      result = described_class.to_sources('hw.module @old(%x: i8) -> (y: i8) { hw.output %x : i8 }', strict: true)
+      expect(result).not_to be_success
+      expect(result.sources).to be_empty
+      expect(result.diagnostics.first.op).to eq('raise.verify')
     end
 
     it 'raises a verified design or import result instead of returning an empty success' do
@@ -921,7 +938,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
 
     it 'wraps intermediate arithmetic at the MLIR width before concatenations and comparisons' do
       mlir = <<~MLIR
-        hw.module @wrap(%a: i4, %b: i4) -> (packed: i12, larger: i1, shifted: i1) {
+        hw.module @wrap(in %a: i4, in %b: i4, out packed: i12, out larger: i1, out shifted: i1) {
           %sum = comb.add %a, %b : i4
           %product = comb.mul %a, %b : i4
           %packed = comb.concat %a, %sum, %product : i4, i4, i4
@@ -964,7 +981,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
 
     it 'preserves explicit zero extension inside concatenations' do
       mlir = <<~MLIR
-        hw.module @extended(%a: i4) -> (y: i12) {
+        hw.module @extended(in %a: i4, out y: i12) {
           %ext = arith.extui %a : i4 to i8
           %packed = comb.concat %a, %ext : i4, i8
           hw.output %packed : i12
@@ -1003,7 +1020,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
       dut.set_input(:b, 1)
       dut.propagate
       expect(dut.get_output(:y)).to eq(0x1f0)
-      expect(component.to_ir(top_name: 'carry_out')).to include('from 4 : (i5) -> i1')
+      expect(component.to_mlir_hierarchy(fresh: true, top_name: 'carry_out')).to match(/from 4(?: \{[^}]*\})? : \(i5\) -> i1/)
     end
 
     it 'loads raised classes into provided namespace' do
@@ -1027,12 +1044,12 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
 
     it 'loads hierarchical components even when parent appears before child in source order' do
       hierarchy_mlir = <<~MLIR
-        hw.module @top(%a: i8) -> (y: i8) {
+        hw.module @top(in %a: i8, out y: i8) {
           %u_y = hw.instance "u" @child(a: %a: i8) -> (y: i8)
           hw.output %u_y : i8
         }
 
-        hw.module @child(%a: i8) -> (y: i8) {
+        hw.module @child(in %a: i8, out y: i8) {
           hw.output %a : i8
         }
       MLIR
@@ -1047,12 +1064,12 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
 
     it 'preserves instance module refs when raising into an anonymous namespace' do
       hierarchy_mlir = <<~MLIR
-        hw.module @top(%a: i8) -> (y: i8) {
+        hw.module @top(in %a: i8, out y: i8) {
           %u_y = hw.instance "u" @child(a: %a: i8) -> (y: i8)
           hw.output %u_y : i8
         }
 
-        hw.module @child(%a: i8) -> (y: i8) {
+        hw.module @child(in %a: i8, out y: i8) {
           hw.output %a : i8
         }
       MLIR
@@ -1066,7 +1083,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
       expect(instance_def).not_to be_nil
       expect(instance_def[:module_name]).to eq('child')
 
-      emitted_mlir = top.to_ir(top_name: 'top')
+      emitted_mlir = top.to_mlir_hierarchy(fresh: true, top_name: 'top')
       unit = RHDL::Codegen::CIRCT::Design.from_mlir(emitted_mlir)
       expect(unit.definitions.fetch('top').instances.map(&:attributes)).to contain_exactly(
         include('instanceName' => 'u', 'moduleName' => 'child')
@@ -1093,7 +1110,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
       expect(result.components).to include('caps')
 
       emitted_mlir = nil
-      expect { emitted_mlir = result.components.fetch('caps').to_ir(top_name: 'caps') }.not_to raise_error
+      expect { emitted_mlir = result.components.fetch('caps').to_mlir_hierarchy(fresh: true, top_name: 'caps') }.not_to raise_error
       expect(emitted_mlir).to include('hw.module @caps')
     end
 
@@ -1140,16 +1157,16 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
       expect(result.success?).to be(true)
       component = result.components.fetch('cached_roundtrip')
 
-      expect(component).to receive(:build_circt_module).and_call_original
+      expect(component).to receive(:elaborate).once.and_call_original
 
-      emitted_mlir = component.to_ir(top_name: 'cached_roundtrip')
+      emitted_mlir = component.to_mlir_hierarchy(fresh: true, top_name: 'cached_roundtrip')
       expect(emitted_mlir).to include('hw.module @cached_roundtrip')
       expect(emitted_mlir).to include('hw.output %a : i8')
     end
 
     it 'regenerates fresh MLIR when re-emitting raised components from MLIR input' do
       mlir = <<~MLIR
-        hw.module @cached_text(%a: i8) -> (y: i8) {
+        hw.module @cached_text(in %a: i8, out y: i8) {
           hw.output %a : i8
         }
       MLIR
@@ -1158,9 +1175,9 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
       expect(result.success?).to be(true)
       component = result.components.fetch('cached_text')
 
-      expect(component).to receive(:build_circt_module).and_call_original
+      expect(component).to receive(:elaborate).once.and_call_original
 
-      emitted_mlir = component.to_ir(top_name: 'cached_text')
+      emitted_mlir = component.to_mlir_hierarchy(fresh: true, top_name: 'cached_text')
       expect(emitted_mlir).to include('hw.module @cached_text')
       expect(emitted_mlir).to include('hw.output %a : i8')
     end
@@ -1187,15 +1204,15 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
       expect(result.success?).to be(true)
       component = result.components.fetch('rename_me')
 
-      expect(component).to receive(:build_circt_module).and_call_original
-      emitted_mlir = component.to_ir(top_name: 'renamed_copy')
+      expect(component).to receive(:elaborate).once.and_call_original
+      emitted_mlir = component.to_mlir_hierarchy(fresh: true, top_name: 'renamed_copy')
       expect(emitted_mlir).to include('hw.module @renamed_copy')
       expect(emitted_mlir).not_to include('hw.module @rename_me(')
     end
 
     it 'renames fresh MLIR output without relying on cached imported text' do
       mlir = <<~MLIR
-        hw.module @rename_text(%a: i1) -> (y: i1) {
+        hw.module @rename_text(in %a: i1, out y: i1) {
           hw.output %a : i1
         }
       MLIR
@@ -1204,8 +1221,8 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
       expect(result.success?).to be(true)
       component = result.components.fetch('rename_text')
 
-      expect(component).to receive(:build_circt_module).and_call_original
-      emitted_mlir = component.to_ir(top_name: 'renamed_text_copy')
+      expect(component).to receive(:elaborate).once.and_call_original
+      emitted_mlir = component.to_mlir_hierarchy(fresh: true, top_name: 'renamed_text_copy')
       expect(emitted_mlir).to include('hw.module @renamed_text_copy')
       expect(emitted_mlir).not_to include('hw.module @rename_text(')
     end
@@ -1249,7 +1266,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
 
       emitted_mlir = nil
       expect do
-        emitted_mlir = component_result.components.fetch('cmp_internal').to_ir(top_name: 'cmp_internal')
+        emitted_mlir = component_result.components.fetch('cmp_internal').to_mlir_hierarchy(fresh: true, top_name: 'cmp_internal')
       end.not_to raise_error
       expect(emitted_mlir).to match(/comb\.icmp (?:bin )?ule\b/)
       expect(emitted_mlir).not_to include('comb.or')
@@ -1264,7 +1281,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Raise do
         }
       MLIR
       klass = described_class.to_components(mlir, namespace: Module.new, top: 'bounds', strict: true).components.fetch('bounds')
-      expect(klass.to_ir.scan(/comb\.icmp (?:bin )?(\w+)/).flatten).to contain_exactly('ule', 'uge')
+      expect(klass.to_mlir_hierarchy.scan(/comb\.icmp (?:bin )?(\w+)/).flatten).to contain_exactly('ule', 'uge')
       dut = klass.new('bounds')
       [0, 127, 128, 255].product([0, 128, 255]).each do |a, b|
         dut.set_input(:a, a)

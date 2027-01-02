@@ -49,7 +49,7 @@ RSpec.describe 'CIRCT memory parity', timeout: 90 do
     MLIR
     circt = RHDL::Codegen::CIRCT
     input = circt::Design.from_mlir(source)
-    emitted = circt::Design.from_mlir(circt::MLIR.generate(input.typed_modules))
+    emitted = circt::Design.from_mlir(input.bytecode)
     raised = RHDL::Codegen.raise_circt_components(source, namespace: Module.new, top: 'fabric', strict: true)
     expect(raised).to be_success, raised.diagnostics.map(&:message).join("\n")
     top = raised.components.fetch('fabric')
@@ -201,7 +201,6 @@ RSpec.describe 'CIRCT memory parity', timeout: 90 do
         hw.output %q : i8
       }
     MLIR
-    expect(RHDL::Codegen::CIRCT::Import).not_to receive(:from_mlir)
     direct = RHDL::Codegen::CIRCT::Design.from_mlir(mlir)
     expect(snapshot_trace(direct, :interpreter)).to eq([15, 23, 73, 23, 73, 42])
     raised = RHDL::Codegen.raise_circt_components(mlir, namespace: Module.new, top: 'shared', strict: true)
@@ -221,7 +220,7 @@ RSpec.describe 'CIRCT memory parity', timeout: 90 do
   # The MLIR optimizer can fold a bitcast into an SV assignment pattern,
   # unsupported by Icarus. Use the portable export for this simulator.
   def icarus_source(component, name)
-    component.to_verilog_via_circt(top_name: name, extra_args: CIRCT::Tooling::ICARUS_EXPORT_ARGS)
+    component.to_verilog(top_name: name, extra_args: CIRCT::Tooling::ICARUS_EXPORT_ARGS)
   end
 
   def simulate_memory_verilog(dut, bench)
@@ -267,8 +266,10 @@ RSpec.describe 'CIRCT memory parity', timeout: 90 do
         hw.output %v12 : i8
       }
     MLIR
-    firrtl = design.firrtl
-    expect(firrtl.scan('wire _rom_').size).to eq(2)
+    raised = RHDL::Codegen.raise_circt_components(design, namespace: Module.new, top: 'lookup', strict: true)
+    expect(raised).to be_success, raised.diagnostics.map(&:message).join("\n")
+    firrtl = raised.components.fetch('lookup').to_circt_design(fresh: true).firrtl
+    expect(firrtl.scan(/connect \w+, \w+\[([ab])\]/).flatten).to contain_exactly('a', 'b')
     expect(firrtl.scan('or(').size).to eq(12)
     result = Dir.mktmpdir { |dir| CirctHelper.firtool_to_verilog(firrtl, base_dir: dir) }
     expect(result[:success]).to be(true), result[:error]
@@ -353,10 +354,10 @@ RSpec.describe 'CIRCT memory parity', timeout: 90 do
   end
 
   %i[interpreter jit compiler].each do |backend|
-    %i[to_circt_runtime_json to_mlir_hierarchy].each do |format|
+    %i[runtime_json mlir].each do |format|
       it "reads zero-filled ROM on #{backend} from #{format}" do
         design = RHDL::SpecFixtures::EmptyRom
-        sim = RHDL::Sim::Native::IR::Simulator.new(design.public_send(format), backend: backend)
+        sim = RHDL::Sim::Native::IR::Simulator.new(design.to_circt_design.public_send(format), backend: backend)
         sim.poke('addr', 3)
         sim.evaluate
         expect(sim.peek('q')).to eq(0)
@@ -366,7 +367,7 @@ RSpec.describe 'CIRCT memory parity', timeout: 90 do
 
       it "retains unmodified initial RAM words on #{backend} from #{format}" do
         design = RHDL::SpecFixtures::InitializedRam
-        sim = RHDL::Sim::Native::IR::Simulator.new(design.public_send(format), backend: backend)
+        sim = RHDL::Sim::Native::IR::Simulator.new(design.to_circt_design.public_send(format), backend: backend)
         read = lambda do |address|
           sim.poke('addr', address)
           sim.evaluate
@@ -387,7 +388,7 @@ RSpec.describe 'CIRCT memory parity', timeout: 90 do
 
       it "indexes initialized ROM words by ascending address on #{backend} from #{format}" do
         design = RHDL::SpecFixtures::SynthRom
-        sim = RHDL::Sim::Native::IR::Simulator.new(design.public_send(format), backend: backend)
+        sim = RHDL::Sim::Native::IR::Simulator.new(design.to_circt_design.public_send(format), backend: backend)
         values = 4.times.map do |address|
           sim.poke('addr', address)
           sim.evaluate
@@ -400,7 +401,7 @@ RSpec.describe 'CIRCT memory parity', timeout: 90 do
 
       it "samples updated data at a derived memory clock edge on #{backend} from #{format}" do
         design = RHDL::SpecFixtures::DerivedMemory
-        sim = RHDL::Sim::Native::IR::Simulator.new(design.public_send(format), backend: backend)
+        sim = RHDL::Sim::Native::IR::Simulator.new(design.to_circt_design.public_send(format), backend: backend)
         sim.poke('we', 1)
         sim.poke('d', 0x42)
         sim.poke('clk', 0)
@@ -420,7 +421,7 @@ RSpec.describe 'CIRCT memory parity', timeout: 90 do
 
       it "samples both ports once per edge on #{backend} from #{format}" do
         design = RHDL::SpecFixtures::SynthMemory
-        sim = RHDL::Sim::Native::IR::Simulator.new(design.public_send(format), backend: backend)
+        sim = RHDL::Sim::Native::IR::Simulator.new(design.to_circt_design.public_send(format), backend: backend)
         step = lambda do |clock|
           sim.poke('clk', clock)
           clock.zero? ? sim.evaluate : sim.tick

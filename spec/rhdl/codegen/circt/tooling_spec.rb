@@ -338,7 +338,6 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
         mlir_path = File.join(dir, 'dff.normalized.llhd.mlir')
         File.write(mlir_path, simple_dff_llhd)
 
-        expect(RHDL::Codegen::CIRCT::ImportCleanup).not_to receive(:cleanup_imported_core_mlir)
         result = described_class.prepare_arc_mlir_from_circt_mlir(
           mlir_path: mlir_path,
           work_dir: File.join(dir, 'work'),
@@ -374,7 +373,6 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
         mlir_path = File.join(dir, 'dff.normalized.llhd.mlir')
         File.write(mlir_path, simple_dff_llhd)
 
-        allow(RHDL::Codegen::CIRCT::ImportCleanup).to receive(:cleanup_imported_core_mlir).and_call_original
 
         result = described_class.prepare_arc_mlir_from_circt_mlir(
           mlir_path: mlir_path,
@@ -384,7 +382,6 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
         )
 
         expect(result[:success]).to be(true), result.dig(:arc, :stderr).to_s
-        expect(RHDL::Codegen::CIRCT::ImportCleanup).not_to have_received(:cleanup_imported_core_mlir)
         expect(File.read(result.fetch(:hwseq_mlir_path))).not_to include('llhd.')
       end
     end
@@ -396,7 +393,6 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
         mlir_path = File.join(dir, 'dff.normalized.llhd.mlir')
         File.write(mlir_path, simple_dff_llhd)
 
-        expect(RHDL::Codegen::CIRCT::ImportCleanup).not_to receive(:cleanup_imported_core_mlir)
         result = described_class.prepare_arc_mlir_from_circt_mlir(
           mlir_path: mlir_path,
           work_dir: File.join(dir, 'work'),
@@ -450,8 +446,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Tooling do
         hwseq_result = RHDL::Codegen.import_circt_mlir(
           File.read(result.fetch(:hwseq_mlir_path)),
           strict: true,
-          top: 'top',
-          resolve_forward_refs: true
+          top: 'top'
         )
         expect(hwseq_result.success?).to be(true), hwseq_result.diagnostics.map(&:message).join("\n")
         child = hwseq_result.modules.find { |mod| mod.name.to_s == 'child' }

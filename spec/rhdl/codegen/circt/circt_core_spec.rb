@@ -62,75 +62,41 @@ end
 
 RSpec.describe 'CIRCT core IR pipeline' do
   describe 'DSL lowering contracts' do
-    it 'emits CIRCT MLIR from to_ir' do
-      mlir = RHDL::SpecFixtures::CIRCTAdder.to_ir
-      expect(mlir).to be_a(String)
-      expect(mlir).to include('hw.module @spec_fixtures_circt_adder')
-      expect(mlir).to include('hw.output')
-    end
-
-    it 'keeps to_circt as an alias to to_ir' do
-      expect(RHDL::SpecFixtures::CIRCTAdder.to_circt).to eq(RHDL::SpecFixtures::CIRCTAdder.to_ir)
-    end
-
-    it 'keeps hierarchy aliases for CIRCT and IR naming' do
-      circt = RHDL::SpecFixtures::CIRCTHierTop.to_circt_hierarchy
-      ir = RHDL::SpecFixtures::CIRCTHierTop.to_ir_hierarchy
-      ir_misspelled = RHDL::SpecFixtures::CIRCTHierTop.to_ir_heirarchy
-
-      expect(ir).to eq(circt)
-      expect(ir_misspelled).to eq(circt)
-      unit = RHDL::Codegen::CIRCT::Design.from_mlir(circt)
-      expect(unit.definitions.fetch(unit.top_name).children).to eq(['spec_fixtures_circt_wire_child'])
-    end
-
-    it 'keeps RHDL::Codegen aliases for CIRCT and IR naming' do
+    it 'compiles the same adder through the public and component APIs' do
       component = RHDL::SpecFixtures::CIRCTAdder
-      expect(RHDL::Codegen.to_circt(component)).to eq(RHDL::Codegen.to_ir(component))
-      expect(RHDL::Codegen.to_ir(component)).to include('hw.module @spec_fixtures_circt_adder')
+      unit = CIRCT.compile(component, frontend: :ruby, fresh: true)
+      expect(unit.mlir).to eq(component.to_mlir_hierarchy)
+      expect(unit.mlir).to include('hw.module @spec_fixtures_circt_adder', 'hw.output')
+      expect(unit.provenance).to include('construction' => 'circt.construction.v2')
+      expect(unit.typed_modules.first).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
+      expect(unit.flat).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
     end
 
-    it 'exposes CIRCT nodes and flattened CIRCT nodes explicitly' do
-      circt_nodes = RHDL::SpecFixtures::CIRCTAdder.to_circt_nodes
-      flat_circt_nodes = RHDL::SpecFixtures::CIRCTAdder.to_flat_circt_nodes
-
-      expect(circt_nodes).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
-      expect(flat_circt_nodes).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
-    end
-
-    it 'does not expose legacy DSL IR entry points' do
-      expect(RHDL::SpecFixtures::CIRCTAdder).not_to respond_to(:to_flat_ir)
-      expect(RHDL::SpecFixtures::CIRCTAdder).not_to respond_to(:to_legacy_ir)
-    end
-
-    it 'serializes flattened CIRCT nodes for runtime JSON' do
-      json = RHDL::SpecFixtures::CIRCTAdder.to_circt_runtime_json
-      parsed = JSON.parse(json)
+    it 'serializes the verified design at the runtime boundary' do
+      unit = RHDL::SpecFixtures::CIRCTAdder.to_circt_design
+      parsed = JSON.parse(unit.runtime_json)
       expect(parsed['circt_json_version']).to eq(1)
-      expect(parsed['modules']).to be_an(Array)
-      expect(parsed['modules'].first['name']).to eq('spec_fixtures_circt_adder')
+      expect(parsed.fetch('modules').first.fetch('name')).to eq(unit.top_name)
     end
 
-    it 'elaborates the same child definition once for repeated identical instances' do
-      allow(RHDL::SpecFixtures::CIRCTWireChild).to receive(:build_circt_module).and_call_original
-
-      flat = RHDL::SpecFixtures::CIRCTSharedChildTop.to_flat_circt_nodes
-      assign_targets = flat.assigns.map { |assign| assign.target.to_s }
-      net_names = flat.nets.map { |net| net.name.to_s }
-
-      expect(RHDL::SpecFixtures::CIRCTWireChild).to have_received(:build_circt_module)
-        .once
-      expect(assign_targets).to include('u0__a', 'u1__a', 'y0', 'y1')
-      expect(net_names).to include('u0__y', 'u1__y')
+    it 'elaborates one shared child definition for identical instances' do
+      top = RHDL::SpecFixtures::CIRCTSharedChildTop
+      graph = top.elaborate.native_graph
+      child, parent = graph.fetch(:modules)
+      expect(graph.fetch(:modules).size).to eq(2)
+      children = parent.fetch(:items).select { |item| item.fetch(:op) == :instance }
+      expect(children.map { |item| item.fetch(:module) }).to eq([child.fetch(:name)] * 2)
+      unit = top.to_circt_design
+      expect(unit.top_instances).to eq('u0' => child.fetch(:name), 'u1' => child.fetch(:name))
+      CIRCT::Session.open(unit, backend: :interpreter) do |sim|
+        sim.poke(:a, 0x55).evaluate.expect(:y0, 0x55).expect(:y1, 0x55)
+      end
     end
 
-    it 'evaluates unconnected input defaults with the child instance width and parameters' do
-      flat = RHDL::SpecFixtures::CIRCTDefaultTop.to_flat_circt_nodes
-      data = flat.assigns.find { |assign| assign.target.to_s == 'u__data' }
-      enable = flat.assigns.select { |assign| assign.target.to_s == 'u__enable' }
-
-      expect(data.expr).to have_attributes(width: 6, value: 61)
-      expect(enable.map(&:expr)).to contain_exactly(have_attributes(name: 'enable'))
+    it 'uses the child instance width and parameters to evaluate default inputs' do
+      fir = RHDL::SpecFixtures::CIRCTDefaultTop.to_circt_design.firrtl
+      expect(fir).to include('connect u.data, UInt<6>(61)', 'connect u.enable, enable')
+      expect(fir.scan('connect u.enable,').size).to eq(1)
     end
 
     it 'serializes instance connections with structured expression payloads' do
@@ -179,23 +145,13 @@ RSpec.describe 'CIRCT core IR pipeline' do
       expect(inst['connections'].last['signal']).to eq('u__y')
     end
 
-    it 'provides class-level verilog export via circt tooling path' do
-      allow(RHDL::Codegen::CIRCT::Tooling).to receive(:circt_mlir_to_verilog) do |kwargs|
-        File.write(kwargs[:out_path], "module spec_fixtures_circt_adder;\nendmodule\n")
-        {
-          success: true,
-          command: "#{RHDL::Codegen::CIRCT::Tooling::DEFAULT_VERILOG_EXPORT_TOOL} input.mlir --verilog -o output.v",
-          stdout: '',
-          stderr: ''
-        }
-      end
-
-      verilog = RHDL::SpecFixtures::CIRCTAdder.to_verilog_via_circt
+    it 'exports Verilog from the typed hierarchy' do
+      verilog = RHDL::SpecFixtures::CIRCTAdder.to_verilog
       expect(verilog).to include('module spec_fixtures_circt_adder')
     end
 
     it 'emits hw.instance for hierarchical components' do
-      mlir = RHDL::SpecFixtures::CIRCTHierTop.to_ir
+      mlir = RHDL::SpecFixtures::CIRCTHierTop.to_mlir_hierarchy
       unit = RHDL::Codegen::CIRCT::Design.from_mlir(mlir)
       expect(unit.definitions.fetch(unit.top_name).instances.map(&:attributes)).to contain_exactly(
         include('instanceName' => 'u', 'moduleName' => 'spec_fixtures_circt_wire_child')
@@ -206,7 +162,7 @@ RSpec.describe 'CIRCT core IR pipeline' do
   describe 'CIRCT import and raise' do
     let(:mlir) do
       <<~MLIR
-        hw.module @simple_adder(%a: i8, %b: i8) -> (y: i8) {
+        hw.module @simple_adder(in %a: i8, in %b: i8, out y: i8) {
           %sum = comb.add %a, %b : i8
           hw.output %sum : i8
         }
@@ -214,7 +170,7 @@ RSpec.describe 'CIRCT core IR pipeline' do
     end
 
     it 'imports MLIR into CIRCT nodes' do
-      result = RHDL::Codegen::CIRCT::Import.from_mlir(mlir)
+      result = CIRCT::Import.from_mlir(mlir)
       expect(result.success?).to be(true)
       expect(result.modules.length).to eq(1)
       expect(result.modules.first.name).to eq('simple_adder')
@@ -235,7 +191,7 @@ RSpec.describe 'CIRCT core IR pipeline' do
 
     it 'raises module parameters into DSL parameter declarations' do
       mlir = <<~MLIR
-        hw.module @param_adder<WIDTH: i32 = 8>(%a: i8, %b: i8) -> (y: i8) {
+        hw.module @param_adder<WIDTH: i32 = 8>(in %a: i8, in %b: i8, out y: i8) {
           %sum = comb.add %a, %b : i8
           hw.output %sum : i8
         }

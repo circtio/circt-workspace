@@ -4,8 +4,6 @@ require 'spec_helper'
 require 'rhdl/codegen'
 
 RSpec.describe 'IR AO486 runner extension across native backends' do
-  let(:ir) { RHDL::Codegen::CIRCT::IR }
-
   required_ports = [
     ['clk', 'in', 1],
     ['rst_n', 'in', 1],
@@ -56,245 +54,57 @@ RSpec.describe 'IR AO486 runner extension across native backends' do
     end
   end
 
+  let(:port_specs) { required_ports }
+
+  def harness(drives = {}, &block)
+    klass = Class.new(CIRCT::SequentialComponent)
+    constants = {}
+    port_specs.each do |name, direction, width|
+      klass.public_send(direction == 'in' ? :input : :output, name.to_sym, width: width)
+      constants[name] = [drives.fetch(name.to_sym, 0), width] if direction == 'out'
+    end
+    klass.behavior do
+      constants.each { |name, (value, width)| public_send(name) <= lit(value, width: width) }
+    end
+    klass.class_eval(&block) if block
+    klass.to_circt_design(top_name: 'ao486', fresh: true)
+  end
+
   def signature_json(backend)
-    RHDL::Sim::Native::IR.sim_json(build_signature_package, backend: backend)
+    RHDL::Sim::Native::IR.sim_json(harness, backend: backend)
   end
 
   def read_harness_json(backend)
-    RHDL::Sim::Native::IR.sim_json(build_read_harness_package, backend: backend)
+    RHDL::Sim::Native::IR.sim_json(read_harness, backend: backend)
   end
 
   def io_read_harness_json(backend, address: 0x64)
-    RHDL::Sim::Native::IR.sim_json(build_io_read_harness_package(address: address), backend: backend)
-  end
-
-  def build_signature_package
-    ir::Package.new(
-      modules: [
-        ir::ModuleOp.new(
-          name: 'ao486',
-          ports: required_ir_ports,
-          nets: [],
-          regs: [],
-          assigns: signature_assigns,
-          processes: [],
-          instances: [],
-          memories: [],
-          write_ports: [],
-          sync_read_ports: [],
-          parameters: {}
-        )
-      ]
-    )
+    design = harness(io_read_do: 1, io_read_address: address, io_read_length: 1) do
+      output :observed_word, width: 32
+      output :observed_done
+      sequential clock: :clk do
+        observed_word <= mux(io_read_done, io_read_data, observed_word)
+        observed_done <= mux(io_read_done, 1, observed_done)
+      end
+    end
+    RHDL::Sim::Native::IR.sim_json(design, backend: backend)
   end
 
   def clock_probe(gated:)
-    clk = ir::Signal.new(name: :clk, width: 1)
-    rst_n = ir::Signal.new(name: :rst_n, width: 1)
-    bus_clk = gated ? ir::BinaryOp.new(op: :&, left: clk, right: rst_n, width: 1) : clk
-    count = ir::Signal.new(name: :count, width: 8)
-    inc = ir::BinaryOp.new(op: :+, left: count, right: ir::Literal.new(value: 1, width: 8), width: 8)
-    mod = ir::ModuleOp.new(
-      name: 'ao486',
-      ports: required_ir_ports + [ir::Port.new(name: :observed_count, direction: :out, width: 8)],
-      nets: [ir::Net.new(name: :bus_clk, width: 1)],
-      regs: [ir::Reg.new(name: :count, width: 8, reset_value: 0)],
-      assigns: signature_assigns + [
-        ir::Assign.new(target: :bus_clk, expr: bus_clk),
-        ir::Assign.new(target: :observed_count, expr: count)
-      ],
-      processes: [
-        ir::Process.new(name: 'increment', clocked: true, clock: :bus_clk, sensitivity_list: [],
-                        statements: [ir::SeqAssign.new(target: :count, expr: inc)])
-      ],
-      instances: [], memories: [], write_ports: [], sync_read_ports: [], parameters: {}
-    )
-    ir::Package.new(modules: [mod])
-  end
-
-  def build_read_harness_package(beats: 1)
-    latched_word = ir::Signal.new(name: :latched_word, width: 32)
-    avm_readdatavalid = ir::Signal.new(name: :avm_readdatavalid, width: 1)
-    avm_readdata = ir::Signal.new(name: :avm_readdata, width: 32)
-
-    ir::Package.new(
-      modules: [
-        ir::ModuleOp.new(
-          name: 'ao486',
-          ports: required_ir_ports + [ir::Port.new(name: :observed_word, direction: :out, width: 32)],
-          nets: [ir::Net.new(name: :memory_inst__icache_inst__readcode_address, width: 32)],
-          regs: [
-            ir::Reg.new(name: :latched_word, width: 32, reset_value: 0)
-          ],
-          assigns: read_harness_assigns + [
-            ir::Assign.new(target: :avm_address, expr: ir::Literal.new(value: 0xF0000 >> 2, width: 30)),
-            ir::Assign.new(target: :avm_byteenable, expr: ir::Literal.new(value: 0xF, width: 4)),
-            ir::Assign.new(target: :avm_burstcount, expr: ir::Literal.new(value: beats, width: 4)),
-            ir::Assign.new(target: :memory_inst__icache_inst__readcode_address, expr: ir::Literal.new(value: 0x1000, width: 32)),
-            ir::Assign.new(target: :avm_read, expr: ir::Literal.new(value: 1, width: 1)),
-            ir::Assign.new(target: :observed_word, expr: latched_word)
-          ],
-          processes: [
-            ir::Process.new(
-              name: 'capture_read_word',
-              clocked: true,
-              clock: :clk,
-              sensitivity_list: [],
-              statements: [
-                ir::SeqAssign.new(
-                  target: :latched_word,
-                  expr: ir::Mux.new(
-                    condition: avm_readdatavalid,
-                    when_true: avm_readdata,
-                    when_false: latched_word,
-                    width: 32
-                  )
-                )
-              ]
-            )
-          ],
-          instances: [],
-          memories: [],
-          write_ports: [],
-          sync_read_ports: [],
-          parameters: {}
-        )
-      ]
-    )
-  end
-
-  def build_io_read_harness_package(address: 0x64)
-    latched_word = ir::Signal.new(name: :latched_word, width: 32)
-    latched_done = ir::Signal.new(name: :latched_done, width: 1)
-    io_read_data = ir::Signal.new(name: :io_read_data, width: 32)
-    io_read_done = ir::Signal.new(name: :io_read_done, width: 1)
-
-    ir::Package.new(
-      modules: [
-        ir::ModuleOp.new(
-          name: 'ao486',
-          ports: required_ir_ports + [
-            ir::Port.new(name: :observed_word, direction: :out, width: 32),
-            ir::Port.new(name: :observed_done, direction: :out, width: 1)
-          ],
-          nets: [],
-          regs: [
-            ir::Reg.new(name: :latched_word, width: 32, reset_value: 0),
-            ir::Reg.new(name: :latched_done, width: 1, reset_value: 0)
-          ],
-          assigns: io_read_harness_assigns(address: address) + [
-            ir::Assign.new(target: :observed_word, expr: latched_word),
-            ir::Assign.new(target: :observed_done, expr: latched_done)
-          ],
-          processes: [
-            ir::Process.new(
-              name: 'capture_io_read',
-              clocked: true,
-              clock: :clk,
-              sensitivity_list: [],
-              statements: [
-                ir::SeqAssign.new(
-                  target: :latched_word,
-                  expr: ir::Mux.new(
-                    condition: io_read_done,
-                    when_true: io_read_data,
-                    when_false: latched_word,
-                    width: 32
-                  )
-                ),
-                ir::SeqAssign.new(
-                  target: :latched_done,
-                  expr: ir::Mux.new(
-                    condition: io_read_done,
-                    when_true: ir::Literal.new(value: 1, width: 1),
-                    when_false: latched_done,
-                    width: 1
-                  )
-                )
-              ]
-            )
-          ],
-          instances: [],
-          memories: [],
-          write_ports: [],
-          sync_read_ports: [],
-          parameters: {}
-        )
-      ]
-    )
-  end
-
-  let(:required_ir_ports) do
-    required_ports.map do |name, direction, width|
-      ir::Port.new(name: name.to_sym, direction: direction.to_sym, width: width)
+    harness do
+      output :bus_clk
+      output :observed_count, width: 8
+      behavior { bus_clk <= (gated ? clk & rst_n : clk) }
+      sequential(clock: :bus_clk) { observed_count <= observed_count + 1 }
     end
   end
 
-  def signature_assigns
-    [
-      [:interrupt_done, 0, 1],
-      [:avm_address, 0, 30],
-      [:avm_writedata, 0, 32],
-      [:avm_byteenable, 0, 4],
-      [:avm_burstcount, 0, 4],
-      [:avm_write, 0, 1],
-      [:avm_read, 0, 1],
-      [:dma_readdata, 0, 16],
-      [:dma_readdatavalid, 0, 1],
-      [:dma_waitrequest, 0, 1],
-      [:io_read_do, 0, 1],
-      [:io_read_address, 0, 16],
-      [:io_read_length, 0, 3],
-      [:io_write_do, 0, 1],
-      [:io_write_address, 0, 16],
-      [:io_write_length, 0, 3],
-      [:io_write_data, 0, 32]
-    ].map do |target, value, width|
-      ir::Assign.new(target: target, expr: ir::Literal.new(value: value, width: width))
-    end
-  end
-
-  def read_harness_assigns
-    [
-      [:interrupt_done, 0, 1],
-      [:avm_writedata, 0, 32],
-      [:avm_write, 0, 1],
-      [:dma_readdata, 0, 16],
-      [:dma_readdatavalid, 0, 1],
-      [:dma_waitrequest, 0, 1],
-      [:io_read_do, 0, 1],
-      [:io_read_address, 0, 16],
-      [:io_read_length, 0, 3],
-      [:io_write_do, 0, 1],
-      [:io_write_address, 0, 16],
-      [:io_write_length, 0, 3],
-      [:io_write_data, 0, 32]
-    ].map do |target, value, width|
-      ir::Assign.new(target: target, expr: ir::Literal.new(value: value, width: width))
-    end
-  end
-
-  def io_read_harness_assigns(address: 0x64)
-    [
-      [:interrupt_done, 0, 1],
-      [:avm_address, 0, 30],
-      [:avm_writedata, 0, 32],
-      [:avm_byteenable, 0, 4],
-      [:avm_burstcount, 0, 4],
-      [:avm_write, 0, 1],
-      [:avm_read, 0, 1],
-      [:dma_readdata, 0, 16],
-      [:dma_readdatavalid, 0, 1],
-      [:dma_waitrequest, 0, 1],
-      [:io_read_do, 1, 1],
-      [:io_read_address, address, 16],
-      [:io_read_length, 1, 3],
-      [:io_write_do, 0, 1],
-      [:io_write_address, 0, 16],
-      [:io_write_length, 0, 3],
-      [:io_write_data, 0, 32]
-    ].map do |target, value, width|
-      ir::Assign.new(target: target, expr: ir::Literal.new(value: value, width: width))
+  def read_harness(beats: 1)
+    harness(avm_address: 0xF0000 >> 2, avm_byteenable: 0xF, avm_burstcount: beats, avm_read: 1) do
+      output :observed_word, width: 32
+      output :memory_inst__icache_inst__readcode_address, width: 32
+      behavior { memory_inst__icache_inst__readcode_address <= lit(0x1000, width: 32) }
+      sequential(clock: :clk) { observed_word <= mux(avm_readdatavalid, avm_readdata, observed_word) }
     end
   end
 
@@ -385,10 +195,8 @@ RSpec.describe 'IR AO486 runner extension across native backends' do
       skip "#{backend} backend not available" unless backend_available?(backend)
 
       [false, true].each do |gated|
-        package = clock_probe(gated: gated)
-        mlir = RHDL::Codegen::CIRCT::MLIR.generate(package)
-        design = RHDL::Codegen::CIRCT::Design.from_mlir(mlir)
-        saved = RHDL::Sim::Native::IR.sim_json(package, backend: backend)
+        design = clock_probe(gated: gated)
+        saved = RHDL::Sim::Native::IR.sim_json(design, backend: backend)
         [design, saved].each do |input|
           sim = RHDL::Sim::Native::IR::Simulator.new(input, backend: backend)
           expect(sim.has_signal?('bus_clk')).to be(true)
@@ -409,7 +217,7 @@ RSpec.describe 'IR AO486 runner extension across native backends' do
       skip "#{backend} backend not available" unless backend_available?(backend)
 
       [1, 8].each do |beats|
-        payload = RHDL::Sim::Native::IR.sim_json(build_read_harness_package(beats: beats), backend: backend)
+        payload = RHDL::Sim::Native::IR.sim_json(read_harness(beats: beats), backend: backend)
         sim = RHDL::Sim::Native::IR::Simulator.new(payload, backend: backend)
         words = (1..beats).map { |i| i * 0x0101_0101 }
         expect(sim.runner_load_rom(words.pack('V*').bytes, 0xF0000)).to be(true)

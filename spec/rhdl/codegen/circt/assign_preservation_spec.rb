@@ -1,199 +1,71 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'circt/import'
 
-RSpec.describe 'CIRCT assign-preservation roundtrip' do
-  FIXTURES = {
-    'decode' => <<~MLIR,
-      hw.module @decode(%a: i8, %b: i8) -> (y: i8) {
-        %t = llhd.constant_time <0s, 1e>
-        %decode_res = llhd.sig name "decode_res" 0 : <i8>
-        %anded = comb.and %a, %b : i8
-        llhd.drv %decode_res, %anded after %t : i8
-        hw.output %decode_res : i8
+RSpec.describe 'CIRCT assignment round trip' do
+  def source(name, expression)
+    <<~MLIR
+      hw.module @#{name}(in %a: i8, in %b: i8, out y: i8) {
+        #{expression}
+        %value = hw.wire %result name "#{name}_res" : i8
+        hw.output %value : i8
       }
     MLIR
-    'execute' => <<~MLIR,
-      hw.module @execute(%a: i8, %b: i8) -> (y: i8) {
-        %t = llhd.constant_time <0s, 1e>
-        %execute_res = llhd.sig name "execute_res" 0 : <i8>
-        %xor = comb.xor %a, %b : i8
-        llhd.drv %execute_res, %xor after %t : i8
-        hw.output %execute_res : i8
-      }
+  end
+
+  {
+    'decode' => ['%result = comb.and %a, %b : i8', ->(a, b) { a & b }],
+    'execute' => ['%result = comb.xor %a, %b : i8', ->(a, b) { a ^ b }],
+    'execute_divide' => ['%result = comb.divu %a, %b : i8', ->(a, b) { b.zero? ? 0 : a / b }],
+    'l1_icache' => [<<~MLIR, ->(a, b) { (a & b & 15) * 17 }],
+      %anded = comb.and %a, %b : i8
+      %slice = comb.extract %anded from 0 : (i8) -> i4
+      %result = comb.concat %slice, %slice : i4, i4
     MLIR
-    'l1_icache' => <<~MLIR,
-      hw.module @l1_icache(%a: i8, %b: i8) -> (y: i8) {
-        %t = llhd.constant_time <0s, 1e>
-        %cache_res = llhd.sig name "cache_res" 0 : <i8>
-        %anded = comb.and %a, %b : i8
-        %slice = comb.extract %anded from 0 : (i8) -> i4
-        %widen = comb.concat %slice, %slice : i4, i4
-        llhd.drv %cache_res, %widen after %t : i8
-        hw.output %cache_res : i8
-      }
+    'memory' => [<<~MLIR, ->(a, b) { ((b & 15) << 4) | (a & 15) }]
+      %low = comb.extract %a from 0 : (i8) -> i4
+      %high = comb.extract %b from 0 : (i8) -> i4
+      %result = comb.concat %high, %low : i4, i4
     MLIR
-    'execute_divide' => <<~MLIR,
-      hw.module @execute_divide(%a: i8, %b: i8) -> (y: i8) {
-        %t = llhd.constant_time <0s, 1e>
-        %execute_divide_res = llhd.sig name "execute_divide_res" 0 : <i8>
-        %div = comb.divu %a, %b : i8
-        llhd.drv %execute_divide_res, %div after %t : i8
-        hw.output %execute_divide_res : i8
-      }
-    MLIR
-    'memory' => <<~MLIR,
-      hw.module @memory(%a: i8, %b: i8) -> (y: i8) {
-        %t = llhd.constant_time <0s, 1e>
-        %memory_res = llhd.sig name "memory_res" 0 : <i8>
-        %low = comb.extract %a from 0 : (i8) -> i4
-        %high = comb.extract %b from 0 : (i8) -> i4
-        %packed = comb.concat %high, %low : i4, i4
-        llhd.drv %memory_res, %packed after %t : i8
-        hw.output %memory_res : i8
-      }
-    MLIR
-    'multi_drive_output' => <<~MLIR,
-      hw.module @multi_drive_output(%a: i1) -> (y: i1) {
-        %t = llhd.constant_time <0s, 1e>
-        %y_sig = llhd.sig name "y" 0 : <i1>
-        %zero = hw.constant 0 : i1
-        %one = hw.constant 1 : i1
-        llhd.drv %y_sig, %zero after %t : i1
-        llhd.drv %y_sig, %one after %t : i1
-        hw.output %y_sig : i1
-      }
-    MLIR
-    'input_target_drive' => <<~MLIR
-      hw.module @input_target_drive(%clk: i1, %a: i1) -> (y: i1) {
-        %t = llhd.constant_time <0s, 1e>
-        %clk_sig = llhd.sig name "clk" 0 : <i1>
-        %one = hw.constant 1 : i1
-        llhd.drv %clk_sig, %one after %t : i1
+  }.each do |name, (expression, expected)|
+    it "preserves the named #{name} assignment through verified input, editable Ruby and fresh FIRRTL" do
+      design = CIRCT::Design.from_mlir(source(name, expression))
+      raised = RHDL::Codegen.raise_circt_components(design, namespace: Module.new, top: name, strict: true)
+      expect(raised).to be_success, raised.diagnostics.map(&:message).join("\n")
+      source_result = RHDL::Codegen::CIRCT::Raise.to_sources(design, top: name, strict: true)
+      expect(source_result.sources.fetch(name)).to include("#{name}_res <=", "y <= #{name}_res")
+      component = raised.components.fetch(name)
+      dut = component.new
+      rebuilt = component.to_circt_design(fresh: true)
+      expect(rebuilt.provenance.fetch('construction')).to eq('circt.construction.v2')
+      CIRCT::Session.open(design, backend: :interpreter) do |original|
+        CIRCT::Session.open(rebuilt, backend: :interpreter) do |fresh|
+          [0, 1, 42, 128, 255].product([0, 1, 7, 128, 255]).each do |a, b|
+            answer = expected.call(a, b)
+            original.poke(:a, a).poke(:b, b).evaluate.expect(:y, answer)
+            fresh.poke(:a, a).poke(:b, b).evaluate.expect(:y, answer)
+            dut.set_input(:a, a)
+            dut.set_input(:b, b)
+            dut.propagate
+            expect(dut.get_output(:y)).to eq(answer)
+          end
+        end
+      end
+    end
+  end
+
+  it 'rejects an attempted LLHD drive of a plain HW input without fabricating assignments' do
+    report = CIRCT::Import.from_mlir(<<~MLIR, strict: false)
+      hw.module @bad(in %a: i1, out y: i1) {
+        %t = llhd.constant_time <0ns, 0d, 1e>
+        %one = hw.constant true
+        llhd.drv %a, %one after %t : i1
         hw.output %a : i1
       }
     MLIR
-  }.freeze
-
-  def diag_lines(result)
-    Array(result.diagnostics).map { |diag| "[#{diag.severity}] #{diag.op}: #{diag.message}" }.join("\n")
-  end
-
-  def stable_sort(items)
-    items.sort_by { |item| Marshal.dump(item) }
-  end
-
-  def commutative_binop?(op)
-    %i[+ * & | ^ == !=].include?(op.to_sym)
-  end
-
-  def expr_signature(expr, locals)
-    case expr
-    when RHDL::Codegen::CIRCT::IR::Signal
-      local = locals[expr.name.to_s]
-      local ? expr_signature(local, locals) : [:signal, expr.width.to_i]
-    when RHDL::Codegen::CIRCT::IR::Literal
-      # hw.constant uses a signed spelling for signless bits, including -1 for i1 true.
-      [:literal, expr.width.to_i, expr.value & ((1 << expr.width) - 1)]
-    when RHDL::Codegen::CIRCT::IR::UnaryOp
-      [:unary, expr.op.to_s, expr.width.to_i, expr_signature(expr.operand, locals)]
-    when RHDL::Codegen::CIRCT::IR::BinaryOp
-      left = expr_signature(expr.left, locals)
-      right = expr_signature(expr.right, locals)
-      left, right = stable_sort([left, right]) if commutative_binop?(expr.op)
-      [:binary, expr.op.to_s, expr.width.to_i, left, right]
-    when RHDL::Codegen::CIRCT::IR::Mux
-      [:mux, expr.width.to_i, expr_signature(expr.condition, locals), expr_signature(expr.when_true, locals), expr_signature(expr.when_false, locals)]
-    when RHDL::Codegen::CIRCT::IR::Concat
-      [:concat, expr.width.to_i, expr.parts.map { |part| expr_signature(part, locals) }]
-    when RHDL::Codegen::CIRCT::IR::Slice
-      [:slice, expr.width.to_i, expr_signature(expr.base, locals), expr.range.min, expr.range.max]
-    when RHDL::Codegen::CIRCT::IR::Resize
-      [:resize, expr.width.to_i, expr_signature(expr.expr, locals)]
-    else
-      [:expr, expr.class.name, expr.respond_to?(:width) ? expr.width.to_i : nil]
-    end
-  end
-
-  # Named local wires survive FIRRTL lowering. Inline shared intermediate
-  # expressions when comparing the original LLHD targets and their drivers.
-  def assign_signatures(mod, targets)
-    assigns, extra = mod.assigns.partition { |assign| targets.include?(assign.target.to_s) }
-    locals = extra.to_h { |assign| [assign.target.to_s, assign.expr] }
-    stable_sort(assigns.map { |assign| expr_signature(assign.expr, locals) })
-  end
-
-  def find_module(modules, name)
-    modules.find { |mod| mod.name.to_s == name.to_s }
-  end
-
-  def roundtrip_assign_signatures(mlir, top:)
-    source_import = RHDL::Codegen.import_circt_mlir(mlir, strict: true)
-    expect(source_import.success?).to be(true), diag_lines(source_import)
-
-    raised = RHDL::Codegen.raise_circt_components(mlir, namespace: Module.new, top: top, strict: true)
-    expect(raised.success?).to be(true), diag_lines(raised)
-
-    roundtrip_mlir = raised.components.fetch(top).to_ir(top_name: top)
-    roundtrip_import = RHDL::Codegen.import_circt_mlir(roundtrip_mlir, strict: true)
-    expect(roundtrip_import.success?).to be(true), diag_lines(roundtrip_import)
-
-    source_mod = find_module(source_import.modules, top)
-    roundtrip_mod = find_module(roundtrip_import.modules, top)
-
-    targets = source_mod.assigns.map { |assign| assign.target.to_s }
-    [assign_signatures(source_mod, targets), assign_signatures(roundtrip_mod, targets), roundtrip_mlir]
-  end
-
-  it 'emits non-output assign statements in raised behavior' do
-    result = RHDL::Codegen::CIRCT::Raise.to_sources(FIXTURES.fetch('decode'), top: 'decode', strict: true)
-    expect(result.success?).to be(true), diag_lines(result)
-
-    source = result.sources.fetch('decode')
-    expect(source).to include('decode_res <= (a & b)')
-    expect(source).to include('y <= decode_res')
-  end
-
-  ROUNDTRIP_PARITY_FIXTURES = FIXTURES.except('multi_drive_output', 'input_target_drive').freeze
-
-  ROUNDTRIP_PARITY_FIXTURES.each do |name, fixture_mlir|
-    it "preserves assign-expression multiset for #{name}" do
-      source_assigns, roundtrip_assigns, rebuilt = roundtrip_assign_signatures(fixture_mlir, top: name)
-      if name == 'execute_divide'
-        # FIRRTL needs an explicit zero-divisor guard for Ruby's two-state division.
-        source_assigns = source_assigns.map do |signature|
-          next signature unless signature.first == :binary
-
-          [:mux, 8, [:binary, '!=', 1, [:signal, 8], [:literal, 8, 0]], signature, [:literal, 8, 0]]
-        end
-      end
-      expect(roundtrip_assigns).to eq(stable_sort(source_assigns))
-
-      design = RHDL::Codegen::CIRCT::Design.from_mlir(rebuilt)
-      RHDL::Sim::Session.open(design, backend: :interpreter) do |sim|
-        [0, 1, 42, 128, 255].product([0, 1, 7, 128, 255]).each do |a, b|
-          sim.poke(:a, a).poke(:b, b).evaluate
-          expected = case name
-                     when 'decode' then a & b
-                     when 'execute' then a ^ b
-                     when 'l1_icache' then (a & b & 15) * 17
-                     when 'execute_divide' then b.zero? ? 0 : a / b
-                     when 'memory' then ((b & 15) << 4) | (a & 15)
-                     end
-          expect(sim.peek(:y)).to eq(expected)
-        end
-      end
-    end
-  end
-
-  it 'preserves multi-drive output assign-expression multiset' do
-    _source_assigns, roundtrip_assigns = roundtrip_assign_signatures(FIXTURES.fetch('multi_drive_output'), top: 'multi_drive_output')
-    # Multi-drive LLHD targets collapse to the final driver in normalized hw/comb export.
-    expect(roundtrip_assigns).to eq([[:literal, 1, 1]])
-  end
-
-  it 'preserves input-target llhd.drv assign-expression multiset' do
-    _source_assigns, roundtrip_assigns = roundtrip_assign_signatures(FIXTURES.fetch('input_target_drive'), top: 'input_target_drive')
-    expect(roundtrip_assigns).to eq([[:signal, 1]])
+    expect(report).not_to be_success
+    expect(report.modules).to be_empty
+    expect(report.diagnostics.map(&:op)).to include('import.verify')
   end
 end

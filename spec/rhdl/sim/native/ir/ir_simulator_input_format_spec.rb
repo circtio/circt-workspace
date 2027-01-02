@@ -3,7 +3,6 @@
 require 'spec_helper'
 require 'json'
 require 'stringio'
-require 'tmpdir'
 require 'rhdl/codegen'
 
 module RHDL
@@ -44,75 +43,22 @@ end
 
 RSpec.describe 'IR simulator input formats' do
   def counter_ir
-    RHDL::SpecFixtures::IrInputFormatCounter.to_flat_circt_nodes(top_name: 'ir_input_format_counter')
+    RHDL::SpecFixtures::IrInputFormatCounter.to_circt_design(top_name: 'ir_input_format_counter').flat
   end
 
-  def nested_clocked_if_ir
-    ir = RHDL::Codegen::CIRCT::IR
-
-    ir::Package.new(
-      modules: [
-        ir::ModuleOp.new(
-          name: 'ir_input_format_nested_if',
-          ports: [
-            ir::Port.new(name: 'clk', direction: :in, width: 1),
-            ir::Port.new(name: 'rst', direction: :in, width: 1),
-            ir::Port.new(name: 'en', direction: :in, width: 1),
-            ir::Port.new(name: 'y', direction: :out, width: 4)
-          ],
-          nets: [],
-          regs: [
-            ir::Reg.new(name: 'q', width: 4, reset_value: 0)
-          ],
-          assigns: [
-            ir::Assign.new(
-              target: 'y',
-              expr: ir::Signal.new(name: 'q', width: 4)
-            )
-          ],
-          processes: [
-            ir::Process.new(
-              name: 'p',
-              clocked: true,
-              clock: 'clk',
-              statements: [
-                ir::If.new(
-                  condition: ir::Signal.new(name: 'rst', width: 1),
-                  then_statements: [
-                    ir::SeqAssign.new(
-                      target: 'q',
-                      expr: ir::Literal.new(value: 0, width: 4)
-                    )
-                  ],
-                  else_statements: [
-                    ir::If.new(
-                      condition: ir::Signal.new(name: 'en', width: 1),
-                      then_statements: [
-                        ir::SeqAssign.new(
-                          target: 'q',
-                          expr: ir::BinaryOp.new(
-                            op: :+,
-                            left: ir::Signal.new(name: 'q', width: 4),
-                            right: ir::Literal.new(value: 1, width: 4),
-                            width: 4
-                          )
-                        )
-                      ],
-                      else_statements: []
-                    )
-                  ]
-                )
-              ]
-            )
-          ],
-          instances: [],
-          memories: [],
-          write_ports: [],
-          sync_read_ports: [],
-          parameters: {}
-        )
-      ]
-    )
+  def nested_clocked_if_design
+    CIRCT::Design.from_mlir(<<~MLIR)
+      hw.module @ir_input_format_nested_if(in %clk: i1, in %rst: i1, in %en: i1, out y: i4) {
+        %clock = seq.to_clock %clk
+        %one = hw.constant 1 : i4
+        %off = hw.constant 0 : i4
+        %inc = comb.add %q, %one : i4
+        %e = comb.mux %en, %inc, %q : i4
+        %d = comb.mux %rst, %off, %e : i4
+        %q = seq.compreg %d, %clock : i4
+        hw.output %q : i4
+      }
+    MLIR
   end
 
   def counter_mlir
@@ -157,25 +103,12 @@ RSpec.describe 'IR simulator input formats' do
     MLIR
   end
 
-  def source_backed_imported_async_reset_mlir
-    Dir.mktmpdir('ir_input_format_imported_async_reset') do |dir|
-      core_mlir_path = File.join(dir, 'import_top.normalized.core.mlir')
-      File.write(core_mlir_path, imported_async_reset_mlir)
-
-      result = RHDL::Codegen.raise_circt_components(
-        imported_async_reset_mlir,
-        namespace: Module.new,
-        top: 'import_top',
-        strict: false
-      )
-      expect(result.success?).to be(true), result.diagnostics.map(&:message).join("\n")
-
-      top_component = result.components.fetch('import_top')
-      return top_component.to_mlir_hierarchy(
-        top_name: 'import_top',
-        core_mlir_path: core_mlir_path
-      )
-    end
+  def raised_async_reset_mlir
+    result = RHDL::Codegen.raise_circt_components(
+      imported_async_reset_mlir, namespace: Module.new, top: 'import_top', strict: true
+    )
+    expect(result.success?).to be(true), result.diagnostics.map(&:message).join("\n")
+    result.components.fetch('import_top').to_mlir_hierarchy(top_name: 'import_top', fresh: true)
   end
 
   def bool_constant_mlir
@@ -417,9 +350,7 @@ RSpec.describe 'IR simulator input formats' do
     end
 
     it 'keeps an unlocated private register addressable after verified package projection' do
-      circt = RHDL::Codegen::CIRCT
-      package = nested_clocked_if_ir
-      design = circt::Design.from_mlir(circt::MLIR.generate(package))
+      design = nested_clocked_if_design
       expect(design.flat.regs.map(&:name)).to include('q')
       RHDL::Sim::Session.open(design, backend: :interpreter) do |sim|
         sim.poke(:en, 1).poke(:rst, 1).step(:clk).expect(:q, 0)
@@ -429,7 +360,7 @@ RSpec.describe 'IR simulator input formats' do
     end
 
     it 'preserves nested clocked if priority with CIRCT input format per backend' do
-      ir = nested_clocked_if_ir
+      ir = nested_clocked_if_design
       sequence = [
         { rst: true, en: true, expected_q: 0 },
         { rst: false, en: true, expected_q: 1 },
@@ -716,7 +647,7 @@ RSpec.describe 'IR simulator input formats' do
       end
     end
 
-    it 'accepts variadic comb ops emitted by source-backed MLIR export' do
+    it 'accepts variadic comb ops in verified MLIR' do
       mlir = variadic_comb_mlir
 
       [
@@ -1107,8 +1038,8 @@ RSpec.describe 'IR simulator input formats' do
       end
     end
 
-    it 'preserves imported async-reset semantics when hierarchy export is source-backed' do
-      mlir = source_backed_imported_async_reset_mlir
+    it 'preserves imported async-reset semantics after raising and recompiling the hierarchy' do
+      mlir = raised_async_reset_mlir
       expect(mlir).to include('reset async')
 
       [

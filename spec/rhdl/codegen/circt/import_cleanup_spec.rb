@@ -2,115 +2,27 @@
 
 require 'spec_helper'
 require 'tmpdir'
+require 'circt/import'
 
-RSpec.describe RHDL::Codegen::CIRCT::ImportCleanup do
-  def firtool_accepts?(mlir_text)
-    return nil unless HdlToolchain.which('firtool')
-
-    Dir.mktmpdir('circt_import_cleanup_spec') do |dir|
-      in_path = File.join(dir, 'input.mlir')
-      out_path = File.join(dir, 'output.v')
-      File.write(in_path, mlir_text)
-      system('firtool', in_path, '--verilog', '-o', out_path, out: File::NULL, err: File::NULL)
-    end
-  end
-
-  def imported_module_for(mlir_text, top:)
-    result = RHDL::Codegen.import_circt_mlir(mlir_text, strict: true, top: top, resolve_forward_refs: true)
-    expect(result.success?).to be(true), result.diagnostics.map(&:message).join("\n")
-    result.modules.find { |mod| mod.name.to_s == top }
-  end
-
-  def imported_modules_for(mlir_text, top:)
-    result = RHDL::Codegen.import_circt_mlir(mlir_text, strict: true, top: top, resolve_forward_refs: true)
-    expect(result.success?).to be(true), result.diagnostics.map(&:message).join("\n")
-    result.modules.each_with_object({}) { |mod, acc| acc[mod.name.to_s] = mod }
-  end
-
-  def process_targets_for(mod)
-    targets = []
-    walker = lambda do |statements|
-      Array(statements).each do |statement|
-        case statement
-        when RHDL::Codegen::CIRCT::IR::SeqAssign
-          targets << statement.target.to_s
-        when RHDL::Codegen::CIRCT::IR::If
-          walker.call(statement.then_statements)
-          walker.call(statement.else_statements)
-        end
+RSpec.describe RHDL::Codegen::CIRCT::Compiler, '.normalize' do
+  def normalize(source, **options)
+    Dir.mktmpdir('circt-normalize') do |dir|
+      path = File.join(dir, 'input.mlir')
+      File.binwrite(path, source)
+      begin
+        described_class.normalize(path, **options)
+      ensure
+        expect(File.binread(path)).to eq(source.b)
       end
     end
-
-    Array(mod.processes).each { |process| walker.call(process.statements) }
-    targets.uniq.sort
   end
 
-  def assigned_signal_for(mod, target)
-    assign = mod.assigns.find { |item| item.target.to_s == target.to_s }
-    return nil unless assign&.expr.is_a?(RHDL::Codegen::CIRCT::IR::Signal)
-
-    assign.expr.name.to_s
-  end
-
-  def eval_ir_expr(expr, env)
-    case expr
-    when RHDL::Codegen::CIRCT::IR::Signal
-      env.fetch(expr.name.to_s, 0)
-    when RHDL::Codegen::CIRCT::IR::Literal
-      mask_width(expr.value, expr.width)
-    when RHDL::Codegen::CIRCT::IR::BinaryOp
-      left = eval_ir_expr(expr.left, env)
-      right = eval_ir_expr(expr.right, env)
-      mask = (1 << expr.width) - 1
-      case expr.op
-      when :|
-        (left | right) & mask
-      when :&
-        (left & right) & mask
-      when :^
-        (left ^ right) & mask
-      when :==
-        left == right ? 1 : 0
-      else
-        raise "Unsupported IR binary op in test: #{expr.op.inspect}"
-      end
-    when RHDL::Codegen::CIRCT::IR::Mux
-      cond = eval_ir_expr(expr.condition, env)
-      branch = cond.zero? ? expr.when_false : expr.when_true
-      eval_ir_expr(branch, env)
-    else
-      raise "Unsupported IR expr in test: #{expr.class}"
-    end
-  end
-
-  def mask_width(value, width)
-    return value if width.nil? || width <= 0
-
-    value & ((1 << width) - 1)
-  end
-
-  def find_seq_assign(mod, target)
-    walker = lambda do |statements|
-      Array(statements).each do |statement|
-        case statement
-        when RHDL::Codegen::CIRCT::IR::SeqAssign
-          return statement if statement.target.to_s == target.to_s
-        when RHDL::Codegen::CIRCT::IR::If
-          found = walker.call(statement.then_statements)
-          return found if found
-          found = walker.call(statement.else_statements)
-          return found if found
-        end
-      end
-      nil
-    end
-
-    Array(mod.processes).each do |process|
-      found = walker.call(process.statements)
-      return found if found
-    end
-
-    nil
+  def run(source, **options, &block)
+    text, passes = normalize(source, **options)
+    expect(text).not_to include('llhd.')
+    expect(passes).not_to be_empty
+    design = CIRCT::Design.from_mlir(text)
+    CIRCT::Session.open(design, backend: :interpreter, &block)
   end
 
   it 'removes the LLHD signal overlay from an imported register wrapper module' do
@@ -140,18 +52,12 @@ RSpec.describe RHDL::Codegen::CIRCT::ImportCleanup do
       }
     MLIR
 
-    result = described_class.cleanup_imported_core_mlir(mlir, strict: true, top: 'eReg_SavestateV__vhdl_c2a6c3cbd0d4')
-
-    expect(result).to be_success
-    expect(result.cleaned_text).not_to include('llhd.')
-    output_match = result.cleaned_text.match(/hw\.output [^,\n]+, (?<dout>%[A-Za-z0-9_]+) : i64, i61/)
-    reg_match = result.cleaned_text.match(/(?<reg>%[A-Za-z0-9_]+) = seq\.firreg .* : i61/)
-    expect(output_match).not_to be_nil
-    expect(reg_match).not_to be_nil
-    expect(output_match[:dout]).to eq(reg_match[:reg])
-
-    firtool_result = firtool_accepts?(result.cleaned_text)
-    expect(firtool_result).not_to eq(false)
+    run(mlir) do |sim|
+      sim.poke(:BUS_rst, 1).step(:clk).expect(:Dout, 0)
+      sim.poke(:BUS_rst, 0).poke(:BUS_wren, 1).poke(:BUS_Adr, 9).poke(:BUS_Din, (1 << 63) | 11)
+      sim.step(:clk).expect(:BUS_Dout, 11).expect(:Dout, 11)
+      sim.poke(:BUS_Adr, 8).poke(:BUS_Din, 21).step(:clk).expect(:Dout, 11)
+    end
   end
 
   it 'preserves live register reads when the LLHD overlay initializer is non-zero' do
@@ -174,72 +80,14 @@ RSpec.describe RHDL::Codegen::CIRCT::ImportCleanup do
       }
     MLIR
 
-    result = described_class.cleanup_imported_core_mlir(mlir, strict: true, top: 'overlay_nonzero')
-
-    expect(result).to be_success
-    expect(result.cleaned_text).not_to include('llhd.')
-    expect(result.cleaned_text).to include('seq.compreg').or include('seq.firreg')
-
-    output_match = result.cleaned_text.match(/hw\.output (?<dout>%[A-Za-z0-9_]+) : i8/)
-    reg_match = result.cleaned_text.match(/(?<reg>%[A-Za-z0-9_]+) = seq\.(?:compreg|firreg) .* : i8/)
-    expect(output_match).not_to be_nil
-    expect(reg_match).not_to be_nil
-    expect(output_match[:dout]).to eq(reg_match[:reg])
-
-    firtool_result = firtool_accepts?(result.cleaned_text)
-    expect(firtool_result).not_to eq(false)
+    run(mlir) do |sim|
+      sim.evaluate.expect(:dout, 5)
+      sim.poke(:din, 92).step(:clk).expect(:dout, 92)
+      sim.poke(:rst, 1).step(:clk).expect(:dout, 5)
+    end
   end
 
-  it 'removes LLHD array_get and sig.extract overlays from imported state packing logic' do
-    mlir = <<~MLIR
-      hw.module @arrw(in %clk : i1, in %in_data : i8) -> (out_data : i8) {
-        %false = hw.constant false : i1
-        %true = hw.constant true
-        %c0_i8 = hw.constant 0 : i8
-        %c1_i1 = hw.constant 1 : i1
-        %t0 = llhd.constant_time <0s, 0d, 0e>
-        %t1 = llhd.constant_time <0s, 1d, 0e>
-        %clk_0 = llhd.sig name "clk" %false : <i1>
-        %clk_probe = llhd.prb %clk_0 : i1
-        %in_data_0 = llhd.sig name "in_data" %c0_i8 : <i8>
-        %arr_init = hw.array_create %c0_i8, %c0_i8 : i8
-        %arr = llhd.sig %arr_init : <!hw.array<2xi8>>
-        llhd.process {
-          cf.br ^bb1
-        ^bb1:
-          %pclk = llhd.prb %clk_0 : i1
-          llhd.wait (%clk_probe : i1), ^bb2
-        ^bb2:
-          %nclk = llhd.prb %clk_0 : i1
-          %inv = comb.xor bin %pclk, %true : i1
-          %edge = comb.and bin %inv, %nclk : i1
-          cf.cond_br %edge, ^bb3, ^bb1
-        ^bb3:
-          %slot = llhd.sig.array_get %arr[%c1_i1] : <!hw.array<2xi8>>
-          %din = llhd.prb %in_data_0 : i8
-          llhd.drv %slot, %din after %t0 : i8
-          cf.br ^bb1
-        }
-        llhd.drv %clk_0, %clk after %t1 : i1
-        llhd.drv %in_data_0, %in_data after %t1 : i8
-        %arr_probe = llhd.prb %arr : !hw.array<2xi8>
-        %outv = comb.extract %arr_probe from 8 : (i16) -> i8
-        hw.output %outv : i8
-      }
-    MLIR
-
-    result = described_class.cleanup_imported_core_mlir(mlir, strict: true, top: 'arrw')
-
-    expect(result).to be_success
-    expect(result.cleaned_text).not_to include('llhd.')
-    expect(result.cleaned_text).to match(/seq\.firreg .* : i16/)
-    expect(result.cleaned_text).to include('comb.extract')
-
-    firtool_result = firtool_accepts?(result.cleaned_text)
-    expect(firtool_result).not_to eq(false)
-  end
-
-  it 'cleans imported array state ops and inverted clocks from circt-verilog core output' do
+  it 'preserves a gated array write holding the shared probe on a falling edge' do
     mlir = <<~MLIR
       hw.module @arrmem(in %clk : i1, in %idx : i2, in %din : i8, in %we : i1, out dout : i8) {
         %init = hw.aggregate_constant [0 : i8, 0 : i8, 0 : i8, 0 : i8] : !hw.array<4xi8>
@@ -258,16 +106,13 @@ RSpec.describe RHDL::Codegen::CIRCT::ImportCleanup do
       }
     MLIR
 
-    result = described_class.cleanup_imported_core_mlir(mlir, strict: true, top: 'arrmem')
-
-    expect(result).to be_success
-    expect(result.cleaned_text).not_to include('llhd.')
-    expect(result.cleaned_text).not_to include('seq.clock_inv')
-    expect(result.cleaned_text).to include('comb.extract')
-    expect(result.cleaned_text).to include('seq.compreg').or include('seq.firreg')
-
-    firtool_result = firtool_accepts?(result.cleaned_text)
-    expect(firtool_result).not_to eq(false)
+    run(mlir) do |sim|
+      sim.poke(:clk, 0).poke(:idx, 1).poke(:we, 1).poke(:din, 42).evaluate
+      sim.poke(:clk, 1).commit.expect(:dout, 0)
+      sim.poke(:clk, 0).commit.expect(:dout, 42)
+      sim.poke(:we, 0).poke(:din, 71).step(:clk).poke(:clk, 0).commit.expect(:dout, 42)
+      sim.poke(:idx, 0).evaluate.expect(:dout, 0)
+    end
   end
 
   it 'preserves explicit hw.instance output widths when selectively cleaning an LLHD parent module' do
@@ -290,50 +135,11 @@ RSpec.describe RHDL::Codegen::CIRCT::ImportCleanup do
       }
     MLIR
 
-    result = described_class.cleanup_imported_core_mlir(mlir, strict: true, top: 'parent')
-
-    expect(result).to be_success
-    expect(result.cleaned_text).not_to include('llhd.')
-    expect(result.cleaned_text).to include('-> (bus_dout: i64, dout: i61)')
-
-    firtool_result = firtool_accepts?(result.cleaned_text)
-    expect(firtool_result).not_to eq(false)
-  end
-
-  it 'only reparses dirty modules when cleaning a wrapped multi-module package' do
-    mlir = <<~MLIR
-      module {
-        hw.module @clean(in %a : i1, out y : i1) {
-          hw.output %a : i1
-        }
-
-        hw.module @dirty(in %clk : i1, in %d : i8, out q : i8) {
-          %c0_i8 = hw.constant 0 : i8
-          %t0 = llhd.constant_time <0ns, 0d, 1e>
-          %state = llhd.sig %c0_i8 : <i8>
-          %state_q = llhd.prb %state : i8
-          %clock = seq.to_clock %clk
-          %next = seq.firreg %d clock %clock : i8
-          llhd.drv %state, %next after %t0 : i8
-          hw.output %state_q : i8
-        }
-      }
-    MLIR
-
-    parsed_chunks = []
-    allow(described_class).to receive(:parse_imported_core_mlir).and_wrap_original do |method, *args, **kwargs|
-      parsed_chunks << args.first
-      method.call(*args, **kwargs)
-    end
-
-    result = described_class.cleanup_imported_core_mlir(mlir, strict: true, top: 'dirty')
-
-    expect(result).to be_success
-    expect(result.cleaned_text).to include('hw.module @clean')
-    expect(result.cleaned_text).not_to include('llhd.')
-    expect(parsed_chunks.length).to eq(1)
-    expect(parsed_chunks.first).to include('hw.module @dirty')
-    expect(parsed_chunks.first).not_to include('hw.module @clean')
+    text, = normalize(mlir)
+    expect(text).not_to include('llhd.')
+    design = CIRCT::Design.from_mlir(text, top: 'parent')
+    instance = design.operations.find { |op| op.name == 'hw.instance' }
+    expect(instance.results.map(&:width)).to eq([64, 61])
   end
 
   it 'cleans async-reset firregs that feed resultful LLHD process drives' do
@@ -359,21 +165,12 @@ RSpec.describe RHDL::Codegen::CIRCT::ImportCleanup do
       }
     MLIR
 
-    result = described_class.cleanup_imported_core_mlir(mlir, strict: true, top: 'async_result_proc')
-
-    expect(result).to be_success
-    expect(result.cleaned_text).not_to include('llhd.')
-    expect(result.cleaned_text).to match(/seq\.firreg .* reset async %rst, .* : i1/)
-    expect(result.cleaned_text).to include('hw.output')
-
-    imported = imported_module_for(result.cleaned_text, top: 'async_result_proc')
-    process_targets = process_targets_for(imported)
-    expect(process_targets).not_to be_empty
-    expect(assigned_signal_for(imported, 'gnt')).to be_a(String)
-    expect(process_targets).to include(assigned_signal_for(imported, 'gnt'))
-
-    firtool_result = firtool_accepts?(result.cleaned_text)
-    expect(firtool_result).not_to eq(false)
+    run(mlir) do |sim|
+      sim.poke(:rst, 1).evaluate.expect(:gnt, 0)
+      sim.poke(:rst, 0).poke(:req, 1).step(:clk).expect(:gnt, 1)
+      sim.poke(:req, 0).step(:clk).expect(:gnt, 1)
+      sim.poke(:rst, 1).evaluate.expect(:gnt, 0)
+    end
   end
 
   it 'binds resultful LLHD drive outputs to yielded values instead of sampled wait inputs' do
@@ -405,62 +202,45 @@ RSpec.describe RHDL::Codegen::CIRCT::ImportCleanup do
       }
     MLIR
 
-    result = described_class.cleanup_imported_core_mlir(mlir, strict: true, top: 'result_yield_bind')
-
-    expect(result).to be_success
-    expect(result.cleaned_text).to include('comb.mux %se, %si, %din')
-    expect(result.cleaned_text).to include('comb.and %rst_l')
-    expect(result.cleaned_text).not_to include('comb.mux %rst_l, %clk')
-
-    imported = imported_module_for(result.cleaned_text, top: 'result_yield_bind')
-    process_targets = process_targets_for(imported)
-    expect(process_targets).not_to be_empty
-    expect(assigned_signal_for(imported, 'q')).to be_a(String)
-    expect(process_targets).to include(assigned_signal_for(imported, 'q'))
+    run(mlir) do |sim|
+      sim.poke(:rst_l, 0).evaluate.expect(:q, 0)
+      sim.poke(:rst_l, 1).poke(:din, 1).poke(:se, 0).poke(:si, 0).step(:clk).expect(:q, 1)
+      sim.poke(:se, 1).step(:clk).expect(:q, 0)
+      sim.poke(:si, 1).step(:clk).expect(:q, 1)
+      sim.poke(:rst_l, 0).evaluate.expect(:q, 0)
+    end
   end
 
-  it 'cleans one-shot resultful LLHD array init processes even with unrelated llhd.drv lines in front' do
+  it 'binds LLHD results by explicit yield order when a constant precedes a packed register' do
     mlir = <<~MLIR
-      hw.module @resultful_array_init(in %clk : i1, in %rd : i1, out y : i8) {
-        %t0 = llhd.constant_time <0ns, 1d, 0e>
-        %c0_i32 = hw.constant 0 : i32
-        %c1_i32 = hw.constant 1 : i32
-        %c2_i32 = hw.constant 2 : i32
-        %c0_i8 = hw.constant 0 : i8
+      hw.module @reordered(in %clk : i1, in %din : i8, out y : i8) {
+        %t0 = llhd.constant_time <0ns, 0d, 1e>
         %true = hw.constant true
         %false = hw.constant false
-        %zero_arr = hw.aggregate_constant [0 : i8, 0 : i8] : !hw.array<2xi8>
-        %q_sig = llhd.sig %c0_i8 : <i8>
-        %mem = llhd.sig %zero_arr : <!hw.array<2xi8>>
-        %proc:2 = llhd.process -> i32, !hw.array<2xi8>, i1 {
-          cf.br ^bb1(%c0_i32, %zero_arr, %false : i32, !hw.array<2xi8>, i1)
-        ^bb1(%i: i32, %acc: !hw.array<2xi8>, %done: i1):
-          %lt = comb.icmp slt %i, %c2_i32 : i32
-          cf.cond_br %lt, ^bb2, ^bb3
-        ^bb2:
-          %idx = comb.extract %i from 0 : (i32) -> i1
-          %next = hw.array_inject %acc[%idx], %c0_i8 : !hw.array<2xi8>, i1
-          %i_next = comb.add %i, %c1_i32 : i32
-          cf.br ^bb1(%i_next, %next, %true : i32, !hw.array<2xi8>, i1)
+        %init = hw.aggregate_constant [0 : i8, 0 : i8] : !hw.array<2xi8>
+        %arr = llhd.sig %init : <!hw.array<2xi8>>
+        %proc:3 = llhd.process -> i1, !hw.array<2xi8>, i1 {
+          cf.br ^bb1(%init, %false : !hw.array<2xi8>, i1)
+        ^bb1(%data: !hw.array<2xi8>, %en: i1):
+          llhd.wait yield (%false, %data, %en : i1, !hw.array<2xi8>, i1), (%clk : i1), ^bb2(%clk : i1)
+        ^bb2(%prev: i1):
+          %low = comb.xor bin %prev, %true : i1
+          %rise = comb.and bin %low, %clk : i1
+          cf.cond_br %rise, ^bb3, ^bb1(%init, %false : !hw.array<2xi8>, i1)
         ^bb3:
-          llhd.halt %i, %acc, %done : i32, !hw.array<2xi8>, i1
+          %pair = hw.array_create %din, %din : i8
+          cf.br ^bb1(%pair, %true : !hw.array<2xi8>, i1)
         }
-        llhd.drv %q_sig, %c0_i8 after %t0 : i8
-        llhd.drv %mem, %proc#1 after %t0 if %proc#2 : !hw.array<2xi8>
-        %read = hw.array_get %mem[%rd] : !hw.array<2xi8>, i1
-        %next_arr = hw.array_inject %mem[%rd], %c0_i8 : !hw.array<2xi8>, i1
-        %clock = seq.to_clock %clk
-        %mem_next = seq.firreg %next_arr clock %clock : !hw.array<2xi8>
-        llhd.drv %mem, %mem_next after %t0 : !hw.array<2xi8>
+        llhd.drv %arr, %proc#1 after %t0 if %proc#2 : !hw.array<2xi8>
+        %q = llhd.prb %arr : !hw.array<2xi8>
+        %read = hw.array_get %q[%true] : !hw.array<2xi8>, i1
         hw.output %read : i8
       }
     MLIR
 
-    result = described_class.cleanup_imported_core_mlir(mlir, strict: true, top: 'resultful_array_init')
-
-    expect(result).to be_success
-    expect(result.cleaned_text).not_to include('llhd.')
-    expect(result.cleaned_text).to include('hw.output')
+    run(mlir) do |sim|
+      [0, 23, 254, 17].each { |data| sim.poke(:din, data).step(:clk).expect(:y, data) }
+    end
   end
 
   it 'cleans resultful LLHD array-copy loops through arg-less helper blocks without zeroing yielded state' do
@@ -496,72 +276,14 @@ RSpec.describe RHDL::Codegen::CIRCT::ImportCleanup do
         }
         llhd.drv %state, %proc#0 after %t0 if %proc#1 : i8
         llhd.drv %arr, %proc#2 after %t0 if %proc#3 : !hw.array<2xi8>
-        %read = hw.array_get %arr[%false] : !hw.array<2xi8>, i1
+        %read = hw.array_get %probe_arr[%false] : !hw.array<2xi8>, i1
         hw.output %read : i8
       }
     MLIR
 
-    result = described_class.cleanup_imported_core_mlir(mlir, strict: true, top: 'shadow_loop')
-
-    expect(result).to be_success
-    expect(result.cleaned_text).not_to include('llhd.')
-
-    imported = imported_module_for(result.cleaned_text, top: 'shadow_loop')
-    process_targets = process_targets_for(imported)
-    expect(process_targets.length).to eq(2)
-
-    seq_assigns = []
-    walker = lambda do |statements|
-      Array(statements).each do |statement|
-        case statement
-        when RHDL::Codegen::CIRCT::IR::SeqAssign
-          seq_assigns << statement
-        when RHDL::Codegen::CIRCT::IR::If
-          walker.call(statement.then_statements)
-          walker.call(statement.else_statements)
-        end
-      end
+    run(mlir) do |sim|
+      [0, 23, 254, 17].each { |data| sim.poke(:din, data).step(:clk).expect(:y, data) }
     end
-    imported.processes.each { |process| walker.call(process.statements) }
-
-    expect(seq_assigns.length).to eq(2)
-    expect(seq_assigns.map { |statement| statement.expr.inspect }.join("\n")).to include('din')
-
-    firtool_result = firtool_accepts?(result.cleaned_text)
-    expect(firtool_result).not_to eq(false)
-  end
-
-  it 'binds LLHD results by explicit yield order when a constant precedes a packed register' do
-    mlir = <<~MLIR
-      hw.module @reordered(in %clk : i1, in %din : i8, out y : i8) {
-        %t0 = llhd.constant_time <0ns, 0d, 1e>
-        %true = hw.constant true
-        %false = hw.constant false
-        %init = hw.aggregate_constant [0 : i8, 0 : i8] : !hw.array<2xi8>
-        %arr = llhd.sig %init : <!hw.array<2xi8>>
-        %proc:3 = llhd.process -> i1, !hw.array<2xi8>, i1 {
-          cf.br ^bb1(%init, %false : !hw.array<2xi8>, i1)
-        ^bb1(%data: !hw.array<2xi8>, %en: i1):
-          llhd.wait yield (%false, %data, %en : i1, !hw.array<2xi8>, i1), (%clk : i1), ^bb2(%clk : i1)
-        ^bb2(%prev: i1):
-          %low = comb.xor bin %prev, %true : i1
-          %rise = comb.and bin %low, %clk : i1
-          cf.cond_br %rise, ^bb3, ^bb1(%init, %false : !hw.array<2xi8>, i1)
-        ^bb3:
-          %pair = hw.array_create %din, %din : i8
-          cf.br ^bb1(%pair, %true : !hw.array<2xi8>, i1)
-        }
-        llhd.drv %arr, %proc#1 after %t0 if %proc#2 : !hw.array<2xi8>
-        %q = llhd.prb %arr : !hw.array<2xi8>
-        %read = hw.array_get %q[%true] : !hw.array<2xi8>, i1
-        hw.output %read : i8
-      }
-    MLIR
-    result = described_class.cleanup_imported_core_mlir(mlir, strict: true, top: 'reordered')
-    expect(result).to be_success
-    expect(result.cleaned_text).to match(/seq[.]firreg .* : i16/)
-    expect(result.cleaned_text).to include('comb.concat %din, %din')
-    RHDL::Codegen::CIRCT::Verifier.verify!(result.cleaned_text)
   end
 
   it 'preserves branch order in nested resultful LLHD successor ladders' do
@@ -578,7 +300,7 @@ RSpec.describe RHDL::Codegen::CIRCT::ImportCleanup do
         ^bb2(%seen_clk: i1):
           %edge = comb.xor bin %seen_clk, %true : i1
           %posedge = comb.and bin %edge, %clk : i1
-          cf.cond_br %posedge, ^bb3, ^bb1(%clk, %state_in, %true : i1, i1, i1)
+          cf.cond_br %posedge, ^bb3, ^bb1(%clk, %state_in, %false : i1, i1, i1)
         ^bb3:
           cf.cond_br %sel0, ^bb4, ^bb5
         ^bb4:
@@ -596,23 +318,14 @@ RSpec.describe RHDL::Codegen::CIRCT::ImportCleanup do
       }
     MLIR
 
-    result = described_class.cleanup_imported_core_mlir(mlir, strict: true, top: 'mini_ladder')
-
-    expect(result).to be_success
-    expect(result.cleaned_text).not_to include('llhd.')
-
-    imported = imported_module_for(result.cleaned_text, top: 'mini_ladder')
-    y_reg = assigned_signal_for(imported, 'y')
-    expect(y_reg).to be_a(String)
-
-    seq_assign = find_seq_assign(imported, y_reg)
-    expect(seq_assign).not_to be_nil
-
-    aggregate_failures do
-      expect(eval_ir_expr(seq_assign.expr, { 'sel0' => 1, 'sel1' => 0, 'state_in' => 0 })).to eq(1)
-      expect(eval_ir_expr(seq_assign.expr, { 'sel0' => 0, 'sel1' => 1, 'state_in' => 1 })).to eq(0)
-      expect(eval_ir_expr(seq_assign.expr, { 'sel0' => 0, 'sel1' => 0, 'state_in' => 1 })).to eq(1)
+    run(mlir) do |sim|
+      [0, 1].repeated_permutation(3) do |first, second, state|
+        sim.poke(:sel0, first).poke(:sel1, second).poke(:state_in, state)
+        sim.step(:clk).expect(:y, first | (state & (1 - second)))
+      end
     end
+    invalid = mlir.sub('^bb1(%clk, %state_in, %false', '^bb1(%clk, %state_in, %true')
+    expect { normalize(invalid) }.to raise_error(ArgumentError, /drive without a matching clock edge/)
   end
 
   it 'preserves dual-port memories as seq.firmem through imported cleanup' do
@@ -652,22 +365,13 @@ RSpec.describe RHDL::Codegen::CIRCT::ImportCleanup do
         endmodule
       VERILOG
 
-      system('circt-verilog', '--detect-memories', '--ir-hw', '--top=simple_dpram', verilog_path, out: mlir_path, err: File::NULL)
-      mlir = File.read(mlir_path)
-
-      result = described_class.cleanup_imported_core_mlir(mlir, strict: true, top: 'simple_dpram')
-
-      expect(result).to be_success, result.import_result.diagnostics.map(&:message).join("\n")
-      expect(result.cleaned_text).to include('seq.firmem 0, 1, undefined, port_order : <32 x 8>')
-      expect(result.cleaned_text.scan('seq.firmem.write_port %mem[').length).to eq(2)
-      read_clock_tokens = result.cleaned_text.scan(/seq\.firmem\.read_port %mem\[[^\]]+\], clock (%[A-Za-z0-9_]+)/).flatten
-      expect(read_clock_tokens.length).to eq(2)
-      expect(read_clock_tokens.uniq.length).to eq(2)
-      expect(result.cleaned_text).not_to match(/seq\.(?:compreg|firreg) .* : i256/)
-      imported = imported_module_for(result.cleaned_text, top: 'simple_dpram')
-      expect(imported.write_ports.map(&:clock)).to contain_exactly('clock0', 'clock1')
-      firtool_result = firtool_accepts?(result.cleaned_text)
-      expect(firtool_result).not_to eq(false)
+      expect(system('circt-verilog', '--detect-memories', '--ir-hw', '--top=simple_dpram', verilog_path,
+                    out: mlir_path)).to be(true)
+      text, = normalize(File.binread(mlir_path))
+      design = CIRCT::Design.from_mlir(text)
+      expect(design.operations.count { |op| op.name == 'seq.firmem' }).to eq(1)
+      expect(design.operations.count { |op| op.name == 'seq.firmem.read_port' }).to eq(2)
+      expect(design.top.write_ports.map(&:clock)).to contain_exactly('clock0', 'clock1')
     end
   end
 
@@ -680,12 +384,12 @@ RSpec.describe RHDL::Codegen::CIRCT::ImportCleanup do
       }
     MLIR
 
-    expect(described_class).not_to receive(:parse_imported_core_mlir)
-
-    result = described_class.cleanup_imported_core_mlir(mlir, strict: true, top: 'codes_like')
-
-    expect(result).to be_success
-    expect(result.cleaned_text).to eq(mlir)
+    expect(normalize(mlir)).to eq([mlir, []])
+    compiled = CIRCT::Design.from_mlir(mlir)
+    text, = normalize(compiled.bytecode)
+    CIRCT::Session.open(CIRCT::Design.from_mlir(text), backend: :interpreter) do |sim|
+      [4, 3, 2, 1].each_with_index { |word, idx| sim.poke(:idx, idx).evaluate.expect(:y, word) }
+    end
   end
 
   it 'stubs selected clean core modules even when no LLHD overlay is present' do
@@ -702,51 +406,30 @@ RSpec.describe RHDL::Codegen::CIRCT::ImportCleanup do
       }
     MLIR
 
-    result = described_class.cleanup_imported_core_mlir(
-      mlir,
-      strict: true,
-      top: 'top',
-      stub_modules: [
-        {
-          name: 'child',
-          outputs: {
-            'reset_out' => { signal: 'reset_in' },
-            'dout' => { value: 5 }
-          }
-        }
-      ]
-    )
-
-    expect(result).to be_success
-    expect(result.stubbed_modules).to eq(['child'])
-
-    modules = imported_modules_for(result.cleaned_text, top: 'top')
-    child = modules.fetch('child')
-    expect(assigned_signal_for(child, 'reset_out')).to eq('reset_in')
-    dout_assign = child.assigns.find { |assign| assign.target.to_s == 'dout' }
-    expect(dout_assign&.expr).to be_a(RHDL::Codegen::CIRCT::IR::Literal)
-    expect(dout_assign.expr.value).to eq(5)
-
-    firtool_result = firtool_accepts?(result.cleaned_text)
-    expect(firtool_result).not_to eq(false)
+    stubs = [{ name: 'child', outputs: { reset_out: { signal: 'reset_in' }, dout: { value: 5 } } }]
+    run(mlir, stub_modules: stubs) do |sim|
+      [0, 1].each { |reset| sim.poke(:reset_in, reset).poke(:din, 11).evaluate.expect(:reset_out, reset).expect(:dout, 5) }
+    end
+    expect { normalize(mlir, stub_modules: ['missing_child']) }.to raise_error(ArgumentError, /missing_child/)
+    expect { normalize(mlir, stub_modules: [{ name: 'child', outputs: { dout: 'reset_in' } }]) }
+      .to raise_error(ArgumentError, /type mismatch/)
   end
 
-  it 'fails when a requested stub module is missing from the imported package' do
+  it 'requires explicit wired OR resolution for multiple real drivers' do
     mlir = <<~MLIR
-      hw.module @top(in %a : i1, out y : i1) {
-        hw.output %a : i1
+      hw.module @bus(in %a: i4, in %b: i4, out y: i4) {
+        %t = llhd.constant_time <0ns, 0d, 1e>
+        %zero = hw.constant 0 : i4
+        %shared = llhd.sig %zero : <i4>
+        llhd.drv %shared, %a after %t : i4
+        llhd.drv %shared, %b after %t : i4
+        %q = llhd.prb %shared : i4
+        hw.output %q : i4
       }
     MLIR
-
-    result = described_class.cleanup_imported_core_mlir(
-      mlir,
-      strict: true,
-      top: 'top',
-      stub_modules: ['missing_child']
-    )
-
-    expect(result.success?).to be(false)
-    expect(result.import_result.diagnostics.map(&:op)).to include('import.stub')
-    expect(result.import_result.diagnostics.map(&:message).join("\n")).to include('missing_child')
+    expect { normalize(mlir) }.to raise_error(ArgumentError, /multiple drivers/)
+    run(mlir, wired_or: ['bus.shared']) do |sim|
+      sim.poke(:a, 5).poke(:b, 8).evaluate.expect(:y, 13)
+    end
   end
 end

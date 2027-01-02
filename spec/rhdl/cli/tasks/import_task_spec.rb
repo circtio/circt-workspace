@@ -325,7 +325,7 @@ RSpec.describe RHDL::CLI::Tasks::ImportTask do
     path = File.join(tmp_dir, 'invalid.mlir')
     File.write(path, "hw.module @invalid(in %x: i1, out y: i1) { hw.output %absent : i1 }\n")
     task = described_class.new(mode: :circt, input: path, out: tmp_dir, raise_to_dsl: false)
-    expect(RHDL::Codegen::CIRCT::Import).not_to receive(:from_mlir)
+    expect(RHDL::Codegen::CIRCT::Design).to receive(:from_mlir).at_least(:once).and_call_original
     expect { task.run }.to raise_error(RHDL::Codegen::CIRCT::InvalidModule, /absent/)
     expect(Dir.glob(File.join(tmp_dir, '*.rb'))).to be_empty
   end
@@ -378,7 +378,7 @@ RSpec.describe RHDL::CLI::Tasks::ImportTask do
     expect(File.exist?(File.join(tmp_dir, 'simple.rb'))).to be(true)
   end
 
-  it 'enforces strict top-closure checks unless unresolved targets are allowlisted as extern' do
+  it 'enforces an external allowlist over verified declarations only' do
     mlir_file = File.join(tmp_dir, 'closure.mlir')
     failing_report = File.join(tmp_dir, 'closure_failing_report.json')
     passing_report = File.join(tmp_dir, 'closure_passing_report.json')
@@ -403,7 +403,7 @@ RSpec.describe RHDL::CLI::Tasks::ImportTask do
     expect(failing.fetch('success')).to be(false)
     expect(
       failing.fetch('import_diagnostics').any? do |diag|
-        diag.fetch('op') == 'import.closure' && diag.fetch('message').include?('Unresolved instance target @child')
+        diag.fetch('op') == 'import.verify' && diag.fetch('message').include?('child')
       end
     ).to be(true)
 
@@ -415,6 +415,16 @@ RSpec.describe RHDL::CLI::Tasks::ImportTask do
       strict: true,
       extern_modules: ['child'],
       report: passing_report
+    )
+    expect { passing_task.run }.to raise_error(RuntimeError, /partial output written/)
+    expect(File.exist?(File.join(tmp_dir, 'top.rb'))).to be(false)
+    File.write(mlir_file, "hw.module.extern @child(in %a : i1, out y : i1)\n" + File.binread(mlir_file))
+    disallowed = described_class.new(mode: :circt, input: mlir_file, out: tmp_dir, top: 'top',
+                                     strict: true, extern_modules: ['other'], report: failing_report)
+    expect { disallowed.run }.to raise_error(RuntimeError, /partial output written/)
+    failing = JSON.parse(File.read(failing_report))
+    expect(failing.fetch('import_diagnostics')).to include(
+      a_hash_including('op' => 'import.closure', 'message' => /@child is not allowlisted/)
     )
     expect { passing_task.run }.not_to raise_error
     passing = JSON.parse(File.read(passing_report))
@@ -728,7 +738,7 @@ RSpec.describe RHDL::CLI::Tasks::ImportTask do
   end
 
   it 'chooses the hierarchy root and leaves directly supplied MLIR intact' do
-    expect(RHDL::Codegen::CIRCT::Import).not_to receive(:from_mlir)
+    expect(RHDL::Codegen::CIRCT::Design).to receive(:from_mlir).at_least(:once).and_call_original
     path = File.join(tmp_dir, 'original.mlir')
     source = <<~MLIR
       hw.module @leaf(in %a : i1, out y : i1) {
@@ -767,8 +777,13 @@ RSpec.describe RHDL::CLI::Tasks::ImportTask do
     MLIR
     expect {
       described_class.new(mode: :circt, input: path, out: tmp_dir).run
-    }.to raise_error(ArgumentError, /CIRCT verification failed/)
+    }.to raise_error(RuntimeError, /partial output written/)
+    report = JSON.parse(File.read(File.join(tmp_dir, 'import_report.json')))
+    expect(report.fetch('import_diagnostics')).to include(
+      a_hash_including('op' => 'import.verify', 'message' => /CIRCT verification failed/)
+    )
     expect(File.exist?(File.join(tmp_dir, 'bad.runtime.json'))).to be(false)
+    expect(File.exist?(File.join(tmp_dir, 'bad.rb'))).to be(false)
   end
 
   it 'binds named VHDL generic overrides and input defaults by declared entity and port' do

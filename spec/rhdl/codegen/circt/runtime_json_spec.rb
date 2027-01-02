@@ -436,13 +436,13 @@ RSpec.describe RHDL::Codegen::CIRCT::RuntimeJSON do
 
   it 'skips declared names when assigning temporary nets for shared expressions' do
     mlir = <<~MLIR
-      hw.module @ram(%ram_rt_shared_tmp_0: i8, %ram_rt_shared_tmp_1: i8) -> (y: i8) {
+      hw.module @ram(in %ram_rt_shared_tmp_0: i8, in %ram_rt_shared_tmp_1: i8, out y: i8) {
         %sum = comb.add %ram_rt_shared_tmp_0, %ram_rt_shared_tmp_1 : i8
         %twice = comb.add %sum, %sum : i8
         hw.output %twice : i8
       }
     MLIR
-    result = RHDL::Codegen::CIRCT::Import.from_mlir(mlir, strict: true)
+    result = CIRCT::Import.from_mlir(mlir, strict: true)
     expect(result.success?).to be(true)
     mod = JSON.parse(described_class.dump(result.modules)).fetch('modules').first
     assigns = mod.fetch('assigns').to_h { |assign| [assign.fetch('target'), assign.fetch('expr')] }

@@ -6,8 +6,6 @@ require 'open3'
 require 'tmpdir'
 
 RSpec.describe 'CIRCT combinational feedback', timeout: 30 do
-  let(:ir) { RHDL::Codegen::CIRCT::IR }
-
   def simulate(mlir, inputs)
     design = RHDL::Codegen::CIRCT::Design.from_mlir(mlir)
     from_plan = trace_feedback(design, inputs)
@@ -27,23 +25,15 @@ RSpec.describe 'CIRCT combinational feedback', timeout: 30 do
     sim&.close
   end
 
-  def write_bits(shared: false)
-    word = ir::Signal.new(name: 'word', width: 2)
-    ports = %w[a b].map { |name| ir::Port.new(name: name, direction: :in, width: 1) }
-    result = ports.each_with_index.reduce(word) do |prior, (port, bit)|
-      select = ir::Signal.new(name: port.name, width: 1)
-      one, zero = yield prior, bit
-      ir::Mux.new(condition: select, when_true: one, when_false: zero, width: 2)
-    end
-    mod = ir::ModuleOp.new(
-      name: 'decode', ports: ports + [ir::Port.new(name: 'out', direction: :out, width: 2)],
-      nets: [ir::Net.new(name: 'word', width: 2)], regs: [], processes: [],
-      assigns: [
-        ir::Assign.new(target: 'word', expr: result),
-        ir::Assign.new(target: 'out', expr: shared ? word : word.dup)
-      ]
-    )
-    RHDL::Codegen::CIRCT::MLIR.generate(mod)
+  def decoder(&block)
+    Class.new(CIRCT::Component) do
+      input :a
+      input :b
+      output :out, width: 2
+      wire :word, width: 2
+      behavior(&block)
+      behavior { out <= word }
+    end.to_mlir_hierarchy(top_name: 'decode', fresh: true)
   end
 
   def check_decoder(mlir)
@@ -57,35 +47,23 @@ RSpec.describe 'CIRCT combinational feedback', timeout: 30 do
   end
 
   it 'removes dead feedback after masked writes cover every bit' do
-    check_decoder(write_bits do |prior, bit|
-      mask = ir::Literal.new(value: 1 << bit, width: 2)
-      keep = ir::Literal.new(value: 3 ^ mask.value, width: 2)
-      cleared = ir::BinaryOp.new(op: :&, left: prior, right: keep, width: 2)
-      [ir::BinaryOp.new(op: :|, left: cleared, right: mask, width: 2), cleared]
+    check_decoder(decoder do
+      first = mux(a, (word & 2) | 1, word & 2)
+      word <= mux(b, (first & 1) | 2, first & 1)
     end)
   end
 
   it 'removes dead feedback when each slice of a word is replaced' do
-    check_decoder(write_bits do |prior, bit|
-      other = 1 - bit
-      kept = ir::Slice.new(base: prior, range: (other..other), width: 1)
-      [1, 0].map do |value|
-        fresh = ir::Literal.new(value: value, width: 1)
-        ir::Concat.new(parts: bit.zero? ? [kept, fresh] : [fresh, kept], width: 2)
-      end
+    check_decoder(decoder do
+      first = mux(a, cat(word[1], 1), cat(word[1], 0))
+      word <= mux(b, cat(1, first[0]), cat(0, first[0]))
     end)
   end
 
   it 'keeps a held bit when a second write overwrites only the other bit' do
-    mlir = write_bits(shared: true) do |prior, bit|
-      low = ir::Slice.new(base: prior, range: (0..0), width: 1)
-      if bit.zero?
-        [ir::Literal.new(value: 1, width: 2), prior]
-      else
-        [1, 0].map do |high|
-          ir::Concat.new(parts: [ir::Literal.new(value: high, width: 1), low], width: 2)
-        end
-      end
+    mlir = decoder do
+      first = mux(a, lit(1, width: 2), word)
+      word <= mux(b, cat(1, first[0]), cat(0, first[0]))
     end
     expect(simulate(mlir, [[0, 1], [1, 0], [0, 1], [0, 0]])).to eq([2, 1, 3, 1])
   end
