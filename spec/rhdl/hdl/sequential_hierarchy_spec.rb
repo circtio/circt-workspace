@@ -142,7 +142,7 @@ RSpec.describe RHDL::SpecFixtures::HistoryTop do
   end
 
   it 'settles cached expressions on all levels and propagates asynchronous reset with the clocks low' do
-    sim = described_class.new.cache_combinational_behavior!(static_expressions: true)
+    sim = described_class.new
     expect(waveform(sim)).to eq(expected)
     %i[clk wclk rclk].each { |pin| sim.set_input(pin, 0) }
     sim.set_input(:reset, 1)

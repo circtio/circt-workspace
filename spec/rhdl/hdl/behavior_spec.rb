@@ -633,7 +633,6 @@ RSpec.describe 'Behavior DSL' do
 
     it 'reuses settled wire-only behavior while still sampling all clock edges' do
       top = BehaviorHierarchySiblingTop.new('cached_top')
-      top.cache_combinational_behavior!
       top.propagate
       expect(top.class).not_to receive(:elaborate)
       top.propagate
@@ -680,12 +679,11 @@ RSpec.describe 'Behavior DSL' do
       end
     end
 
-    it 'still visits custom propagation methods when caching combinational DSL blocks' do
+    it 'still visits attached peripherals with memoized combinational logic' do
       top = BehaviorHierarchySiblingTop.new('cached_top')
       gate = TraditionalGate.new('custom')
       top.add_subcomponent(:custom, gate)
       allow(gate).to receive(:propagate).and_call_original
-      top.cache_combinational_behavior!
       2.times { top.propagate }
       expect(gate).to have_received(:propagate).twice
       expect { top.to_circt_design }.to raise_error(CIRCT::Typed::Unsupported, /attached peripherals/)

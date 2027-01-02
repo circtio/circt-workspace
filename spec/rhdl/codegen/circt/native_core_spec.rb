@@ -102,8 +102,7 @@ RSpec.describe 'Native compiler integration' do
   end
 
   it 'builds the plan in the core without materializing any projected Ruby objects' do
-    require 'rhdl/codegen/circt/typed_view'
-    expect(core::TypedView).not_to receive(:lower)
+    expect(core::TypedView).not_to receive(:decode)
     expect(core::IR::ModuleOp).not_to receive(:new)
     plan = RHDL::Sim::Native::IR::Plan.compile(design, backend: :interpreter)
     expect(plan.bytes).to start_with("RHDP".b)

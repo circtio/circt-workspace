@@ -5,7 +5,7 @@ require 'rhdl'
 require_relative '../../../../examples/apple2/hdl/apple2'
 
 RSpec.describe RHDL::Examples::Apple2::Apple2 do
-  let(:apple2) { described_class.new('apple2').cache_combinational_behavior!(static_expressions: true) }
+  let(:apple2) { described_class.new('apple2') }
   let(:ram) { Array.new(48 * 1024, 0) }  # 48KB RAM
 
   before do
@@ -554,7 +554,7 @@ RSpec.describe 'Apple II ROM Integration' do
   # Integration test using only the Apple2 HDL component
   # Verifies ROM loading and memory map access via cpu_din
 
-  let(:apple2) { RHDL::Examples::Apple2::Apple2.new('apple2').cache_combinational_behavior!(static_expressions: true) }
+  let(:apple2) { RHDL::Examples::Apple2::Apple2.new('apple2') }
   let(:ram) { Array.new(48 * 1024, 0) }
 
   ROM_PATH = File.expand_path('../../../../../examples/apple2/software/roms/appleiigo.rom', __FILE__)
@@ -698,6 +698,7 @@ RSpec.describe 'Apple II Simulator Modes' do
     require 'rhdl/codegen'
 
     ir = RHDL::Examples::Apple2::Apple2.to_circt_design
+    @address_cell = ir.register_driver('cpu__addr_reg')
     plan = RHDL::Sim::Native::IR.compiled_plan(ir, backend: mode[:backend])
 
     case mode[:backend]
@@ -730,11 +731,12 @@ RSpec.describe 'Apple II Simulator Modes' do
         end
 
         it 'initializes registers with reset values' do
-          # After reset, cpu__addr_reg should be 0xFFFC (reset vector address)
           @sim.reset
+          expect(@sim.peek(@address_cell)).to eq(0xFFFC)
 
-          addr = @sim.peek('cpu__addr_reg')
-          expect(addr).to eq(0xFFFC), "Expected cpu__addr_reg to be 0xFFFC after reset, got 0x#{addr.to_s(16)}"
+          # Reset writes storage. Settle the combinational address pin before reading it.
+          @sim.evaluate
+          expect(@sim.peek('cpu__addr_reg')).to eq(0xFFFC)
         end
 
         it 'boots successfully and executes code' do

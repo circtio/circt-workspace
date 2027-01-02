@@ -267,9 +267,6 @@ module Sparc64ParityHelper
 
   def ruby_runtime_report(component_class:, vector_plan:)
     component = component_class.new('dut')
-    # Raised combinational blocks are pure functions of their wires. Reuse
-    # unchanged results while settling large hierarchies on the Ruby backend.
-    component.cache_combinational_behavior!
     outputs = component_ports(component_class).select { |port| port[:direction] == :out }
 
     results = vector_plan.fetch(:steps).map do |step|

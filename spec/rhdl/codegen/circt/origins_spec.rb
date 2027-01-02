@@ -165,8 +165,7 @@ RSpec.describe 'CIRCT source origins' do
     end
     stub_const('LocationRegister', component)
     unit = circt::Design.from_mlir(component.to_circt_design(fresh: true).bytecode)
-    require 'rhdl/codegen/circt/typed_view'
-    model = circt::TypedView.lower(unit)
+    model = unit.flat
     expect((model.nets + model.regs).map { |n| n.name.to_s }).to include('count', 'incremented'), unit.mlir
   end
 

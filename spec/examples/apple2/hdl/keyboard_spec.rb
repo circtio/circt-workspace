@@ -9,7 +9,7 @@ require_relative '../../../support/hdl_toolchain'
 RSpec.describe RHDL::Examples::Apple2::Keyboard do
   extend VhdlReferenceHelper
   # Use the same fixed PS/2 hierarchy as the Apple II Ruby runner.
-  let(:keyboard) { described_class.new('keyboard').cache_combinational_behavior!(static_expressions: true) }
+  let(:keyboard) { described_class.new('keyboard') }
 
   # PS/2 scan codes (from reference keyboard.vhd)
   KEY_UP_CODE = 0xF0

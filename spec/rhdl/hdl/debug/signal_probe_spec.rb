@@ -15,6 +15,38 @@ RSpec.describe RHDL::Debug::SignalProbe do
     expect(probe.history.map(&:last)).to eq([10, 20, 30])
   end
 
+  it 'samples declared wires and child pins from their own live frame' do
+    child = stub_const('ObservedChild', Class.new(CIRCT::Component) do
+      input :d, width: 4
+      wire :shifted, width: 4
+      output :q, width: 4
+      behavior do
+        shifted <= d << 1
+        q <= shifted
+      end
+    end)
+    top = Class.new(CIRCT::Component) do
+      input :x, width: 4
+      output :y, width: 4
+      instance :cell, child
+      port :x => [:cell, :d]
+      port [:cell, :q] => :y
+    end
+    circuit = top.new
+    cell = circuit.subcomponents.fetch(:cell)
+    live = cell.internal_signals.fetch(:shifted)
+    trace = described_class.new(live)
+    [2, 2, 7].each do |value|
+      circuit.set_input(:x, value)
+      circuit.propagate
+      expect(cell.inputs.fetch(:d).get).to eq(value)
+      expect(cell.get_output(:q)).to eq(value * 2)
+      expect(trace.current_value).to eq(live.value.to_i).and eq(value * 2)
+    end
+    expect(live.bit(3)).to eq(1)
+    expect(trace.history.map(&:last)).to eq([4, 14])
+  end
+
   it 'tracks current value' do
     wire.set(42)
     expect(probe.current_value).to eq(42)

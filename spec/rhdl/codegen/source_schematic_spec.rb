@@ -34,7 +34,7 @@ RSpec.describe 'RHDL source/schematic exports' do
   describe RHDL::Codegen::Schematic do
     it 'derives live signals and child scopes from one verified design' do
       expect(RHDL::HDL::AndGate).to receive(:to_circt_design).once.and_call_original
-      bundle = RHDL::HDL::AndGate.to_schematic(runner: 'and-gate')
+      bundle = described_class.bundle(top_class: RHDL::HDL::AndGate, runner: 'and-gate')
       expect(bundle[:format]).to eq('rhdl.web.schematic.v1')
     end
 
@@ -51,7 +51,7 @@ RSpec.describe 'RHDL source/schematic exports' do
       expect(RHDL::Sim::Native::IR).not_to receive(:sim_json)
       expect(RHDL::HDL::BitwiseNot).not_to receive(:to_circt_design)
       expect(top).to receive(:to_circt_design).once.and_call_original
-      components = top.to_schematic.fetch(:components).to_h { |node| [node[:path], node] }
+      components = described_class.bundle(top_class: top).fetch(:components).to_h { |node| [node[:path], node] }
       [4, 8].each do |width|
         child = components.fetch("invert#{width}")
         expect(child[:component_class]).to eq('RHDL::HDL::BitwiseNot')
