@@ -33,7 +33,7 @@ RSpec.describe RHDL::HDL::Subtractor do
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::Subtractor.to_flat_circt_nodes
+      ir = RHDL::HDL::Subtractor.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(6)  # a, b, bin, diff, bout, overflow
     end
@@ -41,8 +41,9 @@ RSpec.describe RHDL::HDL::Subtractor do
     it 'generates valid Verilog' do
       verilog = RHDL::HDL::Subtractor.to_verilog
       expect(verilog).to include('module subtractor')
-      expect(verilog).to include('input [7:0] a')
-      expect(verilog).to include('output [7:0] diff')
+      ports = CirctHelper.extract_verilog_ports(verilog)
+      expect(ports[:inputs]).to include('a' => 8)
+      expect(ports[:outputs]).to include('diff' => 8)
     end
 
     it 'generates valid CIRCT MLIR' do

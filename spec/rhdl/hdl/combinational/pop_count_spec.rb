@@ -27,7 +27,7 @@ RSpec.describe RHDL::HDL::PopCount do
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::PopCount.to_flat_circt_nodes
+      ir = RHDL::HDL::PopCount.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(2)  # a, count
     end
@@ -35,7 +35,8 @@ RSpec.describe RHDL::HDL::PopCount do
     it 'generates valid Verilog' do
       verilog = RHDL::HDL::PopCount.to_verilog
       expect(verilog).to include('module pop_count')
-      expect(verilog).to include('input [7:0] a')
+      ports = CirctHelper.extract_verilog_ports(verilog)
+      expect(ports[:inputs]).to include('a' => 8)
     end
 
     it 'generates valid CIRCT MLIR' do

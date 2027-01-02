@@ -88,11 +88,11 @@ RSpec.describe RHDL::HDL::FIFO do
 
   describe 'synthesis' do
     it 'has memory DSL defined' do
-      expect(RHDL::HDL::FIFO.memory_dsl_defined?).to be_truthy
+      expect(RHDL::HDL::FIFO.elaborate.storage_ids).not_to be_empty
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::FIFO.to_flat_circt_nodes
+      ir = RHDL::HDL::FIFO.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(11)  # clk, rst, wr_en, rd_en, din, dout, empty, full, count, wr_ptr, rd_ptr
       expect(ir.memories.length).to eq(1)
@@ -101,7 +101,8 @@ RSpec.describe RHDL::HDL::FIFO do
     it 'generates valid Verilog' do
       verilog = RHDL::HDL::FIFO.to_verilog
       expect(verilog).to include('module fifo')
-      expect(verilog).to include('input [7:0] din')
+      ports = CirctHelper.extract_verilog_ports(verilog, top: RHDL::HDL::FIFO.module_name)
+      expect(ports[:inputs]).to include('din' => 8)
       expect(verilog).to match(/output.*\[7:0\].*dout/)
     end
 

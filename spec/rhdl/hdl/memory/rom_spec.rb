@@ -37,20 +37,27 @@ RSpec.describe RHDL::HDL::ROM do
 
   describe 'synthesis' do
     it 'has memory DSL defined' do
-      expect(RHDL::HDL::ROM.memory_dsl_defined?).to be_truthy
+      expect(RHDL::HDL::ROM.elaborate.storage_ids).not_to be_empty
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::ROM.to_flat_circt_nodes
+      instance = RHDL::HDL::ROM.new
+      instance.write_mem(0x12, 0xa5)
+      design = instance.to_circt_design
+      ir = design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(3)  # en, addr, dout
-      expect(ir.memories.length).to eq(1)
+      CIRCT::Session.open(design, backend: :interpreter) do |sim|
+        sim.poke(:en, 1).poke(:addr, 0x12).evaluate.expect(:dout, 0xa5)
+        sim.poke(:addr, 0x11).evaluate.expect(:dout, 0)
+      end
     end
 
     it 'generates valid Verilog' do
       verilog = RHDL::HDL::ROM.to_verilog
       expect(verilog).to include('module rom')
-      expect(verilog).to include('input [7:0] addr')
+      ports = CirctHelper.extract_verilog_ports(verilog, top: RHDL::HDL::ROM.module_name)
+      expect(ports[:inputs]).to include('addr' => 8)
       expect(verilog).to match(/output.*\[7:0\].*dout/)
     end
 

@@ -34,7 +34,7 @@ RSpec.describe RHDL::HDL::HalfAdder do
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::HalfAdder.to_flat_circt_nodes
+      ir = RHDL::HDL::HalfAdder.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(4)  # a, b, sum, cout
       expect(ir.assigns.length).to be >= 2
@@ -43,10 +43,9 @@ RSpec.describe RHDL::HDL::HalfAdder do
     it 'generates valid Verilog' do
       verilog = RHDL::HDL::HalfAdder.to_verilog
       expect(verilog).to include('module half_adder')
-      expect(verilog).to include('input a')
-      expect(verilog).to include('input b')
-      expect(verilog).to include('output sum')
-      expect(verilog).to include('output cout')
+      ports = CirctHelper.extract_verilog_ports(verilog)
+      expect(ports[:inputs]).to include('a' => 1, 'b' => 1)
+      expect(ports[:outputs]).to include('sum' => 1, 'cout' => 1)
       expect(verilog).to include('assign sum')
       expect(verilog).to include('assign cout')
     end

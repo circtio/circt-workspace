@@ -116,19 +116,11 @@ RSpec.describe RHDL::SpecFixtures::HistoryTop do
       values = { din: din, addr: addr, we: we, clk: 0, wclk: 0, rclk: 0 }
       edges = { clk: clocks[0], wclk: clocks[1], rclk: clocks[2] }
       pins = %i[source first second captured current stored local_copy prior]
-      if sim.respond_to?(:poke)
-        values.each { |pin, value| sim.poke(pin.to_s, value) }
-        sim.evaluate
-        edges.each { |pin, value| sim.poke(pin.to_s, value) }
-        sim.tick
-        pins.map { |pin| sim.peek(pin.to_s) }
-      else
-        values.each { |pin, value| sim.set_input(pin, value) }
-        sim.propagate
-        edges.each { |pin, value| sim.set_input(pin, value) }
-        sim.propagate
-        pins.map { |pin| sim.get_output(pin) }
-      end
+      values.each { |pin, value| sim.poke(pin.to_s, value) }
+      sim.evaluate
+      edges.each { |pin, value| sim.poke(pin.to_s, value) }
+      sim.respond_to?(:commit) ? sim.commit : sim.tick
+      pins.map { |pin| sim.peek(pin.to_s) }
     end
   end
 

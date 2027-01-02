@@ -53,11 +53,11 @@ RSpec.describe RHDL::HDL::RegisterFile do
 
   describe 'synthesis' do
     it 'has memory DSL defined' do
-      expect(RHDL::HDL::RegisterFile.memory_dsl_defined?).to be_truthy
+      expect(RHDL::HDL::RegisterFile.elaborate.storage_ids).not_to be_empty
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::RegisterFile.to_flat_circt_nodes
+      ir = RHDL::HDL::RegisterFile.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(8)  # clk, we, waddr, wdata, raddr1, raddr2, rdata1, rdata2
       expect(ir.memories.length).to eq(1)
@@ -66,7 +66,8 @@ RSpec.describe RHDL::HDL::RegisterFile do
     it 'generates valid Verilog' do
       verilog = RHDL::HDL::RegisterFile.to_verilog
       expect(verilog).to include('module register_file')
-      expect(verilog).to include('input [7:0] wdata')
+      ports = CirctHelper.extract_verilog_ports(verilog, top: RHDL::HDL::RegisterFile.module_name)
+      expect(ports[:inputs]).to include('wdata' => 8)
       expect(verilog).to match(/output.*\[7:0\].*rdata1/)
     end
 

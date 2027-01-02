@@ -1,500 +1,148 @@
+# frozen_string_literal: true
+
 require 'spec_helper'
+require 'circt'
 
-RSpec.describe RHDL::DSL do
-  describe 'SignalRef' do
-    let(:signal) { RHDL::DSL::SignalRef.new(:data, width: 8) }
+RSpec.describe 'Ruby hardware declarations' do
+  it 'maps existing component names to the same frontend' do
+    expect(CIRCT::Component).to equal(RHDL::Sim::Component)
+    expect(CIRCT::Component).to equal(RHDL::HDL::Component)
+    expect(CIRCT::SequentialComponent).to be < CIRCT::Component
+  end
 
-    describe 'basic properties' do
-      it 'has a name and width' do
-        expect(signal.name).to eq(:data)
-        expect(signal.width).to eq(8)
-      end
+  it 'resolves unannotated, annotated and aggregate declarations per specialization' do
+    generator = Class.new(CIRCT::Component) do
+      parameter :bits, default: 5
+      input :enable
+      input :a, width: :bits
+      input :b, type: :uint, width: :bits
+      input :delta, type: sint(:bits)
+      input :request, type: bundle(data: uint(:bits), valid: bool)
+      wire :operand, type: uint(:bits)
+      output :sum, width: -> { @bits + 1 }
+      output :valid, type: bool
 
-      it 'converts to Verilog' do
-        expect(signal.to_verilog).to eq('data')
-      end
-    end
-
-    describe 'bit selection' do
-      it 'selects a single bit' do
-        bit = signal[3]
-        expect(bit).to be_a(RHDL::DSL::BitSelect)
-        expect(bit.index).to eq(3)
-        expect(bit.to_verilog).to eq('data[3]')
-      end
-
-      it 'selects a bit range' do
-        slice = signal[3..7]
-        expect(slice).to be_a(RHDL::DSL::BitSlice)
-        expect(slice.range).to eq(3..7)
-        expect(slice.to_verilog).to eq('data[7:3]')
+      behavior do
+        operand <= mux(enable, a, request.data)
+        sum <= operand + b
+        valid <= request.valid & (delta < 0)
       end
     end
-
-    describe 'arithmetic operators' do
-      let(:other) { RHDL::DSL::SignalRef.new(:other, width: 8) }
-
-      it 'creates addition expression' do
-        expr = signal + other
-        expect(expr).to be_a(RHDL::DSL::BinaryOp)
-        expect(expr.op).to eq(:+)
-        expect(expr.to_verilog).to eq('(data + other)')
-      end
-
-      it 'creates subtraction expression' do
-        expr = signal - other
-        expect(expr.op).to eq(:-)
-        expect(expr.to_verilog).to eq('(data - other)')
-      end
-
-      it 'creates multiplication expression' do
-        expr = signal * other
-        expect(expr.op).to eq(:*)
-        expect(expr.to_verilog).to eq('(data * other)')
-      end
-
-      it 'creates division expression' do
-        expr = signal / other
-        expect(expr.op).to eq(:/)
-        expect(expr.to_verilog).to eq('(data / other)')
-      end
-
-      it 'creates modulo expression' do
-        expr = signal % other
-        expect(expr.op).to eq(:%)
-      end
-    end
-
-    describe 'bitwise operators' do
-      let(:other) { RHDL::DSL::SignalRef.new(:mask, width: 8) }
-
-      it 'creates AND expression' do
-        expr = signal & other
-        expect(expr.op).to eq(:&)
-        expect(expr.to_verilog).to eq('(data & mask)')
-      end
-
-      it 'creates OR expression' do
-        expr = signal | other
-        expect(expr.op).to eq(:|)
-        expect(expr.to_verilog).to eq('(data | mask)')
-      end
-
-      it 'creates XOR expression' do
-        expr = signal ^ other
-        expect(expr.op).to eq(:^)
-        expect(expr.to_verilog).to eq('(data ^ mask)')
-      end
-
-      it 'creates NOT expression' do
-        expr = ~signal
-        expect(expr).to be_a(RHDL::DSL::UnaryOp)
-        expect(expr.op).to eq(:~)
-        expect(expr.to_verilog).to eq('~data')
-      end
-    end
-
-    describe 'shift operators' do
-      it 'creates left shift expression' do
-        expr = signal << 2
-        expect(expr.op).to eq(:<<)
-        expect(expr.to_verilog).to eq('(data << 2)')
-      end
-
-      it 'creates right shift expression' do
-        expr = signal >> 2
-        expect(expr.op).to eq(:>>)
-        expect(expr.to_verilog).to eq('(data >> 2)')
-      end
-    end
-
-    describe 'comparison operators' do
-      let(:other) { RHDL::DSL::SignalRef.new(:threshold, width: 8) }
-
-      it 'creates equality expression' do
-        expr = signal == other
-        expect(expr.to_verilog).to eq('(data == threshold)')
-      end
-
-      it 'creates inequality expression' do
-        expr = signal != other
-        expect(expr.to_verilog).to eq('(data != threshold)')
-      end
-
-      it 'creates less than expression' do
-        expr = signal < other
-        expect(expr.to_verilog).to eq('(data < threshold)')
-      end
-
-      it 'creates greater than expression' do
-        expr = signal > other
-        expect(expr.to_verilog).to eq('(data > threshold)')
-      end
-
-      it 'creates less or equal expression' do
-        expr = signal <= other
-        expect(expr.to_verilog).to eq('(data <= threshold)')
-      end
-
-      it 'creates greater or equal expression' do
-        expr = signal >= other
-        expect(expr.to_verilog).to eq('(data >= threshold)')
-      end
-    end
-
-    describe 'concatenation and replication' do
-      let(:high) { RHDL::DSL::SignalRef.new(:high, width: 4) }
-      let(:low) { RHDL::DSL::SignalRef.new(:low, width: 4) }
-
-      it 'concatenates signals' do
-        expr = high.concat(low)
-        expect(expr).to be_a(RHDL::DSL::Concatenation)
-        expect(expr.to_verilog).to eq('{high, low}')
-      end
-
-      it 'replicates a signal' do
-        bit = RHDL::DSL::SignalRef.new(:sign, width: 1)
-        expr = bit.replicate(4)
-        expect(expr).to be_a(RHDL::DSL::Replication)
-        expect(expr.to_verilog).to eq('{4{sign}}')
-      end
-    end
-
-    describe 'expression chaining' do
-      let(:a) { RHDL::DSL::SignalRef.new(:a, width: 8) }
-      let(:b) { RHDL::DSL::SignalRef.new(:b, width: 8) }
-      let(:c) { RHDL::DSL::SignalRef.new(:c, width: 8) }
-
-      it 'chains bitwise operations' do
-        expr = (a & b) | c
-        expect(expr.to_verilog).to eq('((a & b) | c)')
-      end
-
-      it 'chains mixed operations' do
-        expr = (a + b) & c
-        expect(expr.to_verilog).to eq('((a + b) & c)')
-      end
+    [5, 2, 8, 5].each do |n|
+      graph = generator.elaborate(bits: n)
+      expect(graph.ports.fetch(:enable).width).to eq(1)
+      expect(graph[:a].type).to be_compatible(graph[:b].type)
+      expect(graph[:a].width).to eq(n)
+      expect(graph[:delta].type).to be_signed
+      expect(graph[:operand].width).to eq(n)
+      expect(graph[:sum].width).to eq(n + 1)
+      reference = generator.from_definition(graph)
+      reference.poke(:request, data: 1, valid: 1).poke(:delta, -1).poke(:b, (1 << n) - 1)
+      reference.evaluate.expect(:valid, 1).expect(:sum, 1 << n)
     end
   end
 
-  describe 'Port' do
-    it 'creates single-bit input port' do
-      port = RHDL::DSL::Port.new(:clk, :in, 1)
-      expect(port.to_verilog).to eq('input clk')
-    end
-
-    it 'creates multi-bit input port' do
-      port = RHDL::DSL::Port.new(:data, :in, 8)
-      expect(port.to_verilog).to eq('input [7:0] data')
-    end
-
-    it 'creates output port' do
-      port = RHDL::DSL::Port.new(:result, :out, 16)
-      expect(port.to_verilog).to eq('output [15:0] result')
-    end
-
-    it 'converts to signal ref' do
-      port = RHDL::DSL::Port.new(:data, :in, 8)
-      ref = port.to_signal_ref
-      expect(ref.name).to eq(:data)
-      expect(ref.width).to eq(8)
-    end
-  end
-
-  describe 'Signal' do
-    it 'creates single-bit signal' do
-      sig = RHDL::DSL::Signal.new(:flag, 1)
-      expect(sig.to_verilog).to eq('reg flag;')
-    end
-
-    it 'creates multi-bit signal' do
-      sig = RHDL::DSL::Signal.new(:counter, 8)
-      expect(sig.to_verilog).to eq('reg [7:0] counter;')
-    end
-
-    it 'creates signal with default value' do
-      sig = RHDL::DSL::Signal.new(:counter, 8, default: 0)
-      expect(sig.to_verilog).to eq("reg [7:0] counter = 8'b00000000;")
-    end
-
-    it 'creates single-bit signal with default' do
-      sig = RHDL::DSL::Signal.new(:flag, 1, default: 1)
-      expect(sig.to_verilog).to eq("reg flag = 1'b1;")
-    end
-  end
-
-  describe 'Constant' do
-    it 'creates constant declaration' do
-      const = RHDL::DSL::Constant.new(:MAX_VALUE, 8, 255)
-      expect(const.to_verilog).to eq("localparam [7:0] MAX_VALUE = 8'b11111111;")
-    end
-
-    it 'creates single-bit constant' do
-      const = RHDL::DSL::Constant.new(:HIGH, 1, 1)
-      expect(const.to_verilog).to eq("localparam HIGH = 1'b1;")
-    end
-  end
-
-  describe 'Assignment' do
-    let(:target) { RHDL::DSL::SignalRef.new(:result, width: 8) }
-    let(:source) { RHDL::DSL::SignalRef.new(:input, width: 8) }
-
-    it 'creates simple assignment' do
-      assign = RHDL::DSL::Assignment.new(target, source)
-      expect(assign.to_verilog).to eq('assign result = input;')
-    end
-
-    it 'creates conditional assignment' do
-      cond = RHDL::DSL::SignalRef.new(:enable, width: 1)
-      assign = RHDL::DSL::Assignment.new(target, source, condition: cond)
-      expect(assign.to_verilog).to eq('assign result = enable ? input : result;')
-    end
-  end
-
-  describe 'ProcessBlock' do
-    let(:clk) { RHDL::DSL::SignalRef.new(:clk, width: 1) }
-    let(:data) { RHDL::DSL::SignalRef.new(:data, width: 8) }
-    let(:result) { RHDL::DSL::SignalRef.new(:result, width: 8) }
-
-    it 'creates a simple process' do
-      result_ref = result
-      data_ref = data
-      proc = RHDL::DSL::ProcessBlock.new(:main_proc, sensitivity_list: [clk]) do
-        assign(result_ref, data_ref)
+  it 'preserves width, signedness and carry for nested arithmetic and shifts in both consumers' do
+    component = Class.new(CIRCT::Component) do
+      input :x, type: :sint, width: 4
+      input :y, type: sint(4)
+      input :distance, width: 2
+      output :sum, type: uint(5)
+      output :lt
+      output :shifted, width: 8
+      behavior do
+        sum <= (x + y).as_uint
+        lt <= (x < y)
+        shifted <= (x >> distance).resize(8).as_uint
       end
-
-      verilog = proc.to_verilog
-      expect(verilog).to include('always @(clk) begin')
-      expect(verilog).to include('result <= data;')
-      expect(verilog).to include('end')
     end
-
-    it 'creates process with if statement' do
-      enable = RHDL::DSL::SignalRef.new(:enable, width: 1)
-      result_ref = result
-      data_ref = data
-      proc = RHDL::DSL::ProcessBlock.new(:cond_proc, sensitivity_list: [clk, enable]) do
-        if_stmt(enable == 1) do
-          assign(result_ref, data_ref)
+    definition = component.elaborate
+    reference = component.from_definition(definition)
+    CIRCT::Session.open(definition.compile, backend: :interpreter) do |native|
+      (-8..7).to_a.product([-8, -1, 0, 7], (0..3).to_a) do |x, y, shift|
+        reference.poke(:x, x).poke(:y, y).poke(:distance, shift).evaluate
+        native.poke(:x, x & 15).poke(:y, y & 15).poke(:distance, shift).evaluate
+        [reference, native].each do |sim|
+          sim.expect(:sum, (x + y) & 31).expect(:lt, x < y ? 1 : 0).expect(:shifted, (x >> shift) & 255)
         end
       end
-
-      verilog = proc.to_verilog
-      expect(verilog).to include('if ((enable == 1)) begin')
-      expect(verilog).to include('result <= data;')
-      expect(verilog).to include('end')
     end
   end
 
-  describe 'IfStatement' do
-    let(:cond) { RHDL::DSL::SignalRef.new(:enable, width: 1) == 1 }
-
-    it 'creates simple if statement' do
-      stmt = RHDL::DSL::IfStatement.new(cond)
-      stmt.add_then(RHDL::DSL::SequentialAssignment.new(:output, 1))
-
-      verilog = stmt.to_verilog
-      expect(verilog).to include('if ((enable == 1)) begin')
-      expect(verilog).to include('output <= 1;')
-      expect(verilog).to include('end')
-    end
-
-    it 'creates if-else statement' do
-      stmt = RHDL::DSL::IfStatement.new(cond)
-      stmt.add_then(RHDL::DSL::SequentialAssignment.new(:output, 1))
-      stmt.add_else(RHDL::DSL::SequentialAssignment.new(:output, 0))
-
-      verilog = stmt.to_verilog
-      expect(verilog).to include('else begin')
-      expect(verilog).to include('output <= 0;')
-    end
-
-    it 'creates if-elsif-else statement' do
-      cond2 = RHDL::DSL::SignalRef.new(:mode, width: 1) == 1
-      stmt = RHDL::DSL::IfStatement.new(cond)
-      stmt.add_then(RHDL::DSL::SequentialAssignment.new(:output, 1))
-      stmt.add_elsif(cond2, [RHDL::DSL::SequentialAssignment.new(:output, 2)])
-      stmt.add_else(RHDL::DSL::SequentialAssignment.new(:output, 0))
-
-      verilog = stmt.to_verilog
-      expect(verilog).to include('else if ((mode == 1)) begin')
-      expect(verilog).to include('output <= 2;')
-    end
-  end
-
-  describe 'CaseStatement' do
-    let(:selector) { RHDL::DSL::SignalRef.new(:opcode, width: 4) }
-
-    it 'creates case statement' do
-      stmt = RHDL::DSL::CaseStatement.new(selector)
-      stmt.add_when(0, [RHDL::DSL::SequentialAssignment.new(:output, 10)])
-      stmt.add_when(1, [RHDL::DSL::SequentialAssignment.new(:output, 20)])
-      stmt.add_default([RHDL::DSL::SequentialAssignment.new(:output, 0)])
-
-      verilog = stmt.to_verilog
-      expect(verilog).to include('case (opcode)')
-      expect(verilog).to include('0: begin')
-      expect(verilog).to include('output <= 10;')
-      expect(verilog).to include('1: begin')
-      expect(verilog).to include('default: begin')
-      expect(verilog).to include('endcase')
-    end
-  end
-
-  describe 'ForLoop' do
-    it 'creates for loop' do
-      loop_stmt = RHDL::DSL::ForLoop.new(:i, 0..7)
-      loop_stmt.add_statement(RHDL::DSL::SequentialAssignment.new(:data, :i))
-
-      verilog = loop_stmt.to_verilog
-      expect(verilog).to include('for (i = 0; i <= 7; i = i + 1) begin')
-      expect(verilog).to include('data <= i;')
-      expect(verilog).to include('end')
-    end
-  end
-
-  describe 'Edge conditions' do
-    let(:clk) { RHDL::DSL::SignalRef.new(:clk, width: 1) }
-
-    it 'creates rising edge condition' do
-      edge = RHDL::DSL::RisingEdge.new(clk)
-      expect(edge.to_verilog).to eq('posedge clk')
-    end
-
-    it 'creates falling edge condition' do
-      edge = RHDL::DSL::FallingEdge.new(clk)
-      expect(edge.to_verilog).to eq('negedge clk')
-    end
-  end
-
-  describe 'ComponentInstance' do
-    it 'creates simple component instance' do
-      a = RHDL::DSL::SignalRef.new(:a_sig, width: 8)
-      b = RHDL::DSL::SignalRef.new(:b_sig, width: 8)
-      y = RHDL::DSL::SignalRef.new(:y_sig, width: 8)
-
-      inst = RHDL::DSL::ComponentInstance.new(:adder1, :adder8bit, port_map: {
-        a: a, b: b, y: y
-      })
-
-      verilog = inst.to_verilog
-      expect(verilog).to include('adder8bit adder1 (')
-      expect(verilog).to include('.a(a_sig)')
-      expect(verilog).to include('.b(b_sig)')
-      expect(verilog).to include('.y(y_sig)')
-    end
-
-    it 'creates instance with generics' do
-      inst = RHDL::DSL::ComponentInstance.new(:reg1, :register,
-        port_map: { d: :data_in, q: :data_out },
-        generic_map: { width: 16 }
-      )
-
-      verilog = inst.to_verilog
-      expect(verilog).to include('register #(.width(16)) reg1 (')
-      expect(verilog).to include('.d(data_in)')
-      expect(verilog).to include('.q(data_out)')
-    end
-  end
-
-  describe 'DSL module inclusion' do
-    # Create a test component using the DSL
-    class TestAdder
-      include RHDL::DSL
-
-      generic :width, type: :integer, default: 8
-
-      input :a, width: 8
-      input :b, width: 8
-      input :cin, width: 1
-
-      output :sum, width: 8
-      output :cout, width: 1
-
-      signal :temp_sum, width: 9
-    end
-
-    it 'defines ports as methods returning SignalRef' do
-      adder = TestAdder.new
-      expect(adder.a).to be_a(RHDL::DSL::SignalRef)
-      expect(adder.a.name).to eq(:a)
-      expect(adder.a.width).to eq(8)
-    end
-
-    it 'defines signals as methods' do
-      adder = TestAdder.new
-      expect(adder.temp_sum).to be_a(RHDL::DSL::SignalRef)
-      expect(adder.temp_sum.width).to eq(9)
-    end
-
-    it 'tracks port definitions' do
-      expect(TestAdder._ports.size).to eq(5)
-      expect(TestAdder._ports.map(&:name)).to include(:a, :b, :cin, :sum, :cout)
-    end
-
-    it 'tracks signal definitions' do
-      expect(TestAdder._signals.size).to eq(1)
-      expect(TestAdder._signals.first.name).to eq(:temp_sum)
-    end
-
-    it 'generates Verilog module' do
-      verilog = TestAdder.to_verilog
-      expect(verilog).to include('module test_adder')
-      expect(verilog).to include('#(')
-      expect(verilog).to include('parameter width = 8')
-      expect(verilog).to include('input [7:0] a')
-      expect(verilog).to include('endmodule')
-      expect(verilog).to include('reg [8:0] temp_sum;')
-    end
-  end
-
-  describe 'Component with processes' do
-    class TestCounter
-      include RHDL::DSL
-
-      input :clk, width: 1
-      input :rst, width: 1
-      input :en, width: 1
-      output :count, width: 8
-
-      signal :counter_reg, width: 8, default: 0
-    end
-
-    it 'generates Verilog with signals having defaults' do
-      verilog = TestCounter.to_verilog
-      expect(verilog).to include("reg [7:0] counter_reg = 8'b00000000;")
-    end
-  end
-
-  describe 'runtime simulation interface' do
-    class TestMux
-      include RHDL::DSL
-
-      input :a, width: 8
-      input :b, width: 8
-      input :sel, width: 1
-      output :y, width: 8
-    end
-
-    it 'allows setting and getting port values' do
-      mux = TestMux.new
-      mux.set_input(:a, 0x42)
-      mux.set_input(:b, 0xFF)
-      mux.set_input(:sel, 1)
-
-      expect(mux.get_output(:y)).to eq(0)  # Default value
-    end
-
-    it 'initializes with generic values' do
-      class GenericComp
-        include RHDL::DSL
-        generic :width, type: :integer, default: 8
-        generic :depth, type: :integer, default: 16
+  it 'inherits the addition rule and executes it once, independently of instances and backends' do
+    calls = []
+    family = Class.new(CIRCT::Component) do
+      define_singleton_method(:add) do |lhs, rhs|
+        calls << [lhs.width, rhs.width]
+        lhs.add_wrap(rhs)
       end
-
-      comp = GenericComp.new(width: 32, depth: 64)
-      expect(comp.width).to eq(32)
-      expect(comp.depth).to eq(64)
     end
+    leaf = Class.new(family) do
+      module_name 'Leaf'
+      parameter :bits, default: 4
+      input :a, width: :bits
+      input :b, type: uint(:bits)
+      output :normal, width: 5
+      output :full, width: 5
+      output :wrapped, width: 5
+      behavior do
+        normal <= a + b
+        full <= a.add_full(b)
+        wrapped <= a.add_wrap(b)
+      end
+    end
+    parent = Class.new(CIRCT::Component) do
+      input :type, width: 4
+      input :other, width: 4
+      output :result, width: 5
+      output :carry, width: 5
+      output :small, width: 5
+      instance :left, leaf
+      instance :right, leaf
+      port :type => [:left, :a]
+      port :other => [:left, :b]
+      port :other => [:right, :a]
+      port :type => [:right, :b]
+      port [:left, :normal] => :result
+      port [:left, :full] => :carry
+      port [:right, :wrapped] => :small
+    end
+
+    graph = parent.elaborate(top_name: 'Paired')
+    expect(calls).to eq([[4, 4]])
+    left, right = graph.children.values
+    expect(left).to equal(right)
+    first, second = Array.new(2) { parent.from_definition(graph) }
+    first.poke(:type, 15).poke(:other, 1).evaluate
+    second.poke(:type, 3).poke(:other, 4).evaluate.expect(:result, 7)
+    first.expect(:result, 0).expect(:small, 0).expect(:carry, 16)
+    design = CIRCT.compile(first, frontend: :ruby, fresh: true)
+    expect_typed_ruby_design(design)
+    expect(design.hierarchy_names).to contain_exactly('Leaf', 'Paired')
+    [design, graph.compile].each do |unit|
+      CIRCT::Session.open(unit, backend: :interpreter) do |sim|
+        sim.poke(:type, 15).poke(:other, 1).evaluate
+        sim.expect(:result, 0).expect(:small, 0).expect(:carry, 16)
+      end
+    end
+    expect(calls).to eq([[4, 4]])
+  end
+
+  it 'rejects conflicting declarations and invalid operators during elaboration' do
+    expect do
+      Class.new(CIRCT::Component) { input :a, type: sint(5), width: 4 }.elaborate
+    end.to raise_error(ArgumentError, /width/i)
+    parent = Class.new(CIRCT::Component) do
+      input :a, width: 4
+      output :q, width: 5
+      behavior { q <= a + 1 }
+    end
+    recursive = Class.new(parent) { def self.add(lhs, rhs) = lhs + rhs }
+    expect { recursive.elaborate }.to raise_error(ArgumentError, /recursive.*dsl_spec.rb/i)
+    non_hardware = Class.new(parent) { def self.add(*) = 7 }
+    expect { non_hardware.elaborate }.to raise_error(ArgumentError)
+    foreign = parent.elaborate[:a]
+    wrong_owner = Class.new(parent) { define_singleton_method(:add) { |*| foreign } }
+    expect { wrong_owner.elaborate }.to raise_error(ArgumentError)
   end
 end

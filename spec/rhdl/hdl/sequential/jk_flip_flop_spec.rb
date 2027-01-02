@@ -80,7 +80,7 @@ RSpec.describe RHDL::HDL::JKFlipFlop do
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::JKFlipFlop.to_flat_circt_nodes
+      ir = RHDL::HDL::JKFlipFlop.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(7)  # j, k, clk, rst, en, q, qn
     end
@@ -88,8 +88,8 @@ RSpec.describe RHDL::HDL::JKFlipFlop do
     it 'generates valid Verilog' do
       verilog = RHDL::HDL::JKFlipFlop.to_verilog
       expect(verilog).to include('module jk_flip_flop')
-      expect(verilog).to include('input j')
-      expect(verilog).to include('input k')
+      ports = CirctHelper.extract_verilog_ports(verilog)
+      expect(ports[:inputs]).to include('j' => 1, 'k' => 1)
       expect(verilog).to match(/output.*q/)
     end
 

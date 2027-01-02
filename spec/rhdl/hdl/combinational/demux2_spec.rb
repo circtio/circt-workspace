@@ -31,7 +31,7 @@ RSpec.describe RHDL::HDL::Demux2 do
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::Demux2.to_flat_circt_nodes
+      ir = RHDL::HDL::Demux2.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(4)  # a, sel, y0, y1
     end
@@ -39,7 +39,8 @@ RSpec.describe RHDL::HDL::Demux2 do
     it 'generates valid Verilog' do
       verilog = RHDL::HDL::Demux2.to_verilog
       expect(verilog).to include('module demux2')
-      expect(verilog).to include('input sel')
+      ports = CirctHelper.extract_verilog_ports(verilog)
+      expect(ports[:inputs]).to include('sel' => 1)
     end
 
     it 'generates valid CIRCT MLIR' do

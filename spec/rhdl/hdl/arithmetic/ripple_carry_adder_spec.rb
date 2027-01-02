@@ -28,7 +28,7 @@ RSpec.describe RHDL::HDL::RippleCarryAdder do
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::RippleCarryAdder.to_flat_circt_nodes
+      ir = RHDL::HDL::RippleCarryAdder.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(6)  # a, b, cin, sum, cout, overflow
     end
@@ -36,9 +36,9 @@ RSpec.describe RHDL::HDL::RippleCarryAdder do
     it 'generates valid Verilog' do
       verilog = RHDL::HDL::RippleCarryAdder.to_verilog
       expect(verilog).to include('module ripple_carry_adder')
-      expect(verilog).to include('input [7:0] a')
-      expect(verilog).to include('input [7:0] b')
-      expect(verilog).to include('output [7:0] sum')
+      ports = CirctHelper.extract_verilog_ports(verilog)
+      expect(ports[:inputs]).to include('a' => 8, 'b' => 8)
+      expect(ports[:outputs]).to include('sum' => 8)
       expect(verilog).to include('assign sum')
     end
 

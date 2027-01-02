@@ -31,7 +31,7 @@ RSpec.describe RHDL::HDL::LZCount do
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::LZCount.to_flat_circt_nodes
+      ir = RHDL::HDL::LZCount.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(3)  # a, count, zero
     end
@@ -39,8 +39,9 @@ RSpec.describe RHDL::HDL::LZCount do
     it 'generates valid Verilog' do
       verilog = RHDL::HDL::LZCount.to_verilog
       expect(verilog).to include('module lz_count')
-      expect(verilog).to include('input [7:0] a')
-      expect(verilog).to include('output [3:0] count')
+      ports = CirctHelper.extract_verilog_ports(verilog)
+      expect(ports[:inputs]).to include('a' => 8)
+      expect(ports[:outputs]).to include('count' => 4)
     end
 
     it 'generates valid CIRCT MLIR' do

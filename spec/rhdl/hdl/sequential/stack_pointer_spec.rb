@@ -90,7 +90,7 @@ RSpec.describe RHDL::HDL::StackPointer do
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::StackPointer.to_flat_circt_nodes
+      ir = RHDL::HDL::StackPointer.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(7)  # clk, rst, push, pop, q, empty, full
     end

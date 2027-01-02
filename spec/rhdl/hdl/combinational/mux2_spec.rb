@@ -31,7 +31,7 @@ RSpec.describe RHDL::HDL::Mux2 do
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::Mux2.to_flat_circt_nodes
+      ir = RHDL::HDL::Mux2.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(4)  # a, b, sel, y
     end

@@ -4,7 +4,7 @@ require 'spec_helper'
 
 RSpec.describe RHDL::Debug::DebugSimulator do
   let(:sim) { RHDL::Debug::DebugSimulator.new }
-  let(:counter) { RHDL::HDL::Counter.new("counter", width: 4) }
+  let(:counter) { RHDL::HDL::Counter.new("counter") }
   let(:clock) { RHDL::Sim::Clock.new("clk") }
 
   before do
@@ -123,7 +123,7 @@ RSpec.describe RHDL::Debug::DebugSimulator do
     it 'captures complete simulation with probes and breakpoints' do
       sim = RHDL::Debug::DebugSimulator.new
       clock = RHDL::Sim::Clock.new("clk")
-      counter = RHDL::HDL::Counter.new("cnt", width: 4)
+      counter = RHDL::HDL::Counter.new("cnt")
 
       sim.add_clock(clock)
       sim.add_component(counter)

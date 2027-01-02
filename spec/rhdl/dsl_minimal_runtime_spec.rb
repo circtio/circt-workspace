@@ -10,14 +10,15 @@ RSpec.describe 'Minimal Ruby runtime' do
     it "loads #{entry} from the checkout and defers the interpreter until instantiation" do
       lib = File.expand_path('../../lib', __dir__)
       program = <<~'RUBY'
-        gate = Class.new do
-          include RHDL::DSL
+        gate = Class.new(CIRCT::Component) do
           input :a
-          output :y
+          output :y, type: :bool
+          behavior { y <= ~a }
         end
-        abort 'Missing port declarations' unless gate._ports.map(&:name) == %i[a y]
+        graph = gate.elaborate
+        abort 'Missing port declarations' unless graph.ports.keys == %i[a y]
         abort 'Loaded the interpreter during declaration' if defined?(RHDL::Sim::Simulator) || defined?(CIRCT::Typed::Frame)
-        gate.new
+        gate.new.poke(:a, 0).evaluate.expect(:y, 1)
         abort 'Missing lazy Ruby interpreter' unless defined?(RHDL::Sim::Simulator)
         abort 'Loaded compiler or native tools' if defined?(RHDL::Codegen) || defined?(Fiddle)
       RUBY

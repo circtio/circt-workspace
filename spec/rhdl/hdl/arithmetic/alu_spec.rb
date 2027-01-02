@@ -106,7 +106,7 @@ RSpec.describe RHDL::HDL::ALU do
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::ALU.to_flat_circt_nodes
+      ir = RHDL::HDL::ALU.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(9)  # a, b, op, cin, result, cout, zero, negative, overflow
     end
@@ -114,9 +114,9 @@ RSpec.describe RHDL::HDL::ALU do
     it 'generates valid Verilog' do
       verilog = RHDL::HDL::ALU.to_verilog
       expect(verilog).to include('module alu')
-      expect(verilog).to include('input [7:0] a')
-      expect(verilog).to include('input [7:0] b')
-      expect(verilog).to include('output [7:0] result')
+      ports = CirctHelper.extract_verilog_ports(verilog)
+      expect(ports[:inputs]).to include('a' => 8, 'b' => 8)
+      expect(ports[:outputs]).to include('result' => 8)
     end
 
     it 'generates valid CIRCT MLIR' do

@@ -74,7 +74,7 @@ RSpec.describe RHDL::HDL::DFlipFlopAsync do
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::DFlipFlopAsync.to_flat_circt_nodes
+      ir = RHDL::HDL::DFlipFlopAsync.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(6)  # d, clk, rst, en, q, qn
     end
@@ -82,7 +82,8 @@ RSpec.describe RHDL::HDL::DFlipFlopAsync do
     it 'generates valid Verilog' do
       verilog = RHDL::HDL::DFlipFlopAsync.to_verilog
       expect(verilog).to include('module d_flip_flop_async')
-      expect(verilog).to include('input d')
+      ports = CirctHelper.extract_verilog_ports(verilog)
+      expect(ports[:inputs]).to include('d' => 1)
       expect(verilog).to match(/output.*q/)
     end
 
@@ -103,7 +104,7 @@ RSpec.describe RHDL::HDL::DFlipFlopAsync do
         component.propagate
         expect(component.get_output(:q)).to eq(0)
 
-        process = fixture.to_flat_circt_nodes.processes.first
+        process = fixture.to_circt_design.flat.processes.first
         expect(process.reset_active_low).to be(true)
         expect(process.reset.to_s).to eq(reset_name.to_s)
         expect(process.reset_kind).to eq(:async)

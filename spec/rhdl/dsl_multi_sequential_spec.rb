@@ -76,7 +76,7 @@ RSpec.describe 'RHDL DSL multiple sequential blocks' do
   end
 
   it 'emits one CIRCT process per sequential block' do
-    ir = multi_seq_fixture.to_circt_nodes
+    ir = multi_seq_fixture.to_circt_design.top
 
     expect(ir.processes.length).to eq(2)
 
@@ -125,8 +125,9 @@ RSpec.describe 'RHDL DSL multiple sequential blocks' do
   end
 
   it 'preserves reset metadata when flattening child sequential processes' do
-    ir = reset_parent_fixture.to_flat_circt_nodes
-    storage = 'child__q'
+    design = reset_parent_fixture.to_circt_design
+    ir = design.flat
+    storage = design.register_driver('child__q')
     expect(ir.regs.count { |reg| reg.name.to_s == storage }).to eq(1)
     expect(ir.assigns.map(&:target)).not_to include(storage)
     process = ir.processes.find { |entry| entry.statements.any? { |s| s.target.to_s == storage } }
@@ -137,7 +138,7 @@ RSpec.describe 'RHDL DSL multiple sequential blocks' do
     expect(process.reset_values).to eq(storage => 0)
   end
 
-  it 'resolves the signal table once and builds only proxies used by each block' do
+  it 'shares one input and one typed signal table across 24 blocks' do
     klass = Class.new(RHDL::HDL::Component) do
       include RHDL::DSL::Sequential
       input :clk
@@ -149,16 +150,13 @@ RSpec.describe 'RHDL DSL multiple sequential blocks' do
         end
       end
     end
-    proxy = RHDL::DSL::Behavior::BehaviorOutputProxy
-    allow(klass).to receive(:_signals).and_call_original
-    allow(proxy).to receive(:new).and_call_original
-
-    blocks = klass.execute_sequential_for_synthesis
-    expect(blocks.map { |block| block.assignments.map(&:target) }).to eq(Array.new(24) { |i| [:"word_#{i}"] })
-    aggregate_failures do
-      expect(klass).to have_received(:_signals).once
-      expect(proxy).to have_received(:new).exactly(24).times
+    definition = klass.elaborate
+    expect(definition.state_registers.keys).to eq(Array.new(24) { |i| :"word_#{i}" })
+    sources = definition.state_registers.values.map do |reg|
+      definition.drivers.fetch(reg.id).fetch(0).fetch(2)
     end
+    expect(sources).to eq([definition[:data].id] * 24)
+    expect(definition.items.count { |i| i[:op] == :reg }).to eq(24)
   end
 
   it 'keeps dynamic signals, locals, writes and resets specific to a block and parameter binding' do
@@ -185,22 +183,21 @@ RSpec.describe 'RHDL DSL multiple sequential blocks' do
       end
     end
     [5, 12].each do |width|
-      first, second = klass.execute_sequential_for_synthesis(parameters: { bits: width })
-      expect(first.clock).to eq(:clk1)
-      expect(first.reset).to eq(:rst_n)
-      expect(first.reset_active_low).to be(true)
-      expect(first.reset_values).to eq(first_q: 0)
-      expect(second.clock).to eq(:clk2)
-      expect(second.reset).to be_nil
-      expect(first.assignments.map { |a| [a.target, a.expr.name, a.expr.width] }).to eq([[:first_q, :'data-bus', width]])
-      expect(second.assignments.map { |a| [a.target, a.expr.name, a.expr.width] })
-        .to eq([[:stage, :first_q, width], [:second_q, :stage, width]])
-      expect(captured[-1]).not_to equal(captured[-2])
+      definition = klass.elaborate(bits: width)
+      expect(captured.last(2).map(&:owner)).to all(equal(definition))
+      expect(captured.last(2).map(&:id).uniq).to eq([definition[:first_q].id])
+      dut = klass.from_definition(definition)
+      word = (1 << width) - 3
+      dut.poke(:rst_n, 1).poke(:'data-bus', word)
+      dut.poke(:clk1, 1).commit.expect(:first_q, word)
+      dut.poke(:clk2, 1).commit.expect(:second_q, 0)
+      dut.poke(:clk2, 0).evaluate
+      dut.poke(:clk2, 1).commit.expect(:second_q, word)
+      dut.poke(:rst_n, 0).evaluate.expect(:first_q, 0).expect(:second_q, word)
     end
   end
 
   it 'exposes unread names to sequential branches and gives signal readers precedence over helpers' do
-    contexts = []
     observed = []
     klass = Class.new(RHDL::HDL::Component) do
       include RHDL::DSL::Sequential
@@ -210,24 +207,20 @@ RSpec.describe 'RHDL DSL multiple sequential blocks' do
       wire :pending_word, width: 7
       output :q, width: 7
       sequential clock: :clk do
-        contexts << @context
         q <= public_send(:hash)
       end
       sequential clock: :clk do
-        contexts << @context
         observed << [respond_to?(:pending_word), respond_to?(:undefined_signal), pending_word.width]
         pending_word <= if_chain(width: 7).when_cond(enable, 19).else_val(q)
       end
     end
-    first, second = klass.execute_sequential_for_synthesis
-    expect(first.assignments.first.expr.name).to eq(:hash)
+    dut = klass.new
     expect(observed).to eq([[true, false, 7]])
-    expect(second.assignments.map(&:target)).to eq([:pending_word])
-    selection = second.assignments.first.expr
-    expect(selection.condition.name).to eq(:enable)
-    expect(selection.when_true.value).to eq(19)
-    expect(selection.when_false.name).to eq(:q)
-    expect(contexts.first.proxies[:q]).not_to equal(contexts.last.proxies[:q])
+    dut.poke(:hash, 43).poke(:enable, 1).poke(:clk, 1).commit.expect(:q, 43)
+    expect(dut.read_reg(:pending_word)).to eq(19)
+    dut.poke(:clk, 0).evaluate
+    dut.poke(:hash, 7).poke(:enable, 0).poke(:clk, 1).commit.expect(:q, 7)
+    expect(dut.read_reg(:pending_word)).to eq(43)
   end
 
   it 'preserves unusual names including evaluator setup methods' do
@@ -244,7 +237,9 @@ RSpec.describe 'RHDL DSL multiple sequential blocks' do
         end
       end
     end
-    blocks = klass.execute_sequential_for_synthesis
-    expect(blocks.map { |block| block.assignments.fetch(0).expr.name }).to eq(sources)
+    dut = klass.new
+    sources.each_with_index { |pin, i| dut.poke(pin, 0x100 + i) }
+    dut.poke(:clk, 1).commit
+    expect(sources.each_index.map { |i| dut.read_reg(:"result_#{i}") }).to eq((256..260).to_a)
   end
 end

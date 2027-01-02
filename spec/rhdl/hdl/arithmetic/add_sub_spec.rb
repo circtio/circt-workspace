@@ -29,7 +29,7 @@ RSpec.describe RHDL::HDL::AddSub do
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::AddSub.to_flat_circt_nodes
+      ir = RHDL::HDL::AddSub.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(8)  # a, b, sub, result, cout, overflow, zero, negative
     end
@@ -37,8 +37,9 @@ RSpec.describe RHDL::HDL::AddSub do
     it 'generates valid Verilog' do
       verilog = RHDL::HDL::AddSub.to_verilog
       expect(verilog).to include('module add_sub')
-      expect(verilog).to include('input [7:0] a')
-      expect(verilog).to include('output [7:0] result')
+      ports = CirctHelper.extract_verilog_ports(verilog)
+      expect(ports[:inputs]).to include('a' => 8)
+      expect(ports[:outputs]).to include('result' => 8)
     end
 
     it 'generates valid CIRCT MLIR' do

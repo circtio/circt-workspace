@@ -47,7 +47,7 @@ RSpec.describe RHDL::HDL::IncDec do
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::IncDec.to_flat_circt_nodes
+      ir = RHDL::HDL::IncDec.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(4)  # a, inc, result, cout
     end
@@ -55,8 +55,9 @@ RSpec.describe RHDL::HDL::IncDec do
     it 'generates valid Verilog' do
       verilog = RHDL::HDL::IncDec.to_verilog
       expect(verilog).to include('module inc_dec')
-      expect(verilog).to include('input [7:0] a')
-      expect(verilog).to include('output [7:0] result')
+      ports = CirctHelper.extract_verilog_ports(verilog)
+      expect(ports[:inputs]).to include('a' => 8)
+      expect(ports[:outputs]).to include('result' => 8)
     end
 
     it 'generates valid CIRCT MLIR' do

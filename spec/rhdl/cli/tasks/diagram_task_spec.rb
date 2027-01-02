@@ -115,7 +115,7 @@ RSpec.describe RHDL::CLI::Tasks::DiagramTask do
 
   describe '#generate_hierarchical_diagram' do
     let(:task) { described_class.new }
-    let(:component) { RHDL::HDL::Counter.new('test_counter', width: 4) }
+    let(:component) { RHDL::HDL::Counter.new('test_counter') }
 
     it 'generates hierarchical diagram files without error' do
       base_dir = File.join(temp_dir, 'hierarchical')

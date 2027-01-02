@@ -78,11 +78,11 @@ RSpec.describe RHDL::HDL::DualPortRAM do
 
   describe 'synthesis' do
     it 'has memory DSL defined' do
-      expect(RHDL::HDL::DualPortRAM.memory_dsl_defined?).to be_truthy
+      expect(RHDL::HDL::DualPortRAM.elaborate.storage_ids).not_to be_empty
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::DualPortRAM.to_flat_circt_nodes
+      ir = RHDL::HDL::DualPortRAM.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(9)  # clk, we_a, we_b, addr_a, addr_b, din_a, din_b, dout_a, dout_b
       expect(ir.memories.length).to eq(1)
@@ -91,7 +91,8 @@ RSpec.describe RHDL::HDL::DualPortRAM do
     it 'generates valid Verilog' do
       verilog = RHDL::HDL::DualPortRAM.to_verilog
       expect(verilog).to include('module dual_port_ram')
-      expect(verilog).to include('input [7:0] addr_a')
+      ports = CirctHelper.extract_verilog_ports(verilog, top: RHDL::HDL::DualPortRAM.module_name)
+      expect(ports[:inputs]).to include('addr_a' => 8)
       expect(verilog).to match(/output.*\[7:0\].*dout_a/)
     end
 

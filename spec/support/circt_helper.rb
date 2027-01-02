@@ -19,7 +19,7 @@ module CirctInterfaceAssertions
   # Check the serialized design against all elaborated Ruby ports. MLIR
   # assembly may freely change whitespace and SSA names between releases.
   def expect_circt_interface(component_class, top_name)
-    design = RHDL::Codegen::CIRCT::Design.from_mlir(component_class.to_circt)
+    design = component_class.to_circt_design
     reference = component_class.new('reference')
     expected = reference.inputs.to_h { |name, pin| [name.to_s, [:in, pin.width]] }
     expected.merge!(reference.outputs.to_h { |name, pin| [name.to_s, [:out, pin.width]] })
@@ -115,7 +115,7 @@ module CirctHelper
   def validate_circt_export(component_class, test_vectors:, base_dir:, has_clock: false)
     # Get RHDL outputs
     rhdl_verilog = component_class.to_verilog
-    rhdl_firrtl = component_class.to_firrtl
+    rhdl_firrtl = component_class.to_circt_design.firrtl
 
     # Convert FIRRTL to Verilog using firtool
     circt_result = firtool_to_verilog(rhdl_firrtl, base_dir: File.join(base_dir, "circt"))
@@ -282,7 +282,7 @@ module CirctHelper
   # Simple validation that just checks firtool can parse and compile CIRCT text
   # without running full simulation comparison
   def validate_firrtl_syntax(component_class, base_dir:)
-    rhdl_firrtl = component_class.to_firrtl
+    rhdl_firrtl = component_class.to_circt_design.firrtl
     result = firtool_to_verilog(rhdl_firrtl, base_dir: base_dir)
 
     {
@@ -296,7 +296,7 @@ module CirctHelper
   # Validate hierarchical CIRCT export using to_circt_hierarchy
   # This includes all submodule definitions in a single circuit
   def validate_hierarchical_firrtl(component_class, base_dir:)
-    rhdl_firrtl = component_class.to_firrtl_hierarchy
+    rhdl_firrtl = component_class.to_circt_design.firrtl
     result = firtool_to_verilog(rhdl_firrtl, base_dir: base_dir)
 
     {
@@ -314,14 +314,18 @@ module CirctHelper
 
   # Extract port names and widths from Verilog module definition
   # Returns { inputs: { name => width }, outputs: { name => width } }
-  def extract_verilog_ports(verilog_source)
+  def extract_verilog_ports(verilog_source, top: nil)
+    name = top ? Regexp.escape(top) : /\w+/
+    # firtool groups adjacent pins of the same direction and width. Strip
+    # source references first, including paths that contain input or output.
+    verilog_source = verilog_source.gsub(%r{//[^\n]*}, '')
     inputs = {}
     outputs = {}
     current_direction = nil
     current_width = 1
 
     # Match module definition to end of port list
-    if verilog_source =~ /module\s+\w+\s*\(([\s\S]*?)\);/m
+    if verilog_source =~ /module\s+#{name}\s*(?:\#\s*\(.*?\)\s*)?\((.*?)\);/m
       port_block = $1
 
       # Parse line by line to handle firtool's multi-line format

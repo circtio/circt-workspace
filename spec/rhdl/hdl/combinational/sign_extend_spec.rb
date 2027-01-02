@@ -25,7 +25,7 @@ RSpec.describe RHDL::HDL::SignExtend do
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::SignExtend.to_flat_circt_nodes
+      ir = RHDL::HDL::SignExtend.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(2)  # a, y
     end
@@ -33,8 +33,9 @@ RSpec.describe RHDL::HDL::SignExtend do
     it 'generates valid Verilog' do
       verilog = RHDL::HDL::SignExtend.to_verilog
       expect(verilog).to include('module sign_extend')
-      expect(verilog).to include('input [7:0] a')
-      expect(verilog).to include('output [15:0] y')
+      ports = CirctHelper.extract_verilog_ports(verilog)
+      expect(ports[:inputs]).to include('a' => 8)
+      expect(ports[:outputs]).to include('y' => 16)
     end
 
     it 'generates valid CIRCT MLIR' do

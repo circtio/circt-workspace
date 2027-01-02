@@ -19,7 +19,7 @@ RSpec.describe RHDL::HDL::ZeroExtend do
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::ZeroExtend.to_flat_circt_nodes
+      ir = RHDL::HDL::ZeroExtend.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
     end
 

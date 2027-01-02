@@ -205,9 +205,9 @@ RSpec.describe 'Behavior DSL' do
 
     it 'generates correct Verilog for multi-bit signals' do
       verilog = Behavior8BitAdder.to_verilog
-      expect(verilog).to include('input [7:0] a')
-      expect(verilog).to include('input [7:0] b')
-      expect(verilog).to include('output [7:0] sum')
+      ports = CirctHelper.extract_verilog_ports(verilog)
+      expect(ports[:inputs]).to include('a' => 8, 'b' => 8)
+      expect(ports[:outputs]).to include('sum' => 8)
     end
   end
 
@@ -600,20 +600,22 @@ RSpec.describe 'Behavior DSL' do
 
     it 'settles the hierarchy only once when no register needs updating' do
       top = BehaviorHierarchySiblingTop.new('idle_top')
-      allow(top).to receive(:stabilize_component_hierarchy).and_call_original
+      frame = top.instance_variable_get(:@frame)
+      allow(frame).to receive(:sample).and_call_original
 
       top.set_input(:src, 1)
       top.propagate
 
-      expect(top).to have_received(:stabilize_component_hierarchy).with(top, max_iterations: anything).once
+      expect(frame).to have_received(:sample).once
       expect(top.get_output(:producer_q)).to eq(0)
     end
 
     it 'reuses static expressions per instance without freezing wire or register values' do
-      cached = BehaviorHierarchySiblingTop.new('cached').cache_combinational_behavior!(static_expressions: true)
-      other = BehaviorHierarchySiblingTop.new('other').cache_combinational_behavior!(static_expressions: true)
+      shared = BehaviorHierarchySiblingTop.elaborate
+      cached = BehaviorHierarchySiblingTop.from_definition(shared)
+      other = BehaviorHierarchySiblingTop.from_definition(shared)
       reference = BehaviorHierarchySiblingTop.new('reference')
-      allow(RHDL::DSL::Sequential::SequentialContext).to receive(:new).and_call_original
+      expect(CIRCT::Typed::Definition).not_to receive(:new)
 
       [1, 0, 0, 1, 1, 0].each do |bit|
         [reference, cached, other].each do |top|
@@ -625,18 +627,16 @@ RSpec.describe 'Behavior DSL' do
           expect(other.get_output(signal)).to eq(0)
         end
       end
-      # Two sequential blocks per hierarchy, built once in each cached
-      # component and on each of the six rising edges in the reference.
-      expect(RHDL::DSL::Sequential::SequentialContext).to have_received(:new).exactly(16).times
+      expect(cached.definition).to equal(other.definition)
+      expect(cached.definition).not_to equal(reference.definition)
     end
 
     it 'reuses settled wire-only behavior while still sampling all clock edges' do
       top = BehaviorHierarchySiblingTop.new('cached_top')
       top.cache_combinational_behavior!
       top.propagate
-      allow(top).to receive(:execute_behavior).and_call_original
+      expect(top.class).not_to receive(:elaborate)
       top.propagate
-      expect(top).not_to have_received(:execute_behavior)
 
       top.out_set(:producer_q, 1)
       top.propagate
@@ -688,6 +688,7 @@ RSpec.describe 'Behavior DSL' do
       top.cache_combinational_behavior!
       2.times { top.propagate }
       expect(gate).to have_received(:propagate).twice
+      expect { top.to_circt_design }.to raise_error(CIRCT::Typed::Unsupported, /attached peripherals/)
     end
 
     it 'traditional propagate still works' do
@@ -731,16 +732,15 @@ RSpec.describe 'Behavior DSL' do
 
   describe 'IR generation' do
     it 'generates IR assigns from behavior block' do
-      result = BehaviorAndGate.send(:behavior_to_circt_assigns)
-      ir_assigns = result[:assigns]
-      expect(ir_assigns.length).to eq(1)
-      expect(ir_assigns[0].target).to eq(:y)
-      expect(ir_assigns[0].expr).to be_a(RHDL::Codegen::CIRCT::IR::BinaryOp)
-      expect(ir_assigns[0].expr.op).to eq(:&)
+      definition = BehaviorAndGate.elaborate
+      target = definition.ports.fetch(:y)
+      drivers = definition.drivers.fetch(target.id)
+      expect(drivers.size).to eq(1)
+      expect(definition.items.fetch(drivers.first.fetch(2))).to include(op: :prim, name: :and)
     end
 
     it 'generates complete IR module definition' do
-      ir = BehaviorFullAdder.to_flat_circt_nodes
+      ir = BehaviorFullAdder.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(5)
       expect(ir.assigns.length).to eq(2)

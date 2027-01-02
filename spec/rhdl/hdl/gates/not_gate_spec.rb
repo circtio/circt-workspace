@@ -21,7 +21,7 @@ RSpec.describe RHDL::HDL::NotGate do
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::NotGate.to_flat_circt_nodes
+      ir = RHDL::HDL::NotGate.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(2)
       expect(ir.assigns.length).to be >= 1
@@ -30,8 +30,9 @@ RSpec.describe RHDL::HDL::NotGate do
     it 'generates valid Verilog' do
       verilog = RHDL::HDL::NotGate.to_verilog
       expect(verilog).to include('module not_gate')
-      expect(verilog).to include('input a')
-      expect(verilog).to include('output y')
+      ports = CirctHelper.extract_verilog_ports(verilog)
+      expect(ports[:inputs]).to include('a' => 1)
+      expect(ports[:outputs]).to include('y' => 1)
       expect(verilog).to include('assign y')
     end
 

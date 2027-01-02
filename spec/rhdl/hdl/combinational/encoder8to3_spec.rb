@@ -22,7 +22,7 @@ RSpec.describe RHDL::HDL::Encoder8to3 do
     end
 
     it 'generates valid IR' do
-      ir = RHDL::HDL::Encoder8to3.to_flat_circt_nodes
+      ir = RHDL::HDL::Encoder8to3.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
       expect(ir.ports.length).to eq(3)  # a, y, valid
     end
@@ -30,8 +30,9 @@ RSpec.describe RHDL::HDL::Encoder8to3 do
     it 'generates valid Verilog' do
       verilog = RHDL::HDL::Encoder8to3.to_verilog
       expect(verilog).to include('module encoder8to3')
-      expect(verilog).to include('input [7:0] a')
-      expect(verilog).to include('output [2:0] y')
+      ports = CirctHelper.extract_verilog_ports(verilog)
+      expect(ports[:inputs]).to include('a' => 8)
+      expect(ports[:outputs]).to include('y' => 3)
     end
 
     it 'generates valid CIRCT MLIR' do
