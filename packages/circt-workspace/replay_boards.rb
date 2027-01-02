@@ -2,6 +2,7 @@
 
 require 'circt/components'
 require 'circt/core'
+require 'digest'
 require 'fileutils'
 require 'json'
 require 'tmpdir'
@@ -67,6 +68,28 @@ module ReplayBoards
     end
   end
 
+  # Prove that emitted spans can navigate back to the checked-out hardware.
+  # Imported trees have their own source provenance tests.
+  def check_sources!(board, unit)
+    map = unit.debug_map
+    root = File.expand_path('../..', __dir__)
+    sizes = map.to_h.fetch('files').to_h do |source, digest|
+      path = File.expand_path(source, root)
+      raise "#{board} stale source digest for #{source}" unless Digest::SHA256.file(path).hexdigest == digest
+      [source, File.foreach(path).count]
+    end
+    outputs = unit.interface.select { |port| port.direction.to_s == 'out' }
+    raise "#{board} has no top-level outputs" if outputs.empty?
+    outputs.each do |port|
+      found = map.resolve(port.name).any? do |span|
+        span.line.between?(1, sizes.fetch(span.file, 0)) &&
+          File.expand_path(span.file, root).start_with?(File.join(root, 'packages/circt-rb-examples/'))
+      end
+      raise "#{board} output #{port.name} has no hardware source" unless found
+    end
+    puts "#{board} resolved #{outputs.length} outputs against #{sizes.length} source files"
+  end
+
   # Join child-first batches into one circuit. Replay that circuit through
   # both the public Rust API and the host byte decoder and compare it with the
   # original batched FIRRTL, including source labels and latch policy.
@@ -97,6 +120,7 @@ module ReplayBoards
         raise "Missing typed Ruby construction for #{board}"
       end
 
+      check_sources!(board, unit) if COMPONENTS.key?(board)
       top = unit.top_name
       File.binwrite(File.join(dir, 'construction', "#{top}.fir"), unit.firrtl)
       puts "#{board} compiled #{modules.size} modules and #{unit.firrtl.bytesize} FIRRTL bytes"

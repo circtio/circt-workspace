@@ -9,7 +9,7 @@ module ChiselParity
   ROOT = File.expand_path('../circt-conformance/chisel/traces', __dir__)
   BACKENDS = %i[ruby interpreter jit compiler arcilator verilator].freeze
 
-  class Arithmetic < CIRCT::TypedRawComponent
+  class Arithmetic < CIRCT::Component
     input :a, sint(8)
     input :b, sint(8)
     input :shift, uint(3)
@@ -26,14 +26,14 @@ module ChiselParity
     output :extended_diff, uint
 
     behavior do
-      wrap <= a + b
+      wrap <= a.add_wrap(b)
       full <= a.add_full(b)
       difference <= a.sub_full(b)
       product <= a * b
       quotient <= a / b
       remainder <= a % b
       less <= (a < b)
-      left <= a << shift
+      left <= a.shift_left_full(shift)
       right <= a >> shift
       pair <= cat(a, b)
       parity <= a.as_uint.reduce_xor
@@ -47,20 +47,22 @@ module ChiselParity
     end
   end
 
-  class Accumulate < CIRCT::TypedComponent
+  class Accumulate < CIRCT::Component
+    clocked!
     input :enable, bool
     input :load, bool
     input :data, uint(8)
     output :total, uint
     behavior do
       value = reg(:r, uint(8), init: 0)
-      when_(enable) { value <= value + data }
+      when_(enable) { value <= value.add_wrap(data) }
       when_(load) { value <= data }
       total <= value
     end
   end
 
-  class ClockTransfer < CIRCT::TypedComponent
+  class ClockTransfer < CIRCT::Component
+    clocked!
     input :sampleClock, clock
     input :clear, bool
     input :enable, bool
@@ -78,7 +80,7 @@ module ChiselParity
     end
   end
 
-  class Relay < CIRCT::TypedRawComponent
+  class Relay < CIRCT::Component
     MODE = enum(idle: 0, send: 3, stop: 5)
     PAYLOAD = bundle(mode: MODE, data: vec(2, uint(5)), side: mixed_vec(bool, sint(4)))
     CHANNEL = bundle(valid: bool, ready: flipped(bool), bits: PAYLOAD)
@@ -87,7 +89,7 @@ module ChiselParity
     behavior { tx <= rx }
   end
 
-  class Routing < CIRCT::TypedRawComponent
+  class Routing < CIRCT::Component
     input :mode, Relay::MODE
     input :x, uint(5)
     input :y, uint(5)
@@ -121,7 +123,8 @@ module ChiselParity
     end
   end
 
-  class Storage < CIRCT::TypedComponent
+  class Storage < CIRCT::Component
+    clocked!
     input :rd, uint(3)
     input :wr, uint(3)
     input :d, uint(16)
@@ -152,7 +155,7 @@ module ChiselParity
     end
   end
 
-  class BinaryUtilities < CIRCT::TypedRawComponent
+  class BinaryUtilities < CIRCT::Component
     input :a, uint(8)
     input :b, uint(3)
     %i[ones binary one enc reverse fill converted selected updated progress matrix flags].each { |key| output key, uint }
@@ -160,8 +163,8 @@ module ChiselParity
     behavior do
       x = a.take(6)
       updated <= x.bit_set(b, a[1])
-      progress <= vec_iterate(x, 4) { |v| v + 2 }.as_uint
-      matrix <= vec_tabulate(2, 3) { |i, j| x + i * 3 + j }.as_uint
+      progress <= vec_iterate(x, 4) { |v| v.add_wrap(2) }.as_uint
+      matrix <= vec_tabulate(2, 3) { |i, j| x.add_wrap(i * 3).add_wrap(j) }.as_uint
       flags <= cat(pop_count_at_least(2, x), pop_count_greater_than(3, x),
                    pop_count_equal(4, x), a[1].implies(x[0]))
       ones <= pop_count(a)
@@ -176,7 +179,8 @@ module ChiselParity
     end
   end
 
-  class Buffered < CIRCT::TypedComponent
+  class Buffered < CIRCT::Component
+    clocked!
     parameter :depth, default: 3
     parameter :flow, default: false
     parameter :pipe, default: false
@@ -209,7 +213,8 @@ module ChiselParity
     end
   end
 
-  class BurstControl < CIRCT::TypedComponent
+  class BurstControl < CIRCT::Component
+    clocked!
     input :req, uint(3)
     input :data, uint(24)
     input :ready, bool
