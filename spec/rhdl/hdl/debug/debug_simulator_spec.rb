@@ -71,6 +71,30 @@ RSpec.describe RHDL::Debug::DebugSimulator do
     expect(sim.time).to eq(10)
   end
 
+  it 'settles a feedback datapath before run, full-step and half-step edges' do
+    flip = RHDL::HDL::DFlipFlop.new('acc')
+    adder = RHDL::HDL::FullAdder.new('adder')
+    mux = RHDL::HDL::Mux2.new('select')
+    RHDL::Sim::Component.connect(flip.outputs[:q], adder.inputs[:a])
+    RHDL::Sim::Component.connect(adder.outputs[:sum], mux.inputs[:b])
+    RHDL::Sim::Component.connect(mux.outputs[:y], flip.inputs[:d])
+    RHDL::Sim::Component.connect(clock, flip.inputs[:clk])
+    [mux, adder, flip].each { |part| sim.add_component(part) }
+    flip.set_input(:en, 1)
+    mux.set_input(:sel, 1)
+    adder.set_input(:b, 1)
+    sim.run(1)
+    expect(flip.get_output(:q)).to eq(1)
+    adder.set_input(:b, 0)
+    sim.step_cycle
+    expect(flip.get_output(:q)).to eq(1)
+    adder.set_input(:b, 1)
+    sim.step_half_cycle
+    expect(flip.get_output(:q)).to eq(0)
+    sim.step_half_cycle
+    expect(clock.cycle_count).to eq(3)
+  end
+
   it 'pauses on breakpoint' do
     triggered = false
     sim.add_breakpoint { |s| s.current_cycle >= 5 }

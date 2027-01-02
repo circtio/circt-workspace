@@ -175,16 +175,41 @@ We counted changes against the component revisions in [the integration baseline]
 | Area | Added | Removed | Net |
 | --- | ---: | ---: | ---: |
 | Ruby frontend | 1,788 | 5,547 | −3,759 |
-| Ruby simulator | 277 | 2,970 | −2,693 |
+| Ruby simulator | 364 | 2,979 | −2,615 |
 | Ruby compiler | 248 | 2,497 | −2,249 |
 | Import and raising | 157 | 7,301 | −7,144 |
-| Other Ruby packages | 77 | 183 | −106 |
-| Native host and builder | 933 | 2,741 | −1,808 |
+| Other Ruby packages | 82 | 193 | −111 |
+| Native host and builder | 1,005 | 2,753 | −1,748 |
 | Rust runtime | 63 | 18 | +45 |
 | Construction schemas | 83 | 154 | −71 |
-| Examples and harnesses | 52 | 114 | −62 |
-| Web and desktop | 159 | 1,640 | −1,481 |
-| **Total** | **3,837** | **23,165** | **−19,328** |
+| Examples and harnesses | 54 | 116 | −62 |
+| Web and desktop | 163 | 1,642 | −1,479 |
+| **Total** | **4,007** | **23,200** | **−19,193** |
+
+Across the SDK gems, production Ruby fell from 48,852 to 32,974 lines.
+The frontend accounts for 6,024 of those lines and the standalone reference
+simulator for 999.
+
+### Compile and step costs
+
+Each run used a fresh Ruby process and compiled the same board through
+verified hardware MLIR. The table reports the medians of three interleaved
+trials on one shared Linux worker. CPU time sums the parent and child
+processes. Peak resident memory measures the Ruby process alone. Each
+trial checked the FIRRTL and MLIR digests against the corresponding tree.
+
+| Design | CPU seconds before | After | Peak MiB before | After |
+| --- | ---: | ---: | ---: | ---: |
+| MOS 6502 | 1.59 | 2.39 | 48.46 | 59.95 |
+| Apple II | 2.24 | 2.44 | 43.09 | 42.97 |
+| Game Boy | 2.24 | 3.33 | 51.26 | 60.39 |
+| RISC-V | 1.91 | 2.60 | 48.80 | 55.56 |
+
+Cold compilation cost more CPU time on all four designs. These measurements
+include contention from concurrent verification jobs. A separate 16-bit
+counter benchmark drove both edges and checked the final count over 15
+runs of 10,000 cycles. The reference simulator went from a median of 112 to
+64 allocations per cycle and from 10,852 to 11,963 cycles per CPU second.
 
 ### Browser download size
 
@@ -204,12 +229,37 @@ The Yosys check compared each module at its ports and at matched child connectio
 | System | Same RTL | Proved | Signals with a Ruby location before | After | Top outputs with locations after |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | MOS 6502 | 0 | 13 | 244 / 355 | 354 / 381 | 14 / 14 |
-| Apple II | 3 | 8 | 184 / 255 | 310 / 330 | 24 / 24 |
+| Apple II | 3 | 8 | 184 / 255 | 311 / 332 | 24 / 24 |
 | Game Boy | 4 | 18 | 788 / 995 | 1,146 / 1,231 | 39 / 39 |
 | RISC-V | 5 | 14 | 1,014 / 1,140 | 1,174 / 1,210 | 17 / 17 |
-| Total | 12 | 53 | 2,230 / 2,745 | 2,984 / 3,152 | 94 / 94 |
+| Total | 12 | 53 | 2,230 / 2,745 | 2,985 / 3,154 | 94 / 94 |
 
 The number of lowered signals changed. Each recorded source digest matched its file, and every mapped line fell within the source. Game Boy's `debug_const_one` gained the missing top-level location. `bundle exec rake packages:replay_boards` additionally checks CPU8 and pipelined RISC-V, for 121 of 121 outputs across the six handwritten boards.
+
+### Reimport and integration evidence
+
+The clean regenerations reproduced all 6,185 tracked Ruby files. Counts
+include the reusable cells and the system configurations. The Game Boy
+import additionally matched all 132 on-demand files, including 76 Ruby
+sources, after normalizing temporary roots and GHDL timestamps.
+
+| Project | Ruby files |
+| --- | ---: |
+| ao486 | 54 |
+| SPARC64 W1 | 493 |
+| OpenSPARC T1 | 1,369 |
+| OpenSPARC T2 | 2,756 |
+| A2O | 935 |
+| BOOM | 222 |
+| NVDLA | 340 |
+| RISC-V Mini, both Chisel configurations | 16 |
+
+The four regular RSpec shards ran 6,926 examples without failures.
+The web checks matched 203 compiler and source inputs and all 14 shipped
+simulation binaries. Three Game Boy engines produced matching title,
+menu and first-level display hashes through 57,333,752 dots. Each restored
+checkpoint continued for a further 1,024 dots. Publication remains gated
+on CI for the combined workspace revision.
 
 ## Risks and mitigations
 
