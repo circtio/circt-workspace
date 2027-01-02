@@ -61,23 +61,22 @@ to build the interpreter gems from source.
 
 ## Install from RubyGems
 
-Use the checkout above for typed generators and the shared compiler.
-It pins the SDK and example sources together at `0.2.0.pre.1`.
-The commands below install the earlier public preview.
+For interactive simulation, run `gem install circt-sim-ruby -v 0.2.0.pre.1`
+and start `irb -rcirct/sim/ruby`. This installs three pure Ruby gems.
 
-Use Ruby 3.1 or newer. The [`circt` prerelease](https://rubygems.org/gems/circt/versions/0.1.0.pre.1)
-installs the 17 SDK gems together. Building `fiddle` requires a C compiler,
+Use Ruby 3.1 or newer. The [`circt` prerelease](https://rubygems.org/gems/circt/versions/0.2.0.pre.1)
+installs the 19 SDK gems together. Building `fiddle` requires a C compiler,
 Make and the development headers for Ruby and libffi. For the system Ruby
 on Debian or Ubuntu, install `build-essential`, `ruby-dev` and `libffi-dev`.
 
 ```sh
-gem install circt -v 0.1.0.pre.1
+gem install circt -v 0.2.0.pre.1
 ruby -rcirct -e 'puts CIRCT::VERSION'
 circt --help
 ```
 
-The version should be `0.1.0.pre.1`. Add the [seven board libraries](https://rubygems.org/gems/circt-examples/versions/0.1.0.pre.1)
-with `gem install circt-examples -v 0.1.0.pre.1`. See the [Ruby installation guide](https://circt.io/docs/installation/ruby-sdk#install-from-rubygems)
+The version should be `0.2.0.pre.1`. Add the [seven board libraries](https://rubygems.org/gems/circt-examples/versions/0.2.0.pre.1)
+with `gem install circt-examples -v 0.2.0.pre.1`. See the [Ruby installation guide](https://circt.io/docs/installation/ruby-sdk#install-from-rubygems)
 for a Gemfile, the interpreter-only install and a circuit to try.
 
 ## Quick start
@@ -220,8 +219,8 @@ To export the 16-bit ALU as a FIRRTL circuit, run
 `bundle exec circt export --lang firrtl --out ./output arithmetic/alu_16bit`.
 
 See the [FIRRTL guide](https://github.com/circtio/circt-docs/blob/main/docs/public/reference/compiler.md#compile-firrtl)
-for source locations, memory initialization and feedback. The published
-`0.1.0.pre.1` gems predate this compiler path.
+for source locations, memory initialization and feedback. The full SDK
+includes the native compiler sources and builds them on first use.
 
 New designs require the pinned [CIRCT](https://circt.llvm.org/) release
 `firtool-1.162.0`. The `frontend.rb` example emits MLIR from a custom frontend and tests

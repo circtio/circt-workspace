@@ -147,6 +147,22 @@ Each phase starts with a failing check. Run the smallest matching tests after ch
 | 4 | Inspect the classic request entering Rust. It uses v1. | Capture only v2, reject the previous format, verify MLIR imports, source locations and independent instances. |
 | 5 | Compare every new board to the recorded source and reference behavior. | Repeat hardware, browser, installed SDK and conformance checks. Record performance and change size. |
 
+## Release checks
+
+The release covers every public Ruby package at `0.2.0.pre.1` and the Rust
+client at `0.1.0-alpha.2`. The Rust client still compiles MLIR with the pinned
+tools. The host and simulator libraries travel with the source gems.
+
+1. Regenerate all editable examples from pinned sources in empty directories.
+   Compare complete inventories, including reports and source locations.
+   Inspect any differences before updating checked-in files.
+2. Run hardware comparisons, the complete test suite and the release packages
+   on matched revisions. Check the Cargo package and exact dependency versions
+   in isolation. Resolve failures before updating any main branch.
+3. Fast-forward the reviewed revisions, verify the workspace pins, then
+   publish dependencies before their consumers. Verify registry checksums and
+   exercise fresh installs of the interpreter, SDK, board gems and Rust client.
+
 ## Review record
 
 The comparison starts at [workspace e4d4dad8](https://github.com/circtio/circt-workspace/tree/e4d4dad83dc70e9b7a141b0033815501c7e18751) with its own pinned SDK and host. Each checkout used its matching ABI and the same CIRCT release. The handwritten circuit definitions were left intact. The changes in the board gems are in the runners, harnesses and CI pins.

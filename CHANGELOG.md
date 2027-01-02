@@ -34,6 +34,16 @@ public SDK uses the `circt` package name.
 - The MOS 6502 control unit exports Verilog from its Ruby state machine. The module keeps its name. Its ports and behavior now match the compiled design, and generated internal names can differ from the old handwritten template.
 - The browser simulator ships rebuilt models and Game Boy checkpoints. Tracing during schematic layout keeps the worker canvas, signal labels and static legend mounted.
 
+### Library releases
+
+- The Ruby `0.2.0.pre.1` release contains 19 SDK gems and eight example gems.
+  Use `gem install circt-sim-ruby -v 0.2.0.pre.1` for the standalone interpreter.
+  It depends only on `circt-dsl` and `circt-support`. Upgrading a project
+  that instantiates components with only `circt-dsl` requires adding
+  `circt-sim-ruby` or the full `circt` gem.
+- The Rust `circt` crate and its examples use `0.1.0-alpha.2`.
+  The client continues to accept MLIR text and bytecode. Its public API is unchanged.
+
 ### RubyGems prerelease 0.1.0.pre.1
 
 - [`circt`](https://rubygems.org/gems/circt/versions/0.1.0.pre.1) adds the Ruby
