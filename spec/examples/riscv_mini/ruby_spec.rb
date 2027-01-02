@@ -5,6 +5,26 @@ require 'open3'
 require 'rbconfig'
 
 RSpec.describe 'riscv-mini Ruby interpreter' do
+  it 'fetches from the reset vector through the Ruby pin adapter for both imported cores' do
+    require_relative '../../../examples/riscv_mini/runner'
+
+    %w[area simple].each do |config|
+      path = File.expand_path("../../../examples/riscv_mini/hardware/#{config}", __dir__)
+      RiscvMini::RubyPins.open(RiscvMini.core(path)) do |pins|
+        4.times do
+          pins.poke(:clock, 0).poke(:reset, 1)
+          pins.poke(:io_icache_resp_valid, 0).poke(:io_dcache_resp_valid, 0).evaluate
+          expect(pins.peek(:io_icache_req_valid)).to eq(0)
+          pins.poke(:clock, 1).commit
+        end
+        pins.poke(:clock, 0).poke(:reset, 0)
+        pins.poke(:io_icache_resp_valid, 1).poke(:io_dcache_resp_valid, 1).evaluate
+        expect(pins.peek(:io_icache_req_valid)).to eq(1)
+        expect(pins.peek(:io_icache_req_bits_addr)).to eq(0x200)
+      end
+    end
+  end
+
   it 'runs both imported ALUs without gems, Scala, native simulators or compiler tools' do
     env = { 'PATH' => '/nonexistent', 'RHDL_MINIMAL_RUNTIME' => '1', 'RUBYOPT' => nil, 'RUBYLIB' => nil }
     lib = File.expand_path('../../../lib', __dir__)
