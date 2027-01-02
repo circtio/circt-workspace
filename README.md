@@ -26,7 +26,7 @@ examples together. To try it with just Git and Ruby 3.1 or newer,
 start in a fresh directory.
 
 ```sh
-git clone --depth 1 -b codex/portable-graph https://github.com/circtio/circt-workspace.git
+git clone --depth 1 https://github.com/circtio/circt-workspace.git
 cd circt-workspace
 git submodule update --init --depth 1 -- packages
 RHDL_MINIMAL_RUNTIME=1 ruby --disable-gems -Ilib packages/circt-docs/examples/typed.rb
@@ -85,7 +85,7 @@ The web simulator continues to ship binaries compiled from Ruby sources.
 | Use the full SDK | `circt` | `require 'circt'` |
 
 The first two configurations need only Ruby. Try `irb -Ilib -rcirct/sim/ruby`
-from this directory. In this checkout, the full SDK defaults to Rust.
+from this directory. The full SDK defaults to Rust.
 Software-only Ruby callbacks execute in Ruby. Missing native libraries
 and unsupported hardware surface errors. Use `backend: :ruby` to run an
 independent reference simulation deliberately.
@@ -94,25 +94,27 @@ to build the interpreter gems from source.
 
 ## Install from RubyGems
 
-These commands refer to the earlier SDK release. The graph interpreter
-and JavaScript generators are available from source on this branch.
-
-For interactive simulation, run `gem install circt-sim-ruby -v 0.2.0.pre.1`
+For a pure Ruby session, run `gem install circt-sim-ruby -v 0.3.0.pre.1`
 and start `irb -rcirct/sim/ruby`. This installs three pure Ruby gems.
 
-Use Ruby 3.1 or newer. The [`circt` prerelease](https://rubygems.org/gems/circt/versions/0.2.0.pre.1)
-installs the 19 SDK gems together. Building `fiddle` requires a C compiler,
+For the shared Rust interpreter alone, run
+`gem install circt-graph-interpreter -v 0.3.0.pre.1` and start
+`irb -rcirct/graph_interpreter`. The [full SDK](https://rubygems.org/gems/circt/versions/0.3.0.pre.1)
+installs all 20 SDK gems, including both interpreters.
+
+Use Ruby 3.1 or newer. Install stable Rust and Cargo to build the graph
+interpreter during installation. Building `fiddle` requires a C compiler,
 Make and the development headers for Ruby and libffi. For the system Ruby
 on Debian or Ubuntu, install `build-essential`, `ruby-dev` and `libffi-dev`.
 
 ```sh
-gem install circt -v 0.2.0.pre.1
+gem install circt -v 0.3.0.pre.1
 ruby -rcirct -e 'puts CIRCT::VERSION'
 circt --help
 ```
 
-The version should be `0.2.0.pre.1`. Add the [seven board libraries](https://rubygems.org/gems/circt-examples/versions/0.2.0.pre.1)
-with `gem install circt-examples -v 0.2.0.pre.1`. See the [Ruby installation guide](https://circt.io/docs/installation/ruby-sdk#install-from-rubygems)
+The version should be `0.3.0.pre.1`. Add the [seven board libraries](https://rubygems.org/gems/circt-examples/versions/0.3.0.pre.1)
+with `gem install circt-examples -v 0.3.0.pre.1`. See the [Ruby installation guide](https://circt.io/docs/installation/ruby-sdk#install-from-rubygems)
 for a Gemfile, the interpreter-only install and a circuit to try.
 
 ## Quick start

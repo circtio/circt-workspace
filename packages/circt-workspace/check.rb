@@ -12,7 +12,7 @@ require_relative 'projects'
 require_relative '../circt-rb/test/consumer'
 
 module Workspace
-  VERSION = Gem::Version.new('0.2.0.pre.1')
+  VERSION = Gem::Version.new('0.3.0.pre.1')
   module_function
 
   def specifications

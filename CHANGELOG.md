@@ -36,6 +36,12 @@ public SDK uses the `circt` package name.
 
 ### Library releases
 
+- Ruby `0.3.0.pre.1` ships 20 SDK gems and eight example gems. The new
+  `circt-graph-interpreter` runs hardware in-process on Rust by default.
+  Install stable Rust and Cargo before installing the SDK or board gems.
+  Ruby callbacks keep using the Ruby simulator. Use `backend: :ruby` for
+  reference checks or install just `circt-sim-ruby` for a pure Ruby shell.
+
 - The Ruby `0.2.0.pre.1` release contains 19 SDK gems and eight example gems.
   Use `gem install circt-sim-ruby -v 0.2.0.pre.1` for the standalone interpreter.
   It depends only on `circt-dsl` and `circt-support`. Upgrading a project
