@@ -167,6 +167,28 @@ tools. The host and simulator libraries travel with the source gems.
 
 The comparison starts at [workspace e4d4dad8](https://github.com/circtio/circt-workspace/tree/e4d4dad83dc70e9b7a141b0033815501c7e18751) with its own pinned SDK and host. Each checkout used its matching ABI and the same CIRCT release. The handwritten circuit definitions were left intact. The changes in the board gems are in the runners, harnesses and CI pins.
 
+### Production source changes
+
+We counted changes against the component revisions in [the integration baseline](https://github.com/circtio/circt-workspace/tree/0077b2fb880f9d7c60fd27bd76fbf447602b2a6f), using Git line counts and 50% rename detection. This baseline includes the twelve additional historical boards. The counts exclude tests (including inline Rust tests), fixtures, documentation, build configuration, dependency pins and generated assets. The 316 lines moved intact from the Rust builder into the projection library contribute no additions or deletions.
+
+| Area | Added | Removed | Net |
+| --- | ---: | ---: | ---: |
+| Ruby frontend | 1,788 | 5,547 | −3,759 |
+| Ruby simulator | 277 | 2,970 | −2,693 |
+| Ruby compiler | 248 | 2,497 | −2,249 |
+| Import and raising | 157 | 7,301 | −7,144 |
+| Other Ruby packages | 77 | 183 | −106 |
+| Native host and builder | 933 | 2,741 | −1,808 |
+| Rust runtime | 63 | 18 | +45 |
+| Construction schemas | 83 | 154 | −71 |
+| Examples and harnesses | 52 | 114 | −62 |
+| Web and desktop | 159 | 1,640 | −1,481 |
+| **Total** | **3,837** | **23,165** | **−19,328** |
+
+### Browser download size
+
+For a controlled comparison, both web builds used the same generated bindings and 36 hardware WebAssembly files. The release tree including source maps fell from 174,639,624 to 171,735,507 bytes. The JavaScript entry point fell from 575,211 to 572,147 bytes at gzip level 6. The six retired Ruby runtime files accounted for a further 839,263 compressed bytes. They loaded on demand, so removing them saves that transfer only for sessions that used them.
+
 ### Check the generated hardware
 
 - Run `bundle exec rake packages:compile_components`. The compiler-only process loads the library, IP and example gems. It checks 149 standalone hardware configurations through the v2 request, FIRRTL 7 and verified MLIR. The generic PRNG gets a caller-supplied transition. The five RISC-V software peripherals must point to their actual callback if asked to compile. The baseline accepted the callback-based interrupt controller for compilation.

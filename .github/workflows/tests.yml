@@ -1,4 +1,4 @@
-name: Extended release verification
+name: Release test suite
 on:
   push:
     branches: [codex/extended-release-verification]
@@ -7,28 +7,8 @@ permissions:
   contents: read
 
 jobs:
-  hardware:
-    name: ${{ matrix.group }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - group: "SDK"
-            files: "spec/rhdl spec/examples/native_hdl_trace_smoke_spec.rb"
-          - group: "Apple II"
-            files: "spec/examples/apple2"
-          - group: "CPU8 and MOS6502"
-            files: "spec/examples/8bit spec/examples/mos6502"
-          - group: "Game Boy system"
-            files: "spec/examples/gameboy/hdl spec/examples/gameboy/headless_runner_spec.rb spec/examples/gameboy/utilities spec/examples/gameboy/import/integration_spec.rb spec/examples/gameboy/import/import_paths_spec.rb spec/examples/gameboy/import/unit"
-          - group: "Game Boy engines"
-            files: "spec/examples/gameboy/import/behavioral_ir_compiler_spec.rb spec/examples/gameboy/import/roundtrip_spec.rb spec/examples/gameboy/import/runtime_parity_3way_spec.rb spec/examples/gameboy/import/runtime_parity_3way_verilator_spec.rb"
-          - group: "RISC-V"
-            files: "spec/examples/riscv spec/examples/riscv_mini"
-          - group: "ao486 DOS"
-            files: "spec/examples/ao486/integration"
-          - group: "SPARC64 runners"
-            files: "spec/examples/sparc64/runners spec/examples/sparc64/integration/runner_contract_spec.rb spec/examples/sparc64/integration/startup_smoke_spec.rb spec/examples/sparc64/integration/verilator_benchmark_smoke_spec.rb"
+  rspec:
+    name: All regular RSpec files
     runs-on: ubuntu-24.04
     timeout-minutes: 355
     env:
@@ -105,6 +85,19 @@ jobs:
           set -euo pipefail
           bundle exec rake build:circt_host native:build native:check
 
+      - name: Install and typecheck the web simulator
+        working-directory: packages/circt-web
+        run: |
+          bun install --frozen-lockfile
+          bun run typecheck
+
+      - name: Check the desktop shell
+        working-directory: packages/circt-desktop
+        run: |
+          bun install --frozen-lockfile
+          bun run typecheck
+          bun run test
+
       - name: Fetch the Apple II diagnostic ROM for the MOS6502 netlist test
         run: |
           curl --fail --show-error --silent --location --retry 3 \
@@ -112,16 +105,9 @@ jobs:
             -o "$RUNNER_TEMP/apple2dead.bin"
           echo "RHDL_APPLE2_DEADTEST_ROM=$RUNNER_TEMP/apple2dead.bin" >> "$GITHUB_ENV"
 
-      - name: Run the opt-in hardware tests
+      - name: Run test suite (parallel)
         env:
-          INCLUDE_SLOW_TESTS: "1"
-          RUN_SLOW_TESTS: "1"
-          RHDL_ENABLE_NON_VERILATOR_GAMEBOY_PARITY: "1"
-          RHDL_LINUX_INCLUDE_COMPILER: "1"
+          RSPEC_QUIET_OUTPUT: "1"
           RHDL_FAIL_ON_PENDING: "1"
-          RHDL_IMPORT_PARITY_PROGRESS: "1"
-          TEST_FILES: ${{ matrix.files }}
-        run: |
-          set -euo pipefail
-          read -ra tests <<< "$TEST_FILES"
-          bundle exec rspec --tag slow --format documentation "${tests[@]}"
+        # Retain all non-slow files, including cold import and board checks.
+        run: bundle exec rake 'pspec[all]'
