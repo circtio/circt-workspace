@@ -50,9 +50,9 @@ RSpec.describe RHDL::Examples::AO486::IrRunner, timeout: 240 do
       expect(CIRCT::Import).not_to receive(:from_mlir)
       package = RHDL::Examples::AO486::RuntimeDesign.load(root: dir)
       design = package.design
-      # Check the identity at the input to firtool. It can fold the OR
-      # before the Rust backend receives any hardware operations.
-      expect(design.firrtl).to include('or(a, pad(UInt<1>(0), 8))')
+      # FIRRTL widens zero to match the eight-bit operand. Check the
+      # identity here, before firtool folds it in the native payload.
+      expect(design.firrtl).to include('input a: UInt<8>', 'or(a, UInt<1>(0))')
       expected = design.mlir
       expect_typed_ruby_design(design)
       expect(expected).to include('comb.icmp bin sge')

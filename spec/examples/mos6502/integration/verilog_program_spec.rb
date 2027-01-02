@@ -117,8 +117,7 @@ RSpec.describe 'MOS6502 Verilog Program Execution', :slow, if: HdlToolchain.iver
   end
 
   def write_verilog_modules(base_dir)
-    # `CPU.to_verilog` is hierarchical and already contains submodule definitions.
-    File.write(File.join(base_dir, 'mos6502_cpu.v'), RHDL::Examples::MOS6502::CPU.to_verilog)
+    File.write(File.join(base_dir, 'mos6502_cpu.v'), CirctHelper.iverilog_source(RHDL::Examples::MOS6502::CPU))
   end
 
   def write_testbench(base_dir, program:, initial_memory:, check_addrs:, max_cycles:)
