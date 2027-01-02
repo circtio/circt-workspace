@@ -803,12 +803,6 @@ namespace :web do
     RHDL::CLI::Tasks::WebGenerateTask.new.run_build
   end
 
-  desc "Build optional mruby and mirb terminal assets with Emscripten"
-  task :mruby do
-    load_cli_tasks
-    RHDL::CLI::Tasks::WebGenerateTask.new.run_mruby
-  end
-
   desc "Verify checked-in WASM binaries against freshly compiled CIRCT designs"
   task :verify do
     install_web_dependencies.call

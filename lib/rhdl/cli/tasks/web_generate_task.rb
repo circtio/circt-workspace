@@ -8,7 +8,6 @@ require_relative '../../codegen/circt/tooling'
 require_relative '../../codegen/circt/typed_view'
 require 'time'
 require 'base64'
-require 'etc'
 require_relative '../task'
 require_relative '../config'
 require_relative 'utilities/web_compiler_build'
@@ -115,12 +114,6 @@ module RHDL
           write_memory_dump_asset_module
 
           puts 'Web artifact generation complete.'
-        end
-
-        def run_mruby
-          ensure_dir(PKG_DIR)
-          build_mruby_wasm
-          build_mirb_worker_asset
         end
 
         def run_verify
@@ -290,168 +283,6 @@ module RHDL
         def build_riscv_verilator_wasm
           require_relative 'utilities/web_riscv_verilator_build'
           WebRiscvVerilatorBuild.build(dest_dir: PKG_DIR)
-        end
-
-        def build_mruby_wasm
-          raise 'emcc not found. Install Emscripten to build mruby.' unless command_available?('emcc')
-
-          ensure_dir(File.join(PROJECT_ROOT, 'tmp'))
-          source_dir = File.join(PROJECT_ROOT, 'tmp', "mruby-#{MRUBY_VERSION}")
-          source_git_dir = File.join(source_dir, '.git')
-
-          unless File.directory?(source_git_dir)
-            FileUtils.rm_rf(source_dir)
-            puts "Cloning mruby #{MRUBY_VERSION} into #{source_dir}"
-            cloned = run_command(
-              'git', 'clone', '--depth', '1', '--branch', MRUBY_VERSION, MRUBY_REPO, source_dir,
-              chdir: PROJECT_ROOT
-            )
-            raise "Failed to clone mruby #{MRUBY_VERSION}" unless cloned
-          end
-
-          sources = mruby_sources
-          config_path = write_mruby_emscripten_config(source_dir, sources)
-          config_relative_path = config_path.sub(%r{\A#{Regexp.escape(source_dir)}/?}, '')
-
-          # The mruby linker embeds Ruby source files, which are not listed
-          # as build dependencies by its upstream Rake tasks. Always relink.
-          bin_dir = File.join(source_dir, 'build', 'emscripten', 'bin')
-          FileUtils.rm_f(%w[mirb mruby].map { |name| File.join(bin_dir, name) })
-          puts 'Building mruby -> mruby.js/mruby.wasm + mirb.js/mirb.wasm'
-          jobs = Etc.respond_to?(:nprocessors) ? Etc.nprocessors : 4
-          ok = run_command(
-            'rake', "MRUBY_CONFIG=#{config_relative_path}", "-j#{jobs}",
-            chdir: source_dir
-          )
-          raise 'mruby WASM build failed' unless ok
-
-          js_src = File.join(source_dir, 'build', 'emscripten', 'bin', 'mruby')
-          wasm_src = File.join(source_dir, 'build', 'emscripten', 'bin', 'mruby.wasm')
-          mirb_js_src = File.join(source_dir, 'build', 'emscripten', 'bin', 'mirb')
-          mirb_wasm_src = File.join(source_dir, 'build', 'emscripten', 'bin', 'mirb.wasm')
-          unless File.file?(js_src) && File.file?(wasm_src) && File.file?(mirb_js_src) && File.file?(mirb_wasm_src)
-            raise "Expected mruby WASM outputs not found in #{bin_dir}"
-          end
-
-          js_out = File.join(PKG_DIR, 'mruby.js')
-          wasm_out = File.join(PKG_DIR, 'mruby.wasm')
-          mirb_js_out = File.join(PKG_DIR, 'mirb.js')
-          mirb_wasm_out = File.join(PKG_DIR, 'mirb.wasm')
-          version_out = File.join(PKG_DIR, 'mruby.version.json')
-
-          FileUtils.cp(js_src, js_out)
-          FileUtils.cp(wasm_src, wasm_out)
-          FileUtils.cp(mirb_js_src, mirb_js_out)
-          FileUtils.cp(mirb_wasm_src, mirb_wasm_out)
-          File.chmod(0o644, js_out) if File.file?(js_out)
-          File.chmod(0o644, wasm_out) if File.file?(wasm_out)
-          File.chmod(0o644, mirb_js_out) if File.file?(mirb_js_out)
-          File.chmod(0o644, mirb_wasm_out) if File.file?(mirb_wasm_out)
-
-          metadata = {
-            name: 'mruby',
-            version: MRUBY_VERSION,
-            source: MRUBY_REPO,
-            builtAtUtc: Time.now.utc.iso8601,
-            binaries: %w[mruby mirb],
-            embedded: {
-              rhdl: true,
-              gems: MRUBY_SOURCES.keys,
-              files: sources.keys.sort.map { |path| "/#{path}" }
-            }
-          }
-          File.write(version_out, JSON.pretty_generate(metadata) + "\n")
-
-          puts "Wrote #{js_out}"
-          puts "Wrote #{wasm_out}"
-          puts "Wrote #{mirb_js_out}"
-          puts "Wrote #{mirb_wasm_out}"
-          puts "Wrote #{version_out}"
-        end
-
-        def build_mirb_worker_asset
-          raise 'Bun is required to build the mirb worker' unless command_available?('bun')
-
-          source = File.join(WEB_ROOT, 'app', 'components', 'terminal', 'workers', 'mirb_worker.ts')
-          out = File.join(PKG_DIR, 'mirb_worker.js')
-
-          ok = run_command(
-            'bun', 'build', source, '--target=browser', '--format=esm', '--outfile', out,
-            chdir: PROJECT_ROOT
-          )
-          raise 'mirb worker asset build failed' unless ok
-
-          File.chmod(0o644, out) if File.file?(out)
-          puts "Wrote #{out}"
-        end
-
-        # mruby has neither RubyGems nor the checkout loader. Expose only the
-        # classic DSL and the standalone interpreter at their installed paths.
-        # The typed frontend depends on Regexp which this mruby build omits.
-        MRUBY_SOURCES = {
-          'circt' => %w[circt.rb rhdl.rb rhdl/version.rb],
-          'circt-support' => %w[circt/version.rb circt/namespace.rb circt/support.rb rhdl/workspace.rb rhdl/support/*.rb],
-          'circt-dsl' => %w[circt/dsl.rb rhdl/dsl.rb rhdl/examples.rb rhdl/dsl/expressions/*.rb] + %w[
-            assignment behavior bit_range block_collector branching bundle bundle_type case_context case_statement
-            component component_instance constant falling_edge for_loop if_context if_statement loaders memory port
-            ports process_block process_context rising_edge sequential sequential_assignment signal signed state_machine
-            structure vec
-          ].map { |name| "rhdl/dsl/#{name}.rb" },
-          'circt-sim-ruby' => %w[circt/sim/ruby.rb rhdl/sim.rb rhdl/sim/**/*.rb]
-        }.freeze
-
-        def mruby_sources
-          gems = File.join(PROJECT_ROOT, 'packages', 'circt-rb', 'gems')
-          MRUBY_SOURCES.each_with_object({}) do |(gem, patterns), sources|
-            lib = File.join(gems, gem, 'lib')
-            patterns.each do |pattern|
-              paths = Dir.glob(pattern, base: lib)
-              raise "Missing mruby source in #{gem}: #{pattern}" if paths.empty?
-
-              paths.each do |path|
-                raise "Duplicate mruby load path: #{path}" if sources.key?(path)
-
-                sources[path] = File.join(lib, path)
-              end
-            end
-          end
-        end
-
-        def write_mruby_emscripten_config(source_dir, sources = mruby_sources)
-          config_path = File.join(source_dir, MRUBY_EMSCRIPTEN_CONFIG_RELATIVE_PATH)
-          unless File.file?(File.join(MRUBY_REQUIRE_SHIM_GEM_PATH, 'mrbgem.rake'))
-            raise "Missing mruby require shim gem at #{MRUBY_REQUIRE_SHIM_GEM_PATH}"
-          end
-
-          content_lines = [
-            '# Auto-generated by RHDL web build. Do not edit manually.',
-            "MRuby::CrossBuild.new('emscripten') do |conf|",
-            '  conf.toolchain :emscripten',
-            '',
-            "  conf.gembox 'stdlib'",
-            "  conf.gembox 'stdlib-ext'",
-            "  conf.gembox 'stdlib-io'",
-            "  conf.gembox 'math'",
-            "  conf.gembox 'metaprog'",
-            "  conf.gem :core => 'mruby-bin-mirb'",
-            "  conf.gem :core => 'mruby-bin-mruby'",
-            "  conf.gem #{MRUBY_REQUIRE_SHIM_GEM_PATH.inspect}",
-            '',
-            "  conf.linker.flags << '-sFORCE_FILESYSTEM=1'",
-            "  conf.linker.flags << %q{-sEXPORTED_RUNTIME_METHODS=['callMain']}"
-          ]
-
-          sources.sort.each do |path, source|
-            spec = "#{source}@/#{path}"
-            content_lines << "  conf.linker.flags << '--embed-file'"
-            content_lines << "  conf.linker.flags << #{spec.inspect}"
-          end
-
-          content_lines << 'end'
-          # Avoid rebuilding the entire VM when only embedded Ruby changed.
-          content = content_lines.join("\n") + "\n"
-          File.write(config_path, content) unless File.file?(config_path) && File.read(config_path) == content
-          config_path
         end
 
         def copy_ghostty_web_assets
@@ -972,10 +803,6 @@ module RHDL
           File.join(PROJECT_ROOT, 'examples', 'riscv', 'config.json'),
           File.join(PROJECT_ROOT, 'examples', 'riscv', 'config_linux.json')
         ].freeze
-        MRUBY_VERSION = '3.4.0'
-        MRUBY_REPO = 'https://github.com/mruby/mruby.git'
-        MRUBY_REQUIRE_SHIM_GEM_PATH = File.join(PROJECT_ROOT, 'web', 'mruby', 'mruby-require-shim')
-        MRUBY_EMSCRIPTEN_CONFIG_RELATIVE_PATH = File.join('build_config', 'emscripten_rhdl.rb')
         ASSET_ROOT = File.join(WEB_ROOT, 'assets')
         WASM_BUILD_STAMP_PATH = File.join(PKG_DIR, '.web_build_stamp')
         DUMP_ASSET_EXTENSIONS = %w[.bin .mem .dat .rhdlsnap .snapshot].freeze

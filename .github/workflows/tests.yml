@@ -740,16 +740,6 @@ jobs:
           bun run typecheck
           bun run test
 
-      - name: Build the embedded Ruby terminal for release checks
-        if: github.event_name == 'push' || inputs.native_imports
-        run: |
-          emsdk="$RUNNER_TEMP/emsdk"
-          git clone --quiet --depth 1 --branch 4.0.12 https://github.com/emscripten-core/emsdk.git "$emsdk"
-          "$emsdk/emsdk" install 4.0.12
-          "$emsdk/emsdk" activate 4.0.12
-          source "$emsdk/emsdk_env.sh"
-          bundle exec rake web:mruby
-
       - name: Verify checked-in simulators against fresh designs and the production bundle
         run: |
           bundle exec ruby packages/circt-web/tools/raised_board.rb "$PWD" --fresh
@@ -784,6 +774,7 @@ jobs:
             test/integration/cpu8bit_default_bin_autoload.test.ts \
             test/integration/mos6502_compiler_backend.test.ts \
             test/integration/riscv_runner_load_flow.test.ts \
+            test/integration/terminal_console.test.ts \
             test/integration/simulation_worker.test.ts \
             test/integration/ao486_dos.test.ts \
             test/integration/multicore_pipeline.test.ts \
@@ -799,14 +790,6 @@ jobs:
             test/integration/schematic_zoom_pan.test.ts \
             test/integration/schematic_webgl_wires.test.ts \
             test/integration/widgets.test.ts
-
-      - name: Check Ruby parameter overrides in the packaged terminal
-        if: github.event_name == 'push' || inputs.native_imports
-        working-directory: packages/circt-web
-        env:
-          RHDL_REQUIRE_CHROMIUM: "1"
-          RHDL_TEST_DIST_ONLY: "1"
-        run: bun test test/integration/terminal_mirb.test.ts
 
       - name: Fetch the Apple II diagnostic ROM for the MOS6502 netlist test
         run: |
