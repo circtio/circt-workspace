@@ -198,6 +198,8 @@ jobs:
           npm ci --ignore-scripts --offline
           npm test
           npm run test:conformance
+      - name: Resume sessions across the Ruby and Node bindings
+        run: bundle exec ruby packages/circt-workspace/graph_exchange.rb "$RUNNER_TEMP/examples/circt-js"
       - name: Verify the Rust frontend and the runtime workspace
         run: |
           ruby packages/circt-runtime/test/layout.rb

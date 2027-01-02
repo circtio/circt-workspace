@@ -70,6 +70,13 @@ released SDKs or the browser build.
   Only software simulation callbacks select Ruby automatically. Missing
   native libraries and unsupported hardware report errors. The installed
   gem probes clear the build-time library override.
+* Independent packages resume a high clock and nested register values across
+  Ruby, Node and Ruby again. A Node-generated RAM resumes in Ruby with its
+  original inputs, unwritten words and changed memory intact.
+* The standalone board installation initially selected Ruby for CPU8. The
+  five board gems now install the graph binding. Checks cover both implicit
+  Rust selection and explicit, dependency-free Ruby. Generator declaration
+  and compilation continue to work without loading either interpreter.
 * Component CI covers 86 generator configurations, 192 module shapes,
   packet-router traffic, and fresh imports from the pinned ao486 and W1
   sources. JavaScript consumers run without Ruby. Browser artifacts and

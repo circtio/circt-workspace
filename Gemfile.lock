@@ -18,14 +18,14 @@ PATH
   specs:
     circt-apple2 (0.2.0.pre.1)
       circt-components (= 0.2.0.pre.1)
-      circt-sim-ruby (= 0.2.0.pre.1)
+      circt-graph-interpreter (= 0.2.0.pre.1)
 
 PATH
   remote: packages/circt-rb-examples/gems/circt-cpu8
   specs:
     circt-cpu8 (0.2.0.pre.1)
       circt-components (= 0.2.0.pre.1)
-      circt-sim-ruby (= 0.2.0.pre.1)
+      circt-graph-interpreter (= 0.2.0.pre.1)
 
 PATH
   remote: packages/circt-rb-examples/gems/circt-examples
@@ -46,21 +46,21 @@ PATH
   specs:
     circt-gameboy (0.2.0.pre.1)
       circt-components (= 0.2.0.pre.1)
-      circt-sim-ruby (= 0.2.0.pre.1)
+      circt-graph-interpreter (= 0.2.0.pre.1)
 
 PATH
   remote: packages/circt-rb-examples/gems/circt-mos6502
   specs:
     circt-mos6502 (0.2.0.pre.1)
       circt-components (= 0.2.0.pre.1)
-      circt-sim-ruby (= 0.2.0.pre.1)
+      circt-graph-interpreter (= 0.2.0.pre.1)
 
 PATH
   remote: packages/circt-rb-examples/gems/circt-riscv
   specs:
     circt-riscv (0.2.0.pre.1)
       circt-components (= 0.2.0.pre.1)
-      circt-sim-ruby (= 0.2.0.pre.1)
+      circt-graph-interpreter (= 0.2.0.pre.1)
 
 PATH
   remote: packages/circt-rb-examples/gems/circt-sparc64
