@@ -37,14 +37,23 @@ namespace :packages do
     ruby File.expand_path('../circt-contracts/test/artifacts.rb', __dir__)
   end
 
-  desc 'Replay typed Ruby board requests through the native FIRRTL writer (BOARDS=gameboy,ao486,sparc64)'
-  task :replay_boards do
+  def check_without_interpreter(script, *args)
     # Exclude both the interpreter gem and the workspace lib symlinks.
     # Retain Bundler's resolved paths for compiler dependencies like Fiddle.
     paths = $LOAD_PATH.reject { |path| File.file?(File.join(path, 'circt/sim/ruby.rb')) }
     env = { 'RUBYOPT' => nil, 'RUBYLIB' => paths.join(File::PATH_SEPARATOR) }
+    sh env, RbConfig.ruby, '--disable-gems', File.join(__dir__, script), *args, verbose: false
+  end
+
+  desc 'Compile each SDK and example hardware generator without the Ruby interpreter'
+  task :compile_components do
+    check_without_interpreter('verify_components.rb')
+  end
+
+  desc 'Replay typed Ruby board requests through the native FIRRTL writer (BOARDS=gameboy,ao486,sparc64)'
+  task :replay_boards do
     boards = ENV.fetch('BOARDS', '').split(',').map(&:strip)
-    sh env, RbConfig.ruby, '--disable-gems', File.join(__dir__, 'replay_boards.rb'), *boards, verbose: false
+    check_without_interpreter('replay_boards.rb', *boards)
   end
 end
 

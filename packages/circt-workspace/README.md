@@ -39,6 +39,7 @@ runs package, compiler and system checks independently.
 | `bundle exec rake packages:chisel packages:chisel_advanced` | Test the portable examples on six engines and exercise formal checks, RTL and the object model |
 | `bundle exec rake packages:check` | Strict gem builds and isolated SDK and board installs |
 | `bundle exec rake packages:contracts` | Validate live manifests, source maps and execution plans |
+| `bundle exec rake packages:compile_components` | Compile the library, reusable IP and handwritten examples individually without the Ruby interpreter. Check that the RISC-V software peripherals report the location of each callback. |
 | `bundle exec rake packages:replay_boards` | Compile Game Boy, MOS6502, Apple II, CPU8, both RISC-V CPUs and ao486 without the Ruby interpreter. Verify the handwritten boards’ output locations and replay every typed request through Rust and the host for identical FIRRTL, sources and latch policy. |
 | `BOARDS=sparc64 bundle exec rake packages:replay_boards` | Run the larger SPARC64 replay separately. Set `BOARDS` to a comma-separated selection to check specific designs |
 | `bundle exec rake packages:native` | Native builds, exported HDL, source-language round trips and saved models |
