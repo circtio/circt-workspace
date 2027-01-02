@@ -45,8 +45,6 @@ RSpec.describe 'Native binary plans' do
   end
 
   it 'runs independently emitted and Ruby registers without a text reader, flattener or JSON' do
-    expect(circt::Import).not_to receive(:from_mlir)
-    expect(circt::Flatten).not_to receive(:to_flat_module)
     expect(circt::RuntimeJSON).not_to receive(:dump)
     expect_any_instance_of(circt::Design).not_to receive(:flat)
     [circt::Design.from_mlir(source), ruby_register].each do |unit|

@@ -17,7 +17,7 @@ RSpec.describe 'IrCompiler vs IrInterpreter PC Progression' do
 
   def create_ir_json(backend = :interpreter)
     require_relative '../../../../../examples/apple2/hdl/apple2'
-    ir = RHDL::Examples::Apple2::Apple2.to_flat_circt_nodes
+    ir = RHDL::Examples::Apple2::Apple2.to_circt_design.flat
     RHDL::Sim::Native::IR.sim_json(ir, backend: backend)
   end
 

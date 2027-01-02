@@ -52,7 +52,7 @@ RSpec.describe 'IR JIT memory ports' do
   end
 
   it 'commits memory sync_write ports for the RISC-V register file' do
-    sim = create_jit(RHDL::Examples::RISCV::RegisterFile.to_flat_circt_nodes)
+    sim = create_jit(RHDL::Examples::RISCV::RegisterFile.to_circt_design.flat)
     sim.reset
 
     # Write x1 = 0x1234_5678
@@ -74,7 +74,7 @@ RSpec.describe 'IR JIT memory ports' do
   end
 
   it 'updates signals driven by sync_read_ports on clock edges' do
-    sim = create_jit(RHDL::Spec::IRJitMemoryPorts::SyncReadProbe.to_flat_circt_nodes)
+    sim = create_jit(RHDL::Spec::IRJitMemoryPorts::SyncReadProbe.to_circt_design.flat)
     sim.reset
 
     step(sim, { rst: 0, we: 1, addr: 2, din: 0xAB })

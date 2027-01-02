@@ -24,7 +24,7 @@ RSpec.describe 'IR compiler overwide runtime-only support' do
     component.sequential(clock: :clk_sys) { palette <= palette_data }
 
     sim = RHDL::Sim::Native::IR::Simulator.new(
-      component.to_circt_runtime_json, backend: :compiler, trim_batched_gameboy_state: true
+      component.to_circt_design.runtime_json, backend: :compiler, trim_batched_gameboy_state: true
     )
     expect(sim).to be_compiled
     expect(sim.runner_kind).to eq(:gameboy)

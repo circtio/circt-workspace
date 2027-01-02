@@ -10,7 +10,6 @@ RSpec.describe '8-bit CPU CIRCT program execution', timeout: 120 do
   %i[interpreter jit compiler].each do |backend|
     it "starts at the selected reset vector and accesses the display via big-endian addresses on #{backend}" do
       expect(RHDL::Codegen::CIRCT::RuntimeJSON).not_to receive(:dump_to_io)
-      expect(RHDL::Codegen::CIRCT::Flatten).not_to receive(:to_flat_module)
       plan = RHDL::Sim::Native::IR.compiled_plan(design, backend: backend)
       sim = RHDL::Sim::Native::IR::Simulator.new(plan, backend: backend)
       expect(sim.effective_input_format).to eq(:plan)

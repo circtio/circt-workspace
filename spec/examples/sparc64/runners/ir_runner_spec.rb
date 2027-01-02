@@ -9,17 +9,7 @@ require_relative '../../../../examples/sparc64/utilities/runners/ir_runner'
 require_relative '../../../../examples/sparc64/utilities/integration/import_loader'
 
 RSpec.describe RHDL::Examples::SPARC64::IrRunner do
-  # Use the same verified boundary as an imported component. The expression
-  # fixtures below deliberately contain literals wider than the native word.
-  def wide_component(&block)
-    Class.new do
-      define_singleton_method(:to_circt_design) do |fresh:|
-        raise 'Expected a fresh design' unless fresh
-        circt = RHDL::Codegen::CIRCT
-        circt::Design.from_mlir(circt::MLIR.generate(instance_exec(&block)))
-      end
-    end
-  end
+  let(:wide_literal) { -12_544_169_174_173_475_517_113_841_528_364_703_347_048_447 }
 
   tagged_program_addr =
     RHDL::Examples::SPARC64::Integration::PROGRAM_BASE |
@@ -393,27 +383,11 @@ RSpec.describe RHDL::Examples::SPARC64::IrRunner do
   end
 
   it 'does not pre-reject compiler-backed input that contains overwide non-zero literals in the default rustc mode' do
-    ir = RHDL::Codegen::CIRCT::IR
-    wide_component_class = wide_component do
-      ir::ModuleOp.new(
-        name: 'wide_top',
-        ports: [
-          ir::Port.new(name: 'clk', direction: :in, width: 1),
-          ir::Port.new(name: 'out', direction: :out, width: 1)
-        ],
-        nets: [ir::Net.new(name: 'store_buffer', width: 1_440)],
-        regs: [],
-        assigns: [
-          ir::Assign.new(
-            target: 'out',
-            expr: ir::Literal.new(
-              value: -12_544_169_174_173_475_517_113_841_528_364_703_347_048_447,
-              width: 145
-            )
-          )
-        ],
-        processes: []
-      )
+    constant = wide_literal
+    wide_component_class = Class.new(CIRCT::Component) do
+      input :clk
+      output :out, width: 145
+      behavior { out <= lit(constant, width: 145) }
     end
 
     simulator = instance_double(
@@ -435,41 +409,16 @@ RSpec.describe RHDL::Examples::SPARC64::IrRunner do
   it 'does not pre-reject raw overwide literals that normalize into runtime-safe slices before compiler export' do
     skip 'IR compiler unavailable' unless RHDL::Sim::Native::IR::COMPILER_AVAILABLE
 
-    ir = RHDL::Codegen::CIRCT::IR
-    wide_literal = -12_544_169_174_173_475_517_113_841_528_364_703_347_048_447
-    wide_component_class = wide_component do
-      bus = ir::Signal.new(name: 'bus', width: 145)
-      ir::ModuleOp.new(
-        name: 'runtime_safe_wide_top',
-        ports: [
-          ir::Port.new(name: 'clk', direction: :in, width: 1),
-          ir::Port.new(name: 'choose', direction: :in, width: 1),
-          ir::Port.new(name: 'out', direction: :out, width: 1)
-        ],
-        nets: [ir::Net.new(name: 'bus', width: 145)],
-        regs: [],
-        assigns: [
-          ir::Assign.new(
-            target: 'bus',
-            expr: ir::Mux.new(
-              condition: ir::Signal.new(name: 'choose', width: 1),
-              when_true: ir::Literal.new(value: wide_literal, width: 145),
-              when_false: ir::Literal.new(value: 0, width: 145),
-              width: 145
-            )
-          ),
-          ir::Assign.new(
-            target: 'out',
-            expr: ir::Slice.new(base: bus, range: 0..0, width: 1)
-          )
-        ],
-        processes: [],
-        instances: [],
-        memories: [],
-        write_ports: [],
-        sync_read_ports: [],
-        parameters: {}
-      )
+    constant = wide_literal
+    wide_component_class = Class.new(CIRCT::Component) do
+      input :clk
+      input :choose
+      output :out
+      wire :bus, width: 145
+      behavior do
+        bus <= mux(choose, lit(constant, width: 145), lit(0, width: 145))
+        out <= bus[0]
+      end
     end
 
     runner = described_class.new(component_class: wide_component_class, backend: :compile, strict_runner_kind: false)
@@ -481,29 +430,15 @@ RSpec.describe RHDL::Examples::SPARC64::IrRunner do
   end
 
   it 'does not pre-reject overwide internal state when no non-zero literal exceeds 128 bits' do
-    ir = RHDL::Codegen::CIRCT::IR
-    wide_component_class = wide_component do
-      ir::ModuleOp.new(
-        name: 'wide_top',
-        ports: [
-          ir::Port.new(name: 'clk', direction: :in, width: 1),
-          ir::Port.new(name: 'out', direction: :out, width: 1)
-        ],
-        nets: [ir::Net.new(name: 'store_buffer', width: 1_440)],
-        regs: [],
-        assigns: [
-          ir::Assign.new(
-            target: 'out',
-            expr: ir::Literal.new(value: 1, width: 1)
-          )
-        ],
-        processes: [],
-        instances: [],
-        memories: [],
-        write_ports: [],
-        sync_read_ports: [],
-        parameters: {}
-      )
+    wide_component_class = Class.new(CIRCT::SequentialComponent) do
+      input :clk
+      input :bit_in
+      wire :store_buffer, width: 1_440
+      output :out
+      sequential clock: :clk do
+        store_buffer <= store_buffer[1438..0].concat(bit_in)
+      end
+      behavior { out <= store_buffer[1439] }
     end
 
     simulator = instance_double(
@@ -523,62 +458,20 @@ RSpec.describe RHDL::Examples::SPARC64::IrRunner do
   end
 
   it 'allows full rustc compiler mode to flow through for overwide plain-core runtime state' do
-    ir = RHDL::Codegen::CIRCT::IR
-    wide_component_class = wide_component do
-      packet_reg = ir::Signal.new(name: 'packet_reg', width: 145)
-      ir::ModuleOp.new(
-        name: 'wide_top',
-        ports: [
-          ir::Port.new(name: 'clk', direction: :in, width: 1),
-          ir::Port.new(name: 'load', direction: :in, width: 1),
-          ir::Port.new(name: 'flag', direction: :in, width: 1),
-          ir::Port.new(name: 'opcode', direction: :in, width: 4),
-          ir::Port.new(name: 'tag', direction: :in, width: 12),
-          ir::Port.new(name: 'payload_hi', direction: :in, width: 64),
-          ir::Port.new(name: 'payload_lo', direction: :in, width: 64),
-          ir::Port.new(name: 'out', direction: :out, width: 1)
-        ],
-        nets: [],
-        regs: [ir::Reg.new(name: 'packet_reg', width: 145, reset_value: 0)],
-        assigns: [
-          ir::Assign.new(
-            target: 'out',
-            expr: ir::Slice.new(base: packet_reg, range: 144..144, width: 1)
-          )
-        ],
-        processes: [
-          ir::Process.new(
-            name: 'capture_packet',
-            clocked: true,
-            clock: 'clk',
-            statements: [
-              ir::SeqAssign.new(
-                target: :packet_reg,
-                expr: ir::Mux.new(
-                  condition: ir::Signal.new(name: 'load', width: 1),
-                  when_true: ir::Concat.new(
-                    parts: [
-                      ir::Signal.new(name: 'flag', width: 1),
-                      ir::Signal.new(name: 'opcode', width: 4),
-                      ir::Signal.new(name: 'tag', width: 12),
-                      ir::Signal.new(name: 'payload_hi', width: 64),
-                      ir::Signal.new(name: 'payload_lo', width: 64)
-                    ],
-                    width: 145
-                  ),
-                  when_false: packet_reg,
-                  width: 145
-                )
-              )
-            ]
-          )
-        ],
-        instances: [],
-        memories: [],
-        write_ports: [],
-        sync_read_ports: [],
-        parameters: {}
-      )
+    wide_component_class = Class.new(CIRCT::SequentialComponent) do
+      input :clk
+      input :load
+      input :flag
+      input :opcode, width: 4
+      input :tag, width: 12
+      input :payload_hi, width: 64
+      input :payload_lo, width: 64
+      output :out
+      wire :packet_reg, width: 145
+      sequential clock: :clk do
+        packet_reg <= mux(load, flag.concat(opcode, tag, payload_hi, payload_lo), packet_reg)
+      end
+      behavior { out <= packet_reg[144] }
     end
 
     simulator = instance_double(
@@ -609,26 +502,7 @@ RSpec.describe RHDL::Examples::SPARC64::IrRunner do
   end
 
   it 'rejects removed auto/runtime-only compiler modes for SPARC64' do
-    component_class = Class.new do
-      define_singleton_method(:to_flat_circt_nodes) do
-        RHDL::Codegen::CIRCT::IR::ModuleOp.new(
-          name: 'tiny_top',
-          ports: [
-            RHDL::Codegen::CIRCT::IR::Port.new(name: 'clk', direction: :in, width: 1),
-            RHDL::Codegen::CIRCT::IR::Port.new(name: 'out', direction: :out, width: 1)
-          ],
-          nets: [],
-          regs: [],
-          assigns: [],
-          processes: [],
-          instances: [],
-          memories: [],
-          write_ports: [],
-          sync_read_ports: [],
-          parameters: {}
-        )
-      end
-    end
+    component_class = RHDL::HDL::BitwiseNot
 
     expect do
       described_class.new(
@@ -743,11 +617,9 @@ RSpec.describe RHDL::Examples::SPARC64::IrRunner do
 
     it 'selects a different model after edits in the same import directory' do
       [0, 1].each do |value|
-        component = wide_component do
-          ir = RHDL::Codegen::CIRCT::IR
-          ir::ModuleOp.new(name: 'edit', ports: [ir::Port.new(name: 'y', direction: :out, width: 1)],
-                           assigns: [ir::Assign.new(target: 'y', expr: ir::Literal.new(value: value, width: 1))],
-                           nets: [], regs: [], processes: [])
+        component = Class.new(CIRCT::Component) do
+          output :y
+          behavior { y <= lit(value, width: 1) }
         end
         runner = build(component)
         runner.sim.evaluate

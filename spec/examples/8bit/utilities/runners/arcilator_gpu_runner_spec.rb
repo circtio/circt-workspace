@@ -5,8 +5,6 @@ require_relative '../../../../../examples/8bit/utilities/runners/arcilator_gpu_r
 
 RSpec.describe RHDL::Examples::CPU8Bit::ArcilatorGpuRunner do
   it 'exports one verified HW module for the GPU lowering stage' do
-    expect(RHDL::Codegen::CIRCT::Flatten).not_to receive(:to_flat_module)
-    expect(RHDL::HDL::CPU::CPU).not_to receive(:to_flat_circt_nodes)
     text = described_class.allocate.send(:cpu_mlir)
     design = RHDL::Codegen::CIRCT::Design.from_mlir(text)
     expect(design.definitions.keys).to eq(['cpu8bit'])
@@ -24,14 +22,15 @@ RSpec.describe RHDL::Examples::CPU8Bit::ArcilatorGpuRunner do
       path = File.join(dir, 'cpu.mlir')
       state = File.join(dir, 'state.json')
       wrapper = File.join(dir, 'wrapper.cpp')
-      File.write(path, runner.send(:cpu_mlir))
+      design = runner.send(:cpu_design)
+      File.write(path, runner.send(:cpu_mlir, design))
       command = RHDL::Codegen::CIRCT::Tooling.arcilator_command!(
         mlir_path: path, state_file: state, out_path: File.join(dir, 'cpu.ll'),
         extra_args: described_class::ARC_FLAGS
       )
       log, status = Open3.capture2e(*command)
       expect(status.success?).to be(true), log
-      runner.send(:write_wrapper, wrapper, state)
+      runner.send(:write_wrapper, wrapper, state, design)
       expect(File.read(wrapper)).to include('cpu8bit_eval')
     end
   end

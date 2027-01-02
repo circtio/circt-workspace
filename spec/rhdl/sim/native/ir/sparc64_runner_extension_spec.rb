@@ -341,7 +341,7 @@ RSpec.describe 'IR native SPARC64 runner extension' do
 
     it 'services sparse flash and dram through one-cycle wishbone acknowledgements' do
       sim = create_simulator(
-        RHDL::SpecFixtures::Sparc64WishboneProbe.to_flat_circt_nodes(top_name: 'sparc64_wishbone_probe'),
+        RHDL::SpecFixtures::Sparc64WishboneProbe.to_circt_design(top_name: 'sparc64_wishbone_probe').flat,
         backend: backend
       )
 
@@ -389,7 +389,7 @@ RSpec.describe 'IR native SPARC64 runner extension' do
 
     it 'commits the status write on ACK and stops a long batch on that cycle' do
       sim = create_simulator(
-        RHDL::SpecFixtures::Sparc64WishboneProbe.to_flat_circt_nodes(top_name: 'sparc64_wishbone_probe'),
+        RHDL::SpecFixtures::Sparc64WishboneProbe.to_circt_design(top_name: 'sparc64_wishbone_probe').flat,
         backend: backend
       )
       sim.runner_load_rom(flash_bytes, flash_addr)
@@ -407,9 +407,9 @@ RSpec.describe 'IR native SPARC64 runner extension' do
 
     it 'returns the full 64-bit bus word for partial read selects' do
       sim = create_simulator(
-        RHDL::SpecFixtures::Sparc64WishbonePartialReadProbe.to_flat_circt_nodes(
+        RHDL::SpecFixtures::Sparc64WishbonePartialReadProbe.to_circt_design(
           top_name: 'sparc64_wishbone_partial_read_probe'
-        ),
+        ).flat,
         backend: backend
       )
 
@@ -437,9 +437,9 @@ RSpec.describe 'IR native SPARC64 runner extension' do
 
     it 'captures requests that first become visible after the rising edge' do
       sim = create_simulator(
-        RHDL::SpecFixtures::Sparc64WishboneHighPhaseProbe.to_flat_circt_nodes(
+        RHDL::SpecFixtures::Sparc64WishboneHighPhaseProbe.to_circt_design(
           top_name: 'sparc64_wishbone_high_phase_probe'
-        ),
+        ).flat,
         backend: backend
       )
 
@@ -467,9 +467,9 @@ RSpec.describe 'IR native SPARC64 runner extension' do
 
     it 'does not drop repeated identical high-phase read requests' do
       sim = create_simulator(
-        RHDL::SpecFixtures::Sparc64WishboneRepeatedHighPhaseReadProbe.to_flat_circt_nodes(
+        RHDL::SpecFixtures::Sparc64WishboneRepeatedHighPhaseReadProbe.to_circt_design(
           top_name: 'sparc64_wishbone_repeated_high_phase_read_probe'
-        ),
+        ).flat,
         backend: backend
       )
 
@@ -504,9 +504,9 @@ RSpec.describe 'IR native SPARC64 runner extension' do
 
     it 'services requests driven from an internally inverted clock domain' do
       sim = create_simulator(
-        RHDL::SpecFixtures::Sparc64WishboneInvertedPhaseReadProbe.to_flat_circt_nodes(
+        RHDL::SpecFixtures::Sparc64WishboneInvertedPhaseReadProbe.to_circt_design(
           top_name: 'sparc64_wishbone_inverted_phase_read_probe'
-        ),
+        ).flat,
         backend: backend
       )
 

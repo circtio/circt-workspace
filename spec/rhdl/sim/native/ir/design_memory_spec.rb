@@ -103,9 +103,9 @@ RSpec.describe 'Native CIRCT payload validation and design memory' do
     end
 
     it "initializes a named memory at a nonzero offset on #{backend}" do
-      sim = simulator.new(RHDL::HDL::ROM.to_circt_runtime_json, backend: backend)
+      sim = simulator.new(RHDL::HDL::RAM.to_circt_design.runtime_json, backend: backend)
       expect(sim.write_memory('mem', [0x7d, 0x83], offset: 5)).to eq(2)
-      sim.poke('en', 1)
+      sim.poke('we', 0)
       [4, 5, 6].zip([0, 0x7d, 0x83]).each do |addr, expected|
         sim.poke('addr', addr)
         sim.evaluate
@@ -118,13 +118,13 @@ RSpec.describe 'Native CIRCT payload validation and design memory' do
     end
 
     it "isolates RAM and reset state when reusing the same compiled design on #{backend}" do
-      payload = RHDL::HDL::ROM.to_circt_runtime_json
+      payload = RHDL::HDL::RAM.to_circt_design.runtime_json
       first = simulator.new(payload, backend: backend)
       first.write_memory('mem', [0x59])
       second = simulator.new(payload, backend: backend)
       second.write_memory('mem', [0x26])
       read = lambda do |sim|
-        sim.poke('en', 1)
+        sim.poke('we', 0)
         sim.poke('addr', 0)
         sim.evaluate
         sim.peek('dout')
@@ -138,7 +138,7 @@ RSpec.describe 'Native CIRCT payload validation and design memory' do
     end
 
     it "rejects unresolved inputs and unknown operations on #{backend}" do
-      payload = JSON.parse(RHDL::HDL::BitwiseNot.to_circt_runtime_json)
+      payload = JSON.parse(RHDL::HDL::BitwiseNot.to_circt_design.runtime_json)
       assign = payload.fetch('modules').first.fetch('assigns').first
       assign['expr'] = { 'kind' => 'signal', 'name' => 'missing', 'width' => 8 }
       expect { simulator.new(payload, backend: backend) }.to raise_error(/unknown signal.*missing/i)
@@ -150,7 +150,7 @@ RSpec.describe 'Native CIRCT payload validation and design memory' do
     end
 
     it "rejects unsupported and corrupt runtime payloads on #{backend}" do
-      payload = JSON.parse(RHDL::HDL::BitwiseNot.to_circt_runtime_json)
+      payload = JSON.parse(RHDL::HDL::BitwiseNot.to_circt_design.runtime_json)
       invalid = payload.merge('circt_json_version' => 2)
       expect { simulator.new(invalid, backend: backend) }.to raise_error(/circt_json_version/)
       mod = payload.fetch('modules').first

@@ -40,7 +40,7 @@ RSpec.describe 'IR native runtime wide signal support' do
   LOW64_CARRY_RESULT = 1 << 64
 
   def wide_ir
-    RHDL::SpecFixtures::IrWideSignalProbe.to_flat_circt_nodes(top_name: 'ir_wide_signal_probe')
+    RHDL::SpecFixtures::IrWideSignalProbe.to_circt_design(top_name: 'ir_wide_signal_probe').flat
   end
 
   def create_sim(backend)

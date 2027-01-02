@@ -54,21 +54,25 @@ RSpec.describe 'CIRCT packed bus dependencies' do
   end
 
   it 'traces disjoint packed fields through two transparent child buffers' do
-    design = cross_buffers.to_circt_design(fresh: true)
+    definition = cross_buffers.elaborate
+    ruby = definition.klass.from_definition(definition)
+    design = definition.compile
     expect(design.top.instances.map { |i| i.name.to_s }).to contain_exactly('left_buffer', 'right_buffer')
     expect(design.provenance.fetch('latches')).to be_empty
     expect(CIRCT.compile(design.firrtl, frontend: :firrtl).bytecode).to eq(design.bytecode)
     CIRCT::Session.open(design, backend: :interpreter) do |sim|
       [0, 1, 2, 3].repeated_permutation(2) do |a, b|
-        sim.poke(:a, a).poke(:b, b).evaluate
-        sim.expect(:x, (a << 2) | b).expect(:y, (b << 2) | b)
+        [ruby, sim].each do |dut|
+          dut.poke(:a, a).poke(:b, b).evaluate
+          dut.expect(:x, (a << 2) | b).expect(:y, (b << 2) | b)
+        end
       end
     end
   end
 
   it 'still rejects packed feedback on the same bits across child buffers' do
     expect { cross_buffers(low_feedback: true).to_circt_design(fresh: true) }
-      .to raise_error(CIRCT::FrontendError, /combinational cycle/i)
+      .to raise_error(ArgumentError, /combinational cycle/i)
   end
 
   it 'emits independent slice connections that also pass the external FIRRTL frontend' do
@@ -104,15 +108,21 @@ RSpec.describe 'CIRCT packed bus dependencies' do
   end
 
   it 'follows deep alias chains without consuming the Ruby call stack' do
-    ir = RHDL::Codegen::CIRCT::IR
-    assigns = 8_000.times.to_h { |i| [i.to_s, ir::Signal.new(name: (i + 1).to_s, width: 2)] }
-    source = ir::Signal.new(name: 'data', width: 1)
-    back = ir::Slice.new(base: ir::Signal.new(name: '0', width: 2), range: 1..1, width: 1)
-    assigns['8000'] = ir::Concat.new(parts: [source, back], width: 2)
-    port = ir::Port.new(name: 'data', direction: :in, width: 1)
-    mod = ir::ModuleOp.new(name: 'Chain', ports: [port], nets: [], regs: [], processes: [],
-                           assigns: assigns.map { |target, expr| ir::Assign.new(target: target, expr: expr) })
-    expect(RHDL::Codegen::CIRCT::FIRRTL.generate(mod)).to include('connect _8000, cat(data, data)')
+    chain = Class.new(CIRCT::Component) do
+      input :data
+      output :q, width: 2
+      8000.times { |i| wire :"n_#{i}", width: 2 }
+      behavior do
+        7999.times { |i| self[:"n_#{i}"] <= self[:"n_#{i + 1}"] }
+        n_7999 <= cat(data, n_0[1])
+        q <= n_7999
+      end
+    end
+    definition = chain.elaborate
+    source = definition.export(:firrtl).fetch('text')
+    expect(source).to include('cat(data, data)')
+    dut = chain.from_definition(definition)
+    [0, 1].each { |d| expect(dut.poke(:data, d).evaluate.peek(:q)).to eq(d * 3) }
   end
 
   it 'continues to reject a packed connection that feeds a bit back to itself' do
@@ -126,7 +136,7 @@ RSpec.describe 'CIRCT packed bus dependencies' do
       end
     end
     expect { component.to_circt_design(top_name: 'Loop', fresh: true) }
-      .to raise_error(CIRCT::FrontendError, /combinational cycle/i)
+      .to raise_error(ArgumentError, /combinational cycle/i)
   end
 
   %i[interpreter jit compiler].each do |backend|

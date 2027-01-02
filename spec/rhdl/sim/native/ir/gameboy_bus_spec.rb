@@ -234,7 +234,7 @@ RSpec.describe 'Game Boy CIRCT cartridge interface' do
     end
 
     it "retains MBC1 banks across batches without modifying internal registers on #{backend}" do
-      sim = RHDL::Sim::Native::IR::Simulator.new(RHDL::SpecFixtures::GameBoyBus.to_circt_runtime_json, backend: backend)
+      sim = RHDL::Sim::Native::IR::Simulator.new(RHDL::SpecFixtures::GameBoyBus.to_circt_design.runtime_json, backend: backend)
       expect(sim.gameboy_mode?).to be(true)
       # Eight banks with distinct bytes at the same offset in each bank.
       rom = Array.new(8 * 0x4000, 0)

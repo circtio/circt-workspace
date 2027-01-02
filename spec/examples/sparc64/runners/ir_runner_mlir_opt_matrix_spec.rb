@@ -15,7 +15,6 @@ RSpec.describe Sparc64MlirOptMatrixSupport do
     raised = RHDL::Codegen.raise_circt_components(source, namespace: Module.new, top: 's1_top', strict: true)
     expect(raised.success?).to be(true)
     top = raised.components.fetch('s1_top')
-    expect(top).not_to receive(:cached_imported_circt_module)
     expect(described_class.export_raised_mlir(top, top_name: 's1_top')).to include('hw.output %a : i8')
   end
 end

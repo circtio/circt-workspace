@@ -28,7 +28,7 @@ RSpec.describe RHDL::HDL::CPU::CPU do
 
   describe 'synthesis' do
     it 'generates valid IR' do
-      ir = RHDL::HDL::CPU::CPU.to_flat_circt_nodes
+      ir = RHDL::HDL::CPU::CPU.to_circt_design.flat
       expect(ir).to be_a(RHDL::Codegen::CIRCT::IR::ModuleOp)
 
       ports = ir.ports.to_h { |port| [port.name, [port.direction, port.width]] }

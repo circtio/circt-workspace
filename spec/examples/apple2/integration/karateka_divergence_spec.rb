@@ -62,7 +62,7 @@ RSpec.describe 'Karateka ISA vs IR Compiler Divergence' do
   def create_ir_compiler
     require 'rhdl/codegen'
 
-    ir = RHDL::Examples::Apple2::Apple2.to_flat_circt_nodes
+    ir = RHDL::Examples::Apple2::Apple2.to_circt_design.flat
     ir_json = RHDL::Sim::Native::IR.sim_json(ir, backend: :compiler)
 
     sim = RHDL::Sim::Native::IR::Simulator.new(ir_json, sub_cycles: 14, backend: :compiler)

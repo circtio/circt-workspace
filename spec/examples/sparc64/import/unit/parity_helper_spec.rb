@@ -1077,16 +1077,16 @@ RSpec.describe Sparc64ParityHelper do
     end)
 
     allow(broken_component_class).to receive(:to_circt_design).with(fresh: true).and_raise(
-      NoMethodError,
-      "undefined method `<=' for #<RHDL::Synth::Context>"
+      ArgumentError,
+      'unconnected input at broken_runtime_probe.a'
     )
 
     reason = described_class.compiler_parity_skip_reason(component_class: broken_component_class)
 
     expect(reason).to include(
       'IR native parity runtime export is not available',
-      'NoMethodError',
-      'undefined method `<='
+      'ArgumentError',
+      'unconnected input at broken_runtime_probe.a'
     )
   end
 

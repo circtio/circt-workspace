@@ -110,9 +110,9 @@ RSpec.describe 'SPARC64 runner extension on additional native IR backends' do
 
       it 'detects :sparc64 and services wishbone-backed flash/dram accesses' do
         sim = create_native_sim(
-          RHDL::SpecFixtures::Sparc64AdditionalBackendsWishboneProbe.to_flat_circt_nodes(
+          RHDL::SpecFixtures::Sparc64AdditionalBackendsWishboneProbe.to_circt_design(
             top_name: "sparc64_additional_backends_#{backend}_probe"
-          ),
+          ).flat,
           backend: backend
         )
 
