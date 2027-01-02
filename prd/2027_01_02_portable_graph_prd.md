@@ -70,7 +70,24 @@ released SDKs or the browser build.
   Only software simulation callbacks select Ruby automatically. Missing
   native libraries and unsupported hardware report errors. The installed
   gem probes clear the build-time library override.
+* Independent packages resume a high clock and nested register values across
+  Ruby, Node and Ruby again. A Node-generated RAM resumes in Ruby with its
+  original inputs, unwritten words and changed memory intact.
+* The standalone board installation initially selected Ruby for CPU8. The
+  five board gems now install the graph binding. Checks cover both implicit
+  Rust selection and explicit, dependency-free Ruby. Generator declaration
+  and compilation continue to work without loading either interpreter.
 * Component CI covers 86 generator configurations, 192 module shapes,
   packet-router traffic, and fresh imports from the pinned ao486 and W1
   sources. JavaScript consumers run without Ruby. Browser artifacts and
   their Ruby build inputs remain on the existing path.
+* An independent check against the pure Ruby interpreter found 177 incorrect
+  values across 19 configurations when the JS harness zeroed all registers.
+  Using the declared simulation defaults fixed all 8,916 output observations,
+  including the Apple II vertical counter before reset. The hardware graphs
+  remain unchanged.
+* The first regular suite found stale state after reset release and invalid
+  module names in isolated SPARC imports. Both bindings now settle pending
+  inputs before direct register and memory access. Tests check writes on a
+  live clock, and the Game Boy video tests check the VBlank boundary with
+  the Rust and Ruby interpreters independently.

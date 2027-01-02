@@ -62,6 +62,14 @@ clocked expression widths, negative literals, and ordered writes in both
 forms of the combinational DSL. Sampling both clock phases checks that
 registers hold their previous values until the rising edge.
 
+After building both bindings, run
+`bundle exec ruby packages/circt-workspace/graph_exchange.rb` from the
+workspace root. It pauses a Ruby session with the clock high, resumes it
+in Node, and sends the next register state back to Ruby. A second graph
+checks RAM writes and unknown words in the other direction. Transfer the
+original graph with its snapshot. The runtime binds each snapshot to the
+exact graph bytes, including source locations.
+
 The board replay task captures each fresh Ruby build, including batches
 of child modules. It writes the requests and emitted FIRRTL to a temporary
 directory and runs the [Rust conformance example](../circt-host/crates/circt-builder/examples/conformance.rs)
