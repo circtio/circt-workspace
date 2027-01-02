@@ -1,6 +1,6 @@
 # Portable hardware graphs in JavaScript, IRB and Node
 
-**In Progress · 2 January 2027**
+**Completed · 2 January 2027**
 
 ## Context
 
@@ -61,7 +61,7 @@ released SDKs or the browser build.
 - [x] Rust graph simulation and differential tests.
 - [x] IRB and Node bindings, install tests and documentation.
 - [x] JavaScript examples, integration pins and matching CI.
-- [ ] Worker lifecycle checks and reproducible Ruby browser plans.
+- [x] Worker lifecycle checks and reproducible Ruby browser plans.
 
 ## Evidence
 
@@ -136,3 +136,13 @@ released SDKs or the browser build.
   with the clock high and the accumulator still zero. Resuming in Ruby
   captured 42 and halted with exactly the same snapshot as uninterrupted
   execution in Node. Injecting an extra edge failed this check.
+* In a separate continuation test, Node paused CPU8, MOS 6502, Apple II,
+  Game Boy, single-cycle and pipelined RISC-V, ao486 and two-core W1
+  during their program or bus tests. Ruby restored each JS graph and
+  snapshot, then replayed the remaining inputs in batches of 64. Across
+  3,684 input rows, all 70,481 observed values and all eight final
+  snapshots matched uninterrupted execution in Node. Both processes ran
+  with empty search paths and their own Rust libraries.
+* Rebuilding the Ruby web plans here with the release compiler reproduced
+  the complete CPU8, Apple II, MOS 6502, Game Boy and RISC-V plans byte
+  for byte. The workspace pins the same web commit as the Ruby release.
