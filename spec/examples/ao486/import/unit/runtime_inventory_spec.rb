@@ -15,9 +15,11 @@ RSpec.describe AO486UnitSupport::RuntimeImportSession do
     require_reference_tree!
     session = described_class.current
     icache = session.module_record('icache')
+    definition = icache.component_class.elaborate
+    presets = definition.state_registers.transform_values { |reg| definition.items.fetch(reg.id)[:preset] }
     unknown = session.package.metadata.fetch('modules').fetch('icache').fetch('startup_unknown')
     aggregate_failures do
-      expect(icache.component_class._initial_values).to include(reset_prefetch: 0, reset_prefetch_count: 0)
+      expect(presets).to include(reset_prefetch: ['0'], reset_prefetch_count: ['0'], state: nil, reset_waiting: nil)
       expect(unknown & %w[reset_prefetch reset_prefetch_count]).to be_empty
       expect(unknown).to include('state', 'reset_waiting')
     end
