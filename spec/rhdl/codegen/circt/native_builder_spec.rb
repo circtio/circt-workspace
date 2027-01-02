@@ -35,8 +35,9 @@ RSpec.describe RHDL::Codegen::CIRCT::NativeBuilder do
     original = JSON.generate(graph)
     expect(core).to receive(:request).with('build', anything).once.and_wrap_original do |method, op, payload|
       items = payload.fetch(:modules).first.fetch(:items)
-      expect(items.last).to include(op: :prim, name: :div)
-      numerator, divisor = items.last.fetch(:args).map { |id| items.fetch(id) }
+      divisions = items.select { |item| item[:op] == :prim && item[:name] == :div }
+      expect(divisions.size).to eq(1)
+      numerator, divisor = divisions.first.fetch(:args).map { |id| items.fetch(id) }
       expect(numerator).to include(op: :input, name: :a)
       expect(divisor).to include(op: :literal, value: '256', type: { kind: :uint, width: 9 })
       expect(JSON.generate(payload)).not_to include(File.dirname(__FILE__))
@@ -217,16 +218,25 @@ RSpec.describe 'Native wrappers over selected hardware modules' do
   end
 
   def board(**params)
+    # These local implementations deliberately have the imported names
+    # but different behavior. Only explicit bindings may replace them.
     cell = Class.new(CIRCT::Component) do
+      module_name 'Clocked'
       parameter :WIDTH, default: 8
       input :clk
       input :d, width: 8
       output :q, width: 8
       output :echo
+      behavior do
+        q <= d
+        echo <= clk
+      end
     end
     inverter = Class.new(CIRCT::Component) do
+      module_name 'Invert'
       input :d, width: 8
       output :q, width: 8
+      behavior { q <= d }
     end
     Class.new(CIRCT::Component) do
       input :clk
@@ -245,6 +255,18 @@ RSpec.describe 'Native wrappers over selected hardware modules' do
 
   def link(design, wrapper = board, top: 'Board', **others)
     design.wrap(wrapper, top_name: top, bindings: { storage: 'Clocked', logic: 'Invert', **others })
+  end
+
+  it 'does not bind a local implementation by matching the imported top name' do
+    design = CIRCT.compile(hardware, frontend: :mlir, top: 'Clocked')
+    expect { design.wrap(board, top_name: 'Board', bindings: {}) }
+      .to raise_error(ArgumentError, /Unbound wrapper instance storage/)
+  end
+
+  it 'does not replace an unbound sibling with a same-named imported definition' do
+    design = CIRCT.compile(hardware, frontend: :mlir, top: 'Clocked')
+    expect { design.wrap(board, top_name: 'Board', bindings: { storage: 'Clocked' }) }
+      .to raise_error(ArgumentError, /Unbound wrapper instance logic/)
   end
 
   it 'lists only direct top instances without materializing the native operation table' do
