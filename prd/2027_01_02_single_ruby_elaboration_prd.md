@@ -1,0 +1,155 @@
+# One Ruby elaborator with optional hardware types
+
+**In Progress · 2 January 2027**
+
+## Context, goals and non-goals
+
+Existing classic Ruby hardware source must run and compile unchanged. This includes declarations, parameterized generators, behavior and sequential blocks, memory and hierarchy syntax, and the constants or require paths those files actually use. Verify that the hardware still behaves correctly.
+
+This is the only compatibility commitment. Migrate our own typed-only designs and consumers in the same change. Remove obsolete Ruby entry points, typed-only component classes, alternate construction formats, compatibility serializers and stored fixtures. Generated names, internal model layouts, compiler and simulator APIs, source-map schemas and artifact formats may change. Preserve explicit hardware contracts, including the named pins used by designs. Update tools and tests to consume the new representation.
+
+Keep standalone CRuby simulation in `circt-sim-ruby` and support interactive use in IRB. Remove mruby throughout the project. Browser simulation continues to use compiled WebAssembly models. A future JavaScript frontend can target the same native construction interface. This project does not implement a JavaScript frontend or browser language console.
+
+## Target architecture
+
+```text
+   Classic Ruby hardware source, with optional types
+                         |
+           circt-dsl · one Ruby elaborator
+                         |
+           One typed definition per module
+                   /                 \
+      circt-sim-ruby                circt-core
+      CRuby and IRB            typed construction
+                                        |
+                                 Native builder
+                                        |
+                               FIRRTL 7 and CIRCT
+                                        |
+                       Simulation, RTL and browser builds
+```
+
+Use the current typed definition and value machinery as the foundation. The [verified baseline](https://github.com/circtio/circt-workspace/tree/e4d4dad83dc70e9b7a141b0033815501c7e18751) already has one native FIRRTL writer. It still has two Ruby elaborators. Remove that split at the point where hardware operations are created.
+
+## Ruby syntax
+
+```ruby
+class Adder < CIRCT::Component
+  input  :a, width: 8
+  input  :b, width: 8, type: :uint
+  output :sum, type: uint(9)
+
+  behavior { sum <= a + b }
+end
+```
+
+| Declaration | Meaning |
+| --- | --- |
+| `input :enable` | Existing one-bit input |
+| `input :x, width: :bits` | Existing parameterized width |
+| `input :x, width: 8, type: :sint` | Eight-bit signed input |
+| `input :x, type: sint(8)` | Same input using a type object |
+| `input :lanes, type: vec(4, uint(8))` | Four eight-bit lanes |
+| `input :bus, type: bundle(data: uint(8), valid: bool)` | A structured input |
+
+- Make `CIRCT::Component` the main generator class. Keep existing sequential syntax on the same machinery. Expose advanced operations, including clock domains, verification, external modules and reusable interfaces, through the unified API.
+- Use one type resolver for ports, wires and state. Resolve symbolic widths and parameter defaults for each instance. Classic declarations without a type retain their existing sizing. An equivalent unsigned annotation must preserve the hardware.
+- Reject conflicting widths, unsupported conversions and invalid direction changes at the user's declaration or connection. Use the typed signed operations for extension, comparisons and arithmetic shifts. Preserve explicit casts and classic literal rules.
+- Resolve existing vector declarations and the new type constructor by argument shape. Preserve legacy connection hashes, including a pin named `type`. Test nested bundles, flipped fields, vector indices, parameter overrides and repeated instances.
+
+### Component-defined arithmetic
+
+Classic `+` keeps the carry. The expression object dispatches addition through the owning generator, which allows a family of components to choose a different rule.
+
+```ruby
+class WrappingComponent < CIRCT::Component
+  def self.add(lhs, rhs)
+    lhs.add_wrap(rhs)
+  end
+end
+```
+
+Expose `add_full` and `add_wrap` as direct operations that bypass the hook. Resolve the hook at elaboration time. Require a hardware value from the current definition and report recursive dispatch at the source location. Ordinary Ruby arithmetic on generator parameters remains unaffected. The interpreter and compiler consume the resulting operation without implementing the hook separately.
+
+## Phased delivery
+
+### 1. Remove mruby and browser Ruby execution
+
+- Remove the `irb` and `mirb` browser commands, help entries, input modes, bridge, source builder, session handling specific to Ruby, worker, loader and bundled runtime. Keep simulator commands, the terminal renderer, serial consoles, DOS, debugging and hardware simulation workers.
+- Delete the require shim, Ruby runtime packaging tasks, `web:mruby`, mruby source downloads, runtime manifests and mruby-only CI steps. Remove mruby branches from the frontend, support and interpreter gems. Retain Emscripten where actual hardware builds require it.
+- Remove the desktop prebuild requirement and bundle checks for browser Ruby. Clean stale generated files, including `mruby.js`, `mruby.wasm`, `mirb.js`, `mirb.wasm`, `mirb_worker.js` and `mruby.version.json`. Invalidate affected caches and asset manifests.
+- Update active installation guides, web and desktop docs and any affected site instructions. Retire Ruby-terminal tests and replace them with checks for missing runtime assets and working hardware consoles.
+
+**Exit** — Clean and incremental builds, desktop packaging and browser tests run without mruby installed. Neither the distribution nor the browser's network requests contain a Ruby runtime. Standalone CRuby and IRB still work without native tools.
+
+### 2. Establish one declaration and type model
+
+- Use the existing classic hardware corpus as the immutable source baseline. Record its hardware behavior, simulation vectors, port connections, build time, memory use and bundle sizes. Inventory typed-only consumers for migration.
+- Convert classic declarations directly into typed records carrying names, directions, unresolved dimensions, defaults, aggregate paths and origins. Bind parameters and assign the resolved type once per specialization.
+- Run paired tests for unannotated, partially annotated and fully annotated components. No declaration should require a compiler, external tool or simulator at load time.
+
+**Exit** — Equivalent declarations resolve to the same interface. Parameterized siblings remain independent, and invalid declarations have source-located errors.
+
+### 3. Replace duplicate expression and hardware generation
+
+- Build expressions, assignments and control flow with one value class and a single operation graph. Do not create a classic expression tree and then translate it.
+- Implement width rules, integer coercion, literals, slices, concatenation, ordered writes, branch priority and the component addition hook. Test `255 + 1`, `255 + 255`, signed shifts, negative literals and chained arithmetic under each addition policy.
+- Add sequential edges, resets, holds, latches, register initialization, memories, state machines, external modules and hierarchy. Carry user locations through every operation.
+- Use indexed references, child-first traversal and bounded processing for large hierarchies. Keep each instance's mutable state separate from its definition. Re-evaluate mutable generator inputs before reusing compiled artifacts.
+
+**Exit** — Every existing classic board elaborates directly. The generator executes once for a requested definition and its graph can feed either consumer without rerunning user code.
+
+### 4. Migrate consumers and delete the old paths
+
+- Move typed-only IP, including handshake, random and storage generators, the packet router and the verification harness, onto the unified API. Spell wrapping arithmetic explicitly where old typed code requires it. Remove `TypedRawComponent`, `TypedComponent` and other redundant public generator families after migration.
+- Make the CRuby interpreter evaluate the same graph through separate simulation frames. Keep genuinely simulation-only callbacks explicit. Unsynthesizable behavior gets a precise diagnostic during compilation. Remove duplicate evaluation of synthesizable Ruby blocks.
+- Make the compiler send one typed construction format directly to the native builder. Migrate the importers, test tooling, Rust and C clients, inspector, browser model generation and any active consumers of old formats. Preserve real FIRRTL, MLIR and RTL import functionality.
+- Retire v1 construction, old fixed-width normalization, legacy graph replay and compatibility-only Ruby views. Remove old fixture readers, tests and version aliases after migrating current consumers. If a runtime transport is still needed for a supported backend, generate it from the shared graph at the backend boundary.
+- Replace the board replay test's old request capture. Validate the typed request **before it enters Rust**. Today's native response alone cannot prove that Ruby skipped the old path.
+
+**Exit** — One public Ruby generator model, one elaborator, one typed construction contract and one native FIRRTL writer. No automatic fallback, old-format routing or separate signedness and width calculations in the simulator.
+
+### 5. Verify and measure the reduction
+
+- Compile every classic hardware source unchanged. Test the new annotations, custom addition, invalid inputs and pure Ruby execution. Verify IRB with no compiler and compilation without the interpreter.
+- Run the six-engine vectors and independent module comparisons. Compare source locations against the actual user code. Rebuild models, firmware manifests and source offers where needed. Existing artifact bytes and incidental identifiers are free to change.
+- Repeat the 17 Game Boy checkpoints across the five hardware paths, both ao486 DOS boots, W1 comparisons and Sun T1 diagnostics. Include T2, A2O, BOOM, NVDLA, RISC-V and the remaining browser hardware.
+- Exercise worker isolation, the display, debugger, hardware terminals, schematics, widgets and desktop packaging without browser Ruby. Use the short suite during development and the extended hardware matrix for the cutover.
+
+The following four Ruby areas contain 2,946 production lines in the baseline. They identify where to look for deletions. Some methods still implement hardware behavior that must move to the shared path.
+
+| Area | Current lines | Disposition |
+| --- | ---: | --- |
+| Classic synthesis classes in `rhdl/synth/` | 1,014 | Remove the separate expression and synthesis contexts. |
+| `rhdl/dsl/behavior.rb` | 956 | Retain required source syntax and delete duplicate evaluation. |
+| `rhdl/dsl/codegen.rb` | 625 | Remove classic module construction and unused export entry points. |
+| `rhdl/codegen/circt/native_builder.rb` | 351 | Replace the fixed-width encoder with the typed request boundary. |
+
+**Exit** — Publish a review record with production lines added and removed by subsystem, separating moves, generated artifacts and tests. Compare compiler time, peak memory, reference stepping speed and browser download size on the same hardware. All affected component and workspace tests must pass.
+
+## Testing and acceptance criteria
+
+Each phase starts with a failing check. Run the smallest matching tests after changing the implementation, then the consumer and hardware comparisons. The completion gate is all five exits above on one pinned workspace. Use separate branches and keep each repository independently testable. Merge, releases and deployment require separate approval.
+
+| Phase | Red check at the baseline | Green check |
+| --- | --- | --- |
+| 1 | Three interpreter files and six guides still refer to the browser runtime. A production build includes its artifacts. | No browser Ruby assets or commands, newly built and upgraded bundles pass, CRuby and IRB work. |
+| 2 | An ordinary component lacks `.elaborate`. | One typed port model for ordinary, parameterized, annotated and aggregate ports. |
+| 3 | A class-defined adder cannot set the behavior of hardware `+`. | Test full and wrapped results in the same design with both consumers. Verify a single execution of generator code. |
+| 4 | Inspect the classic request entering Rust. It uses v1. | Capture only v2, reject the previous format, verify MLIR imports, source locations and independent instances. |
+| 5 | Compare every new board to the recorded source and reference behavior. | Repeat hardware, browser, installed SDK and conformance checks. Record performance and change size. |
+
+## Risks and mitigations
+
+- Preserve the signedness, implicit holds, initial memory, edge timing and explicit pins of real hardware. Run identical vectors on the pinned baseline and the new graph.
+- Avoid a global cache of mutable user inputs. Share a specialization inside an elaboration, isolate every simulation frame and include live memory contents in compiled requests.
+- Record peak memory on large imports. Keep the native boundary bounded by module batches and avoid expanding expression trees during serialization.
+- Keep published builds working while the client and host move together. Test the SDK installed from the candidate pins and the pinned compiler. Never fall back to an older construction path.
+
+## Implementation checklist
+
+- [ ] Remove embedded Ruby from build, web, desktop and Ruby packages.
+- [ ] Resolve declarations to a shared typed interface.
+- [ ] Elaborate all hardware into a single graph.
+- [ ] Migrate consumers, retire duplicate paths and verify the typed request boundary.
+- [ ] Run the acceptance matrix, measure changes and pin the reviewed components.
