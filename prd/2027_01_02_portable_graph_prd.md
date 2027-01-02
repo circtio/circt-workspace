@@ -108,10 +108,11 @@ released SDKs or the browser build.
   run loaded the 54 Ruby ao486 modules and 493 Ruby W1 modules through
   the graph gem. All 85,952 output observations matched Verilator and
   JavaScript for the same inputs.
-* The [regular workspace suite](https://github.com/circtio/circt-workspace/actions/runs/53279709210)
-  passed 6,938 examples with pending tests treated as failures. CI passed
-  on all six component branches. A clean JavaScript snapshot passed 239
-  checks with no skips. It contained neither Ruby project.
+* The [regular workspace suite](https://github.com/circtio/circt-workspace/actions/runs/53286341032)
+  passed 6,938 examples with pending tests treated as failures. The
+  short run passed 2,402 examples with the pinned Apple II reference.
+  A clean JavaScript snapshot passed 239 checks with no skips. It
+  contained neither Ruby project.
 * From IRB and Node with an empty PATH, the CPU8 harness in each SDK loaded
   42 into the accumulator, advanced the program counter to 2 and halted
   on the next instruction. Both sessions used their local Rust libraries.
@@ -145,4 +146,11 @@ released SDKs or the browser build.
   with empty search paths and their own Rust libraries.
 * Rebuilding the Ruby web plans here with the release compiler reproduced
   the complete CPU8, Apple II, MOS 6502, Game Boy and RISC-V plans byte
-  for byte. The workspace pins the same web commit as the Ruby release.
+  for byte. All 36 WebAssembly files, the execution plans and the Game
+  Boy checkpoints are identical to the Ruby release.
+* The widget check initially rejected 176 links to earlier Ruby commits.
+  The probe manifest now references the pinned revisions. All 194 signal
+  names, excerpts and line ranges matched their sources in 19 files.
+  Run `ruby web/tools/widget_probes.rb --check` to verify the links before
+  compiling anything. The complete check also verified the schematics,
+  model files and all six program images.

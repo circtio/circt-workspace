@@ -143,6 +143,7 @@ jobs:
       - name: Check project boundaries, documentation and shared fixtures
         run: |
           bundle exec rake packages:verify
+          ruby web/tools/widget_probes.rb --check
           bundle exec ruby packages/circt-contracts/test/schemas.rb
           node --test packages/circt-conformance/test/counter.test.mjs
       - uses: dtolnay/rust-toolchain@stable
