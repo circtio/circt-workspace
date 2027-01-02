@@ -175,5 +175,29 @@ RSpec.describe SparcT1::L2::Arrays, timeout: 60 do
     end
     data = compare(['bw_r_l2d_32k'], pins, { l2d_fuse_data_out: 1 }, rows, startup: 1)
     expect(data.values_at(*reads)).to eq(Array.new(53, 0) + input.take(75))
+
+    # Also run the checked-in editable leaf and its newly compiled design.
+    # FIRRTL may turn a latch's RID case tree into an indexed data selection.
+    path = File.expand_path('../../../../examples/sparc_t1/raised/srams/rtl/bw_r_l2d_32k.rb', __dir__)
+    scope = Module.new
+    scope.module_eval(File.binread(path), path, 1)
+    component = scope.const_get(:BwRL2d32k, false)
+    ruby = component.new('fuse')
+    design = component.to_circt_design(fresh: true)
+    expect(design.provenance.fetch('construction')).to eq('circt.construction.v2')
+    CIRCT::Session.open(design, backend: :interpreter) do |native|
+      rows.each_with_index do |row, index|
+        row.each do |pin, value|
+          ruby.set_input(pin, value)
+          native.poke(pin, value)
+        end
+        ruby.propagate
+        native.evaluate
+        next if data[index].nil?
+
+        actual = [ruby.get_output(:l2d_fuse_data_out), native.peek(:l2d_fuse_data_out)]
+        expect(actual).to eq([data[index]] * 2), "Fuse phase #{index} #{row}, expected #{data[index]}, Ruby/native #{actual}"
+      end
+    end
   end
 end

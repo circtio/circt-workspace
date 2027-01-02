@@ -2,7 +2,6 @@
 
 require 'circt/components'
 require 'circt/core'
-require 'rhdl/codegen/circt/native_builder'
 require 'fileutils'
 require 'json'
 require 'tmpdir'
@@ -35,22 +34,60 @@ module ReplayBoards
     end
   end
 
-  # Capture the exact requests in this test process. Join child-first batches
-  # into a single input so the Rust example also checks the fragment boundary.
+  # Check the generator output at the last boundary before Rust. A host
+  # response alone cannot show which operations the frontend submitted.
+  def check_request!(request)
+    raise 'Missing typed construction format' unless request.fetch(:format) == 'circt.construction.v2'
+    return if request.key?(:header)
+    raise 'Empty construction batch' if request.fetch(:modules).empty?
+
+    request.fetch(:modules).each do |mod|
+      unexpected = mod.keys & %i[exprs assigns processes ports instances memories write_ports]
+      raise "Untyped fields on #{mod.fetch(:name)}: #{unexpected.join(', ')}" unless unexpected.empty?
+      items = mod.fetch(:items)
+      items.each_with_index do |item, id|
+        case item.fetch(:op)
+        when :input, :output, :reg, :wire, :memory, :literal
+          item.fetch(:type).fetch(:kind)
+        when :prim
+          item.fetch(:name)
+          item.fetch(:args).each do |arg|
+            raise "Non-local operand #{arg} at #{mod.fetch(:name)}[#{id}]" unless
+              arg.is_a?(Integer) && arg >= 0 && arg < id
+          end
+        end
+      end
+      mod.fetch(:body).each do |statement|
+        next unless statement.fetch(:op) == :connect
+        %i[dst src].each do |pin|
+          operand = statement.fetch(pin)
+          raise "Invalid #{pin} for #{mod.fetch(:name)}" unless operand.is_a?(Integer) && operand.between?(0, items.size - 1)
+        end
+      end
+    end
+  end
+
+  # Join child-first batches into one circuit. Replay that circuit through
+  # both the public Rust API and the host byte decoder and compare it with the
+  # original batched FIRRTL, including source labels and latch policy.
   def capture(boards, dir)
-    modules, files, latches = [], [], []
+    modules, layers, files, latches = [], [], [], []
     recorder = Module.new do
-      define_method(:build) do |payload|
-        response = super(payload)
+      define_method(:request) do |operation, payload|
+        return super(operation, payload) unless operation == 'build'
+
+        ReplayBoards.check_request!(payload)
         modules.concat(payload.fetch(:modules, []))
+        layers.concat(payload.fetch(:layers, []))
+        response = super(operation, payload)
         files.concat(response.fetch('files', []))
         latches.concat(response.fetch('latches', []))
         response
       end
     end
-    RHDL::Codegen::CIRCT::NativeBuilder.singleton_class.prepend(recorder)
+    CIRCT::NativeCore.singleton_class.prepend(recorder)
     boards.map do |board|
-      [modules, files, latches].each(&:clear)
+      [modules, layers, files, latches].each(&:clear)
       unit = compile(board)
       if defined?(CIRCT::Sim::Simulator) || defined?(CIRCT::Typed::Frame)
         raise "Compiling #{board} loaded the Ruby interpreter"
@@ -63,7 +100,9 @@ module ReplayBoards
       top = unit.top_name
       File.binwrite(File.join(dir, 'construction', "#{top}.fir"), unit.firrtl)
       puts "#{board} compiled #{modules.size} modules and #{unit.firrtl.bytesize} FIRRTL bytes"
-      { request: { top: top, modules: modules.dup }, files: files.uniq, latches: latches.dup }
+      request = { format: 'circt.construction.v2', top: top, modules: modules.dup }
+      request[:layers] = layers.dup unless layers.empty?
+      { request: request, files: files.uniq, latches: latches.dup }
     end
   end
 
@@ -73,9 +112,8 @@ module ReplayBoards
 
     Dir.mktmpdir('circt-board-replay') do |dir|
       FileUtils.mkdir(File.join(dir, 'construction'))
-      FileUtils.cp(File.expand_path('../circt-conformance/specialization.json', __dir__), dir)
       cases = capture(boards.empty? ? DEFAULT : boards.uniq, dir)
-      corpus = { format: 'circt.conformance.construction.v1', firrtl: '7.0.0', cases: cases }
+      corpus = { format: 'circt.conformance.construction.v2', firrtl: '7.0.0', cases: cases }
       File.write(File.join(dir, 'construction.json'), JSON.generate(corpus))
       system('cargo', 'run', '--locked', '--quiet', '-p', 'circt-builder', '--example', 'conformance', '--', dir,
              chdir: File.expand_path('../circt-host', __dir__), exception: true)
