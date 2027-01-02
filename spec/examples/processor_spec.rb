@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'open3'
+require 'rbconfig'
 require_relative '../../examples/common/processor/runner'
 require_relative '../../examples/sparc_t2/utilities/source'
 require_relative '../../examples/a2o/utilities/source'
@@ -23,6 +25,18 @@ RSpec.describe Processor::Runner do
     expect do
       expect { runner(project).main(argv) }.to raise_error(SystemExit) { |e| expect(e.status).to eq(1) }
     end.to output(message).to_stderr
+  end
+
+  [A2O, Boom, NVDLA, SparcT2].each do |project|
+    it "matches the standalone Ruby #{project::COMMAND} demo in the full SDK" do
+      bin = File.join(project::ROOT, 'bin', project::COMMAND)
+      env = { 'PATH' => '/nonexistent', 'CIRCT_GRAPH_LIBRARY' => '/nonexistent', 'RHDL_MINIMAL_RUNTIME' => nil,
+              'RUBYOPT' => nil, 'RUBYLIB' => nil }
+      out, err, status = Open3.capture3(env, RbConfig.ruby, '--disable-gems', bin, 'demo')
+      expect(status).to be_success, err
+      expect(out).not_to be_empty
+      expect { runner(project).main(%w[demo]) }.to output(out).to_stdout
+    end
   end
 
   it 'binds the processor FIRRTL and Verilog to the actual typed Ruby export' do

@@ -449,8 +449,9 @@ RSpec.describe 'RHDL::Examples::GameBoy::Sound' do
       end
     end
 
-    describe 'Ruby register interface' do
+    shared_examples 'APU register timing' do |backend|
       before do
+        expect(apu.backend).to eq(backend)
         apu.set_input(:reset, 1)
         clock_cycle(apu)
         apu.set_input(:reset, 0)
@@ -486,7 +487,7 @@ RSpec.describe 'RHDL::Examples::GameBoy::Sound' do
         expect(read_register(0)).to eq(0x80)
       end
 
-      it 'reports NR52 status and PCM at the same enabled clocks in the Ruby simulator', timeout: 60 do
+      it 'reports NR52 status and PCM at the same enabled clocks', timeout: 60 do
         apu.set_input(:is_gbc, 1)
         put_register(0x16, 0x80)
         put_register(1, 0xc0)
@@ -501,6 +502,16 @@ RSpec.describe 'RHDL::Examples::GameBoy::Sound' do
         run_cycles(apu, 3)
         expect(read_register(0x66)).to eq(0xf)
       end
+    end
+
+    describe 'default graph register interface' do
+      include_examples 'APU register timing', :graph
+    end
+
+    describe 'Ruby register interface' do
+      let(:apu) { RubyReference.build(RHDL::Examples::GameBoy::Sound) }
+
+      include_examples 'APU register timing', :ruby
     end
   end
 end

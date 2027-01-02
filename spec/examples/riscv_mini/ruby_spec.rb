@@ -11,6 +11,7 @@ RSpec.describe 'riscv-mini Ruby interpreter' do
     %w[area simple].each do |config|
       path = File.expand_path("../../../examples/riscv_mini/hardware/#{config}", __dir__)
       RiscvMini::RubyPins.open(RiscvMini.core(path)) do |pins|
+        expect(pins.backend).to eq(:ruby)
         4.times do
           pins.poke(:clock, 0).poke(:reset, 1)
           pins.poke(:io_icache_resp_valid, 0).poke(:io_dcache_resp_valid, 0).evaluate

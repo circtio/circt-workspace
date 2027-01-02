@@ -30,12 +30,14 @@ module RiscvMini
   # Start each program with fresh registers and memory, as for the RTL oracle.
   class RubyPins
     def self.open(core)
-      yield new(core.new)
+      yield new(core.from_definition(core.elaborate, backend: :ruby))
     end
 
     def initialize(dut)
       @dut = dut
     end
+
+    def backend = @dut.backend
 
     def poke(name, value)
       @dut.inputs.fetch(name).set(value)

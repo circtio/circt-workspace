@@ -21,7 +21,7 @@ module Processor
       parser = OptionParser.new do |opts|
         opts.banner = "Usage: #{@project::COMMAND} COMMAND [options]"
         opts.separator @project::SUMMARY
-        opts.separator "  demo      Exercise #{@project::BLOCK} in the Ruby interpreter"
+        opts.separator "  demo      Exercise #{@project::BLOCK} in the default simulator (Ruby in standalone mode)"
         opts.separator '  source    Check the pinned upstream checkout'
         opts.separator '  import    Regenerate the editable unit into --out'
         opts.separator '  verify    Compare regenerated Ruby with the checked-in unit'
