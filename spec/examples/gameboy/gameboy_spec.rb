@@ -366,8 +366,11 @@ RSpec.describe 'GameBoy RHDL Implementation' do
       screen_lines = runner.read_screen
       expect(screen_lines).to be_a(Array)
       expect(screen_lines.length).to be > 0
-      # Freeze a known scanline without advancing the cycle counter.
-      runner.sim.poke('gb_core__video_unit__v_cnt', 17)
+      # Set the PPU storage cell. Its public wire is driven again at settle.
+      design = RHDL::Examples::GameBoy::Gameboy.to_circt_design
+      scanline = design.register_driver('gb_core__video_unit__v_cnt')
+      runner.sim.poke(scanline, 17)
+      runner.sim.evaluate
       expect(runner.read_screen).to include('LY: 17')
       runner.run_steps(456)
       expect(runner.read_screen).to include('LY: 18')

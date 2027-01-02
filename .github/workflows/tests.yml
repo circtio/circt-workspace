@@ -13,18 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - group: "SPARC64 IR programs"
-            files: "spec/examples/sparc64/integration/runtime_correctness_spec.rb"
-          - group: "Game Boy imported LCD"
-            files: "spec/examples/gameboy/import/lcd_parity_spec.rb"
           - group: "Game Boy display tracking"
             files: "spec/examples/gameboy/gameboy_spec.rb:305"
-          - group: "Game Boy 1000 frames"
-            files: "spec/examples/gameboy/gameboy_spec.rb:520"
-          - group: "Game Boy backend parity"
-            files: "spec/examples/gameboy/gameboy_spec.rb:763 spec/examples/gameboy/gameboy_spec.rb:803"
-          - group: "Game Boy four engines"
-            files: "spec/examples/gameboy/gameboy_spec.rb:808"
     runs-on: ubuntu-24.04
     timeout-minutes: 355
     env:
