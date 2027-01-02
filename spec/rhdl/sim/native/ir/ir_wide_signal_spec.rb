@@ -12,214 +12,79 @@ RSpec.describe 'IR native wide signal support' do
                    (0xFEDC_BA98_7654_3210 << 64) |
                    0x0F1E_2D3C_4B5A_6978
 
-  let(:ir) { RHDL::Codegen::CIRCT::IR }
+  def wide_probe
+    Class.new(CIRCT::SequentialComponent) do
+      input :clk
+      input :rst
+      input :wide_in, width: 128
+      input :hi64, width: 64
+      input :lo64, width: 64
+      output :concat_out, width: 128
+      output :slice_hi, width: 64
+      output :slice_lo, width: 64
+      output :q, width: 128
+      output :q_hi, width: 64
+      output :q_lo, width: 64
 
-  def build_wide_probe_package
-    wide = ir::Signal.new(name: :wide_in, width: 128)
-    hi = ir::Signal.new(name: :hi64, width: 64)
-    lo = ir::Signal.new(name: :lo64, width: 64)
+      behavior do
+        concat_out <= cat(hi64, lo64)
+        slice_hi <= wide_in[127..64]
+        slice_lo <= wide_in[63..0]
+        q_hi <= q[127..64]
+        q_lo <= q[63..0]
+      end
 
-    top = ir::ModuleOp.new(
-      name: 'wide_probe',
-      ports: [
-        ir::Port.new(name: :clk, direction: :in, width: 1),
-        ir::Port.new(name: :rst, direction: :in, width: 1),
-        ir::Port.new(name: :wide_in, direction: :in, width: 128),
-        ir::Port.new(name: :hi64, direction: :in, width: 64),
-        ir::Port.new(name: :lo64, direction: :in, width: 64),
-        ir::Port.new(name: :concat_out, direction: :out, width: 128),
-        ir::Port.new(name: :slice_hi, direction: :out, width: 64),
-        ir::Port.new(name: :slice_lo, direction: :out, width: 64),
-        ir::Port.new(name: :q, direction: :out, width: 128),
-        ir::Port.new(name: :q_hi, direction: :out, width: 64),
-        ir::Port.new(name: :q_lo, direction: :out, width: 64)
-      ],
-      nets: [],
-      regs: [
-        ir::Reg.new(name: :q_reg, width: 128, reset_value: 0)
-      ],
-      assigns: [
-        ir::Assign.new(
-          target: :concat_out,
-          expr: ir::Concat.new(parts: [hi, lo], width: 128)
-        ),
-        ir::Assign.new(
-          target: :slice_hi,
-          expr: ir::Slice.new(base: wide, range: 127..64, width: 64)
-        ),
-        ir::Assign.new(
-          target: :slice_lo,
-          expr: ir::Slice.new(base: wide, range: 63..0, width: 64)
-        ),
-        ir::Assign.new(
-          target: :q,
-          expr: ir::Signal.new(name: :q_reg, width: 128)
-        ),
-        ir::Assign.new(
-          target: :q_hi,
-          expr: ir::Slice.new(
-            base: ir::Signal.new(name: :q_reg, width: 128),
-            range: 127..64,
-            width: 64
-          )
-        ),
-        ir::Assign.new(
-          target: :q_lo,
-          expr: ir::Slice.new(
-            base: ir::Signal.new(name: :q_reg, width: 128),
-            range: 63..0,
-            width: 64
-          )
-        )
-      ],
-      processes: [
-        ir::Process.new(
-          name: 'capture',
-          clocked: true,
-          clock: 'clk',
-          statements: [
-            ir::SeqAssign.new(target: :q_reg, expr: wide)
-          ]
-        )
-      ],
-      instances: [],
-      memories: [],
-      write_ports: [],
-      sync_read_ports: [],
-      parameters: {}
-    )
-
-    ir::Package.new(modules: [top])
+      sequential(clock: :clk) { q <= wide_in }
+    end.to_circt_design(top_name: 'wide_probe')
   end
 
-  def build_overwide_slice_probe_package
-    wide = ir::Signal.new(name: :wide_in, width: 256)
+  def overwide_slice_probe
+    Class.new(CIRCT::Component) do
+      input :clk
+      input :rst
+      input :wide_in, width: 256
+      output :slice_above_128, width: 64
+      output :slice_low, width: 64
 
-    top = ir::ModuleOp.new(
-      name: 'overwide_slice_probe',
-      ports: [
-        ir::Port.new(name: :clk, direction: :in, width: 1),
-        ir::Port.new(name: :rst, direction: :in, width: 1),
-        ir::Port.new(name: :wide_in, direction: :in, width: 256),
-        ir::Port.new(name: :slice_above_128, direction: :out, width: 64),
-        ir::Port.new(name: :slice_low, direction: :out, width: 64)
-      ],
-      nets: [],
-      regs: [],
-      assigns: [
-        ir::Assign.new(
-          target: :slice_above_128,
-          expr: ir::Slice.new(base: wide, range: 191..128, width: 64)
-        ),
-        ir::Assign.new(
-          target: :slice_low,
-          expr: ir::Slice.new(base: wide, range: 63..0, width: 64)
-        )
-      ],
-      processes: [],
-      instances: [],
-      memories: [],
-      write_ports: [],
-      sync_read_ports: [],
-      parameters: {}
-    )
-
-    ir::Package.new(modules: [top])
+      behavior do
+        slice_above_128 <= wide_in[191..128]
+        slice_low <= wide_in[63..0]
+      end
+    end.to_circt_design(top_name: 'overwide_slice_probe')
   end
 
-  def build_overwide_bridge_probe_package
-    pkt = ir::Signal.new(name: :pkt, width: 145)
-    en = ir::Signal.new(name: :en, width: 1)
+  def overwide_bridge_probe
+    bridge = Class.new(CIRCT::Component) do
+      module_name 'WideBridge'
+      input :in3, width: 145
+      4.times { |i| input :"sel#{i}_l" }
+      output :dout, width: 145
+      behavior do
+        selects = cat(sel3_l, sel2_l, sel1_l, sel0_l)
+        dout <= mux(selects == 7, in3, lit(0, width: 145))
+      end
+    end
 
-    bridge_select = ir::Concat.new(
-      parts: [
-        ir::Signal.new(name: :'bridge__sel3_l', width: 1),
-        ir::Signal.new(name: :'bridge__sel2_l', width: 1),
-        ir::Signal.new(name: :'bridge__sel1_l', width: 1),
-        ir::Signal.new(name: :'bridge__sel0_l', width: 1)
-      ],
-      width: 4
-    )
-
-    bridge_mux = ir::Mux.new(
-      condition: ir::BinaryOp.new(
-        op: :==,
-        left: bridge_select,
-        right: ir::Literal.new(value: 7, width: 4),
-        width: 1
-      ),
-      when_true: ir::Signal.new(name: :'bridge__in3', width: 145),
-      when_false: ir::Literal.new(value: 0, width: 145),
-      width: 145
-    )
-
-    top = ir::ModuleOp.new(
-      name: 'overwide_bridge_probe',
-      ports: [
-        ir::Port.new(name: :clk, direction: :in, width: 1),
-        ir::Port.new(name: :rst, direction: :in, width: 1),
-        ir::Port.new(name: :en, direction: :in, width: 1),
-        ir::Port.new(name: :pkt, direction: :in, width: 145),
-        ir::Port.new(name: :sel0_l, direction: :in, width: 1),
-        ir::Port.new(name: :sel1_l, direction: :in, width: 1),
-        ir::Port.new(name: :sel2_l, direction: :in, width: 1),
-        ir::Port.new(name: :sel3_l, direction: :in, width: 1),
-        ir::Port.new(name: :q, direction: :out, width: 145),
-        ir::Port.new(name: :vld, direction: :out, width: 1)
-      ],
-      nets: [
-        ir::Net.new(name: :bridge_out, width: 145),
-        ir::Net.new(name: :'bridge__dout', width: 145),
-        ir::Net.new(name: :'bridge__in3', width: 145),
-        ir::Net.new(name: :'bridge__sel0_l', width: 1),
-        ir::Net.new(name: :'bridge__sel1_l', width: 1),
-        ir::Net.new(name: :'bridge__sel2_l', width: 1),
-        ir::Net.new(name: :'bridge__sel3_l', width: 1)
-      ],
-      regs: [
-        ir::Reg.new(name: :q_reg, width: 145, reset_value: 0)
-      ],
-      assigns: [
-        ir::Assign.new(target: :'bridge__in3', expr: pkt),
-        ir::Assign.new(target: :'bridge__sel0_l', expr: ir::Signal.new(name: :sel0_l, width: 1)),
-        ir::Assign.new(target: :'bridge__sel1_l', expr: ir::Signal.new(name: :sel1_l, width: 1)),
-        ir::Assign.new(target: :'bridge__sel2_l', expr: ir::Signal.new(name: :sel2_l, width: 1)),
-        ir::Assign.new(target: :'bridge__sel3_l', expr: ir::Signal.new(name: :sel3_l, width: 1)),
-        ir::Assign.new(target: :'bridge__dout', expr: bridge_mux),
-        ir::Assign.new(target: :bridge_out, expr: ir::Signal.new(name: :'bridge__dout', width: 145)),
-        ir::Assign.new(target: :q, expr: ir::Signal.new(name: :q_reg, width: 145)),
-        ir::Assign.new(target: :vld, expr: ir::Slice.new(base: ir::Signal.new(name: :q_reg, width: 145), range: 144..144, width: 1))
-      ],
-      processes: [
-        ir::Process.new(
-          name: 'capture',
-          clocked: true,
-          clock: 'clk',
-          statements: [
-            ir::SeqAssign.new(
-              target: :q_reg,
-              expr: ir::Mux.new(
-                condition: en,
-                when_true: ir::Signal.new(name: :bridge_out, width: 145),
-                when_false: ir::Signal.new(name: :q_reg, width: 145),
-                width: 145
-              )
-            )
-          ]
-        )
-      ],
-      instances: [],
-      memories: [],
-      write_ports: [],
-      sync_read_ports: [],
-      parameters: {}
-    )
-
-    ir::Package.new(modules: [top])
+    Class.new(CIRCT::SequentialComponent) do
+      input :clk
+      input :rst
+      input :en
+      input :pkt, width: 145
+      4.times { |i| input :"sel#{i}_l" }
+      output :q, width: 145
+      output :vld
+      wire :bridge_out, width: 145
+      instance :bridge, bridge
+      port :pkt => [:bridge, :in3]
+      4.times { |i| port :"sel#{i}_l" => [:bridge, :"sel#{i}_l"] }
+      port [:bridge, :dout] => :bridge_out
+      behavior { vld <= q[144] }
+      sequential(clock: :clk) { q <= mux(en, bridge_out, q) }
+    end.to_circt_design(top_name: 'overwide_bridge_probe')
   end
 
   def run_probe(backend)
-    json_payload = RHDL::Sim::Native::IR.sim_json(build_wide_probe_package, backend: backend)
+    json_payload = RHDL::Sim::Native::IR.sim_json(wide_probe, backend: backend)
 
     Dir.mktmpdir('ir_wide_signal_probe') do |dir|
       json_path = File.join(dir, 'wide_probe.json')
@@ -297,7 +162,7 @@ RSpec.describe 'IR native wide signal support' do
   end
 
   def run_overwide_slice_probe(backend)
-    json_payload = RHDL::Sim::Native::IR.sim_json(build_overwide_slice_probe_package, backend: backend)
+    json_payload = RHDL::Sim::Native::IR.sim_json(overwide_slice_probe, backend: backend)
 
     Dir.mktmpdir('ir_overwide_slice_probe') do |dir|
       json_path = File.join(dir, 'overwide_slice_probe.json')
@@ -344,7 +209,7 @@ RSpec.describe 'IR native wide signal support' do
   end
 
   def run_overwide_bridge_probe(backend)
-    json_payload = RHDL::Sim::Native::IR.sim_json(build_overwide_bridge_probe_package, backend: backend)
+    json_payload = RHDL::Sim::Native::IR.sim_json(overwide_bridge_probe, backend: backend)
 
     Dir.mktmpdir('ir_overwide_bridge_probe') do |dir|
       json_path = File.join(dir, 'overwide_bridge_probe.json')
