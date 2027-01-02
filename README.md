@@ -59,7 +59,7 @@ bundle exec rake 'native:build[graph]' 'native:check[graph]'
 (cd packages/circt-js-examples && npm ci --offline --ignore-scripts && npm run test:graph)
 ```
 
-Start `bundle exec irb -Ilib -rcirct/graph_interpreter` at the root.
+Start `irb -Ilib -rcirct/graph_interpreter` at the root.
 Try the [Ruby counter](packages/circt-rb/README.md) and inspect
 `dut.backend` for `:graph`. In `packages/circt-js`, start `node` and try
 the [JavaScript counter](packages/circt-js/README.md). The [board
@@ -69,7 +69,9 @@ the build. Ruby supplies an independent reference during CI.
 Both bindings consume `circt.construction.v2` without translating it to a
 lower-level runtime plan. A raw `CIRCT::GraphInterpreter.open` or
 `openGraph` session can step clocks, read memories, drain verification
-events, take a snapshot and restore it. Close the session when finished.
+events, take a snapshot and restore it. Try [resuming a Ruby counter in
+Node](packages/circt-docs/docs/contributing/graph-exchange.md).
+Close the session when finished.
 The web simulator continues to ship binaries compiled from Ruby sources.
 
 ## Select Ruby packages in the checkout

@@ -1,6 +1,6 @@
 # Portable hardware graphs in JavaScript, IRB and Node
 
-**Completed · 2 January 2027**
+**In Progress · 2 January 2027**
 
 ## Context
 
@@ -37,6 +37,10 @@ released SDKs or the browser build.
    Game Boy, both RISC-V CPUs, ao486, SPARC64 and the packet router. Verify
    module boundaries, representative workloads, regeneration and standalone
    installations. Exit after independent reference comparisons and CI.
+5. Verify lifetime and build isolation. Reproduce leaked graph sessions
+   on worker exit and termination, then make each native binding release
+   the sessions it opened. Keep the parent session live. Verify that
+   browser plans still match a clean build from the Ruby frontend.
 
 ## Acceptance and risks
 
@@ -56,6 +60,7 @@ released SDKs or the browser build.
 - [x] Rust graph simulation and differential tests.
 - [x] IRB and Node bindings, install tests and documentation.
 - [x] JavaScript examples, integration pins and matching CI.
+- [ ] Worker lifecycle checks and reproducible Ruby browser plans.
 
 ## Evidence
 
@@ -109,4 +114,14 @@ released SDKs or the browser build.
 * From IRB and Node with an empty PATH, the CPU8 harness in each SDK loaded
   42 into the accumulator, advanced the program counter to 2 and halted
   on the next instruction. Both sessions used their local Rust libraries.
-  The web simulator stayed pinned at the same Ruby-generated build.
+  The web simulator stayed on the Ruby-generated build.
+* A worker that opened three simulations, closed the middle one and
+  exited left two handles live in Rust. This also happened on forced
+  termination. The Node-API binding now registers the session ID from
+  each successful open before returning to JavaScript. Its native
+  finalizer releases outstanding sessions in either case. Both tests
+  passed in the checkout and in an isolated npm install, with the
+  parent simulation still usable.
+* The two guides ran in IRB and Node. A saved four-bit count of 13
+  resumed at 13, then wrapped to 3 after six cycles. An independently
+  generated five-bit counter reached 19 with the same stimulus.
