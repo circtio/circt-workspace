@@ -36,9 +36,20 @@ RSpec.describe 'AO486 imported CPU Arcilator compile', slow: true do
       # Reset is represented by one invalidate bit per address. Every
       # bit must be set on the asynchronous clear, including high entries.
       mlir_path = tooling.arcilator_input_path!(prepared)
+      # Follow each module-local constant, independent of the temporary
+      # names chosen for the register and its reset value.
+      all_ones = {}
       clear_masks = File.foreach(mlir_path).filter_map do |line|
-        match = line.match(/%cleared = seq\.firreg .* reset async %aclr0?, %c-1_i(\d+)(?: \{[^}]*\})? : i\1\b/)
-        match[1].to_i if match
+        all_ones.clear if line.match?(/^\s*hw\.module\b/)
+        if (constant = line.match(/^\s*(%\S+) = hw\.constant -1 : i(\d+)\b/))
+          all_ones[constant[1]] = constant[2].to_i
+        end
+        reset = line.match(/= seq\.firreg .* reset async %aclr0?, (%\S+)(?: \{[^}]*\})? : i(\d+)\b/)
+        next unless reset && all_ones.key?(reset[1])
+
+        width = reset[2].to_i
+        expect(all_ones.fetch(reset[1])).to eq(width)
+        width
       end
       expect(clear_masks).to contain_exactly(16, 16, 128, 128, 128, 1024)
 
