@@ -249,6 +249,8 @@ jobs:
 
       - name: Build the Rust graph interpreter for source-level simulation
         run: bundle exec rake 'native:build[graph]' 'native:check[graph]'
+      - name: Check Game Boy video timing in both interactive interpreters
+        run: bundle exec rspec spec/examples/gameboy/hdl/ppu/video_spec.rb
       - name: Verify web plan and metadata separation
         run: bundle exec rspec spec/rhdl/cli/tasks/web_generate_task_spec.rb
       - name: Verify the optional Synth backend on the Ruby lane simulator

@@ -25,8 +25,8 @@ RSpec.describe RHDL::Examples::GameBoy::Video do
 
   let(:video) { build_video }
 
-  def build_video
-    video = described_class.new
+  def build_video(**options)
+    video = described_class.new(**options)
     video.set_input(:reset, 0)
     video.set_input(:clk, 0)
     video.set_input(:ce, 1)
@@ -175,9 +175,10 @@ RSpec.describe RHDL::Examples::GameBoy::Video do
     end
   end
 
-  describe 'VBlank boundary in the Ruby component' do
+  shared_examples 'a VBlank boundary' do |backend|
     before(:context) do
-      dut = build_video
+      dut = build_video(backend: backend)
+      expect(dut.backend).to eq(backend)
       dut.set_input(:reset, 1)
       clock_cycle(dut)
       dut.set_input(:reset, 0)
@@ -214,6 +215,12 @@ RSpec.describe RHDL::Examples::GameBoy::Video do
 
     it 'generates VBlank interrupt at line 144' do
       expect(@irq).to eq([0] * 4 + [1] + [0] * 5)
+    end
+  end
+
+  %i[graph ruby].each do |backend|
+    describe "VBlank boundary with the #{backend} interpreter" do
+      include_examples 'a VBlank boundary', backend
     end
   end
 

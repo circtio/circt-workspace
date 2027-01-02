@@ -86,3 +86,8 @@ released SDKs or the browser build.
   Using the declared simulation defaults fixed all 8,916 output observations,
   including the Apple II vertical counter before reset. The hardware graphs
   remain unchanged.
+* The first regular suite found stale state after reset release and invalid
+  module names in isolated SPARC imports. Both bindings now settle pending
+  inputs before direct register and memory access. Tests check writes on a
+  live clock, and the Game Boy video tests check the VBlank boundary with
+  the Rust and Ruby interpreters independently.
