@@ -37,7 +37,7 @@ namespace :packages do
     ruby File.expand_path('../circt-contracts/test/artifacts.rb', __dir__)
   end
 
-  desc 'Replay board generators through both construction APIs (BOARDS=gameboy,ao486,sparc64)'
+  desc 'Replay typed Ruby board requests through the native FIRRTL writer (BOARDS=gameboy,ao486,sparc64)'
   task :replay_boards do
     # Exclude both the interpreter gem and the workspace lib symlinks.
     # Retain Bundler's resolved paths for compiler dependencies like Fiddle.
