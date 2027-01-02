@@ -438,8 +438,9 @@ module RHDL
           header_file = File.join(verilog_dir, 'sim_wrapper.h')
 
           # Compare the complete hierarchy so child and exporter changes also rebuild.
-          write_file_if_changed(verilog_file, CPU.to_verilog_hierarchy)
-          write_verilator_wrapper(wrapper_file, header_file)
+          design = CPU.to_circt_design(top_name: 'riscv_cpu', fresh: true)
+          write_file_if_changed(verilog_file, RHDL::Codegen.verilog(design))
+          write_verilator_wrapper(wrapper_file, header_file, design)
 
           @verilog_simulator = RHDL::Codegen::Verilog::VerilogSimulator.new(
             backend: :verilator,
@@ -467,7 +468,8 @@ module RHDL
           File.join(build_dir, "build_threads#{@threads}.log")
         end
 
-        def write_verilator_wrapper(cpp_file, header_file)
+        def write_verilator_wrapper(cpp_file, header_file, design)
+          pc_register = design.register_driver('pc_reg__pc').gsub('__', '__DOT__')
           header = <<~H
             #ifndef SIM_WRAPPER_H
             #define SIM_WRAPPER_H
@@ -547,7 +549,7 @@ module RHDL
             #{File.read(File.join(__dir__, 'hdl_cycles.h'))}
 
             static inline void set_pc_register(SimContext* ctx, unsigned int value) {
-                ctx->dut->rootp->riscv_cpu__DOT__pc_reg__DOT__pc_q = value;
+                ctx->dut->rootp->#{design.top_name}__DOT__#{pc_register} = value;
             }
 
             static unsigned int parse_mem_size_config(const char* json, size_t json_len, unsigned int default_mem_size) {

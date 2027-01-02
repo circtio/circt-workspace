@@ -581,7 +581,8 @@ module RHDL
           lib_file = shared_lib_path
           arc_dir = File.join(build_dir, 'arc')
 
-          write_file_if_changed(mlir_file, CPU.to_mlir_hierarchy(top_name: 'riscv_cpu'))
+          design = CPU.to_circt_design(top_name: 'riscv_cpu', fresh: true)
+          write_file_if_changed(mlir_file, design.mlir)
           export_deps = [__FILE__, mlir_file, *RHDL::Codegen::CIRCT::Tooling::ARC_SOURCES, *Dir.glob(File.join(__dir__, 'hdl_*.h'))]
           primary_output = jit? ? jit_bc_file : lib_file
           RHDL::Codegen::BuildManifest.build(
@@ -606,7 +607,7 @@ module RHDL
             compile_arcilator(arcilator_mlir_path, ll_file, state_file)
 
             puts '  Building shared library...'
-            write_arcilator_wrapper(wrapper_file, state_file)
+            write_arcilator_wrapper(wrapper_file, state_file, design)
             FileUtils.rm_f(wrapper_ll_file)
             FileUtils.rm_f(runtime_bc_file)
             compile_wrapper_llvm_ir(wrapper_path: wrapper_file, wrapper_ll_path: wrapper_ll_file, jit_main: false)
@@ -717,7 +718,7 @@ module RHDL
           raise "RISC-V Arcilator object compilation failed:\n#{stdout}\n#{stderr}" unless status.success?
         end
 
-        def write_arcilator_wrapper(wrapper_path, state_file_path)
+        def write_arcilator_wrapper(wrapper_path, state_file_path, design)
           state = JSON.parse(File.read(state_file_path))
           mod = state.find { |entry| entry['name'].to_s == 'riscv_cpu' }
           raise LoadError, 'Arcilator output is missing riscv_cpu' unless mod
@@ -725,7 +726,9 @@ module RHDL
           offsets = {}
           mod['states'].each { |s| offsets[s['name']] = s['offset'] }
 
+          pc_register = design.register_driver('pc_reg__pc').gsub('__', '/')
           signal_defines = []
+          signal_defines << "#define OFF_PC_STORAGE #{offsets.fetch(pc_register)}"
           signal_defines << "#define STATE_SIZE #{mod['numStateBytes']}"
           offsets.each { |name, offset| signal_defines << "#define OFF_#{name.to_s.upcase.gsub(/[^A-Z0-9]+/, '_')} #{offset}" }
 
@@ -1077,7 +1080,7 @@ module RHDL
                 riscv_cpu_eval(ctx->state);
                 set_bit(ctx->state, OFF_CLK, 0);
                 set_bit(ctx->state, OFF_RST, 0);
-                set_u32(ctx->state, OFF_PC_REG_PC_Q, ctx->reset_vector);
+                set_u32(ctx->state, OFF_PC_STORAGE, ctx->reset_vector);
                 riscv_cpu_eval(ctx->state);
             }
 
@@ -1125,7 +1128,7 @@ module RHDL
 
             void sim_write_pc(void* sim, unsigned int value) {
                 SimContext* ctx = static_cast<SimContext*>(sim);
-                set_u32(ctx->state, OFF_PC_REG_PC_Q, value);
+                set_u32(ctx->state, OFF_PC_STORAGE, value);
                 riscv_cpu_eval(ctx->state);
             }
 

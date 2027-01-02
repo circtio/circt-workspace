@@ -103,6 +103,15 @@ RSpec.describe 'RISC-V HDL Runners' do
   end
 
   describe 'HeadlessRunner integration' do
+    def expect_pc_redirect(cpu)
+      expect(cpu.sim.runner_set_reset_vector(0x8000_0000)).to be(true)
+      cpu.reset!
+      expect(cpu.read_pc).to eq(0x8000_0000)
+      cpu.write_pc(0x8000_0020)
+      cpu.sim.evaluate
+      expect(cpu.read_pc).to eq(0x8000_0020)
+    end
+
     it 'creates verilator-backed runner', timeout: 180 do
       skip 'Verilator not available' unless @verilator_available
 
@@ -111,8 +120,7 @@ RSpec.describe 'RISC-V HDL Runners' do
       expect(runner.effective_mode).to eq(:verilog)
       expect(runner.cpu).to be_a(RHDL::Examples::RISCV::VerilogRunner)
       expect(runner.cpu.simulator_type).to eq(:hdl_verilator)
-    rescue LoadError, RuntimeError => e
-      skip "Verilator backend unavailable: #{e.message}"
+      expect_pc_redirect(runner.cpu)
     end
 
     it 'forwards threads to the verilator-backed runner' do
@@ -144,8 +152,7 @@ RSpec.describe 'RISC-V HDL Runners' do
       expect(runner.effective_mode).to eq(:circt)
       expect(runner.cpu).to be_a(RHDL::Examples::RISCV::ArcilatorRunner)
       expect(runner.cpu.simulator_type).to eq(:hdl_arcilator)
-    rescue LoadError, RuntimeError => e
-      skip "Arcilator backend unavailable: #{e.message}"
+      expect_pc_redirect(runner.cpu)
     end
 
     it 'exposes the native sim object uniformly when the backend has one' do
