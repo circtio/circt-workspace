@@ -156,12 +156,13 @@ tools. The host and simulator libraries travel with the source gems.
 1. Regenerate all editable examples from pinned sources in empty directories.
    Compare complete inventories, including reports and source locations.
    Inspect any differences before updating checked-in files.
-2. Run hardware comparisons, the complete test suite and the release packages
-   on matched revisions. Check the Cargo package and exact dependency versions
-   in isolation. Resolve failures before updating any main branch.
-3. Fast-forward the reviewed revisions, verify the workspace pins, then
-   publish dependencies before their consumers. Verify registry checksums and
-   exercise fresh installs of the interpreter, SDK, board gems and Rust client.
+2. Fast-forward the reviewed revisions to main and verify the workspace pins.
+   Run hardware comparisons and the complete test suite on matched revisions.
+   Check the Cargo package and exact gem dependencies in isolation.
+3. Resolve failures and rerun the affected checks before publishing any
+   package. Publish dependencies before their consumers. Verify registry
+   checksums and exercise fresh installs of the interpreter, SDK, board gems
+   and Rust client.
 
 ## Review record
 
