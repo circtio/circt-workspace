@@ -276,9 +276,14 @@ explains how to reproduce the binaries and source archives.
 
 ### Run twelve historical systems
 
-In a local web build, open **Demos → Historic**. Choose **Game ROMs** to
-try four original open programs on the Atari 2600, Amiga, PlayStation and
-Super Nintendo. Each card shows pixels from the running hardware.
+In the web simulator, choose **Projects → Hardware archive**. Try the
+[PDP-1](https://circt.io/simulator/#archive/pdp1), pause the display and
+choose **Open in simulator** to inspect the same clock in the debugger.
+While previewing another machine, press **Escape** to return to your
+project. The toolbar gear opens **Settings** even with Projects closed.
+
+Choose **Demos → Game ROMs** for four original open programs on the
+Atari 2600, Amiga, PlayStation and Super Nintendo.
 
 The [examples and commands](examples/common/retro/README.md) also cover
 the Apollo Guidance Computer, Cray-1 vector processor, PDP-1, Intel 4004,
@@ -286,8 +291,9 @@ Yamaha YM2151, PDP-11/70, HP-35 and Altair 8800.
 The [controls and media guide](https://github.com/circtio/circt-docs/blob/main/docs/public/reference/historical-systems.md)
 includes a program you can enter with the Altair switches.
 
-Choose **Normal** to pace the Atari 2600, Apollo, PDP-1, Intel 4004, YM2151,
-HP-35 or Altair 8800 against its hardware timebase. **Max** measures how
+Choose **Original** in the archive or **Normal** in the simulator to pace
+the Atari 2600, Apollo, PDP-1, Intel 4004, YM2151, HP-35 or Altair 8800
+against its hardware timebase. **Max** measures how
 fast your machine can run it. The [clock checks](examples/common/retro/README.md#measure-clock-rates)
 explain how to compare the board counter with the original system.
 

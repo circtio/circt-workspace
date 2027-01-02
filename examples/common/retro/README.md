@@ -1,8 +1,10 @@
 # Historical hardware examples
 
 Each example pairs pinned HDL with a board adapter and a small program.
-**Demos → Historic** in the local simulator opens this collection. **Game ROMs**
-selects the four gaming programs. The [user guide](https://github.com/circtio/circt-docs/blob/main/docs/public/reference/historical-systems.md)
+Choose **Projects → Hardware archive** in the local simulator to try a
+board. **Open in simulator** continues the same run in the debugger.
+**Demos → Game ROMs** lists the four gaming programs.
+The [user guide](https://github.com/circtio/circt-docs/blob/main/docs/public/reference/historical-systems.md)
 covers the controls and includes an Altair programming exercise.
 
 | Runner | Program | Visible result |
@@ -61,6 +63,7 @@ cd packages/circt-web
 bun run build:prod
 bun run bench:historical
 HISTORIC_SPEED=normal HISTORIC_MS=8000 bun run bench:historical atari2600
+HISTORIC_VIEW=archive HISTORIC_SPEED=normal bun run bench:historical
 ```
 
 The Node check accepts `--candidate DIR` and `--reference DIR` for directories
@@ -74,7 +77,12 @@ The [clock guide](https://github.com/circtio/circt-docs/blob/main/docs/public/re
 lists the conversion for each machine. The 4004 script is only 1,672 cycles
 long. Compare the repeated CPU trials with the first and replay times in
 the browser. Atari's `canvasFps` counts distinct frame submissions to the
-display, which can exceed a physical monitor's refresh rate.
+display, which can exceed a physical monitor's refresh rate. PlayStation
+`updatesPerSecond` measures the GP1 display-start commands counted in
+[`board.hpp`](../../psx/board.hpp). The guest can switch pages several
+times within a refresh. The default view is System. Choose
+`HISTORIC_VIEW=archive` to measure the preview worker with a paused
+RISC-V project in the background.
 
 For a more detailed comparison, use the native build prerequisites below.
 The Atari, Apollo, PDP-1 and Yamaha tests build a separate reference from the

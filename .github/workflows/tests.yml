@@ -696,6 +696,8 @@ jobs:
             test/integration/editor_program.test.ts \
             test/integration/hierarchy.test.ts \
             test/integration/historical.test.ts \
+            test/integration/hardware_archive.test.ts \
+            test/integration/project_sidebar.test.ts \
             test/integration/live_panels.test.ts \
             test/integration/live_views.test.ts \
             test/integration/renderer_visibility.test.ts \
