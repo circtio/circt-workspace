@@ -49,7 +49,7 @@ public SDK uses the `circt` package name.
 - The [workspace](packages/circt-workspace/README.md) pins 14 public
   component repositories. Initialize them with
   `git submodule update --init --recursive -- packages` before installing
-  the 25 SDK and board gems from the workspace Gemfile.
+  the 27 SDK and board gems from the workspace Gemfile.
 - Run the [quick start](README.md#quick-start) with just Ruby. The reference
   interpreter works with RubyGems disabled. The checkout's Rake tasks block
   releases of the local `rhdl` development descriptor.
@@ -68,6 +68,7 @@ public SDK uses the `circt` package name.
 | `component.collect_submodule_specs` | `component.to_circt_design.modules` and `design.component_names` preserve every parameter specialization. |
 | `component.to_flat_ir` | `component.to_circt_design.flat` returns the flattened typed module. |
 | `component.to_circt` as FIRRTL | `component.export(:firrtl)` or `design.firrtl`. |
+| `Codegen.all_to_verilog` and `Codegen.export_all_to_files` | Pass the selected classes to `CIRCT::Codegen.export_verilog(classes)` or `CIRCT::Codegen.export_to_files(classes, directory)`. Use `circt export --all` to export the CLI catalog. |
 | Ruby IR package or hand-encoded simulation hashes | Pass a verified `Design` to `RHDL::Sim::Session.open` with an explicit backend. Save a `Model` directory to run again without CIRCT. |
 | Runtime JSON | `design.runtime_json` provides a runtime projection when an engine requires one. |
 | Direct Rust text reader | Compile MLIR on the host. Load the resulting binary plan with `input_format: :plan`. |

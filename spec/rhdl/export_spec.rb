@@ -1,4 +1,5 @@
 require 'spec_helper'
+require 'circt/components'
 require 'tmpdir'
 
 RSpec.describe RHDL::Codegen do
@@ -93,18 +94,15 @@ RSpec.describe RHDL::Codegen do
     end
   end
 
-  describe '.all_to_verilog' do
-    it 'exports all discovered components to Verilog' do
-      allow(RHDL::Codegen).to receive(:discover_components).and_return([ExportTestAdder, ExportTestCounter])
-
-      results = RHDL::Codegen.all_to_verilog
-      expect(results).to be_a(Hash)
+  describe '.export_verilog' do
+    it 'exports the selected hardware without instantiating unrelated generators' do
+      expect(CIRCT::IP::PRNG).not_to receive(:elaborate)
+      results = described_class.export_verilog([ExportTestAdder, ExportTestCounter])
+      expect(results.keys).to eq([ExportTestAdder, ExportTestCounter])
       expect(results[ExportTestAdder]).to include('module export_test_adder')
       expect(results[ExportTestCounter]).to include('module export_test_counter')
     end
-  end
 
-  describe '.export_verilog' do
     it 'exports specific components to Verilog' do
       results = RHDL::Codegen.export_verilog([ExportTestCounter])
       expect(results.keys).to eq([ExportTestCounter])
@@ -113,6 +111,17 @@ RSpec.describe RHDL::Codegen do
   end
 
   describe '.export_to_files' do
+    it 'keeps same-named IP and classic generators in separate output files' do
+      Dir.mktmpdir do |dir|
+        counters = [RHDL::HDL::Counter, CIRCT::IP::Counter]
+        files = described_class.export_to_files(counters, dir).fetch(:verilog)
+        expect(files.values.uniq.size).to eq(2)
+        counters.each do |klass|
+          expect(File.read(files.fetch(klass))).to eq(klass.to_verilog)
+        end
+      end
+    end
+
     it 'exports specific components to Verilog files' do
       Dir.mktmpdir do |dir|
         results = RHDL::Codegen.export_to_files([ExportTestCounter], dir)
@@ -124,31 +133,22 @@ RSpec.describe RHDL::Codegen do
         expect(content).to include('module export_test_counter')
       end
     end
-  end
 
-  describe '.export_all_to_files' do
-    it 'exports all discovered components to files' do
-      allow(RHDL::Codegen).to receive(:discover_components).and_return([ExportTestAdder, ExportTestCounter])
-
+    it 'rejects colliding relative paths before writing any outputs' do
+      other = stub_const('RHDL::HDL::ExportTestAdder', Class.new(ExportTestAdder))
       Dir.mktmpdir do |dir|
-        results = RHDL::Codegen.export_all_to_files(dir)
-
-        # Check that files were created for discovered components
-        expect(results[:verilog]).not_to be_empty
-
-        # Check that export_test_adder files exist
-        expect(File.exist?(File.join(dir, 'export_test_adder.v'))).to be true
+        expect { described_class.export_to_files([ExportTestAdder, other], dir) }
+          .to raise_error(ArgumentError, /export_test_adder\.v/)
+        expect(Dir.children(dir)).to be_empty
       end
     end
 
     it 'creates the output directory if it does not exist' do
-      allow(RHDL::Codegen).to receive(:discover_components).and_return([ExportTestAdder])
-
       Dir.mktmpdir do |base_dir|
         new_dir = File.join(base_dir, 'nested', 'output')
         expect(File.exist?(new_dir)).to be false
 
-        RHDL::Codegen.export_all_to_files(new_dir)
+        described_class.export_to_files([ExportTestAdder], new_dir)
 
         expect(File.exist?(new_dir)).to be true
       end
