@@ -10,13 +10,14 @@ RSpec.describe RHDL::Examples::GameBoy::ArcilatorRunner do
   it 'invalidates the runner when the Ruby adapter or native compiler changes' do
     inputs = described_class.allocate.send(:runner_sources).map { |path| File.realpath(path) }
     root = File.expand_path('../../../../lib/rhdl', __dir__)
-    core = File.dirname(File.realpath(File.join(root, 'codegen/circt/firrtl.rb')))
+    frontend = File.dirname(File.realpath(File.join(root, 'dsl.rb')), 2)
+    core = File.join(File.dirname(File.realpath(File.join(root, 'codegen.rb'))), 'codegen/circt')
     expect(inputs).to include(
-      File.realpath(File.join(root, 'dsl/codegen.rb')),
-      File.realpath(File.join(root, 'synth/mux.rb')),
+      File.join(frontend, 'circt/typed/definition.rb'),
+      File.join(frontend, 'circt/typed/construction.rb'),
       File.realpath(File.join(root, 'support/signed.rb')),
       File.join(core, 'native_builder.rb'),
-      File.realpath(File.join(core, 'native/crates/circt-builder/src/normalize.rs')),
+      File.realpath(File.join(core, 'native/crates/circt-builder/src/typed/infer.rs')),
       File.realpath(File.join(core, 'native/crates/circt-builder/src/typed/emit.rs')),
       File.realpath(File.join(core, 'native/crates/circt-backends/src/tools.rs'))
     )
@@ -281,7 +282,8 @@ RSpec.describe RHDL::Examples::GameBoy::ArcilatorRunner do
       top = double('raised board')
       allow(runner).to receive(:rhdl_component_class).and_return(top)
       allow(runner).to receive(:rhdl_top_module_name).and_return('gameboy')
-      expect(top).to receive(:to_mlir_hierarchy).with(top_name: 'gameboy', fresh: true).and_return('fresh')
+      expect(top).to receive(:to_circt_design).with(top_name: 'gameboy', fresh: true)
+        .and_return(double('compiled board', mlir: 'fresh'))
       Dir.mktmpdir do |dir|
         path = File.join(dir, 'gameboy.mlir')
         runner.send(:build_rhdl_mlir!, mlir_path: path)
@@ -319,6 +321,37 @@ RSpec.describe RHDL::Examples::GameBoy::ArcilatorRunner do
       end
     end
 
+    it 'binds the saved core even when its clock ports are first-class MLIR clocks' do
+      Dir.mktmpdir('rhdl_gameboy_clocks') do |dir|
+        core = File.join(dir, 'core.mlir')
+        File.write(core, <<~MLIR)
+          hw.module @gb(in %clk_sys: !seq.clock, out forwarded: !seq.clock) {
+            hw.output %clk_sys : !seq.clock
+          }
+        MLIR
+        runner = described_class.allocate
+        runner.instance_variable_set(:@import_report, {
+                                       'artifacts' => { 'core_mlir_path' => core },
+                                       'import_wrapper' => { 'module_name' => 'gameboy' }
+                                     })
+        interface = stub_const('SavedGameBoyInterface', Class.new(RHDL::Sim::Component))
+        interface.input :clk_sys
+        interface.output :forwarded
+        wrapper = stub_const('ClockWrapper', Class.new(RHDL::Sim::Component))
+        wrapper.input :clk_sys
+        wrapper.output :forwarded
+        wrapper.instance :gb_core, interface
+        wrapper.port :clk_sys => [:gb_core, :clk_sys]
+        wrapper.port [:gb_core, :forwarded] => :forwarded
+        allow(runner).to receive(:rhdl_component_class).and_return(wrapper)
+
+        path = runner.send(:build_wrapped_core_mlir!, mlir_path: File.join(dir, 'wrapped.mlir'))
+        linked = RHDL::Codegen::CIRCT::Design.from_mlir(File.read(path), top: 'gameboy')
+        expect(linked.top_instances).to eq('gb_core' => 'gb')
+        expect(linked.mlir).to include('seq.to_clock', 'seq.from_clock')
+      end
+    end
+
     it 'binds speed control from the same saved design as the core when the wrapper requires it' do
       Dir.mktmpdir('rhdl_gameboy_core') do |dir|
         core = File.join(dir, 'core.mlir')
@@ -353,17 +386,11 @@ RSpec.describe RHDL::Examples::GameBoy::ArcilatorRunner do
         wrapper.port :ce => [:gb_core, :ce]
         wrapper.port [:gb_core, :active] => :active
         allow(runner).to receive(:rhdl_component_class).and_return(wrapper)
-        expect(wrapper).to receive(:build_circt_module).with(
-          top_name: 'gameboy', children: {
-            gb_core: have_attributes(name: 'gb'),
-            speed_ctrl: have_attributes(name: 'speedcontrol')
-          }
-        ).and_call_original
-
         path = runner.send(:build_wrapped_core_mlir!, mlir_path: File.join(dir, 'wrapped.mlir'))
         linked = RHDL::Codegen::CIRCT::Design.from_mlir(File.read(path), top: 'gameboy')
         expect(linked.mlir).to include('hw.instance "speed_ctrl" @speedcontrol', 'hw.instance "gb_core" @gb')
-        expect(linked.hierarchy.keys).to contain_exactly('gb', 'speedcontrol', 'gameboy')
+        expect(linked.top_instances).to eq('gb_core' => 'gb', 'speed_ctrl' => 'speedcontrol')
+        expect(linked.hierarchy_names).to contain_exactly('gb', 'speedcontrol', 'gameboy')
         expect(linked.runtime_mlir).not_to include('@unrelated')
       end
     end

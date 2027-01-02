@@ -44,8 +44,7 @@ RSpec.describe RHDL::Examples::GameBoy::IrRunner do
   it 'releases the compiled input in headless mode and keeps running', timeout: 60 do
     headless = RHDL::Examples::GameBoy::HeadlessRunner.new(mode: :ir, sim: :interpret)
     expect(headless.runner.plan_bytes).to be_nil
-    expect(headless.runner.ir_json.nil?).to be(true)
-    expect(headless.sim.ir_json.nil?).to be(true)
+    expect(headless.sim.ir_json).to be_nil
     headless.reset
     headless.run_steps(8)
     expect(headless.cycle_count).to eq(8)
@@ -59,26 +58,27 @@ RSpec.describe RHDL::Examples::GameBoy::IrRunner do
   end
 
   describe 'precompiled handwritten board' do
-    it 'rejects a payload combined with any explicit source selector' do
+    it 'rejects a saved plan combined with any explicit source selector' do
       [{ hdl_dir: 'examples/gameboy/import' }, { top: 'Gameboy' }].each do |selector|
-        expect { described_class.new(ir_json: '{}', **selector) }
-          .to raise_error(ArgumentError, /ir_json.*hdl_dir.*top/)
+        expect { described_class.new(plan: 'unused', **selector) }
+          .to raise_error(ArgumentError, /plan.*hdl_dir.*top/)
       end
     end
 
-    it 'rejects a runtime payload for a different design' do
-      payload = RHDL::HDL::FullAdder.to_circt_runtime_json.freeze
-      expect { described_class.new(ir_json: payload) }.to raise_error(ArgumentError, /Game Boy/)
+    it 'rejects a compiled plan for a different design' do
+      design = RHDL::HDL::FullAdder.to_circt_design
+      plan = RHDL::Sim::Native::IR.compiled_plan(design, backend: :interpreter)
+      expect { described_class.new(plan: plan) }.to raise_error(ArgumentError, /Game Boy/)
     end
 
-    context 'with a complete runtime payload' do
+    context 'with a complete simulation plan' do
       before(:context) { @compiled = described_class.new(backend: :interpret) }
       after(:context) { @compiled&.close }
 
       it 'retains the simulator payload for callers requesting a runner directly' do
         expect(@compiled.plan_bytes).to start_with('RHDP')
         expect(@compiled.plan_bytes).to equal(@compiled.sim.plan_bytes)
-        expect(@compiled.ir_json).to be_nil
+        expect(@compiled.sim.input_format).to eq(:plan)
         expect(@compiled.input_names).to match_array(@compiled.sim.input_names)
       end
 

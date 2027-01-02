@@ -6,13 +6,13 @@ RSpec.shared_context 'compiled Game Boy board' do |backend = :compile|
   before(:context) do
     require_relative '../../examples/gameboy/utilities/runners/ir_runner'
     compiled = RHDL::Examples::GameBoy::IrRunner.new(backend: backend)
-    @board_ir_json = compiled.ir_json.freeze
+    @board_plan = compiled.plan_bytes.freeze
   ensure
     compiled&.close
   end
 
   before do
-    @runner = RHDL::Examples::GameBoy::IrRunner.new(backend: backend, ir_json: @board_ir_json)
+    @runner = RHDL::Examples::GameBoy::IrRunner.new(backend: backend, plan: @board_plan)
   end
 
   after { @runner&.close }

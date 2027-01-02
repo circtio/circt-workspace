@@ -1041,20 +1041,21 @@ module RHDL
         # the same hardware even if staged Verilog is also available.
         def build_wrapped_core_mlir!(mlir_path:)
           source = File.read(core_mlir_path)
-          design = RHDL::Codegen::CIRCT::Design.from_mlir(source, top: imported_core_top_name) do |imported|
-            children = { gb_core: imported.definitions.fetch(imported.top_name) }
-            if import_wrapper_info['uses_imported_speedcontrol']
-              children[:speed_ctrl] = imported.definitions['speedcontrol']
-              raise ArgumentError, 'Missing speedcontrol in saved Game Boy core' unless children[:speed_ctrl]
-            end
-            rhdl_component_class.build_circt_module(top_name: wrapper_module_name, children: children)
+          imported = RHDL::Codegen::CIRCT::Design.from_mlir(source, top: imported_core_top_name)
+          bindings = { gb_core: imported.top_name }
+          if import_wrapper_info['uses_imported_speedcontrol']
+            raise ArgumentError, 'Missing speedcontrol in saved Game Boy core' unless imported.definitions.key?('speedcontrol')
+
+            bindings[:speed_ctrl] = 'speedcontrol'
           end
-          File.write(mlir_path, design.mlir)
+          design = imported.wrap(rhdl_component_class, top_name: wrapper_module_name, bindings: bindings)
+          File.binwrite(mlir_path, design.mlir)
           mlir_path
         end
 
         def build_rhdl_mlir!(mlir_path:)
-          File.write(mlir_path, rhdl_component_class.to_mlir_hierarchy(top_name: rhdl_top_module_name, fresh: true))
+          design = rhdl_component_class.to_circt_design(top_name: rhdl_top_module_name, fresh: true)
+          File.binwrite(mlir_path, design.mlir)
           mlir_path
         end
 

@@ -44,7 +44,8 @@ RSpec.describe RHDL::Examples::GameBoy::HdlLoader do
         RUBY
         runner.allocate.send(:resolve_component_class, hdl_dir: dir, top: 'local_parent')
       end
-      expect(classes.map { |klass| klass._instance_defs.fetch(0).fetch(:component_class)._ports.first.width }).to eq([1, 2, 3])
+      widths = classes.map { |klass| klass.elaborate.children.values.fetch(0).ports.fetch(:value).width }
+      expect(widths).to eq([1, 2, 3])
       expect([LocalChild, LocalParent]).to eq(original)
       expect(described_class.loaded_from).to be_nil
       expect(ENV[described_class::HDL_DIR_ENV]).to be_nil
@@ -71,7 +72,8 @@ RSpec.describe RHDL::Examples::GameBoy::HdlLoader do
       File.write(File.join(dir, 'z_child.rb'), "class LoaderChild < RHDL::Sim::Component\nend\n")
 
       described_class.load_component_tree!(hdl_dir: dir)
-      expect(LoaderParent._instance_defs.map { |inst| inst[:name].to_s }).to eq(%w[first last])
+      definition = LoaderParent.elaborate
+      expect(definition.children.keys.map { |id| definition.items.fetch(id).fetch(:name) }).to eq(%i[first last])
     end
   ensure
     %i[LoaderParent LoaderChild].each { |name| Object.send(:remove_const, name) if Object.const_defined?(name, false) }

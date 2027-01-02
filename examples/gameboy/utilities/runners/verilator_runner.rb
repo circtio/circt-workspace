@@ -548,7 +548,7 @@ module RHDL
         @direct_verilog_source_plan = nil
         @resolved_verilog_dir = nil
         @component_class = resolve_component_class(hdl_dir: hdl_dir, top: top)
-        install_component_ports!(@component_class)
+        install_port_declarations!(@component_class.component_port_defs)
         @top_module_name = resolve_top_module_name(@component_class)
         @verilator_prefix = "V#{@top_module_name}"
       end
@@ -595,19 +595,6 @@ module RHDL
         return top_name unless top_name.empty?
 
         default_import_top_name(resolved_hdl_dir: File.expand_path(verilog_root))
-      end
-
-      def install_component_ports!(component_class)
-        reset_component_port_metadata!
-        return unless component_class.respond_to?(:_ports)
-
-        component_class._ports.each do |port|
-          install_port_metadata_entry!(
-            name: port.name.to_s,
-            direction: (port.direction == :in ? :in : :out),
-            width: port.width.to_i
-          )
-        end
       end
 
       def install_port_declarations!(declarations)
@@ -1549,14 +1536,10 @@ module RHDL
       end
 
       def current_component_verilog
-        # --use-rhdl-source must elaborate even if an imported component
-        # still has its original CIRCT module available for export.
-        source = if @use_rhdl_source
-                   @component_class.to_circt_design(fresh: true)
-                 else
-                   @component_class
-                 end
-        make_verilator_compatible(RHDL::Codegen.verilog(source))
+        # Imported and handwritten Ruby both use the editable declarations.
+        # Direct Verilog runs take a separate path and never call this method.
+        design = @component_class.to_circt_design(fresh: true)
+        make_verilator_compatible(RHDL::Codegen.verilog(design))
       end
 
       def make_verilator_compatible(verilog)

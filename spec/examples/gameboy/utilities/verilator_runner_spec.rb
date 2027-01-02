@@ -624,15 +624,17 @@ RSpec.describe RHDL::Examples::GameBoy::VerilogRunner do
       end
     end
 
-    it 'rebuilds the MLIR from Ruby declarations before exporting the selected RHDL source' do
-      runner = described_class.allocate
-      top = double('raised board')
-      design = double('verified design')
-      runner.instance_variable_set(:@use_rhdl_source, true)
-      runner.instance_variable_set(:@component_class, top)
-      expect(top).to receive(:to_circt_design).with(fresh: true).and_return(design)
-      expect(RHDL::Codegen).to receive(:verilog).with(design).and_return('module gameboy; endmodule')
-      expect(runner.send(:current_component_verilog)).to include('module gameboy;')
+    %i[handwritten raised].each do |source|
+      it "exports the freshly elaborated #{source} Ruby design" do
+        runner = described_class.allocate
+        top = double('board')
+        design = double('verified design')
+        runner.instance_variable_set(:@use_rhdl_source, source == :raised)
+        runner.instance_variable_set(:@component_class, top)
+        expect(top).to receive(:to_circt_design).with(fresh: true).and_return(design)
+        expect(RHDL::Codegen).to receive(:verilog).with(design).and_return('module gameboy; endmodule')
+        expect(runner.send(:current_component_verilog)).to include('module gameboy;')
+      end
     end
 
     it 'uses the RHDL component export when explicitly requested for imported hdl_dir runs' do
@@ -645,15 +647,15 @@ RSpec.describe RHDL::Examples::GameBoy::VerilogRunner do
           )
         )
 
-        fake_component = Class.new do
-          def self.to_verilog; "module gameboy; endmodule\n"; end
-        end
+        fake_component = stub_const('GameboyPortFixture', Class.new(RHDL::Sim::Component))
+        fake_component.input :clk_sys
+        fake_component.input :joystick, width: 8
+        fake_component.output :lcd_data, width: 2
 
         allow_any_instance_of(described_class).to receive(:check_verilator_available!)
         allow_any_instance_of(described_class).to receive(:build_verilator_simulation)
         allow_any_instance_of(described_class).to receive(:load_boot_rom)
         allow_any_instance_of(described_class).to receive(:resolve_component_class).and_return(fake_component)
-        allow_any_instance_of(described_class).to receive(:install_component_ports!)
         allow_any_instance_of(described_class).to receive(:resolve_top_module_name).and_return('gameboy')
         allow_any_instance_of(described_class).to receive(:build_input_port_aliases).and_return({})
         allow_any_instance_of(described_class).to receive(:build_output_port_aliases).and_return({})
@@ -667,6 +669,10 @@ RSpec.describe RHDL::Examples::GameBoy::VerilogRunner do
 
         expect(rhdl_runner.instance_variable_get(:@direct_verilog_source_plan)).to be_nil
         expect(rhdl_runner.instance_variable_get(:@component_class)).to eq(fake_component)
+        expect(rhdl_runner.instance_variable_get(:@component_input_ports)).to contain_exactly('clk_sys', 'joystick')
+        expect(rhdl_runner.instance_variable_get(:@component_output_ports)).to contain_exactly('lcd_data')
+        expect(rhdl_runner.send(:port_width_for, 'joystick')).to eq(8)
+        expect(rhdl_runner.send(:port_width_for, 'lcd_data')).to eq(2)
       end
     end
   end
