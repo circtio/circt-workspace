@@ -153,8 +153,8 @@ Try **Editor** to assemble a starter, load the bytes into the
 selected machine and pause at a line by clicking its number. **Follow source**
 tracks the running code. The [simulator guide](https://circt.io/docs/simulation/browser-simulation)
 covers keyboard controls, hierarchy navigation and VCD export.
-For Ruby, open **Terminal** from any view. Enter `mirb` for an interactive
-session, `exit` to leave it, or `mirb 6 * 7` for a single expression.
+Open **Terminal** and enter `help` to explore simulator commands. For
+interactive Ruby, run `irb -Ilib -rcirct/sim/ruby` from the workspace root.
 
 The [engineering books](https://circt.io/blog/) pair local Ruby tests with
 compiled models. Start with the [program counter](https://circt.io/blog/series/foundations/)
