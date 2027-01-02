@@ -91,3 +91,14 @@ released SDKs or the browser build.
   inputs before direct register and memory access. Tests check writes on a
   live clock, and the Game Boy video tests check the VBlank boundary with
   the Rust and Ruby interpreters independently.
+* The SDK checks 32 operations at 24 signed and 24 unsigned widths, from
+  1 to 257 bits. All 124,416 results agreed with independent JavaScript
+  BigInt calculations, including division by zero and shifts past the
+  operand width.
+* The `test:rtl` commands in `circt-js-examples` build the staged upstream
+  files with Verilator 5.048. Two x86 programs matched at all 46 output
+  pins over 1,320 half-cycles, including Avalon stalls and port writes.
+  Two-core W1 matched at all 38 pins over 664 half-cycles. A separate
+  run loaded the 54 Ruby ao486 modules and 493 Ruby W1 modules through
+  the graph gem. All 85,952 output observations matched Verilator and
+  JavaScript for the same inputs.
