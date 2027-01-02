@@ -63,7 +63,7 @@ RSpec.describe 'RHDL source/schematic exports' do
     it 'exports a schematic bundle for a component hierarchy' do
       bundle = described_class.bundle(
         top_class: RHDL::HDL::AndGate,
-        sim_ir: RHDL::HDL::AndGate.to_circt_runtime_json,
+        sim_ir: RHDL::HDL::AndGate.to_circt_design.runtime_json,
         runner: 'and-gate'
       )
 

@@ -32,21 +32,20 @@ RSpec.describe 'Ruby and FIRRTL bit slices' do
     end
   end
 
-  it 'keeps exclusive and inclusive cache entries distinct for the same endpoints' do
-    [RHDL::Synth::SignalProxy.new(:a, 8), RHDL::DSL::Behavior::BehaviorSignalRef.new(:a, width: 8)].each do |a|
-      cache = {}
-      expect(a[7..4].to_ir(cache)).to have_attributes(range: 7..4, width: 4)
-      expect(a[7...4].to_ir(cache)).to have_attributes(range: 7..5, width: 3)
-      expect(a[4...5].to_ir(cache)).to have_attributes(range: 4..4, width: 1)
-      expect(a[4..5].to_ir(cache)).to have_attributes(range: 4..5, width: 2)
+  it 'retains distinct inclusive and exclusive endpoints in a shared definition' do
+    component = Class.new(CIRCT::Component) do
+      input :a, width: 8
+      output :joined, width: 13
+      behavior { joined <= cat(a[7..4], a[7...4], a[4...5], a[4..5], a[4...7]) }
     end
-  end
-
-  it 'uses the same endpoints for standalone DSL signal references' do
-    signal = RHDL::DSL::SignalRef.new(:a, width: 8)
-    expect(signal[7...4].to_verilog).to eq('a[7:5]')
-    expect(signal[4...7].to_verilog).to eq('a[6:4]')
-    expect(signal[7..4].to_verilog).to eq('a[7:4]')
+    definition = component.elaborate
+    slices = definition.items.select { |op| op[:name] == :bits }
+    expect(slices.map { |op| op.fetch(:params) }).to eq([[7, 4], [7, 5], [4, 4], [5, 4], [6, 4]])
+    source = definition.export(:firrtl).fetch('text')
+    slices.each do |op|
+      hi, lo = op.fetch(:params)
+      expect(source).to include("bits(a, #{hi}, #{lo})")
+    end
   end
 
   it 'rejects an empty exclusive slice during both Ruby evaluation and fresh compilation' do

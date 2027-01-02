@@ -7,33 +7,35 @@ RSpec.describe RHDL::Codegen do
     Object.send(:remove_const, :ExportTestAdder) if defined?(ExportTestAdder)
     Object.send(:remove_const, :ExportTestCounter) if defined?(ExportTestCounter)
 
-    class ExportTestAdder
-      include RHDL::DSL
-
-      generic :width, type: :integer, default: 8
-
-      input :a, width: 8
-      input :b, width: 8
-      output :sum, width: 8
+    class ExportTestAdder < CIRCT::Component
+      parameter :bits, default: 8
+      input :a, width: :bits
+      input :b, width: :bits
+      output :sum, width: :bits
       output :carry, width: 1
 
-      signal :internal_sum, width: 9
+      wire :internal_sum, width: -> { @bits + 1 }
+      behavior do
+        internal_sum <= a + b
+        sum <= internal_sum[(bits - 1)..0]
+        carry <= internal_sum[bits]
+      end
     end
 
-    class ExportTestCounter
-      include RHDL::DSL
-
+    class ExportTestCounter < CIRCT::SequentialComponent
       input :clk, width: 1
       input :rst, width: 1
       input :enable, width: 1
       output :count, width: 8
 
-      signal :counter_reg, width: 8, default: 0
+      sequential clock: :clk, reset: :rst, reset_values: { count: 0 } do
+        count <= mux(enable, count + 1, count)
+      end
     end
   end
 
   describe '.discover_components' do
-    it 'finds classes that include RHDL::DSL' do
+    it 'finds named components with hardware definitions' do
       components = RHDL::Codegen.discover_components
       expect(components).to include(ExportTestAdder)
       expect(components).to include(ExportTestCounter)
@@ -77,7 +79,7 @@ RSpec.describe RHDL::Codegen do
     end
   end
 
-  describe '.mlir_for_verilog' do
+  describe '.verilog' do
     it 'rejects _ports-only components without CIRCT generation support' do
       legacy_like_component = Class.new do
         def self._ports
@@ -86,8 +88,8 @@ RSpec.describe RHDL::Codegen do
       end
 
       expect do
-        RHDL::Codegen.mlir_for_verilog(legacy_like_component, top_name: nil)
-      end.to raise_error(ArgumentError, /does not support CIRCT MLIR generation/)
+        RHDL::Codegen.verilog(legacy_like_component)
+      end.to raise_error(CIRCT::FrontendError, /derived from CIRCT::Component/)
     end
   end
 
@@ -162,13 +164,13 @@ RSpec.describe RHDL::Codegen do
       expect(adder_info[:name]).to eq('export_test_adder')
       expect(adder_info[:ports]).to eq(4)
       expect(adder_info[:signals]).to eq(1)
-      expect(adder_info[:generics]).to eq(1)
+      expect(adder_info[:parameters]).to eq(1)
 
       counter_info = list.find { |c| c[:class] == ExportTestCounter }
       expect(counter_info).not_to be_nil
       expect(counter_info[:name]).to eq('export_test_counter')
       expect(counter_info[:ports]).to eq(4)
-      expect(counter_info[:generics]).to eq(0)
+      expect(counter_info[:parameters]).to eq(0)
     end
   end
 

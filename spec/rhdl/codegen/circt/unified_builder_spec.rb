@@ -4,7 +4,7 @@ require 'spec_helper'
 require 'circt'
 
 RSpec.describe 'Shared typed construction' do
-  let(:legacy) do
+  let(:unannotated) do
     Class.new(CIRCT::Component) do
       input :a, width: 4
       input :b, width: 4
@@ -13,17 +13,17 @@ RSpec.describe 'Shared typed construction' do
     end
   end
 
-  let(:modern) do
-    Class.new(CIRCT::TypedRawComponent) do
-      input :a, uint(4)
-      input :b, uint(4)
-      output :sum, uint(5)
-      behavior { sum <= a.add_full(b) }
+  let(:annotated) do
+    Class.new(CIRCT::Component) do
+      input :a, width: 4, type: :uint
+      input :b, type: uint(4)
+      output :sum, type: uint(5)
+      behavior { sum <= a + b }
     end
   end
 
   it 'checks native construction for both Ruby syntaxes and retains carry and source origins' do
-    [legacy, modern].each do |generator|
+    [unannotated, annotated].each do |generator|
       design = CIRCT.compile(generator, top: 'Sum', frontend: :ruby, fresh: true)
       expect(design.provenance).to include('frontend' => 'ruby', 'construction' => 'circt.construction.v2',
                                            'lowering' => 'firrtl')
@@ -40,8 +40,8 @@ RSpec.describe 'Shared typed construction' do
   end
 
   it 'retains replayed FIRRTL and source paths without claiming a new typed build' do
-    input = CIRCT.compile(modern, top: 'Sum', frontend: :ruby, fresh: true).firrtl.dup
-    replayed = CIRCT::Design.from_typed_firrtl(input, top: 'Sum', files: [__FILE__, '(irb)'])
+    input = CIRCT.compile(annotated, top: 'Sum', frontend: :ruby, fresh: true).firrtl.dup
+    replayed = CIRCT::Design.from_firrtl(input, top: 'Sum', files: [__FILE__, '(irb)'])
     expect(replayed.provenance).to include('frontend' => 'firrtl', 'lowering' => 'firrtl')
     expect(replayed.provenance).not_to have_key('construction')
     expect(replayed.source_map).to eq('Sum' => :source)
@@ -59,7 +59,7 @@ RSpec.describe 'Shared typed construction' do
     expect(design.hierarchy_names).to match_array(design.component_names.keys)
   end
 
-  %i[legacy modern].product(%i[class instance]).each do |syntax, kind|
+  %i[unannotated annotated].product(%i[class instance]).each do |syntax, kind|
     it "exports the #{syntax} #{kind} through the existing Codegen API", timeout: 60 do
       generator = public_send(syntax)
       design = kind == :instance ? generator.new('adder') : generator
@@ -74,7 +74,7 @@ RSpec.describe 'Shared typed construction' do
     allow(CIRCT::NativeCore).to receive(:request).with('build', anything).and_wrap_original do |build, *args|
       build.call(*args).reject { |key, _| key == 'construction' }
     end
-    [legacy, modern].each do |generator|
+    [unannotated, annotated].each do |generator|
       expect { CIRCT.compile(generator, top: 'Sum', frontend: :ruby, fresh: true) }
         .to raise_error(CIRCT::FrontendError, /circt-host.*circt\.construction\.v2/)
     end

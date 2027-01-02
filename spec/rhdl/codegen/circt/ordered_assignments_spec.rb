@@ -45,7 +45,7 @@ RSpec.describe 'CIRCT ordered combinational assignments' do
   end
 
   it 'produces a single driver per target before flattening or export' do
-    targets = component.to_circt_nodes.assigns.map(&:target)
+    targets = component.to_circt_design.top.assigns.map(&:target)
     expect(targets).to eq(targets.uniq)
   end
 
@@ -63,7 +63,7 @@ RSpec.describe 'CIRCT ordered combinational assignments' do
 
   %i[interpreter jit compiler].each do |backend|
     it "runs matching MLIR and compact payloads with #{backend}" do
-      [component.to_mlir, component.to_circt_design.runtime_json(compact_exprs: true)].each do |payload|
+      [component.to_circt_design.mlir, component.to_circt_design.runtime_json(compact_exprs: true)].each do |payload|
         sim = RHDL::Sim::Native::IR::Simulator.new(payload, backend: backend)
         vectors.each do |inputs, outputs|
           inputs.each { |pin, value| sim.poke(pin.to_s, value) }

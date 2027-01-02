@@ -52,7 +52,7 @@ RSpec.describe 'CIRCT library parity', timeout: 90 do
     component.set_input(:rst, 1)
     component.propagate
     expect([component.get_output(:q), component.get_output(:empty)]).to eq([0xabc, 1])
-    design = RHDL::Codegen::CIRCT::Design.from_instance(component)
+    design = RHDL::Codegen::CIRCT::Design.compile_instance(component)
     with_sim(design.mlir) do |sim|
       sim.poke('rst', 1)
       sim.poke('clk', 1)

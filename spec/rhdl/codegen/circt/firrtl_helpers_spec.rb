@@ -114,9 +114,9 @@ RSpec.describe 'Legacy helper compilation' do
     end
     CIRCT::Test.check(controller.new('dut'), [
       { inputs: { clk: 0, go: 0 }, outputs: { phase: 0 } },
-      { inputs: { clk: 1, go: 1 }, outputs: { phase: 1 } }
+      { inputs: { clk: 1, go: 1 }, commit: true, outputs: { phase: 1 } }
     ])
     expect { CIRCT.compile(controller, top: 'Opaque', frontend: :ruby) }
-      .to raise_error(CIRCT::FrontendError, /when_cond.*Ruby.*idle/)
+      .to raise_error(CIRCT::Typed::Unsupported, /when_cond.*Ruby.*idle/)
   end
 end

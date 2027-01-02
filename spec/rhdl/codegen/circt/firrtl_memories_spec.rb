@@ -7,8 +7,7 @@ require_relative '../../../support/synth_memory'
 
 RSpec.describe 'FIRRTL memories' do
   def compile(component)
-    mod = component.build_circt_module(top_name: 'dut')
-    source = RHDL::Codegen::CIRCT::FIRRTL.generate(mod)
+    source = component.export(:firrtl, top_name: 'dut')
     CIRCT.compile(source, frontend: :firrtl, top: 'dut')
   end
 
@@ -20,7 +19,7 @@ RSpec.describe 'FIRRTL memories' do
       memory :empty, depth: 32_768, width: 8, readonly: true
       async_read :q, from: :empty, addr: :addr
     end
-    source = RHDL::Codegen::CIRCT::FIRRTL.generate(component.build_circt_module(top_name: 'dut'))
+    source = component.export(:firrtl, top_name: 'dut')
     expect(source.bytesize).to be < 4096
     CIRCT::Session.open(compile(component), backend: :arcilator) do |sim|
       sim.poke(:addr, 0).evaluate.expect(:q, 0)
@@ -267,6 +266,42 @@ RSpec.describe 'FIRRTL memories' do
     end
   end
 
+  it 'binds physical read clocks and guards the address before narrowing it for the RAM' do
+    component = Class.new(CIRCT::SequentialComponent) do
+      %i[clk_a clk_b sample].each { |clk| input clk }
+      memory :words, depth: 5, width: 8
+      %i[a b].each do |pin|
+        input :"addr_#{pin}", width: 6
+        input :"d_#{pin}", width: 8
+        input :"we_#{pin}"
+        output :"q_#{pin}", width: 8
+        sync_write :words, addr: :"addr_#{pin}", clock: :"clk_#{pin}", enable: :"we_#{pin}", data: :"d_#{pin}"
+        async_read :"q_#{pin}", from: :words, addr: :"addr_#{pin}"
+      end
+      output :q, width: 8
+      sync_read :q, from: :words, addr: :addr_a, clock: :sample
+    end
+    items = component.elaborate.native_graph.fetch(:modules).first.fetch(:items)
+    reads = items.select { |op| op[:op] == :read }
+    writes = items.select { |op| op[:op] == :write }
+    clock_pin = lambda do |port|
+      node = items.fetch(port[:clock])
+      node = items.fetch(node[:args].first) while %i[asClock asUInt].include?(node[:name])
+      node.fetch(:name)
+    end
+    expect(reads.map(&clock_pin)).to eq(%i[clk_a clk_b sample])
+    expect(writes.map(&clock_pin)).to eq(%i[clk_a clk_b])
+    (reads + writes).each do |op|
+      index = items.fetch(op[:addr])
+      expect(index).to include(name: :bits, params: [2, 0])
+      guarded = items.fetch(index[:args].first)
+      expect(guarded[:name]).to eq(:mux)
+      valid, address, invalid = guarded[:args]
+      expect(items.fetch(valid)).to include(name: :lt, args: [address, anything])
+      expect(items.fetch(invalid)).to include(op: :literal, value: '0')
+    end
+  end
+
   it 'keeps large independent-clock memories indexed with a one-bit word mask per writer' do
     component = Class.new(RHDL::Sim::Component) do
       include RHDL::DSL::Memory
@@ -283,7 +318,9 @@ RSpec.describe 'FIRRTL memories' do
       end
     end
     design = compile(component)
-    expect(design.firrtl.bytesize).to be < 4096
+    # Check the memory structure independently of source path lengths.
+    stripped = design.firrtl.gsub(/ @\[.*?\]$/, '')
+    expect(stripped.bytesize).to be < 4096
     expect(design.firrtl.scan(/\.mask, UInt<1>\(1\)/).size).to eq(2)
     expect(design.top.write_ports.map(&:clock).map(&:to_s)).to match_array(%w[clk_a clk_b])
     expect(design.mlir.scan('seq.firmem.read_port').size).to eq(2)

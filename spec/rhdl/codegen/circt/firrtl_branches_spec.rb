@@ -190,10 +190,12 @@ RSpec.describe 'Legacy combinational behavior helpers' do
       origins.each { |name, statement| expect_source(design, name, name, statement) }
       next unless explicit_behavior
 
-      decoder.execute_behavior_for_synthesis.fetch(:output_assigns).each do |assignment|
-        file, line = assignment.origin
+      definition = decoder.elaborate
+      origins.each do |name, statement|
+        port = definition.ports.fetch(name)
+        file, line = definition.drivers.fetch(port.id).last.last
         expect(File.basename(file)).to eq(File.basename(__FILE__))
-        expect(File.readlines(file).fetch(line - 1).strip).to eq(origins.fetch(assignment.target.to_sym))
+        expect(File.readlines(file).fetch(line - 1).strip).to eq(statement)
       end
     end
 

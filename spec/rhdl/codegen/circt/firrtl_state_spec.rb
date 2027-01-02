@@ -5,11 +5,8 @@ require 'open3'
 require 'tmpdir'
 
 RSpec.describe 'FIRRTL sequential state' do
-  let(:circt) { RHDL::Codegen::CIRCT }
-  let(:ir) { circt::IR }
-
-  def firrtl(mod)
-    circt::FIRRTL.generate(mod)
+  def firrtl(component)
+    component.export(:firrtl, top_name: 'dut')
   end
 
   def firtool(source, *options)
@@ -32,7 +29,7 @@ RSpec.describe 'FIRRTL sequential state' do
 
   %i[DFlipFlopAsync Register Counter ShiftRegister].each do |component|
     it "preserves asynchronous reset in #{component} before HW lowering" do
-      mod = RHDL::HDL.const_get(component).build_circt_module(top_name: 'dut')
+      mod = RHDL::HDL.const_get(component)
       source = firrtl(mod)
       expect(source).to include('regreset', 'asAsyncReset')
       expect(firtool(source, '--ir-hw')).to match(/seq\.firreg .*reset async/)
@@ -55,7 +52,7 @@ RSpec.describe 'FIRRTL sequential state' do
         b <= d
       end
     end
-    trace = check_verilog(component.build_circt_module(top_name: 'dut'), <<~SV)
+    trace = check_verilog(component, <<~SV)
       module tb;
         reg clk_a = 0, clk_b = 0, rst_n = 1, clear = 0, en = 1;
         reg [7:0] d = 17;
@@ -74,14 +71,19 @@ RSpec.describe 'FIRRTL sequential state' do
   end
 
   it 'preserves assignment priority, earlier branch defaults and old state reads across updates' do
-    ports = %i[clk en sel].map { |pin| ir::Port.new(name: pin, width: 1, direction: :in) }
-    ports.concat(%i[a b].map { |pin| ir::Port.new(name: pin, width: 4, direction: :out) })
-    assign = ->(value) { ir::SeqAssign.new(target: :a, expr: ir::Literal.new(value: value, width: 8)) }
-    choose = ir::If.new(condition: ir::Signal.new(name: :sel, width: 1), then_statements: [assign.call(0x1e)])
-    enable = ir::If.new(condition: ir::Signal.new(name: :en, width: 1), then_statements: [assign.call(2), choose])
-    copy = ir::SeqAssign.new(target: :b, expr: ir::Signal.new(name: :a, width: 4))
-    process = ir::Process.new(name: :capture, clocked: true, clock: :clk, statements: [assign.call(7), enable, copy])
-    mod = ir::ModuleOp.new(name: 'dut', ports: ports, nets: [], regs: [], assigns: [], processes: [process])
+    mod = Class.new(CIRCT::SequentialComponent) do
+      %i[clk en sel].each { |pin| input pin }
+      output :a, width: 4
+      output :b, width: 4
+      sequential clock: :clk do
+        a <= 7
+        when_(en) do
+          a <= 2
+          when_(sel) { a <= lit(0x1e, width: 8) }
+        end
+        b <= a
+      end
+    end
     trace = check_verilog(mod, <<~SV)
       module tb;
         reg clk = 0, en = 0, sel = 0;
@@ -112,7 +114,7 @@ RSpec.describe 'FIRRTL sequential state' do
         z <= lit(7, width: 8)
       end
     end
-    source = firrtl(component.build_circt_module(top_name: 'dut'))
+    source = firrtl(component)
     design = CIRCT.compile(source, frontend: :firrtl, top: 'dut')
     expect(design.top.regs.map(&:initial_value)).to contain_exactly(165, 0)
     expect(design.top.regs.map(&:reset_value).compact).to eq([3])
@@ -146,7 +148,7 @@ RSpec.describe 'FIRRTL sequential state' do
         hold <= clear
       end
     end
-    trace = check_verilog(component.build_circt_module(top_name: 'dut'), <<~SV)
+    trace = check_verilog(component, <<~SV)
       module tb;
         reg clk = 0, rise = 0, clear = 0;
         reg [7:0] d = 17;

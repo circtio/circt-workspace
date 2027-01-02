@@ -2,6 +2,7 @@
 
 require 'spec_helper'
 require 'rhdl'
+require 'circt/import'
 
 RSpec.describe 'Verified CIRCT designs' do
   let(:circt) { RHDL::Codegen::CIRCT }
@@ -21,22 +22,19 @@ RSpec.describe 'Verified CIRCT designs' do
     expect(design).to be_frozen
     expect(design.top.ports.map(&:width)).to eq([6, 6])
     expect(design.modules).to eq([design.top])
-    expect(design.mlir).to eq(top.to_mlir(parameters: { width: 6 }))
+    expect(design.mlir).to eq(top.to_circt_design(parameters: { width: 6 }).mlir)
     expect(design.flat.ports.map(&:width)).to eq([6, 6])
     expect(JSON.parse(design.runtime_json).fetch('modules').first.fetch('ports').first.fetch('width')).to eq(6)
     expect(design.fingerprint).not_to eq(top.to_circt_design(parameters: { width: 7 }).fingerprint)
     expect { design.top.ports.clear }.to raise_error(FrozenError)
   end
 
-  it 'preserves parameter bindings and fresh generation across the documented MLIR aliases' do
-    options = { top_name: 'custom', parameters: { width: 5 } }
-    unit = top.to_circt_design(**options)
-    %i[to_circt to_ir to_mlir].each do |method|
-      expect(top.public_send(method, **options)).to eq(unit.top_mlir)
-    end
-    %i[to_circt_hierarchy to_mlir_hierarchy to_ir_hierarchy].each do |method|
-      expect(top.public_send(method, **options, fresh: true)).to eq(unit.mlir)
-    end
+  it 'keeps parameter bindings across fresh compilation from a definition' do
+    definition = top.elaborate(top_name: 'custom', width: 5)
+    unit = CIRCT.compile(definition, frontend: :ruby)
+    expect(unit.interface.map(&:width)).to eq([5, 5])
+    expect(unit.top_name).to eq('custom')
+    expect(CIRCT.compile(definition, frontend: :ruby, fresh: true).mlir).to eq(unit.mlir)
   end
 
   it 'uses the instance parameter binding for all documented code generation APIs' do
@@ -44,18 +42,17 @@ RSpec.describe 'Verified CIRCT designs' do
     codegen = RHDL::Codegen
     design = top.to_circt_design(top_name: 'custom', parameters: { width: 5 })
     expect(codegen.mlir(instance, top_name: 'custom')).to eq(design.top_mlir)
-    expect(codegen.circt(instance, top_name: 'custom')).to eq(design.top_mlir)
     expect(codegen.firrtl(instance, top_name: 'custom')).to eq(design.firrtl)
     expect(codegen.verilog(instance, top_name: 'custom')).to match(/module custom\b.*?\[4:0\]/m)
   end
 
   it 'requires the pinned tool for every compilation path, even when previously verified' do
-    mlir = top.to_mlir
-    json = top.to_circt_runtime_json
+    mlir = top.to_circt_design.mlir
+    json = top.to_circt_design.runtime_json
     with_path('/nonexistent') do
-      expect { top.to_mlir }.to raise_error(/circt-opt.*firtool-/)
-      expect { top.to_flat_circt_nodes }.to raise_error(/circt-opt.*firtool-/)
-      expect { top.to_circt_runtime_json }.to raise_error(/circt-opt.*firtool-/)
+      expect { top.to_circt_design.mlir }.to raise_error(/circt-opt.*firtool-/)
+      expect { top.to_circt_design.flat }.to raise_error(/circt-opt.*firtool-/)
+      expect { top.to_circt_design.runtime_json }.to raise_error(/circt-opt.*firtool-/)
       expect { simulator.new(mlir) }.to raise_error(/circt-opt.*firtool-/)
       sim = simulator.new(json)
       sim.poke('a', 2)
@@ -73,15 +70,20 @@ RSpec.describe 'Verified CIRCT designs' do
     component.input :q_q, width: 3
     component.output :q, width: 3
     component.sequential(clock: :clk) { q <= q_q }
-    expect(component.to_mlir).to include('%q_q_2 = seq.firreg')
-    expect(RHDL::HDL::Register.to_mlir).to include('%q_q = seq.firreg')
+    design = component.to_circt_design
+    expect(design.interface.map(&:name)).to include('q_q', 'q')
+    expect(design.top.regs.count).to eq(1)
+    expect(design.top.regs.first.name.to_s).not_to eq('q_q')
+    expect(design.mlir).to include('seq.firreg')
+    expect(RHDL::HDL::Register.to_circt_design.top.regs.count).to eq(1)
   end
 
-  it 'requires verification of raw typed modules and direct MLIR exports' do
-    text = top.to_mlir
-    nodes = circt::Import.from_mlir(text, strict: true).modules.first
+  it 'requires a verified design for simulation and pinned tools for MLIR exports' do
+    text = top.to_circt_design.mlir
+    projection = CIRCT::Import.from_mlir(text, strict: true).modules.first
+    expect { CIRCT::Design.runtime_module(projection) }.to raise_error(ArgumentError, /verified flat projection/)
     with_path('/nonexistent') do
-      expect { RHDL::Sim::Native::IR.sim_json(nodes) }.to raise_error(/circt-opt.*firtool-/)
+      expect { CIRCT.compile(text, frontend: :mlir) }.to raise_error(/circt-opt.*firtool-/)
       expect { RHDL::Codegen.verilog_from_mlir(text) }.to raise_error(/circt-opt.*firtool-/)
     end
   end
@@ -89,9 +91,10 @@ RSpec.describe 'Verified CIRCT designs' do
   it 'rejects a mismatched CIRCT installation' do
     Dir.mktmpdir do |dir|
       tool = File.join(dir, 'circt-opt')
+      File.symlink(HdlToolchain.which('firtool'), File.join(dir, 'firtool'))
       File.write(tool, "#!/bin/sh\necho 'CIRCT firtool-1.0.0'\n")
       File.chmod(0o755, tool)
-      with_path(dir) { expect { top.to_ir }.to raise_error(/firtool-1\.162\.0.*1\.0\.0/) }
+      with_path(dir) { expect { top.to_circt_design.mlir }.to raise_error(/firtool-1\.162\.0.*1\.0\.0/) }
     end
   end
 
@@ -229,9 +232,8 @@ RSpec.describe 'Verified CIRCT designs' do
       wrapper.instance :selected, interface
       wrapper.port :a => [:selected, :a]
       wrapper.port [:selected, :y] => :y
-      design = circt::Design.from_mlir(hierarchy, top: 'Selected') do |imported|
-        wrapper.build_circt_module(children: { selected: imported.top })
-      end
+      imported = circt::Design.from_mlir(hierarchy, top: 'Selected')
+      design = imported.wrap(wrapper, bindings: { selected: imported.top_name })
       simulate(design, 99) do |text|
         expect(text).to include('@Leaf', '@Selected', '@selected_wrapper')
         expect(text).not_to include('@Parent')
@@ -267,13 +269,11 @@ RSpec.describe 'Verified CIRCT designs' do
     wrapper.port :data => [:u, :d]
     wrapper.port [:u, :y] => :result
 
-    expect(circt::Import).not_to receive(:from_mlir)
-    design = circt::Design.from_mlir(source, top: 'saved_core') do |imported|
-      expect(imported).to be_a(circt::Design).and be_frozen
-      expect(imported.modules).to eq([imported.top])
-      expect(imported.top).to be_frozen
-      wrapper.build_circt_module(children: { u: imported.top })
-    end
+    imported = circt::Design.from_mlir(source, top: 'saved_core')
+    expect(imported).to be_a(circt::Design).and be_frozen
+    expect(imported.modules).to eq([imported.top])
+    expect(imported.top).to be_frozen
+    design = imported.wrap(wrapper, bindings: { u: imported.top_name })
     expect(design.source_map).to eq('saved_core' => :source, 'wrapped_core' => :generated)
     # CIRCT can rename file aliases and SSA values when printing a linked
     # module. Verify the source range and the symbol table that survive.
@@ -291,7 +291,7 @@ RSpec.describe 'Verified CIRCT designs' do
   it 'rejects an unrelated wrapper that drops the imported hierarchy' do
     source = top.to_circt_design.mlir
     expect do
-      circt::Design.from_mlir(source) { RHDL::HDL::AndGate.build_circt_module }
+      circt::Design.from_mlir(source).wrap(RHDL::HDL::AndGate, bindings: {})
     end.to raise_error(ArgumentError, /must instantiate/)
   end
 
@@ -339,8 +339,8 @@ RSpec.describe 'Verified CIRCT designs' do
         hw.output %value : i1
       }
     MLIR
-    expect(circt::Import.from_mlir(mlir, strict: true)).to be_success
-    invalid = circt::Import.from_mlir(mlir.sub('%a, %later', '%a, %unknown'), strict: true)
+    expect(CIRCT::Import.from_mlir(mlir, strict: true)).to be_success
+    invalid = CIRCT::Import.from_mlir(mlir.sub('%a, %later', '%a, %unknown'), strict: true)
     expect(invalid).not_to be_success
     expect(invalid.diagnostics.map(&:message).join).to include('unknown')
   end
@@ -379,40 +379,32 @@ RSpec.describe 'Verified CIRCT designs' do
   end
 
   %i[text bytecode].each do |format|
-    it "reuses a complete verified scope with locations from #{format}" do
+    it "raises #{format} and regenerates the complete dependency closure after child edits" do
       unit = verified_scope_mlir
       unit = circt::Design.from_mlir(unit, top: 'chip').bytecode if format == :bytecode
-      Dir.mktmpdir do |dir|
-        file = File.join(dir, 'chip.mlir')
-        File.binwrite(file, unit)
-        result = RHDL::Codegen.raise_circt_components(unit, top: 'chip', strict: true)
-        expect(result).to be_success
-        component = result.components.fetch('chip')
-        cached = component.to_circt_design(core_mlir_path: file)
-        expect(cached.source_map).to eq('leaf' => :source, 'chip' => :source)
-        expect(cached.definitions.keys).to contain_exactly('leaf', 'chip')
-        expect(cached.mlir).to include('test.part = "cell"', '"chip.sv":12:4')
-        expect(cached.debug_map.resolve(:y).map(&:file)).to include('chip.sv')
-        expect(cached.component_names.keys).to contain_exactly('leaf', 'chip')
+      original = CIRCT.compile(unit, frontend: :mlir, top: 'chip')
+      expect(original.mlir).to include('test.part = "cell"', '"chip.sv":12:4')
+      expect(original.debug_map.resolve(:y).map(&:file)).to include('chip.sv')
+      result = RHDL::Codegen.raise_circt_components(unit, top: 'chip', strict: true)
+      expect(result).to be_success
+      component = result.components.fetch('chip')
+      rebuilt = component.to_circt_design
+      expect_typed_ruby_design(rebuilt)
+      expect(rebuilt.definitions.keys).to contain_exactly('leaf', 'chip')
+      expect(rebuilt.mlir).to include('comb.add')
 
-        # Even when the parent was untouched, the imported body must not
-        # hide a change made to a child after raising.
-        result.components.fetch('leaf').behavior { y <= a ^ 2 }
-        changed = component.to_circt_design(core_mlir_path: file)
-        expect(changed.source_map.fetch('leaf')).to eq(:generated)
-        expect(changed.mlir).to include('comb.xor')
-        expect(changed.mlir).not_to include('comb.add')
+      result.components.fetch('leaf').behavior { y <= a ^ 2 }
+      changed = component.to_circt_design
+      expect(changed.mlir).to include('comb.xor')
+      expect(changed.mlir).not_to include('comb.add')
+      expect(rebuilt.mlir).to include('comb.add')
 
-        other = RHDL::Codegen.raise_circt_components(unit, top: 'chip', strict: true).components.fetch('chip')
-        other.input :extra
-        changed_top = other.to_circt_design(core_mlir_path: file)
-        expect(changed_top.interface.map(&:name)).to include('extra')
-        expect(changed_top.source_map.fetch('chip')).to eq(:generated)
-      end
+      component.input :extra
+      expect(component.to_circt_design.interface.map(&:name)).to include('extra')
     end
   end
 
-  it 'keeps imported, source-backed and independently regenerated traces equivalent' do
+  it 'keeps imported and independently regenerated traces equivalent until the generator changes' do
     source = <<~MLIR
       hw.module @parity(in %a: i8, in %b: i8, out y: i1) {
         %result = comb.icmp bin sge %a, %b : i8
@@ -421,30 +413,22 @@ RSpec.describe 'Verified CIRCT designs' do
     MLIR
     raised = RHDL::Codegen.raise_circt_components(source, namespace: Module.new, strict: true)
     component = raised.components.fetch('parity')
-    Dir.mktmpdir do |dir|
-      file = File.join(dir, 'core.mlir')
-      File.write(file, source)
-      source_design = component.to_circt_design(core_mlir_path: file)
-      expect(source_design.source_map).to eq('parity' => :source)
-      expect(component).to receive(:build_circt_module).twice.and_call_original
-      fresh = component.to_circt_design(core_mlir_path: file, fresh: true)
-      expect(fresh.source_map).to eq('parity' => :generated)
-      [fresh.mlir, fresh.runtime_json, source_design.mlir, source_design.runtime_json].each do |payload|
-        sim = simulator.new(payload)
-        [[0, 1, 0], [255, 0, 0], [1, 255, 1], [128, 128, 1]].each do |a, b, expected|
-          sim.poke('a', a)
-          sim.poke('b', b)
-          sim.evaluate
-          expect(sim.peek('y')).to eq(expected)
-        end
-        sim.close
+    source_design = CIRCT.compile(source, frontend: :mlir)
+    fresh = component.to_circt_design(fresh: true)
+    expect_typed_ruby_design(fresh)
+    [fresh.mlir, fresh.runtime_json, source_design.mlir, source_design.runtime_json].each do |payload|
+      sim = simulator.new(payload)
+      [[0, 1, 0], [255, 0, 0], [1, 255, 1], [128, 128, 1]].each do |a, b, expected|
+        sim.poke('a', a)
+        sim.poke('b', b)
+        sim.evaluate
+        expect(sim.peek('y')).to eq(expected)
       end
-      File.write(file, source.sub('sge', 'slt'))
-      expect(component.to_circt_design(core_mlir_path: file).mlir).not_to include('icmp bin slt')
-      File.write(file, source)
-      component.behavior { y <= (a != b) }
-      expect(component.to_circt_design(core_mlir_path: file).mlir).to match(/comb\.icmp (?:bin )?ne\b/)
+    ensure
+      sim&.close
     end
+    component.behavior { y <= (a != b) }
+    expect(component.to_circt_design.mlir).to match(/comb\.icmp (?:bin )?ne\b/)
   end
 
   it 'keeps caller-owned parameter values mutable and isolated across builds' do
@@ -458,12 +442,12 @@ RSpec.describe 'Verified CIRCT designs' do
   end
 
   it 'compiles a raised RAM instance with the loaded image instead of its original source' do
-    source = RHDL::HDL::RAM.to_mlir
+    source = RHDL::HDL::RAM.to_circt_design.mlir
     raised = RHDL::Codegen.raise_circt_components(source, namespace: Module.new, strict: true)
     ram = raised.components.fetch('ram').new
     ram.mem_write(:mem, 1, 39, 8)
 
-    design = circt::Design.from_instance(ram)
+    design = circt::Design.compile_instance(ram)
     expect(design.top.memories.first.initial_data[1]).to eq(39)
     expect(RHDL::Codegen.mlir(ram)).to eq(design.mlir)
     [design.mlir, design.runtime_json].each do |payload|
@@ -497,7 +481,7 @@ RSpec.describe 'Verified CIRCT designs' do
     instance = board.new('board')
     instance.left_bank.rom.write_mem(0, 42)
     instance.right_bank.rom.write_mem(0, 99)
-    design = circt::Design.from_instance(instance)
+    design = circt::Design.compile_instance(instance)
     expect(design.modules.size).to eq(5)
 
     gates = RHDL::Sim.gate_level([instance], lanes: 1)
@@ -507,7 +491,7 @@ RSpec.describe 'Verified CIRCT designs' do
     expect(gates.peek('board.right')).to eq(Array.new(8) { |i| 99[i] })
 
     instance.right_bank.rom.write_mem(0, 42)
-    updated = circt::Design.from_instance(instance)
+    updated = circt::Design.compile_instance(instance)
     expect(updated.modules.size).to eq(3)
     expect(updated.fingerprint).not_to eq(design.fingerprint)
 
@@ -528,10 +512,8 @@ RSpec.describe 'Verified CIRCT designs' do
   it 'does not silently drive an undeclared operand with zero' do
     invalid = stub_const('InvalidReference', Class.new(RHDL::Sim::Component))
     invalid.output :y
-    signal = circt::IR::Signal.new(name: 'missing', width: 1)
-    allow(invalid).to receive(:behavior_to_circt_assigns).and_return(
-      assigns: [circt::IR::Assign.new(target: :y, expr: signal)], wires: []
-    )
+    invalid.behavior { y <= self[:missing] }
+    expect { invalid.new }.to raise_error(ArgumentError, /missing/)
     expect { invalid.to_circt_design }.to raise_error(ArgumentError, /missing/)
   end
 end

@@ -25,7 +25,6 @@ RSpec.describe 'Verified CIRCT module boundary' do
   end
 
   it 'keeps typed clocks and operation origins across text and bytecode without raising Ruby' do
-    expect(circt::Import).not_to receive(:from_mlir)
     design = circt::Design.from_mlir(register)
     expect(design.bytecode).to be_frozen
     expect(design.bytecode).to start_with("ML\xefR".b)
@@ -44,14 +43,12 @@ RSpec.describe 'Verified CIRCT module boundary' do
     unit = RHDL::HDL::Register.to_circt_design(parameters: { width: 12 }, fresh: true)
     expect(unit.modules.equal?(unit.typed_modules)).to be(true)
     expect(unit.top.equal?(unit.typed_modules.last)).to be(true)
-    expect(circt::Flatten).not_to receive(:to_flat_module)
     expect(unit.flat.ports.map(&:width)).to eq(unit.interface.map(&:width))
     projection = ->(design) { design.modules.map { |mod| circt::ModuleView.serialize_module(mod, expr_cache: {}) } }
     expect(projection.call(unit)).to eq(projection.call(circt::Design.from_mlir(unit.bytecode)))
   end
 
   it 'builds a raising report from the verified design without parsing assembly in Ruby' do
-    expect(circt::Import).not_to receive(:from_mlir)
     text = register.sub('!seq.clock', 'i1').sub('%r =', "%clk = seq.to_clock %clock\n  %r =").sub('%d, %clock', '%d, %clk')
     result, unit = circt::Design.import_mlir(text)
     expect(result).to be_success

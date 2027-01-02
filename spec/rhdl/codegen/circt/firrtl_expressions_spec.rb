@@ -6,26 +6,27 @@ require 'circt/sim/arcilator'
 require 'open3'
 require 'tmpdir'
 
-RSpec.describe RHDL::Codegen::CIRCT::FIRRTL do
-  let(:ir) { RHDL::Codegen::CIRCT::IR }
-
-  def render(inputs, outputs)
-    ports = inputs.map { |n, w| ir::Port.new(name: n, direction: :in, width: w) }
-    outputs.each { |n, v| ports << ir::Port.new(name: n, direction: :out, width: v.width) }
-    assigns = outputs.map { |n, v| ir::Assign.new(target: n, expr: v) }
-    mod = ir::ModuleOp.new(name: 'dut', ports: ports, nets: [], regs: [], assigns: assigns, processes: [])
-    described_class.generate(mod)
+RSpec.describe 'FIRRTL expression semantics' do
+  # Exercise the generator used by real hardware, then drive firtool's
+  # SystemVerilog from Icarus with independently calculated expectations.
+  def render(inputs, outputs, &logic)
+    component = Class.new(CIRCT::Component) do
+      inputs.each { |pin, bits| input pin, width: bits }
+      outputs.each { |pin, bits| output pin, width: bits }
+      behavior(&logic)
+    end
+    component.export(:firrtl, top_name: 'dut')
   end
 
-  def check(inputs, outputs, vectors)
-    fir = render(inputs, outputs)
+  def check(inputs, outputs, vectors, logic)
+    fir = render(inputs, outputs, &logic)
     sv, err, status = Open3.capture3('firtool', '--format=fir', '-o', '-', '-', stdin_data: fir)
     expect(status).to be_success, err
     skip 'Icarus Verilog is required' unless HdlToolchain.iverilog_available?
 
     Dir.mktmpdir do |dir|
       run = NetlistHelper.run_behavior_simulation(
-        sv, module_name: 'dut', base_dir: dir, inputs: inputs, outputs: outputs.transform_values(&:width),
+        sv, module_name: 'dut', base_dir: dir, inputs: inputs, outputs: outputs,
         test_vectors: vectors.map { |values| { inputs: inputs.keys.zip(values).to_h } }
       )
       expect(run[:success]).to be(true), run[:error]
@@ -35,25 +36,19 @@ RSpec.describe RHDL::Codegen::CIRCT::FIRRTL do
     end
   end
 
-  def bin(op, lhs, rhs, width)
-    ir::BinaryOp.new(op: op, left: lhs, right: rhs, width: width)
-  end
-
-  let(:a) { ir::Signal.new(name: :a, width: 4) }
-  let(:b) { ir::Signal.new(name: :b, width: 4) }
   let(:pairs) { (0...16).to_a.repeated_permutation(2).to_a }
 
   it 'truncates each intermediate before concatenation, comparison and zero extension' do
-    sum = bin(:+, a, b, 4)
-    diff = bin(:-, a, b, 4)
-    product = bin(:*, a, b, 4)
-    outputs = {
-      words: ir::Concat.new(parts: [sum, diff, product], width: 12),
-      wrapped: bin(:<, sum, a, 1),
-      widened: ir::Resize.new(expr: diff, width: 8),
-      sliced: ir::Slice.new(base: product, range: 2...7, width: 5)
-    }
-    check({ a: 4, b: 4 }, outputs, pairs) do |x, y|
+    logic = proc do
+      sum = a.add_wrap(b)
+      diff = a - b
+      product = (a * b).resize(4)
+      words <= cat(sum, diff, product)
+      wrapped <= (sum < a)
+      widened <= diff.resize(8)
+      sliced <= product.pad(7)[2...7]
+    end
+    check({ a: 4, b: 4 }, { words: 12, wrapped: 1, widened: 8, sliced: 5 }, pairs, logic) do |x, y|
       s = (x + y) & 15
       d = (x - y) & 15
       p = (x * y) & 15
@@ -62,13 +57,16 @@ RSpec.describe RHDL::Codegen::CIRCT::FIRRTL do
   end
 
   it 'respects two’s-complement operands, including signed overflow, remainder and division by zero' do
-    outputs = {
-      signed_q: bin(:divs, a, b, 4), signed_r: bin(:mods, a, b, 4),
-      unsigned_q: bin(:/, a, b, 4), unsigned_r: bin(:%, a, b, 4),
-      signed_lt: bin(:slt, a, b, 1),
-      neg: ir::UnaryOp.new(op: :-, operand: a, width: 4)
-    }
-    check({ a: 4, b: 4 }, outputs, pairs) do |x, y|
+    logic = proc do
+      signed_q <= a.divs(b)
+      signed_r <= a.mods(b)
+      unsigned_q <= a / b
+      unsigned_r <= a % b
+      signed_lt <= a.slt(b)
+      neg <= -a
+    end
+    outputs = { signed_q: 4, signed_r: 4, unsigned_q: 4, unsigned_r: 4, signed_lt: 1, neg: 4 }
+    check({ a: 4, b: 4 }, outputs, pairs, logic) do |x, y|
       u, v = [x, y].map { |n| n < 8 ? n : n - 16 }
       q = v.zero? ? 0 : (u.to_f / v).truncate
       { signed_q: q & 15, signed_r: v.zero? ? 0 : (u - q * v) & 15,
@@ -78,11 +76,10 @@ RSpec.describe RHDL::Codegen::CIRCT::FIRRTL do
   end
 
   it 'keeps 32-bit and 64-bit left shifts at machine width for WebAssembly' do
-    word = ir::Signal.new(name: :word, width: 32)
-    double = ir::Signal.new(name: :double, width: 64)
-    count = ir::Signal.new(name: :count, width: 32)
-    outputs = { lo: bin(:<<, word, count, 32), hi: bin(:<<, double, count, 64) }
-    fir = render({ word: 32, double: 64, count: 32 }, outputs)
+    fir = render({ word: 32, double: 64, count: 32 }, { lo: 32, hi: 64 }) do
+      lo <= (word << count)
+      hi <= (double << count)
+    end
     design = CIRCT.compile(fir, frontend: :firrtl, top: 'dut')
     shifts = design.operations.select { |op| op.name == 'comb.shl' }
     expect(shifts.map { |op| op.results.fetch(0).width }).to contain_exactly(32, 64)
@@ -96,32 +93,45 @@ RSpec.describe RHDL::Codegen::CIRCT::FIRRTL do
   end
 
   it 'preserves overshifts without constructing an exponential-width dshl' do
-    count = ir::Signal.new(name: :count, width: 32)
-    outputs = { lsh: bin(:<<, a, count, 4), rsh: bin(:>>, a, count, 4), ash: bin(:'>>>', a, count, 4) }
-    check({ a: 4, count: 32 }, outputs, [3, 9].product([0, 1, 3, 4, 7, 32, 0x80000000])) do |x, n|
+    logic = proc do
+      lsh <= (a << count)
+      rsh <= (a >> count)
+      ash <= a.shrs(count)
+    end
+    vectors = [3, 9].product([0, 1, 3, 4, 7, 32, 0x80000000])
+    check({ a: 4, count: 32 }, { lsh: 4, rsh: 4, ash: 4 }, vectors, logic) do |x, n|
       amount = [n, 4].min
       { lsh: (x << amount) & 15, rsh: x >> amount, ash: ((x < 8 ? x : x - 16) >> amount) & 15 }
     end
   end
 
   it 'matches Ruby binary operations in Arcilator at 8-bit boundaries' do
-    left = ir::Signal.new(name: :a, width: 8)
-    right = ir::Signal.new(name: :b, width: 8)
-    signed = RHDL::DSL::Signed
-    operators = %i[+ - * / % << >> == != >= <= < > & | ^] + signed::OPS
-    outputs = operators.each_with_index.to_h { |op, i| ["y#{i}", bin(op, left, right, 8)] }
-    design = CIRCT.compile(render({ a: 8, b: 8 }, outputs), frontend: :firrtl, top: 'dut')
+    signed = { shrs: :'>>>', divs: :divs, mods: :mods, slt: :slt, sle: :sle, sgt: :sgt, sge: :sge }
+    operators = %i[+ - * / % << >> == != >= <= < > & | ^] + signed.values
+    outputs = operators.each_index.to_h { |i| [:"y#{i}", 8] }
+    source = render({ a: 8, b: 8 }, outputs) do
+      operators.each_with_index do |op, i|
+        self[:"y#{i}"] <= a.public_send(signed.key(op) || op, b)
+      end
+    end
+    design = CIRCT.compile(source, frontend: :firrtl, top: 'dut')
     vectors = [0, 1, 2, 7, 8, 9, 127, 128, 129, 254, 255]
     CIRCT::Session.open(design, backend: :arcilator) do |sim|
       vectors.product(vectors).each do |x, y|
         sim.poke(:a, x).poke(:b, y).evaluate
         operators.each_with_index do |op, i|
-          value = if signed::OPS.include?(op)
-                    signed.evaluate(op, x, y, 8) || 0
-                  elsif y.zero? && %i[/ %].include?(op)
-                    0
-                  else
-                    x.public_send(op, y)
+          u = x < 128 ? x : x - 256
+          v = y < 128 ? y : y - 256
+          value = case op
+                  when :'>>>' then u >> y
+                  when :divs then v.zero? ? 0 : (u.to_f / v).truncate
+                  when :mods then v.zero? ? 0 : u.remainder(v)
+                  when :slt then u < v
+                  when :sle then u <= v
+                  when :sgt then u > v
+                  when :sge then u >= v
+                  when :/, :% then y.zero? ? 0 : x.public_send(op, y)
+                  else x.public_send(op, y)
                   end
           expected = value.is_a?(Integer) ? value & 255 : (value ? 1 : 0)
           expect(sim.peek("y#{i}")).to eq(expected), "Unexpected result for #{x} #{op} #{y}"
@@ -131,14 +141,15 @@ RSpec.describe RHDL::Codegen::CIRCT::FIRRTL do
   end
 
   it 'uses all condition bits for logical not and reductions and preserves case priority' do
-    decode = ir::Case.new(selector: a, cases: { [1, 2] => ir::Literal.new(value: -1, width: 3),
-                                              [2, 3] => ir::Literal.new(value: 25, width: 5) },
-                          default: nil, width: 4)
-    outputs = { decode: decode, zero: ir::UnaryOp.new(op: :!, operand: a, width: 1),
-                parity: ir::UnaryOp.new(op: :reduce_xor, operand: a, width: 1),
-                any_set: ir::UnaryOp.new(op: :reduce_or, operand: a, width: 1),
-                all_set: ir::UnaryOp.new(op: :reduce_and, operand: a, width: 1) }
-    check({ a: 4 }, outputs, (0...16).map { |x| [x] }) do |x|
+    logic = proc do
+      decode <= case_expr(a, { [1, 2] => lit(-1, width: 3), [2, 3] => lit(25, width: 5) }, width: 4)
+      zero <= !a
+      parity <= a.reduce_xor
+      any_set <= a.reduce_or
+      all_set <= a.reduce_and
+    end
+    outputs = { decode: 4, zero: 1, parity: 1, any_set: 1, all_set: 1 }
+    check({ a: 4 }, outputs, (0...16).map { |x| [x] }, logic) do |x|
       { decode: { 1 => 7, 2 => 7, 3 => 9 }.fetch(x, 0), zero: x.zero? ? 1 : 0,
         parity: x.digits(2).sum & 1, any_set: x.zero? ? 0 : 1, all_set: x == 15 ? 1 : 0 }
     end
@@ -217,22 +228,27 @@ RSpec.describe RHDL::Codegen::CIRCT::FIRRTL do
       end
     end
 
-    it 'keeps named values and slices independent of pooled expressions across evaluations' do
-      context = RHDL::Sim::BehaviorContext.new(CIRCT::Component.new('reference'))
-      original = slice = values = nil
-      context.evaluate do
-        original = local(:word, lit(5, width: 3), width: 3)
-        slice = word[1..0]
-        values = [(1 + word).to_i, (word + true).to_i, (word & false).to_i]
+    it 'keeps local values and slices independent across frames of one definition' do
+      component = Class.new(CIRCT::Component) do
+        input :d, width: 3
+        output :low, width: 2
+        output :left, width: 4
+        output :right, width: 4
+        output :masked, width: 3
+        behavior do
+          word = local(:word, d, width: 3)
+          low <= word[1..0]
+          left <= 1 + word
+          right <= word + true
+          masked <= word & false
+        end
       end
-      context.evaluate do
-        local(:word, lit(0, width: 3), width: 3)
-        8.times { (word + 1)[1..0] }
-      end
-      expect(values).to eq([6, 6, 0])
-      expect([original.name, original.value, original.width]).to eq([:word, 5, 3])
-      expect([slice.name, slice.value, slice.width]).to eq(['word[1..0]', 1, 2])
-      expect(context.word.value).to eq(0)
+      definition = component.elaborate
+      first, second = Array.new(2) { component.from_definition(definition) }
+      first.poke(:d, 5).evaluate
+      8.times { |i| second.poke(:d, i).evaluate }
+      expect(%i[low left right masked].map { |key| first.peek(key) }).to eq([1, 6, 6, 0])
+      expect(second.peek(:low)).to eq(3)
     end
   end
 
@@ -379,36 +395,37 @@ RSpec.describe RHDL::Codegen::CIRCT::FIRRTL do
     check_cases(component, [0x92] * 4)
   end
 
-  it 'does not wrap grouped IR case labels to the selector width' do
-    selector = ir::Signal.new(name: :selector, width: 2)
-    decode = ir::Case.new(selector: selector, cases: { [4, 1, -1] => ir::Literal.new(value: 3, width: 2) },
-                          default: ir::Literal.new(value: 1, width: 2), width: 2)
-    design = CIRCT.compile(render({ selector: 2 }, { q: decode }), frontend: :firrtl)
+  it 'does not wrap grouped case labels to the selector width' do
+    source = render({ selector: 2 }, { q: 2 }) do
+      q <= case_select(selector, { [4, 1, -1] => 3 }, default: 1)
+    end
+    design = CIRCT.compile(source, frontend: :firrtl)
     CIRCT::Session.open(design, backend: :interpreter) do |sim|
       [1, 3, 1, 1].each_with_index { |value, i| sim.poke(:selector, i).evaluate.expect(:q, value) }
     end
   end
 
   it 'shares common subexpressions and does not build exponentially large FIRRTL' do
-    tree = 40.times.reduce(a) { |node, _| bin(:+, node, node, 4) }
-    fir = render({ a: 4 }, { y: tree })
+    fir = render({ a: 4 }, { y: 4 }) do
+      y <= 40.times.reduce(a) { |node, _| node.add_wrap(node) }
+    end
     expect(fir.scan('add(').length).to eq(40)
     expect(fir.bytesize).to be < 10_000
   end
 
   it 'shares selectors and results across multi-key case branches' do
-    selector = bin(:+, a, b, 4)
-    value = bin(:*, a, b, 4)
-    decode = ir::Case.new(selector: selector, cases: { [0, 1, 2] => value, 3 => a }, default: b, width: 4)
-    fir = render({ a: 4, b: 4 }, { y: decode })
+    fir = render({ a: 4, b: 4 }, { y: 4 }) do
+      selector = a.add_wrap(b)
+      value = (a * b).resize(4)
+      y <= case_select(selector, { [0, 1, 2] => value, 3 => a }, default: b)
+    end
     expect(fir.scan('add(').length).to eq(1)
     expect(fir.scan('mul(').length).to eq(1)
   end
 
   it 'rejects invalid widths before passing malformed text to firtool' do
-    [nil, 0, -1].each do |width|
-      invalid = ir::Literal.new(value: 1, width: width)
-      expect { render({}, { y: invalid }) }.to raise_error(ArgumentError, /width/)
+    [-1, -8, 'many'].each do |width|
+      expect { render({}, { y: width }) { y <= 1 } }.to raise_error(ArgumentError, /width/i)
     end
   end
 end

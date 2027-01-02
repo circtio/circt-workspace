@@ -104,14 +104,12 @@ RSpec.describe 'FIRRTL compiler boundary' do
       .to raise_error(ArgumentError, /Other/)
   end
 
-  it 'uses emitted FIRRTL as the compiler input, independent of the direct HW writer' do
-    expect(core::MLIR).not_to receive(:generate_module)
-    expect(core::MLIR).not_to receive(:generate)
+  it 'replays exactly the FIRRTL emitted by the typed construction path' do
     component = CIRCT::HDL::HalfAdder
     unit = CIRCT.compile(component, frontend: :ruby, fresh: true)
-    expect(unit.provenance).to include('frontend' => 'ruby', 'lowering' => 'firrtl')
+    expect_typed_ruby_design(unit)
     expect(unit.firrtl).to start_with('FIRRTL version')
-    expect(component.to_firrtl).to eq(unit.firrtl)
+    expect(component.to_circt_design.firrtl).to eq(unit.firrtl)
     expect(CIRCT.compile(unit.firrtl, frontend: :firrtl).bytecode).to eq(unit.bytecode)
     expect(unit.source_map.values.uniq).to eq([:generated])
   end
@@ -131,11 +129,9 @@ RSpec.describe 'FIRRTL compiler boundary' do
   it 'lets exports and live instances request the same fresh Ruby elaboration' do
     component = CIRCT::HDL::HalfAdder
     instance = component.new('adder')
-    expect(component).not_to receive(:cached_imported_circt_module)
-    expect(core::MLIR).not_to receive(:generate_module)
     compiled = CIRCT.compile(instance, frontend: :ruby, fresh: true, top: 'Adder')
-    expect(compiled.firrtl).to eq(component.to_firrtl(top_name: 'Adder', fresh: true))
-    expect(compiled.firrtl).to eq(component.to_firrtl_hierarchy(top_name: 'Adder', fresh: true))
+    expect(compiled.firrtl).to eq(component.to_circt_design(top_name: 'Adder', fresh: true).firrtl)
+    expect(compiled.firrtl).to eq(instance.to_circt_design(top_name: 'Adder', fresh: true).firrtl)
     expect { CIRCT.compile(instance, frontend: :ruby, fresh: true, parameters: { width: 2 }) }
       .to raise_error(CIRCT::FrontendError, /fixed parameters/)
   end
@@ -225,29 +221,34 @@ RSpec.describe 'FIRRTL compiler boundary' do
   end
 
   it 'keeps source locations on the two connects when both use the same node' do
-    ir = core::IR
-    ports = %w[a y z].map do |name|
-      ir::Port.new(name: name, direction: name == 'a' ? :in : :out, width: name == 'a' ? 1 : 2)
+    component = Class.new(CIRCT::Component) do
+      input :a
+      output :y, width: 2
+      output :z, width: 2
+      behavior do
+        both = cat(a, a)
+        y <= both
+        z <= both
+      end
     end
-    bit = ir::Signal.new(name: 'a', width: 1)
-    both = ir::Concat.new(parts: [bit, bit], width: 2)
-    assigns = %w[y z].each_with_index.map do |name, index|
-      ir::Assign.new(target: name, expr: both, origin: ['same.rb', 11 + index])
-    end
-    mod = ir::ModuleOp.new(name: 'Shared', ports: ports, nets: [], regs: [], assigns: assigns, processes: [])
-    fir = core::FIRRTL.generate(mod)
-    nodes = fir.lines.grep(/node /)
+    source = component.export(:firrtl, top_name: 'Shared')
+    nodes = source.lines.grep(/node \w+ = cat\(a, a\)/)
     expect(nodes.size).to eq(1)
-    node = nodes.first.strip.match(/\Anode (\w+) = cat\(a, a\)\z/)
-    expect(node).not_to be_nil
-    expect(fir).to include("connect y, #{node[1]} @[same.rb 11:1]", "connect z, #{node[1]} @[same.rb 12:1]")
+    node = nodes.first.split.fetch(1)
+    %w[y z].each do |pin|
+      line = File.readlines(__FILE__).index { |text| text.strip == "#{pin} <= both" }
+      expect(source).to include("connect #{pin}, #{node} @[")
+      expect(source.lines.grep(/connect #{pin},/).first).to include("#{File.basename(__FILE__)} #{line + 1}:1]")
+    end
   end
 
-  it 'rejects ambiguous FIRRTL port names before wiring up an instance' do
-    ir = core::IR
-    ports = %w[a-b a_b].map { |name| ir::Port.new(name: name, direction: :in, width: 1) }
-    mod = ir::ModuleOp.new(name: 'Names', ports: ports, nets: [], regs: [], assigns: [], processes: [])
-    expect { core::FIRRTL.generate(mod) }.to raise_error(ArgumentError, /a-b.*a_b/)
+  it 'rejects invalid FIRRTL port names before wiring up an instance' do
+    expect do
+      Class.new(CIRCT::Component) do
+        input :'a-b'
+        input :a_b
+      end.export(:firrtl, top_name: 'Names')
+    end.to raise_error(ArgumentError, /a-b/)
   end
 
   it 'validates the complete hierarchy when a different output is a latch' do

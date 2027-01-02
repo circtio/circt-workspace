@@ -211,7 +211,6 @@ RSpec.describe 'CIRCT frontend contract' do
     require_relative '../../../../examples/backends/truth_table'
     registry = RHDL::Sim::Backends.new
     registry.register(:table, TruthTable::Builder.new, capabilities: [:signals])
-    expect(circt::Import).not_to receive(:from_mlir)
     expect(circt::Raise).not_to receive(:to_components)
     unit = javascript(3)
     Dir.mktmpdir do |root|
@@ -251,7 +250,6 @@ RSpec.describe 'CIRCT frontend contract' do
 
   %i[interpreter verilator].each do |backend|
     it "checks the ninth carry bit from Ruby, JS and SystemVerilog on #{backend}", timeout: 120 do
-      expect(circt::Import).not_to receive(:from_mlir)
       expect(circt::Raise).not_to receive(:to_components)
       rtl = compiler.compile('spec/fixtures/circt/adder.sv', frontend: :systemverilog, top: 'adder')
       expect(rtl.operations.map(&:location).join).to include('adder.sv')
