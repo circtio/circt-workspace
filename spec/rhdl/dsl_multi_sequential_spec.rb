@@ -186,7 +186,8 @@ RSpec.describe 'RHDL DSL multiple sequential blocks' do
       definition = klass.elaborate(bits: width)
       expect(captured.last(2).map(&:owner)).to all(equal(definition))
       expect(captured.last(2).map(&:id).uniq).to eq([definition[:first_q].id])
-      dut = klass.from_definition(definition)
+      # The Ruby evaluator can call methods whose names are not hardware identifiers.
+      dut = klass.from_definition(definition, backend: :ruby)
       word = (1 << width) - 3
       dut.poke(:rst_n, 1).poke(:'data-bus', word)
       dut.poke(:clk1, 1).commit.expect(:first_q, word)
@@ -237,7 +238,7 @@ RSpec.describe 'RHDL DSL multiple sequential blocks' do
         end
       end
     end
-    dut = klass.new
+    dut = RubyReference.build(klass)
     sources.each_with_index { |pin, i| dut.poke(pin, 0x100 + i) }
     dut.poke(:clk, 1).commit
     expect(sources.each_index.map { |i| dut.read_reg(:"result_#{i}") }).to eq((256..260).to_a)

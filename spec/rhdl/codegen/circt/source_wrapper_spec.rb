@@ -44,7 +44,7 @@ RSpec.describe 'Reusable SystemVerilog wrappers', timeout: 60 do
         expect(design.top.instances.map { |i| i.parameters.fetch(:N) }).to eq([width, width])
         File.write(File.join(dir, 'fresh.sv'), RHDL::Codegen.verilog(design))
         expect(IcarusTrace.sample(dir, 'Counter', ['fresh.sv'], pins, rows, clocks: [])).to eq(oracle)
-        ruby = klass.new(nil, **values)
+        ruby = RubyReference.build(klass, **values)
         rows.each_with_index do |(x), i|
           ruby.set_input(:x, x)
           ruby.propagate

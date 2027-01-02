@@ -83,7 +83,7 @@ RSpec.describe 'internal vectors' do
     expect(lanes.kind).to eq(:vec)
     expect(lanes.length).to eq(4)
     expect(lanes.element.width).to eq(8)
-    ruby = TestVecInternal.from_definition(definition)
+    ruby = TestVecInternal.from_definition(definition, backend: :ruby)
     CIRCT::Session.open(definition.compile, backend: :interpreter) do |native|
       [ruby, native].each do |dut|
         dut.poke(:write_data, 0x65).poke(:write_idx, 2).poke(:write_enable, 1)

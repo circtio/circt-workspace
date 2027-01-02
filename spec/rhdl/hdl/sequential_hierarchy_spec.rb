@@ -138,17 +138,20 @@ RSpec.describe RHDL::SpecFixtures::HistoryTop do
   end
 
   it 'samples nested registers, registered RAM and the parent from one edge in Ruby' do
-    expect(waveform(described_class.new)).to eq(expected)
+    expect(waveform(RubyReference.build(described_class))).to eq(expected)
   end
 
   it 'settles cached expressions on all levels and propagates asynchronous reset with the clocks low' do
     sim = described_class.new
+    expect(sim.backend).to eq(:graph)
     expect(waveform(sim)).to eq(expected)
     %i[clk wclk rclk].each { |pin| sim.set_input(pin, 0) }
     sim.set_input(:reset, 1)
     sim.propagate
     expect(%i[source first second captured prior].map { |pin| sim.get_output(pin) }).to eq([0] * 5)
     expect(sim.get_output(:stored)).to eq(1)
+  ensure
+    sim&.close
   end
 
   %i[interpreter compiler].each do |backend|

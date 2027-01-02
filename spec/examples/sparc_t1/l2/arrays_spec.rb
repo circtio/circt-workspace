@@ -182,7 +182,7 @@ RSpec.describe SparcT1::L2::Arrays, timeout: 60 do
     scope = Module.new
     scope.module_eval(File.binread(path), path, 1)
     component = scope.const_get(:BwRL2d32k, false)
-    ruby = component.new('fuse')
+    ruby = RubyReference.build(component)
     design = component.to_circt_design(fresh: true)
     expect(design.provenance.fetch('construction')).to eq('circt.construction.v2')
     CIRCT::Session.open(design, backend: :interpreter) do |native|

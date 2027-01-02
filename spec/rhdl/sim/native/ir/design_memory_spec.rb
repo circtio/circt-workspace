@@ -40,7 +40,7 @@ RSpec.describe 'Native CIRCT payload validation and design memory' do
   { 'a wide signal' => :sel, 'a nested expression' => [:sel, :&, [:inhibit, :^, 1]] }.each do |kind, enable|
     it "uses bit zero of #{kind} for asynchronous reads, synchronous reads and writes" do
       component = memory_with_enable(enable)
-      ruby = component.new('memory')
+      ruby = RubyReference.build(component)
       design = component.to_circt_design(fresh: true)
       outputs = %i[comb sample word]
       # A disabled read drives zero or holds the previous sample. The

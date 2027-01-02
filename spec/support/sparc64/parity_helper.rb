@@ -266,7 +266,7 @@ module Sparc64ParityHelper
   end
 
   def ruby_runtime_report(component_class:, vector_plan:)
-    component = component_class.new('dut')
+    component = RubyReference.build(component_class)
     outputs = component_ports(component_class).select { |port| port[:direction] == :out }
 
     results = vector_plan.fetch(:steps).map do |step|
@@ -292,7 +292,7 @@ module Sparc64ParityHelper
       end
     end
 
-    { success: true, results: results, backend: :ruby }
+    { success: true, results: results, backend: component.backend }
   rescue StandardError => e
     { success: false, error: "Ruby simulation failed: #{e.class}: #{e.message}" }
   end

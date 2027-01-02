@@ -36,7 +36,7 @@ RSpec.describe 'CIRCT ordered combinational assignments' do
   end
 
   it 'retains the Ruby behavior of each read, including intermediate widths' do
-    dut = component.new('dut')
+    dut = RubyReference.build(component)
     vectors.each do |inputs, outputs|
       inputs.each { |pin, value| dut.set_input(pin, value) }
       dut.propagate

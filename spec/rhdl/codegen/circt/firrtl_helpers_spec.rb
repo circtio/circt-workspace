@@ -5,7 +5,7 @@ require 'circt'
 
 RSpec.describe 'Legacy helper compilation' do
   def compare(klass, vectors, signal)
-    expected = CIRCT::Test.check(klass.new('reference'), vectors)
+    expected = CIRCT::Test.check(RubyReference.build(klass), vectors)
     design = CIRCT.compile(klass, top: 'Helper', frontend: :ruby, fresh: true)
     CIRCT::Session.open(design, backend: :interpreter) do |sim|
       expect(CIRCT::Test.check(sim, vectors)).to eq(expected)
@@ -112,7 +112,9 @@ RSpec.describe 'Legacy helper compilation' do
         output_state :phase
       end
     end
-    CIRCT::Test.check(controller.new('dut'), [
+    model = controller.new('dut')
+    expect(model.backend).to eq(:ruby)
+    CIRCT::Test.check(model, [
       { inputs: { clk: 0, go: 0 }, outputs: { phase: 0 } },
       { inputs: { clk: 1, go: 1 }, commit: true, outputs: { phase: 1 } }
     ])

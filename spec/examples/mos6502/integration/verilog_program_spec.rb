@@ -52,7 +52,10 @@ RSpec.describe 'MOS6502 Verilog Program Execution', :slow, if: HdlToolchain.iver
   end
 
   def run_ruby_simulation(program:, initial_memory:, check_addrs:, max_cycles:)
-    harness = RHDL::Examples::MOS6502::Harness.new
+    klass = RHDL::Examples::MOS6502::CPU
+    cpu = klass.from_definition(klass.elaborate, backend: :ruby)
+    harness = RHDL::Examples::MOS6502::Harness.new(cpu: cpu)
+    expect([cpu.backend, harness.memory.backend]).to eq(%i[ruby ruby])
 
     # Load initial memory
     initial_memory.each do |addr, val|

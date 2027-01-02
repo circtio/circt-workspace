@@ -156,7 +156,7 @@ RSpec.describe 'FIRRTL expression semantics' do
   end
 
   def check_cases(component, expected, **inputs)
-    reference = component.new('reference')
+    reference = RubyReference.build(component)
     design = CIRCT.compile(component, frontend: :ruby, top: 'CaseCheck', fresh: true)
     CIRCT::Session.open(design, backend: :interpreter) do |sim|
       inputs.each do |name, value|
@@ -338,7 +338,7 @@ RSpec.describe 'FIRRTL expression semantics' do
         compared <= ((saved - right) > 7)
       end
     end
-    reference = component.new('reference')
+    reference = RubyReference.build(component)
     design = CIRCT.compile(component, frontend: :ruby, top: 'SubtractCheck', fresh: true)
     CIRCT::Session.open(design, backend: :interpreter) do |sim|
       (0...4).to_a.product((0...16).to_a).each do |left, right|

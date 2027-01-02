@@ -36,13 +36,15 @@ RSpec.describe 'Ruby hardware declarations' do
       expect(graph[:delta].type).to be_signed
       expect(graph[:operand].width).to eq(n)
       expect(graph[:sum].width).to eq(n + 1)
-      reference = generator.from_definition(graph)
-      reference.poke(:request, data: 1, valid: 1).poke(:delta, -1).poke(:b, (1 << n) - 1)
-      reference.evaluate.expect(:valid, 1).expect(:sum, 1 << n)
+      graph.simulate do |dut|
+        expect(dut.backend).to eq(:graph)
+        dut.poke(:request, data: 1, valid: 1).poke(:delta, -1).poke(:b, (1 << n) - 1)
+        dut.evaluate.expect(:valid, 1).expect(:sum, 1 << n)
+      end
     end
   end
 
-  it 'preserves width, signedness and carry for nested arithmetic and shifts in both consumers' do
+  it 'preserves width, signedness and carry in Ruby, the default graph and compiled hardware' do
     component = Class.new(CIRCT::Component) do
       input :x, type: :sint, width: 4
       input :y, type: sint(4)
@@ -57,16 +59,20 @@ RSpec.describe 'Ruby hardware declarations' do
       end
     end
     definition = component.elaborate
-    reference = component.from_definition(definition)
+    reference = component.from_definition(definition, backend: :ruby)
+    graph = component.from_definition(definition)
+    expect([reference.backend, graph.backend]).to eq(%i[ruby graph])
     CIRCT::Session.open(definition.compile, backend: :interpreter) do |native|
       (-8..7).to_a.product([-8, -1, 0, 7], (0..3).to_a) do |x, y, shift|
-        reference.poke(:x, x).poke(:y, y).poke(:distance, shift).evaluate
+        [reference, graph].each { |dut| dut.poke(:x, x).poke(:y, y).poke(:distance, shift).evaluate }
         native.poke(:x, x & 15).poke(:y, y & 15).poke(:distance, shift).evaluate
-        [reference, native].each do |sim|
+        [reference, graph, native].each do |sim|
           sim.expect(:sum, (x + y) & 31).expect(:lt, x < y ? 1 : 0).expect(:shifted, (x >> shift) & 255)
         end
       end
     end
+  ensure
+    graph&.close
   end
 
   it 'inherits the addition rule and executes it once, independently of instances and backends' do

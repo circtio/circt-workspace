@@ -165,7 +165,7 @@ RSpec.describe RHDL::Codegen::CIRCT::Source::FIRRTL do
     FIR
     expect(result.sources['Top']).to include('sequential clock: :clock', 'reset_kind: :sync')
     elaborate(result) do |design, component|
-      ruby = component.new
+      ruby = RubyReference.build(component)
       CIRCT::Session.open(design, backend: :interpreter) do |sim|
         [[1, 1, 1, 3], [0, 0, 0, 3], [0, 0, 1, 4], [0, 1, 0, 8], [0, 1, 1, 12]].each do |rst, set, inc, want|
           ruby.set_input(:reset, rst)

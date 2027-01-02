@@ -62,7 +62,7 @@ RSpec.describe 'FIRRTL aggregate ports' do
         stream_valid <= stream_ready
       end
     end
-    reference = component.new('reference', lanes: 4)
+    reference = RubyReference.build(component, lanes: 4)
     expect(reference.parameter_values).to eq(lanes: 4, stream: 3)
     reference.set_input(:lanes_3, 0xa7)
     reference.propagate
@@ -87,7 +87,7 @@ RSpec.describe 'FIRRTL aggregate ports' do
 
     expect(component._ports.first.width).to eq(3)
     expect(component._ports(rows: 2).first.width).to eq(6)
-    reference = component.new('reference', rows: 2)
+    reference = RubyReference.build(component, rows: 2)
     design = component.to_circt_design(top_name: 'Computed', parameters: { rows: 2 }, fresh: true)
     expect(design.firrtl).to include('input words: UInt<6>[7]')
     expect(design.top.parameters).to eq(rows: 2, bits: 6, lanes: 7)
@@ -137,7 +137,7 @@ RSpec.describe 'FIRRTL aggregate ports' do
       input_bundle :bus, fields
       behavior { bus_1st <= bus_flip }
     end
-    reference = component.new('reference')
+    reference = RubyReference.build(component)
     design = component.to_circt_design(top_name: 'EscapedFields', fresh: true)
     expect(design.interface.map(&:name)).to match_array((reference.inputs.keys + reference.outputs.keys).map(&:to_s))
     RHDL::Sim::Session.open(design, backend: :interpreter) do |sim|
@@ -177,7 +177,7 @@ RSpec.describe 'FIRRTL aggregate ports' do
 
     [1, 4, 2].each do |lanes|
       params = { lanes: lanes, bits: 9 }
-      chip = component.new('reference', **params)
+      chip = RubyReference.build(component, **params)
       design = component.to_circt_design(top_name: 'Select', parameters: params, fresh: true)
       expect(design.firrtl).to include("input words: UInt<9>[#{lanes}]")
       expect(chip.inputs.keys).to contain_exactly(:index, *lanes.times.map { |i| :"words_#{i}" })

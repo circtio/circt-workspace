@@ -167,7 +167,7 @@ RSpec.describe 'CIRCT register presets' do
   end
 
   it 'exposes the same power-on and reset values in pure Ruby' do
-    chip = raised.new('chip')
+    chip = RubyReference.build(raised)
     chip.propagate
     expect(chip.get_output(:y)).to eq(165)
     chip.set_input(:rst, 1)

@@ -17,7 +17,7 @@ RSpec.describe 'Ruby and FIRRTL bit slices' do
         computed <= cat((a ^ 0xa5)[7...4], word[4...7])
       end
     end
-    ruby = component.new('reference')
+    ruby = RubyReference.build(component)
     design = component.to_circt_design(top_name: 'Slices', fresh: true)
     CIRCT::Session.open(design, backend: :interpreter) do |sim|
       [0x80, 0x10, 0x00, 0xa5, 0xff].each do |a|
@@ -54,7 +54,7 @@ RSpec.describe 'Ruby and FIRRTL bit slices' do
       output :q
       behavior { q <= a[3...3] }
     end
-    expect { component.new('reference').propagate }.to raise_error(ArgumentError, /empty.*slice/i)
+    expect { RubyReference.build(component).propagate }.to raise_error(ArgumentError, /empty.*slice/i)
     expect { component.to_circt_design(top_name: 'Empty', fresh: true) }.to raise_error(ArgumentError, /empty.*slice/i)
   end
 end

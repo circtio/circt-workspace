@@ -27,7 +27,7 @@ RSpec.describe 'CIRCT register reset timing' do
   end
 
   def ruby_trace(component)
-    chip = component.new('dut')
+    chip = RubyReference.build(component)
     chip.set_input(:data, 17)
     reset_edges do |clk, rst|
       chip.set_input(:rst, rst)

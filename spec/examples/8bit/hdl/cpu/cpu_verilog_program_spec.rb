@@ -7,19 +7,19 @@ RSpec.describe 'HDL CPU Verilog Program Execution', :slow do
     skip "Icarus Verilog not installed" unless HdlToolchain.iverilog_available?
   end
 
-  # Test helper to run a program in both Ruby simulation and Verilog simulation
+  # Compare the harness's default graph interpreter to emitted Verilog.
   def run_program_comparison(name:, program:, initial_memory: {}, expected_memory:, expected_acc: nil, max_cycles: 100)
     base_dir = File.join("tmp/hdl_cpu_test", name)
     FileUtils.mkdir_p(base_dir)
 
-    # Run Ruby simulation first
-    cpu = RHDL::HDL::CPU::Harness.new(name: "ruby_cpu")
+    cpu = RHDL::HDL::CPU::Harness.new(name: "graph_cpu")
+    expect(cpu.cpu.backend).to eq(:graph)
     cpu.load_program(program)
     initial_memory.each { |addr, val| cpu.write_memory(addr, val) }
     cpu.reset
-    ruby_cycles = cpu.run(max_cycles)
+    graph_cycles = cpu.run(max_cycles)
 
-    ruby_results = {
+    graph_results = {
       acc: cpu.acc_value,
       pc: cpu.pc_value,
       halted: cpu.halted,
@@ -38,15 +38,17 @@ RSpec.describe 'HDL CPU Verilog Program Execution', :slow do
     # Parse Verilog results
     verilog_results = parse_verilog_output(result[:stdout], expected_memory.keys)
 
-    expect(ruby_results[:halted]).to be_truthy, "Ruby CPU did not halt"
+    expect(graph_results[:halted]).to be_truthy, "Graph CPU did not halt"
     expect(verilog_results[:halted]).to eq(1), "Verilog CPU did not halt"
-    expect(verilog_results[:pc]).to eq(ruby_results[:pc])
-    expect(verilog_results[:acc]).to eq(ruby_results[:acc])
+    expect(verilog_results[:pc]).to eq(graph_results[:pc])
+    expect(verilog_results[:acc]).to eq(graph_results[:acc])
     expect(verilog_results[:acc]).to eq(expected_acc) if expected_acc
-    expect(ruby_results[:memory]).to eq(expected_memory)
+    expect(graph_results[:memory]).to eq(expected_memory)
     expect(verilog_results[:memory]).to eq(expected_memory)
 
-    { ruby: ruby_results, verilog: verilog_results, ruby_cycles: ruby_cycles }
+    { graph: graph_results, verilog: verilog_results, graph_cycles: graph_cycles }
+  ensure
+    cpu&.cpu&.close
   end
 
   def write_verilog_modules(base_dir)

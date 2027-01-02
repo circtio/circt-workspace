@@ -8,7 +8,7 @@ class GameboyComponentClock
                definition: component.elaborate, program: nil, **inputs)
     program ||= RHDL::Codegen::CIRCT::Design.from_definition(definition).mlir
     sim = RHDL::Sim::Native::IR::Simulator.new(program, backend: backend)
-    model = component.from_definition(definition) if ruby
+    model = component.from_definition(definition, backend: :ruby) if ruby
     driver = new(sim, model, clock)
     active = reset.to_s.end_with?('_n') ? 0 : 1
     driver.tick(reset => active, **inputs)

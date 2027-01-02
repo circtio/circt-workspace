@@ -24,7 +24,7 @@ RSpec.describe 'CIRCT library parity', timeout: 90 do
       end
     end
 
-    component = klass.new('dut', width: width)
+    component = RubyReference.build(klass, width: width)
     cases.each do |inputs, outputs|
       inputs.each { |port, value| component.set_input(port, value) }
       component.propagate
@@ -71,7 +71,7 @@ RSpec.describe 'CIRCT library parity', timeout: 90 do
   end
 
   it 'uses the stack pointer reset parameter for Ruby and compiled simulation' do
-    component = RHDL::HDL::StackPointer.new('sp', width: 12, initial_rhdl: 0xabc)
+    component = RubyReference.build(RHDL::HDL::StackPointer, width: 12, initial_rhdl: 0xabc)
     component.set_input(:rst, 1)
     component.propagate
     expect([component.get_output(:q), component.get_output(:empty)]).to eq([0xabc, 1])
@@ -151,10 +151,12 @@ RSpec.describe 'CIRCT library parity', timeout: 90 do
   library = RHDL::Codegen.discover_components.select { |klass| klass.name.match?(/\ARHDL::HDL::[^:]+\z/) }
                          .sort_by(&:name)
 
-  # The Ruby frame and generated FIRRTL independently evaluate the same graph.
+  # Compare the default in-process graph and compiled hardware to the Ruby interpreter.
   # Sample both clock levels so an asynchronous reset cannot pass as synchronous.
   def compare_trace(klass, *simulators)
-    chip = klass.new('reference')
+    chip = RubyReference.build(klass)
+    graph = klass.from_definition(chip.definition)
+    expect([chip.backend, graph.backend]).to eq(%i[ruby graph])
     inputs = chip.inputs.transform_values(&:width)
     outputs = chip.outputs.keys
     expect(outputs).not_to be_empty
@@ -173,9 +175,13 @@ RSpec.describe 'CIRCT library parity', timeout: 90 do
       values[:rst] = (step.zero? || step == 32) ? 1 : 0 if inputs.key?(:rst)
       clocks.each do |clk|
         values[:clk] = clk unless clk.nil?
-        values.each { |name, value| chip.set_input(name, value) }
-        chip.propagate
+        [chip, graph].each do |model|
+          values.each { |name, value| model.set_input(name, value) }
+          model.propagate
+        end
         expected = outputs.to_h { |name| [name, chip.get_output(name)] }
+        observed = outputs.to_h { |name| [name, graph.get_output(name)] }
+        expect(observed).to eq(expected), "step #{step}, inputs #{values}, Ruby #{expected}, graph #{observed}"
         simulators.each do |sim|
           # Each row is one sample. Settling between pins can introduce
           # a spurious pulse on an enabled latch.
@@ -187,6 +193,8 @@ RSpec.describe 'CIRCT library parity', timeout: 90 do
         end
       end
     end
+  ensure
+    graph&.close
   end
 
   context 'fresh FIRRTL compilation' do

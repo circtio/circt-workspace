@@ -614,7 +614,8 @@ RSpec.describe 'Behavior DSL' do
       shared = BehaviorHierarchySiblingTop.elaborate
       cached = BehaviorHierarchySiblingTop.from_definition(shared)
       other = BehaviorHierarchySiblingTop.from_definition(shared)
-      reference = BehaviorHierarchySiblingTop.new('reference')
+      reference = RubyReference.build(BehaviorHierarchySiblingTop)
+      expect([cached.backend, other.backend, reference.backend]).to eq(%i[graph graph ruby])
       expect(CIRCT::Typed::Definition).not_to receive(:new)
 
       [1, 0, 0, 1, 1, 0].each do |bit|
@@ -629,6 +630,9 @@ RSpec.describe 'Behavior DSL' do
       end
       expect(cached.definition).to equal(other.definition)
       expect(cached.definition).not_to equal(reference.definition)
+    ensure
+      cached&.close
+      other&.close
     end
 
     it 'reuses settled wire-only behavior while still sampling all clock edges' do

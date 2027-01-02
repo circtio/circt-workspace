@@ -688,7 +688,7 @@ module NetlistHelper
     require 'rhdl/codegen'
 
     # Create behavior component and generate test vectors with expected outputs
-    behavior = component_class.new
+    behavior = RubyReference.build(component_class)
     test_vectors = []
 
     test_cases.each do |tc|

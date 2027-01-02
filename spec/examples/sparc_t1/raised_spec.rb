@@ -104,7 +104,7 @@ RSpec.describe 'OpenSPARC T1 editable chip8 tree', timeout: 60 do
           [{inputs: read.merge(rclk: 0, ifu_tlu_thrid_d: strand), outputs: {}},
            {inputs: {rclk: 1}, commit: true, outputs: {tlu_pib_rsr_data_e: expected}}]
         end
-        reference = CIRCT::Test.check(component.new('pib'), vectors)
+        reference = CIRCT::Test.check(RubyReference.build(component), vectors)
         CIRCT::Session.open(design, backend: :interpreter) do |sim|
           expect(CIRCT::Test.check(sim, vectors)).to eq(reference)
         end

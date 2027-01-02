@@ -55,7 +55,7 @@ RSpec.describe 'CIRCT packed bus dependencies' do
 
   it 'traces disjoint packed fields through two transparent child buffers' do
     definition = cross_buffers.elaborate
-    ruby = definition.klass.from_definition(definition)
+    ruby = definition.klass.from_definition(definition, backend: :ruby)
     design = definition.compile
     expect(design.top.instances.map { |i| i.name.to_s }).to contain_exactly('left_buffer', 'right_buffer')
     expect(design.provenance.fetch('latches')).to be_empty

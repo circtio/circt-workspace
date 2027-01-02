@@ -6,7 +6,7 @@ require 'circt'
 RSpec.describe 'Legacy combinational behavior helpers' do
   def compare(component, top, vectors, *outputs)
     design = CIRCT.compile(component, frontend: :ruby, top: top, fresh: true)
-    reference = CIRCT::Test.check(component.new('reference'), vectors)
+    reference = CIRCT::Test.check(RubyReference.build(component), vectors)
     CIRCT::Session.open(design, backend: :interpreter) do |session|
       expect(CIRCT::Test.check(session, vectors)).to eq(reference)
     end

@@ -178,7 +178,7 @@ RSpec.describe RHDL::Codegen::CIRCT::NativeBuilder do
       port :x => [:second, :a]
       port [:second, :q] => :connected
     end)
-    ruby = parent.new
+    ruby = RubyReference.build(parent)
     ruby.set_input(:x, 0)
     ruby.propagate
     expect([ruby.get_output(:omitted), ruby.get_output(:connected)]).to eq([13, 0])

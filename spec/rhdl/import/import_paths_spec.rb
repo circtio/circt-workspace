@@ -236,7 +236,7 @@ RSpec.describe 'RHDL import path coverage' do
       design = klass.to_circt_design
       expect_typed_ruby_design(design)
       expect(design.mlir).to include('comb.xor')
-      reference = klass.new
+      reference = RubyReference.build(klass)
       CIRCT::Session.open(design, backend: :interpreter) do |native|
         [reference, native].each do |sim|
           [0, 1].each { |a| sim.poke(:a, a).evaluate.expect(:y, 1 - a) }
@@ -265,7 +265,7 @@ RSpec.describe 'RHDL import path coverage' do
     expect_typed_ruby_design(design)
     expect(design.flat.regs.size).to eq(1)
     CIRCT::Session.open(design, backend: :interpreter) do |native|
-      [generated.klass.from_definition(generated), native].each do |sim|
+      [generated.klass.from_definition(generated, backend: :ruby), native].each do |sim|
         sim.poke(:clk, 0).poke(:a, 1).evaluate.expect(:gate, 0)
         sim.poke(:clk, 1).commit.expect(:gate, 1).expect(:q, 1)
         sim.poke(:a, 0).evaluate.expect(:gate, 0).expect(:q, 1)

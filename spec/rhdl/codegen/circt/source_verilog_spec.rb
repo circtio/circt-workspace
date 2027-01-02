@@ -903,7 +903,7 @@ RSpec.describe 'Editable SystemVerilog imports', timeout: 60 do
 
   def compare_combinational(component, source, width, pins, rows, ruby_parameters: { WIDTH: width })
     expected = compare_width(component, source, width, pins, rows, ruby_parameters: ruby_parameters, clocks: [])
-    dut = component.new(nil, **ruby_parameters)
+    dut = RubyReference.build(component, **ruby_parameters)
     rows.each_with_index do |row, i|
       pins.first.keys.zip(row) { |name, value| dut.set_input(name, value) }
       dut.propagate

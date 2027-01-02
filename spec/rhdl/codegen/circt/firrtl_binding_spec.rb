@@ -25,7 +25,7 @@ RSpec.describe 'FIRRTL instance bindings' do
     parent.port [:v, :y] => :restored
     parent.behavior { u__y <= a }
 
-    reference = parent.new
+    reference = RubyReference.build(parent)
     design = parent.to_circt_design(fresh: true)
     RHDL::Sim::Session.open(design, backend: :interpreter) do |sim|
       [1, 0].each do |bit|

@@ -201,7 +201,7 @@ RSpec.describe 'RHDL::Codegen CIRCT APIs' do
         definition = result.components.fetch('top').elaborate
         rebuilt = CIRCT.compile(definition, frontend: :ruby, fresh: true)
         expect_typed_ruby_design(rebuilt)
-        yield definition.klass.from_definition(definition), rebuilt
+        yield definition.klass.from_definition(definition, backend: :ruby), rebuilt
       end
     end
 

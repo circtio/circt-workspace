@@ -91,7 +91,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
     end
 
     it 'uses every condition bit for combinational selection and register enables in Ruby and native IR' do
-      dut = component.new('dut')
+      dut = RubyReference.build(component)
       ruby = rising_edges do |inputs, clk|
         inputs.each { |pin, value| dut.set_input(pin, value) }
         dut.set_input(:clk, clk)
@@ -236,7 +236,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
         all_set <= reduce_and(bits)
       end
     end)
-    dut = BitReductions.new('dut')
+    dut = RubyReference.build(BitReductions)
     [0, 1, 3, 0x10000, 0x1ffff].each do |bits|
       dut.set_input(:bits, bits)
       dut.propagate
@@ -280,7 +280,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
     mlir = component.to_mlir_hierarchy(fresh: true)
     expect(mlir).to include('comb.shrs', 'comb.divs', 'comb.mods')
     expect(mlir).to match(/comb\.icmp(?: bin)? slt\b/)
-    dut = component.new('dut')
+    dut = RubyReference.build(component)
     dut.set_input(:a, 129)
     dut.set_input(:b, 2)
     dut.propagate
@@ -322,7 +322,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
         narrow <= a.divs(lit(-1, width: 1))
       end
     end)
-    dut = component.new('signed')
+    dut = RubyReference.build(component)
     ports = %i[less quot rem narrow]
     with_sim(:interpreter, component.to_circt_design(fresh: true)) do |sim|
       [0, 1, 5, 127, 128, 251, 255].each do |value|
@@ -350,7 +350,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
         signed <= a.sgt(mask)
       end
     end)
-    dut = component.new('reference')
+    dut = RubyReference.build(component)
     ports = %i[greater less equal signed]
     with_sim(:interpreter, component.to_circt_design(fresh: true)) do |sim|
       [0, 1, 127, 128, 254, 255].each do |value|
@@ -386,7 +386,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
     end)
     ports = %w[y lt q shifted combined sum_bits]
     expected = [256, 1, 0, 0, 255, 513]
-    dut = component.new('mixed')
+    dut = RubyReference.build(component)
     dut.set_input(:a, 15)
     dut.set_input(:b, 0xf1)
     dut.propagate
@@ -429,7 +429,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
       chained <= hi[3..2].concat(hi[1..0], lo)
       stored <= nibble.concat(lo)
     end
-    ruby = component.new
+    ruby = RubyReference.build(component)
     ruby.set_input(:hi, 0xA)
     ruby.set_input(:lo, 0x3)
     ruby.propagate
@@ -460,7 +460,7 @@ RSpec.describe 'CIRCT design parity', timeout: 90 do
         expect(sim.peek('y')).to eq(0x153)
       end
     end
-    ruby = top.new(width: 9)
+    ruby = RubyReference.build(top, width: 9)
     ruby.set_input(:a, 0x153)
     ruby.propagate
     expect(ruby.get_output(:y)).to eq(0x153)

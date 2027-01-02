@@ -33,7 +33,7 @@ RSpec.describe 'Sequential case and priority expressions' do
   let(:expected) { [[19, 19, 20], [45, 45, 0], [66, 19, 0], [19, 66, 0], [66, 66, 0]] }
 
   it 'evaluates grouped cases and the first true condition on each rising edge in Ruby' do
-    component = fixture.new
+    component = RubyReference.build(fixture)
     actual = modes.map do |mode|
       component.set_input(:mode, mode)
       [0, 1].each do |level|
@@ -48,7 +48,7 @@ RSpec.describe 'Sequential case and priority expressions' do
   it 'preserves clocked choice widths before concatenation in Ruby and verified hardware' do
     selector = stub_const('SequentialWidths', LegacyConditionals.clocked)
     pins = %i[joined other table integer_case sized negative mask raw guarded computed incremented sized_mask]
-    component = selector.new
+    component = RubyReference.build(selector)
     sim = RHDL::Sim::Native::IR::Simulator.new(selector.to_circt_design.mlir, backend: :interpreter, input_format: :mlir)
     rows = [[2, 2, 2, 256, 462, 2, 462, 1, 1, 1, 1, 255], [3, 3, 3, 257, 257, 3, 511, 1, 206, 207, 207, 255]]
     rows.each_with_index do |row, sel|

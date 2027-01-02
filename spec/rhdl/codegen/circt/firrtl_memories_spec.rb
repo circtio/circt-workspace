@@ -122,7 +122,7 @@ RSpec.describe 'FIRRTL memories' do
       steps = [[0, 1, 18, 1], [0, 0, 0, 1], [4, 0, 0, 0], [4, 1, 52, 1], [4, 0, 0, 1], [0, 0, 0, 1]]
       expected = [[18, 0, 0], [18, 18, 0], [0, 18, 18], [0, 0, 18], [0, 0, 18], [18, 18, 0]]
       outputs = %i[async_q sync_q expr_q]
-      ruby = component.new('dut')
+      ruby = RubyReference.build(component)
       actual = steps.map do |values|
         %i[addr we d re].zip(values) { |pin, value| ruby.set_input(pin, value) }
         [0, 1].each do |clk|
